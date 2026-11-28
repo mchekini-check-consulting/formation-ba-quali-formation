@@ -235,3 +235,13 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .oa-panneau .ns-personnes input[type="checkbox"]{appearance:none;flex-shrink:0;width:20px;height:20px;margin:0 0 0 auto;border:1.5px solid #CBD5E1;border-radius:6px;background:var(--surface);cursor:pointer;display:grid;place-items:center}
 .oa-panneau .ns-personnes input[type="checkbox"]:checked{border-color:var(--brand);background:var(--brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/14px no-repeat}
 .oa-panneau .ns-personnes input[type="checkbox"]:focus-visible{outline:3px solid var(--brand-line);outline-offset:2px}
+
+/* SCRUM-181 : onglet Entreprises (maquettes SCRUM-181_01 et 02), même carte et même tableau que l'onglet Apprenants */
+.oe-inscrire{min-height:38px;padding:0 16px;border:1px solid #CBD5E1;border-radius:999px;font-size:14px;font-weight:600;color:var(--ink)}
+.oe-aide{margin:10px 0 0;font-size:14px;color:var(--fs-secondaire)}
+.oe-initiales{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--surface-2);color:var(--ink-2);font-size:12.5px;font-weight:800}
+.oe-vide{padding:36px 16px 28px;text-align:center}
+.oe-vide p{margin:6px 0 0;font-size:14px;color:var(--fs-secondaire)}
+.oe-vide .oe-vide-titre{margin:0;font-size:18px;font-weight:700;color:var(--ink)}
+.oa-table td span.oe-initiales{display:grid;place-items:center;font-size:12.5px;color:var(--ink-2)}
+.oe-bandeau{margin-top:12px;font-size:14px}

@@ -377,18 +377,37 @@ class SessionService:
         session.formateurs.remove(formateur_id)
         return self._affectes(session)
 
+    def entreprises_session(self, utilisateur, session_id):
+        """SCRUM-181 : entreprises clientes dont au moins un apprenant inscrit est salarié (entreprise_id), triées par
+        raison sociale, avec leur interlocuteur et leurs salariés inscrits (triés par nom). Calculé, sans table ; lecture
+        seule, pas de log métier. 404 SESSION_INTROUVABLE pour une session d'un autre centre."""
+        session = self._session_du_centre(utilisateur, session_id)
+        entreprises = {}
+        for a in self._inscrits(session):
+            if a.entreprise_cliente:
+                entreprises.setdefault(a.entreprise_cliente.pk, (a.entreprise_cliente, []))[1].append(a)
+        resultat = []
+        for e, salaries in sorted(entreprises.values(), key=lambda x: (x[0].raison_sociale.lower(), x[0].pk)):
+            interlocuteur = None
+            if e.interlocuteur_prenom or e.interlocuteur_nom:
+                interlocuteur = {'prenom': e.interlocuteur_prenom, 'nom': e.interlocuteur_nom,
+                                 'fonction': e.get_interlocuteur_role_display() if e.interlocuteur_role else ''}
+            resultat.append({'id': e.pk, 'raison_sociale': e.raison_sociale, 'interlocuteur': interlocuteur,
+                             'apprenants': [{'id': a.pk, 'prenom': a.prenom, 'nom': a.nom} for a in salaries]})
+        return resultat
+
     def fiche_session(self, utilisateur, session_id):
         """SCRUM-168 : en-tête de la fiche d'une session et nombres des onglets Apprenants, Formateurs, Entreprises et
         Planning. Même filtrage par centre que la liste (SCRUM-167) : 404 SESSION_INTROUVABLE si la session n'existe
         pas ou appartient à un autre centre (sans dire laquelle des deux). Simple lecture : pas de log métier."""
         session = self._session_du_centre(utilisateur, session_id)
         formateurs = sorted(session.formateurs.all(), key=lambda f: (f.nom.lower(), f.prenom.lower(), f.pk))
-        # Entreprise de chaque apprenant inscrit : l'entreprise cliente, sinon le nom saisi (anciens apprenants)
+        # Entreprises clientes des apprenants inscrits (SCRUM-181 : même règle que l'onglet Entreprises ; le nom
+        # d'entreprise saisi en texte des anciens apprenants n'est plus compté)
         entreprises = {}
         for a in session.apprenants.all():
-            nom = (a.entreprise_cliente.raison_sociale if a.entreprise_cliente else a.entreprise).strip()
-            if nom:
-                entreprises.setdefault(nom.lower(), nom)
+            if a.entreprise_cliente:
+                entreprises.setdefault(a.entreprise_cliente.pk, a.entreprise_cliente.raison_sociale)
         return {
             'id': session.pk,
             'formation_intitule': session.formation.intitule,

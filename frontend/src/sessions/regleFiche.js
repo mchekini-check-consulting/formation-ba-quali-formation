@@ -95,3 +95,13 @@ export function filtrerFormateurs(personnes, recherche) {
   if (!r) return personnes
   return personnes.filter((p) => [p.prenom, p.nom, `${p.prenom} ${p.nom}`, STATUTS_FORMATEUR[p.statut]].some((t) => normaliser(t).includes(r)))
 }
+
+// ---- Onglet Entreprises (SCRUM-181) ----
+// « AL » pour « Atelier Leroy », « SD » pour « Société Durand » ; une seule lettre pour un seul mot
+export const initialesEntreprise = (raison) =>
+  raison.split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join('').toUpperCase()
+// « Julie Bernard · Ressources humaines », « Julie Bernard » sans fonction, vide sans interlocuteur
+export const texteInterlocuteur = (i) =>
+  (i ? [`${i.prenom} ${i.nom}`.trim(), i.fonction].filter(Boolean).join(' · ') : '')
+// « 1 salarié », « 2 salariés »
+export const nombreSalaries = (n) => `${n} ${n > 1 ? 'salariés' : 'salarié'}`

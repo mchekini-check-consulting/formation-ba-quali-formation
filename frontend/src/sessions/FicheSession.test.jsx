@@ -92,7 +92,7 @@ describe('Fiche d’une session (SCRUM-168)', () => {
     afficher('/sessions/5')
     await screen.findByRole('heading', { level: 1, name: 'Excel avancé' })
     const appels = fetch.mock.calls.length
-    for (const nom of [/Entreprises/, /Planning/, /Suivi des envois/]) { // Apprenants, Formateurs : SCRUM-179, 180
+    for (const nom of [/Aperçu/, /Planning/, /Suivi des envois/]) { // Apprenants, Formateurs, Entreprises : SCRUM-179 à 181
       const onglet = screen.getByRole('tab', { name: nom })
       fireEvent.click(onglet)
       expect(onglet.getAttribute('aria-selected')).toBe('true')
