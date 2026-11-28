@@ -73,7 +73,10 @@ function Documents({ type, titre, fichiers, refus, onDeposer, onRetirer }) {
 // Identité (prénom, nom, e-mail), Statut (statut ; NDA si « Sous-traitant »), Documents (CV, diplômes).
 // « Annuler », la croix, Échap ou un clic à côté la ferment sans rien enregistrer.
 // onCree(formateur, nonEnregistres) : appelé après l'enregistrement, avec les noms des fichiers qui n'ont pas pu l'être.
-export default function PanneauFormateur({ onFermer, onCree }) {
+// Options de présentation (SCRUM-180, « Créer un formateur » du panneau « Ajouter des formateurs », maquette 04) :
+// titre, sousTitre et pied (composant recevant enregistrer et envoi) pour d'autres boutons. Champs, règles, documents et messages restent les
+// mêmes. Sans ces options : rien ne change.
+export default function PanneauFormateur({ onFermer, onCree, titre = 'Nouveau formateur', sousTitre, pied: Pied }) {
   const [f, setF] = useState(VIDE)
   const [erreurs, setErreurs] = useState({})
   const [envoi, setEnvoi] = useState(false)
@@ -136,9 +139,9 @@ export default function PanneauFormateur({ onFermer, onCree }) {
 
   return (
     <Modal onFermer={onFermer} classeFond="pa-fond">
-      <dialog open className="pa app-panneau" aria-modal="true" aria-labelledby="frm-titre">
+      <dialog open className={`pa app-panneau${Pied ? ' app-panneau-simple' : ''}`} aria-modal="true" aria-labelledby="frm-titre">
         <div className="app-tete">
-          <h2 id="frm-titre">Nouveau formateur</h2>
+          {sousTitre ? <div><h2 id="frm-titre">{titre}</h2><p>{sousTitre}</p></div> : <h2 id="frm-titre">{titre}</h2>}
           <button type="button" className="app-croix" aria-label="Fermer" onClick={onFermer}><Icone nom="x" taille={18} /></button>
         </div>
         <div className="app-corps" ref={corps}>
@@ -178,10 +181,12 @@ export default function PanneauFormateur({ onFermer, onCree }) {
                        onDeposer={deposer(DIPLOME)} onRetirer={retirer(DIPLOME)} />
           </section>
         </div>
-        <div className="app-pied">
-          <button type="button" className="app-btn app-btn-secondaire" onClick={onFermer}>Annuler</button>
-          <button type="button" className="app-btn app-btn-principal" onClick={enregistrer} disabled={envoi}>Enregistrer</button>
-        </div>
+        {Pied ? <Pied enregistrer={enregistrer} envoi={envoi} /> : (
+          <div className="app-pied">
+            <button type="button" className="app-btn app-btn-secondaire" onClick={onFermer}>Annuler</button>
+            <button type="button" className="app-btn app-btn-principal" onClick={enregistrer} disabled={envoi}>Enregistrer</button>
+          </div>
+        )}
       </dialog>
     </Modal>
   )

@@ -328,6 +328,20 @@ class ApprenantInscritSerializer(serializers.ModelSerializer):
         return apprenant.entreprise_cliente.raison_sociale if apprenant.entreprise_cliente_id else apprenant.entreprise
 
 
+class FormateurAffecteSerializer(serializers.ModelSerializer):
+    """SCRUM-180 : un formateur de la session (onglet Formateurs)."""
+
+    class Meta:
+        model = Formateur
+        fields = ('id', 'prenom', 'nom', 'email', 'entreprise', 'statut')
+
+
+class AjoutFormateursSerializer(serializers.Serializer):
+    """SCRUM-180 : POST /sessions/<id>/formateurs/ -> {"formateurs": [identifiants]} (au moins un)."""
+
+    formateurs = serializers.ListField(child=serializers.IntegerField(min_value=1), allow_empty=False)
+
+
 class AjoutApprenantsSerializer(serializers.Serializer):
     """SCRUM-179 : POST /sessions/<id>/apprenants/ -> {"apprenants": [identifiants]} (au moins un)."""
 

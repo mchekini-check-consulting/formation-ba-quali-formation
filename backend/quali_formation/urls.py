@@ -43,6 +43,9 @@ urlpatterns = [
     # Apprenants d'une session (SCRUM-179) : liste, ajout, retrait
     path('sessions/<int:pk>/apprenants/', views.apprenants_session),
     path('sessions/<int:pk>/apprenants/<int:apprenant>/', views.retirer_apprenant_session),
+    # Formateurs d'une session (SCRUM-180) : liste, ajout, retrait
+    path('sessions/<int:pk>/formateurs/', views.formateurs_session),
+    path('sessions/<int:pk>/formateurs/<int:formateur>/', views.retirer_formateur_session),
     # Documents d'une session (SCRUM-220) : liste et modèle utilisé, génération (un PDF par apprenant ou par
     # entreprise cliente), téléchargement du PDF figé (organisme connecté seulement)
     path('sessions/<int:pk>/documents/', views.documents_session),

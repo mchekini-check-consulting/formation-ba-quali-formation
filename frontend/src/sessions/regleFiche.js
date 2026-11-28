@@ -68,3 +68,30 @@ export function filtrerApprenants(personnes, recherche) {
   if (!r) return personnes
   return personnes.filter((p) => [p.prenom, p.nom, `${p.prenom} ${p.nom}`, p.entreprise].some((t) => normaliser(t).includes(r)))
 }
+
+// ---- Onglet Formateurs (SCRUM-180) ----
+const STATUTS_FORMATEUR = { SALARIE: 'Salarié', SOUS_TRAITANT: 'Sous-traitant' }
+const jourMoisFr = (iso) => dateFr(iso).slice(0, 5)
+
+// Colonne « Intervient », d'après les dates de la session : « 3 jours » et « du 03/12 au 05/12/2026 » ;
+// une session d'un jour : « 1 jour » et « le 10/12/2026 »
+export function intervient({ date_debut: debut, date_fin: fin, nombre_jours: n }) {
+  return {
+    duree: `${n} ${n > 1 ? 'jours' : 'jour'}`,
+    dates: debut === fin ? `le ${dateFr(debut)}` : `du ${jourMoisFr(debut)} au ${dateFr(fin)}`,
+  }
+}
+
+// Panneau « Ajouter des formateurs » (maquettes 02 et 03) : « Salarié · e-mail », « Sous-traitant · NDA 11 75 12345 75 ·
+// e-mail » (sous-traitant avec un numéro), l'e-mail seul sans statut
+const ndaFr = (n) => n.replace(/^(\d{2})(\d{2})(\d{5})(\d{2})$/, '$1 $2 $3 $4')
+export const detailFormateur = (p) => [
+  STATUTS_FORMATEUR[p.statut], p.statut === 'SOUS_TRAITANT' && p.numero_nda ? `NDA ${ndaFr(p.numero_nda)}` : '', p.email,
+].filter(Boolean).join(' · ')
+
+// Recherche au fil de la saisie, sans appel serveur : prénom, nom et statut, sans accents ni casse
+export function filtrerFormateurs(personnes, recherche) {
+  const r = normaliser(recherche.trim())
+  if (!r) return personnes
+  return personnes.filter((p) => [p.prenom, p.nom, `${p.prenom} ${p.nom}`, STATUTS_FORMATEUR[p.statut]].some((t) => normaliser(t).includes(r)))
+}

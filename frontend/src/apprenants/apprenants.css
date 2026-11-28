@@ -128,3 +128,16 @@ select.app-inp{padding-right:10px;cursor:pointer}
 .app-panneau-simple .app-tete p{font-size:14.5px}
 .app-panneau-simple .app-corps{padding:24px 28px}
 .app-panneau-simple .app-pied-retour{padding:16px 28px}
+/* SCRUM-180 : en-tête « Créer un formateur » (titre et sous-titre empilés), comme « Créer un apprenant » */
+.app-panneau-simple .app-tete>div h2{margin:0 0 4px}
+/* SCRUM-180 : « Créer un formateur » (maquette 04) : sous-titre sur une ligne, boutons qui tiennent dans le pied ;
+   présentation propre au formulaire formateur dans ce panneau seulement (« Parties prenantes » inchangé) : titres de
+   sections en petites capitales vertes, prénom et nom l'un sous l'autre, choix du statut sans cadre. */
+.app-panneau-simple .app-tete p{font-size:14px}
+.app-panneau-simple .app-pied-retour{gap:10px}
+.app-panneau-simple .app-pied-retour .app-btn{padding-left:18px;padding-right:18px;white-space:nowrap}
+.app-panneau-simple:has(.frm-statuts) .app-ligne-champs{grid-template-columns:1fr}
+.app-panneau-simple:has(.frm-statuts) .app-corps h3{font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--c-principale)}
+.app-panneau-simple:has(.frm-statuts) .frm-statut{border-color:transparent;background:none;padding-left:4px}
+.app-panneau-simple .app-tete>div{flex:1;min-width:0}
+.app-panneau-simple:has(.frm-statuts) .frm-statuts{display:flex;gap:24px}

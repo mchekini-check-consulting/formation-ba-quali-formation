@@ -344,6 +344,39 @@ class SessionService:
         session.apprenants.remove(apprenant_id)
         return session, self._inscrits(session)
 
+    @staticmethod
+    def _affectes(session):
+        """Formateurs affectés à la session, triés par nom."""
+        return list(session.formateurs.order_by(Lower('nom'), Lower('prenom'), 'id'))
+
+    def formateurs_session(self, utilisateur, session_id):
+        """SCRUM-180 : formateurs de l'onglet Formateurs. Simple lecture : pas de log métier."""
+        return self._affectes(self._session_du_centre(utilisateur, session_id))
+
+    def ajouter_formateurs(self, utilisateur, session_id, formateurs):
+        """SCRUM-180 : affecte des formateurs du centre à la session, sans limite. Ceux déjà affectés sont ignorés ;
+        400 PERSONNE_INTROUVABLE si un formateur n'est pas du centre. Rend les formateurs affectés."""
+        session = self._session_du_centre(utilisateur, session_id)
+        ids = set(formateurs)
+        trouves = list(Formateur.objects.filter(pk__in=ids, organisme_id=utilisateur.organisme_id))
+        if len(trouves) != len(ids):
+            raise ErreurMetier('PERSONNE_INTROUVABLE', 'Un formateur choisi n’existe pas dans votre centre.')
+        session.formateurs.add(*trouves)
+        return self._affectes(session)
+
+    def retirer_formateur(self, utilisateur, session_id, formateur_id):
+        """SCRUM-180 : retire un formateur de la session. 404 FORMATEUR_INTROUVABLE s'il n'y est pas affecté, 400
+        DERNIER_FORMATEUR s'il est le seul (une session garde au moins un formateur). Rend les formateurs affectés."""
+        session = self._session_du_centre(utilisateur, session_id)
+        affectes = {f.pk for f in session.formateurs.all()}
+        if formateur_id not in affectes:
+            raise ErreurMetier('FORMATEUR_INTROUVABLE', 'Ce formateur n’intervient pas sur cette session.', 404)
+        if len(affectes) == 1:
+            raise ErreurMetier('DERNIER_FORMATEUR',
+                               'Impossible de retirer le dernier formateur : une session doit garder au moins un formateur.')
+        session.formateurs.remove(formateur_id)
+        return self._affectes(session)
+
     def fiche_session(self, utilisateur, session_id):
         """SCRUM-168 : en-tête de la fiche d'une session et nombres des onglets Apprenants, Formateurs, Entreprises et
         Planning. Même filtrage par centre que la liste (SCRUM-167) : 404 SESSION_INTROUVABLE si la session n'existe
