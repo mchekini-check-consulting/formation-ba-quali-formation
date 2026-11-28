@@ -19,11 +19,13 @@ from quali_formation.logging.middleware import DEJA_ECRIT
 from quali_formation.models import Utilisateur
 from quali_formation.serializers import (
     AjoutApprenantsSerializer,
+    AjoutFormateursSerializer,
     ApprenantCreationSerializer,
     ApprenantInscritSerializer,
     ApprenantSerializer,
     EntrepriseCreationSerializer,
     EntrepriseSerializer,
+    FormateurAffecteSerializer,
     FormateurCreationSerializer,
     FormateurDocumentSerializer,
     FormateurSerializer,
@@ -262,6 +264,38 @@ def retirer_apprenant_session(request, utilisateur, pk, apprenant):
     404 SESSION_INTROUVABLE / APPRENANT_INTROUVABLE."""
     try:
         return Response(_inscrits(*session_service.retirer_apprenant(utilisateur, pk, apprenant)))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+def _formateurs_affectes(formateurs):
+    """SCRUM-180 : réponse de l'onglet Formateurs."""
+    return {'formateurs': FormateurAffecteSerializer(formateurs, many=True).data}
+
+
+@api_view(["GET", "POST"])
+@_connexion_requise
+def formateurs_session(request, utilisateur, pk):
+    """SCRUM-180 : GET /sessions/<id>/formateurs/ -> {formateurs} ; POST {formateurs: [id]} -> 201 avec la liste à
+    jour ; 400 PERSONNE_INTROUVABLE, 401, 404 SESSION_INTROUVABLE."""
+    try:
+        if request.method == 'POST':
+            entree = AjoutFormateursSerializer(data=request.data)
+            entree.is_valid(raise_exception=True)
+            formateurs = session_service.ajouter_formateurs(utilisateur, pk, entree.validated_data['formateurs'])
+            return Response(_formateurs_affectes(formateurs), status=status.HTTP_201_CREATED)
+        return Response(_formateurs_affectes(session_service.formateurs_session(utilisateur, pk)))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["DELETE"])
+@_connexion_requise
+def retirer_formateur_session(request, utilisateur, pk, formateur):
+    """SCRUM-180 : DELETE /sessions/<id>/formateurs/<formateur_id>/ -> la liste à jour ; 400 DERNIER_FORMATEUR, 401,
+    404 SESSION_INTROUVABLE / FORMATEUR_INTROUVABLE."""
+    try:
+        return Response(_formateurs_affectes(session_service.retirer_formateur(utilisateur, pk, formateur)))
     except ErreurMetier as e:
         return _erreur(e)
 

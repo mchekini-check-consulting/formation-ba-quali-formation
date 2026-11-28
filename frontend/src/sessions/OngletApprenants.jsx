@@ -14,7 +14,7 @@ const msgTrop = (n, restantes) =>
 const nomComplet = (a) => `${a.prenom} ${a.nom}`
 
 // Menu ⋯ d'une ligne : « Retirer de la session » (maquette SCRUM-179_02). Se ferme au clic ailleurs ou sur Échap.
-function MenuLigne({ apprenant, onRetirer }) {
+export function MenuLigne({ apprenant, onRetirer }) {
   const [ouvert, setOuvert] = useState(false)
   const zone = useRef(null)
   useEffect(() => {
@@ -40,7 +40,7 @@ function MenuLigne({ apprenant, onRetirer }) {
 }
 
 // Fenêtre « Retirer … de la session ? » (maquette SCRUM-179_03)
-function ConfirmerRetrait({ apprenant, envoi, onAnnuler, onOk }) {
+export function ConfirmerRetrait({ apprenant, envoi, onAnnuler, onOk }) {
   const nom = nomComplet(apprenant)
   return (
     <Modal onFermer={onAnnuler}>

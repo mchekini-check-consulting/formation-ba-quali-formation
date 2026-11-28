@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
 import { OngletApprenants } from './OngletApprenants'
+import { OngletFormateurs } from './OngletFormateurs'
 import { datesEtLieu, ONGLETS_FICHE, resumeParticipants } from './regleFiche'
 import { ficheSession } from './serviceApi'
 import './sessions.css'
@@ -16,6 +17,7 @@ function Fiche({ id }) {
   const [onglet, setOnglet] = useState('apercu')
 
   useEffect(() => { ficheSession(id).then(setSession).catch(setErreur) }, [id])
+  const relire = () => ficheSession(id).then(setSession).catch(() => {})
 
   if (erreur?.code === 'SESSION_INTROUVABLE') {
     return (
@@ -52,11 +54,12 @@ function Fiche({ id }) {
         ))}
       </div>
       <div role="tabpanel" id="fs-panneau" aria-labelledby={`fs-onglet-${onglet}`}>
-        {onglet === 'apprenants'
-          // SCRUM-179 : après un ajout ou un retrait, l'en-tête et les nombres des onglets sont relus
-          ? <OngletApprenants sessionId={id} titreSession={session.formation_intitule}
-                              onModifie={() => ficheSession(id).then(setSession).catch(() => {})} />
-          : <div className="card fs-vide"><p>Bientôt disponible</p></div>}
+        {/* SCRUM-179 et 180 : après un ajout ou un retrait, l'en-tête et les nombres des onglets sont relus */}
+        {onglet === 'apprenants' && (
+          <OngletApprenants sessionId={id} titreSession={session.formation_intitule} onModifie={relire} />
+        )}
+        {onglet === 'formateurs' && <OngletFormateurs session={session} onModifie={relire} />}
+        {onglet !== 'apprenants' && onglet !== 'formateurs' && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
       </div>
     </div>
   )

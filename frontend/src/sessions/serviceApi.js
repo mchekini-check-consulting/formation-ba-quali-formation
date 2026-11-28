@@ -37,6 +37,13 @@ export const ficheSession = (id) => appel(`/sessions/${encodeURIComponent(id)}/`
 const urlApprenants = (id) => `/sessions/${encodeURIComponent(id)}/apprenants/`
 export const apprenantsSession = (id) => appel(urlApprenants(id))
 export const ajouterApprenantsSession = (id, apprenants) => appel(urlApprenants(id), { apprenants })
+// SCRUM-180 : onglet Formateurs. Chaque appel renvoie { formateurs: [{ id, prenom, nom, email, entreprise, statut }] } ;
+// 400 DERNIER_FORMATEUR (retrait du dernier)
+const urlFormateurs = (id) => `/sessions/${encodeURIComponent(id)}/formateurs/`
+export const formateursSession = (id) => appel(urlFormateurs(id))
+export const ajouterFormateursSession = (id, formateurs) => appel(urlFormateurs(id), { formateurs })
+export const retirerFormateurSession = (id, formateur) =>
+  appel(`${urlFormateurs(id)}${encodeURIComponent(formateur)}/`, null, 'DELETE')
 export const retirerApprenantSession = (id, apprenant) =>
   appel(`${urlApprenants(id)}${encodeURIComponent(apprenant)}/`, null, 'DELETE')
 
