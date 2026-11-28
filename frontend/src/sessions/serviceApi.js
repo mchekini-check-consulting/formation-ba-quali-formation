@@ -37,6 +37,9 @@ export const ficheSession = (id) => appel(`/sessions/${encodeURIComponent(id)}/`
 const urlApprenants = (id) => `/sessions/${encodeURIComponent(id)}/apprenants/`
 export const apprenantsSession = (id) => appel(urlApprenants(id))
 export const ajouterApprenantsSession = (id, apprenants) => appel(urlApprenants(id), { apprenants })
+// SCRUM-181 : onglet Entreprises (lecture seule) -> { entreprises: [{ id, raison_sociale, interlocuteur: { prenom, nom,
+// fonction } | null, apprenants: [{ id, prenom, nom }] }] }
+export const entreprisesSession = (id) => appel(`/sessions/${encodeURIComponent(id)}/entreprises/`)
 // SCRUM-180 : onglet Formateurs. Chaque appel renvoie { formateurs: [{ id, prenom, nom, email, entreprise, statut }] } ;
 // 400 DERNIER_FORMATEUR (retrait du dernier)
 const urlFormateurs = (id) => `/sessions/${encodeURIComponent(id)}/formateurs/`

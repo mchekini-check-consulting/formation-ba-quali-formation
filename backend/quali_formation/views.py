@@ -268,6 +268,17 @@ def retirer_apprenant_session(request, utilisateur, pk, apprenant):
         return _erreur(e)
 
 
+@api_view(["GET"])
+@_connexion_requise
+def entreprises_session(request, utilisateur, pk):
+    """SCRUM-181 : GET /sessions/<id>/entreprises/ -> {entreprises: [{id, raison_sociale, interlocuteur, apprenants}]} ;
+    401, 404 SESSION_INTROUVABLE."""
+    try:
+        return Response({'entreprises': session_service.entreprises_session(utilisateur, pk)})
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
 def _formateurs_affectes(formateurs):
     """SCRUM-180 : réponse de l'onglet Formateurs."""
     return {'formateurs': FormateurAffecteSerializer(formateurs, many=True).data}

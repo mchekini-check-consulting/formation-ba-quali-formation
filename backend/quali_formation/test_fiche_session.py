@@ -45,7 +45,7 @@ class FicheSessionTests(TestCase):
             'nombre_apprenants': 3, 'nombre_formateurs': 1, 'nombre_entreprises': 2, 'nombre_jours': 3,
         })
 
-    def test_distanciel_sans_entreprise_et_nom_saisi_des_anciens_apprenants(self):
+    def test_distanciel_sans_entreprise_et_nom_saisi_non_compte(self):
         org = self.compte.organisme
         session = Session.objects.create(formation=self.formation, date_debut=date(2026, 12, 10),
                                          date_fin=date(2026, 12, 10), modalite='DISTANCIEL', nombre_places=6)
@@ -56,12 +56,11 @@ class FicheSessionTests(TestCase):
         fiche = self.lire(session.pk).json()
         self.assertEqual((fiche['modalite'], fiche['entreprises'], fiche['nombre_entreprises'], fiche['nombre_jours']),
                          ('DISTANCIEL', [], 0, 1))
-        # Ancien apprenant sans entreprise cliente : le nom saisi compte, une seule fois
+        # SCRUM-181 : un ancien apprenant dont l'entreprise n'est qu'un nom saisi ne compte pas (entreprises clientes)
         session.apprenants.add(Apprenant.objects.create(organisme=org, prenom='Eva', nom='Blanc', email='e@exemple.fr',
-                                                        entreprise=' Acme '),
-                               Apprenant.objects.create(organisme=org, prenom='Luc', nom='Noir', email='lu@exemple.fr',
-                                                        entreprise='acme'))
-        self.assertEqual(self.lire(session.pk).json()['entreprises'], ['Acme'])
+                                                        entreprise='Acme'))
+        fiche = self.lire(session.pk).json()
+        self.assertEqual((fiche['entreprises'], fiche['nombre_entreprises']), ([], 0))
 
     def test_session_d_un_autre_centre_404(self):
         connecter(self.client, 'autre@organisme.fr')

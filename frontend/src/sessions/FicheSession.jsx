@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
 import { OngletApprenants } from './OngletApprenants'
+import { OngletEntreprises } from './OngletEntreprises'
 import { OngletFormateurs } from './OngletFormateurs'
 import { datesEtLieu, ONGLETS_FICHE, resumeParticipants } from './regleFiche'
 import { ficheSession } from './serviceApi'
@@ -59,7 +60,8 @@ function Fiche({ id }) {
           <OngletApprenants sessionId={id} titreSession={session.formation_intitule} onModifie={relire} />
         )}
         {onglet === 'formateurs' && <OngletFormateurs session={session} onModifie={relire} />}
-        {onglet !== 'apprenants' && onglet !== 'formateurs' && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
+        {onglet === 'entreprises' && <OngletEntreprises session={session} />}
+        {!['apprenants', 'formateurs', 'entreprises'].includes(onglet) && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
       </div>
     </div>
   )
