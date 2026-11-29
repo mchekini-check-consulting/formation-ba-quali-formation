@@ -4,6 +4,7 @@ import ErreurChargement from '../components/ErreurChargement'
 import { OngletApprenants } from './OngletApprenants'
 import { OngletEntreprises } from './OngletEntreprises'
 import { OngletFormateurs } from './OngletFormateurs'
+import { OngletPlanning } from './OngletPlanning'
 import { datesEtLieu, ONGLETS_FICHE, resumeParticipants } from './regleFiche'
 import { ficheSession } from './serviceApi'
 import './sessions.css'
@@ -61,7 +62,8 @@ function Fiche({ id }) {
         )}
         {onglet === 'formateurs' && <OngletFormateurs session={session} onModifie={relire} />}
         {onglet === 'entreprises' && <OngletEntreprises session={session} />}
-        {!['apprenants', 'formateurs', 'entreprises'].includes(onglet) && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
+        {onglet === 'planning' && <OngletPlanning session={session} />}
+        {!['apprenants', 'formateurs', 'entreprises', 'planning'].includes(onglet) && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
       </div>
     </div>
   )

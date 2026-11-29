@@ -105,3 +105,56 @@ export const texteInterlocuteur = (i) =>
   (i ? [`${i.prenom} ${i.nom}`.trim(), i.fonction].filter(Boolean).join(' · ') : '')
 // « 1 salarié », « 2 salariés »
 export const nombreSalaries = (n) => `${n} ${n > 1 ? 'salariés' : 'salarié'}`
+
+// ---- Onglet Planning (SCRUM-201, maquette « option C » : calendrier et cartes de jour) ----
+const NOMS_JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
+const MOIS_LONGS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
+const MOIS_ABREGES = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
+const iso = (d) => d.toISOString().slice(0, 10)
+const etatJour = (date, aujourdhui) => {
+  if (date < aujourdhui) return 'passe'
+  return date === aujourdhui ? 'aujourdhui' : 'a-venir'
+}
+
+// Un jour par date, du début à la fin de la session, week-ends compris. `aujourdhui` : « AAAA-MM-JJ » (heure de Paris).
+// titre : « Jour 1 · Vendredi 27 nov. » ; etat : 'passe', 'aujourdhui' ou 'a-venir'
+export function joursPlanning({ date_debut: debut, date_fin: fin }, aujourdhui) {
+  const jours = []
+  const d = new Date(`${debut}T00:00:00Z`)
+  for (let n = 1; iso(d) <= fin; n += 1, d.setUTCDate(d.getUTCDate() + 1)) {
+    const date = iso(d)
+    const titre = `Jour ${n} · ${NOMS_JOURS[d.getUTCDay()]} ${d.getUTCDate()} ${MOIS_ABREGES[d.getUTCMonth()]}`
+    jours.push({ date, numero: n, titre, etat: etatJour(date, aujourdhui) })
+  }
+  return jours
+}
+
+// Calendrier : un mois par mois concerné par la session (« Novembre 2026 »), semaines du lundi au dimanche ;
+// cases vides avant le 1er. Chaque jour : numéro, jour de session ou non, aujourd'hui ou non.
+export function moisCalendrier({ date_debut: debut, date_fin: fin }, aujourdhui) {
+  const mois = []
+  const m = new Date(`${debut.slice(0, 7)}-01T00:00:00Z`)
+  while (iso(m).slice(0, 7) <= fin.slice(0, 7)) {
+    const cases = Array((m.getUTCDay() + 6) % 7).fill(null)
+    const d = new Date(m)
+    while (d.getUTCMonth() === m.getUTCMonth()) {
+      const date = iso(d)
+      cases.push({ date, jour: d.getUTCDate(), session: date >= debut && date <= fin, aujourdhui: date === aujourdhui })
+      d.setUTCDate(d.getUTCDate() + 1)
+    }
+    mois.push({ titre: `${MOIS_LONGS[m.getUTCMonth()]} ${m.getUTCFullYear()}`, cases })
+    m.setUTCMonth(m.getUTCMonth() + 1)
+  }
+  return mois
+}
+
+// « 9:00 – 17:00 » pour les sessions créées avant SCRUM-166 ; '' sans horaires
+const heure = (h) => `${Number(h.slice(0, 2))}:${h.slice(3, 5)}`
+export const horaires = ({ heure_debut: debut, heure_fin: fin }) => (debut && fin ? `${heure(debut)} – ${heure(fin)}` : '')
+
+// « Nadia Haddad · 3 apprenants » (plusieurs formateurs séparés par des virgules)
+export function intervenantsDuJour(session) {
+  const noms = session.formateurs.map((f) => `${f.prenom} ${f.nom}`).join(', ') || 'Aucun formateur'
+  const n = session.nombre_apprenants
+  return `${noms} · ${n} ${n > 1 ? 'apprenants' : 'apprenant'}`
+}
