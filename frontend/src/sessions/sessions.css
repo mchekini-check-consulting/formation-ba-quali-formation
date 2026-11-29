@@ -245,3 +245,31 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .oe-vide .oe-vide-titre{margin:0;font-size:18px;font-weight:700;color:var(--ink)}
 .oa-table td span.oe-initiales{display:grid;place-items:center;font-size:12.5px;color:var(--ink-2)}
 .oe-bandeau{margin-top:12px;font-size:14px}
+
+/* SCRUM-201 : onglet Planning (maquette « option C ») : calendrier du mois à gauche, cartes de jour à droite */
+.op-lieu{font-size:14px;color:var(--fs-secondaire)}
+.op-corps{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:28px;margin-top:16px;align-items:start}
+.op-calendrier{display:flex;flex-direction:column;gap:14px}
+.op-mois{width:100%;border-collapse:collapse;table-layout:fixed}
+.op-mois caption{text-align:left;font-size:14.5px;font-weight:700;color:var(--ink);padding-bottom:10px}
+.op-mois th{padding:0 0 8px;font-size:12px;font-weight:600;color:var(--fs-secondaire);text-align:center}
+.op-mois td{padding:2px;text-align:center}
+.op-mois td span{display:grid;place-items:center;height:34px;border-radius:9px;font-size:13.5px;color:var(--ink-2)}
+.op-mois td .op-c-session{background:var(--brand-soft);color:var(--brand);font-weight:700}
+.op-mois td .op-c-auj{background:var(--brand);color:var(--brand-ink);font-weight:700}
+.op-legende{display:flex;gap:16px;margin:0;font-size:13px;color:var(--fs-secondaire)}
+.op-legende span{display:inline-flex;align-items:center;gap:6px}
+.op-legende i{display:inline-block;width:11px;height:11px;border-radius:3px}
+.op-l-auj{background:var(--brand)}
+.op-l-session{background:var(--brand-soft);border:1px solid var(--brand-line)}
+.op-jours{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.op-jour{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.op-jour p{margin:0}
+.op-titre{font-size:15px;font-weight:700;color:var(--ink)}
+.op-qui{display:flex;align-items:center;gap:6px;margin-top:4px !important;font-size:13.5px;color:var(--fs-secondaire)}
+.op-heures{font-size:13.5px;color:var(--fs-secondaire);white-space:nowrap}
+.op-auj{padding:4px 12px;border-radius:999px;background:var(--brand);color:var(--brand-ink);font-size:13px;font-weight:600;white-space:nowrap}
+/* Jour en cours mis en évidence ; jours passés grisés */
+.op-aujourdhui{border:1.5px solid var(--brand)}
+.op-passe .op-titre,.op-passe .op-qui,.op-passe .op-heures{color:var(--line-strong)}
+@media (max-width:900px){.op-corps{grid-template-columns:1fr}}

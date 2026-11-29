@@ -413,6 +413,9 @@ class SessionService:
             'formation_intitule': session.formation.intitule,
             'date_debut': session.date_debut,
             'date_fin': session.date_fin,
+            # SCRUM-201 : horaires des sessions créées avant SCRUM-166 (vides depuis : plus demandés)
+            'heure_debut': session.heure_debut,
+            'heure_fin': session.heure_fin,
             'modalite': session.modalite,
             'lieu': session.lieu,
             'nombre_places': session.nombre_places,

@@ -1,6 +1,6 @@
 """SCRUM-168 « Naviguer dans la fiche session » : GET /sessions/<id>/ (en-tête et nombres des onglets)."""
 
-from datetime import date
+from datetime import date, time
 
 from django.test import TestCase
 
@@ -38,7 +38,8 @@ class FicheSessionTests(TestCase):
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(reponse.json(), {
             'id': self.session.pk, 'formation_intitule': 'Excel avancé',
-            'date_debut': '2026-12-03', 'date_fin': '2026-12-05', 'modalite': 'PRESENTIEL', 'lieu': 'Lyon',
+            'date_debut': '2026-12-03', 'date_fin': '2026-12-05', 'heure_debut': None, 'heure_fin': None,
+            'modalite': 'PRESENTIEL', 'lieu': 'Lyon',
             'nombre_places': 8,
             'formateurs': [{'id': self.session.formateurs.get().pk, 'prenom': 'Nadia', 'nom': 'Haddad'}],
             'entreprises': ['Atelier Leroy', 'Société Durand'],
@@ -61,6 +62,12 @@ class FicheSessionTests(TestCase):
                                                         entreprise='Acme'))
         fiche = self.lire(session.pk).json()
         self.assertEqual((fiche['entreprises'], fiche['nombre_entreprises']), ([], 0))
+
+    def test_horaires_des_anciennes_sessions(self):
+        self.session.heure_debut, self.session.heure_fin = time(9), time(17, 30)
+        self.session.save()
+        fiche = self.lire().json()
+        self.assertEqual((fiche['heure_debut'], fiche['heure_fin']), ('09:00:00', '17:30:00'))
 
     def test_session_d_un_autre_centre_404(self):
         connecter(self.client, 'autre@organisme.fr')
