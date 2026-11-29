@@ -90,7 +90,8 @@ function Etapes({ etape }) {
 }
 
 // Étape 1 : informations de la session
-function EtapeInformations({ s, erreurs, saisie, formations, changer }) {
+// Reprise par le panneau « Modifier la session » de la fiche session (SCRUM-36)
+export function EtapeInformations({ s, erreurs, saisie, formations, changer }) {
   // Le choix de la formation reprend sa durée et sa modalité
   const choisirFormation = (id) => {
     const f = formations.find((x) => String(x.id) === id)

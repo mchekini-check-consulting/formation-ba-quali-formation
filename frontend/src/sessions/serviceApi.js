@@ -147,3 +147,27 @@ export function periode({ date_debut, date_fin, heure_debut, heure_fin }) {
 export const MODALITES = { PRESENTIEL: 'Présentiel', DISTANCIEL: 'Distanciel', MIXTE: 'Mixte' }
 export const STATUTS = { PREVUE: 'Prévue' }
 export const initiales = (p) => `${p.prenom[0] || ''}${p.nom[0] || ''}`.toUpperCase()
+
+// ---- SCRUM-36 : modifier une session ----
+
+// Valeurs actuelles de la session pour pré-remplir le formulaire (mêmes champs que l'étape 1 de la création), lues
+// dans la liste des sessions (SCRUM-167) : la fiche ne renvoie ni la formation, ni la durée, ni le lien.
+export async function valeursSession(id) {
+  const s = (await listerSessions()).find((x) => String(x.id) === String(id))
+  if (!s) throw new ErreurSession('SESSION_INTROUVABLE', 'Session introuvable')
+  return {
+    formation: String(s.formation), debut: s.date_debut, fin: s.date_fin,
+    duree: s.duree_heures === null ? '' : String(Number(s.duree_heures)), places: String(s.nombre_places),
+    modalite: s.modalite, lieu: s.lieu || '', lien: s.lien_classe_virtuelle || '',
+  }
+}
+
+// PUT /sessions/<id>/ : mêmes champs que la création, sans formateurs ni apprenants -> la fiche à jour
+export function modifierSession(id, s) {
+  return appel(`/sessions/${encodeURIComponent(id)}/`, {
+    formation: Number(s.formation), date_debut: s.debut, date_fin: s.fin,
+    duree_heures: s.duree.replaceAll(',', '.'), modalite: s.modalite,
+    lieu: demandeLieu(s.modalite) ? s.lieu.trim() : '', lien_classe_virtuelle: demandeLien(s.modalite) ? s.lien.trim() : '',
+    nombre_places: Number(s.places),
+  }, 'PUT')
+}

@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
+import Icone from '../components/Icone'
 import { OngletApprenants } from './OngletApprenants'
 import { OngletEntreprises } from './OngletEntreprises'
 import { OngletFormateurs } from './OngletFormateurs'
 import { OngletPlanning } from './OngletPlanning'
+import { PanneauModifierSession } from './PanneauModifierSession'
 import { datesEtLieu, ONGLETS_FICHE, resumeParticipants } from './regleFiche'
-import { ficheSession } from './serviceApi'
+import { dateFr, ficheSession } from './serviceApi'
 import './sessions.css'
 
 function Retour() {
@@ -17,6 +19,9 @@ function Fiche({ id }) {
   const [session, setSession] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [onglet, setOnglet] = useState('apercu')
+  // SCRUM-36 : panneau « Modifier la session » et message de confirmation après l'enregistrement
+  const [modification, setModification] = useState(false)
+  const [confirmation, setConfirmation] = useState(null)
 
   useEffect(() => { ficheSession(id).then(setSession).catch(setErreur) }, [id])
   const relire = () => ficheSession(id).then(setSession).catch(() => {})
@@ -41,12 +46,23 @@ function Fiche({ id }) {
     <div className="wrap fs-page">
       <Retour />
       <header className="fs-tete">
-        <h1>{session.formation_intitule}</h1>
+        <div className="ms-titre">
+          <h1>{session.formation_intitule}</h1>
+          <button type="button" className="btn btn-line ms-modifier" onClick={() => { setConfirmation(null); setModification(true) }}>
+            Modifier la session
+          </button>
+        </div>
         <p className="fs-ligne">{datesEtLieu(session)}</p>
         <p className="fs-ligne fs-infos">
           {resumeParticipants(session).map((texte, i) => <span key={i}>{texte}</span>)}
         </p>
       </header>
+      {confirmation && (
+        <div className="sp-bandeau ms-confirmation" role="status">
+          <Icone nom="check" taille={18} epaisseur={2.4} /><span>{confirmation}</span>
+          <button type="button" className="sp-fermer" aria-label="Fermer le message" onClick={() => setConfirmation(null)}><Icone nom="x" taille={18} /></button>
+        </div>
+      )}
       <div className="fs-onglets" role="tablist" aria-label="Session">
         {ONGLETS_FICHE.map(({ cle, titre, nombre }) => (
           <button type="button" role="tab" key={cle} id={`fs-onglet-${cle}`} aria-selected={onglet === cle}
@@ -65,6 +81,12 @@ function Fiche({ id }) {
         {onglet === 'planning' && <OngletPlanning session={session} />}
         {!['apprenants', 'formateurs', 'entreprises', 'planning'].includes(onglet) && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
       </div>
+      {/* SCRUM-36 : la fiche renvoyée par l'enregistrement remplace l'ancienne : en-tête, nombre de jours de l'onglet
+          Planning et planning à jour sans recharger la page */}
+      {modification && (
+        <PanneauModifierSession session={session} onFermer={() => setModification(false)}
+          onEnregistre={(fiche) => { setSession(fiche); setModification(false); setConfirmation(`La session « ${fiche.formation_intitule} » du ${dateFr(fiche.date_debut)} a été modifiée.`) }} />
+      )}
     </div>
   )
 }

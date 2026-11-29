@@ -34,6 +34,7 @@ from quali_formation.serializers import (
     ItemSerializer,
     PersonneCreationSerializer,
     SessionCreationSerializer,
+    SessionModificationSerializer,
     SessionPlanningSerializer,
     SessionSerializer,
 )
@@ -224,12 +225,18 @@ def sessions_planning(request, utilisateur):
     return Response(SessionPlanningSerializer(session_service.lister_sessions(utilisateur), many=True).data)
 
 
-@api_view(["GET"])
+@api_view(["GET", "PUT"])
 @_connexion_requise
 def fiche_session(request, utilisateur, pk):
     """SCRUM-168 : GET /sessions/<id>/ -> en-tête de la fiche et nombres des onglets ; 401, 404 SESSION_INTROUVABLE
-    (session inexistante ou d'un autre centre)."""
+    (session inexistante ou d'un autre centre).
+    SCRUM-36 : PUT /sessions/<id>/ -> modification des informations (mêmes champs que la création, sans formateurs ni
+    apprenants) puis la fiche à jour ; 400 (champ, dates, PLACES_INSUFFISANTES), 401, 404."""
     try:
+        if request.method == 'PUT':
+            entree = SessionModificationSerializer(data=request.data)
+            entree.is_valid(raise_exception=True)
+            session_service.modifier_session(utilisateur, pk, **entree.validated_data)
         return Response(session_service.fiche_session(utilisateur, pk))
     except ErreurMetier as e:
         return _erreur(e)

@@ -396,6 +396,24 @@ class SessionService:
                              'apprenants': [{'id': a.pk, 'prenom': a.prenom, 'nom': a.nom} for a in salaries]})
         return resultat
 
+    def modifier_session(self, utilisateur, session_id, **donnees):
+        """SCRUM-36 : modifie les informations d'une session du centre (404 SESSION_INTROUVABLE sinon), avec les règles
+        de la création (formation du compte, date de fin >= date de début) et une en plus : pas moins de places que
+        d'inscrits (400 PLACES_INSUFFISANTES). Formateurs et apprenants inchangés."""
+        session = self._session_du_centre(utilisateur, session_id)
+        if not formations_visibles(utilisateur).filter(pk=donnees['formation'].pk).exists():
+            raise FormationIntrouvable()
+        if donnees['date_fin'] < donnees['date_debut']:
+            raise ErreurMetier('DATES_INVALIDES', 'La date de fin doit être postérieure ou égale à la date de début.')
+        inscrits = session.apprenants.count()
+        if donnees['nombre_places'] < inscrits:
+            raise ErreurMetier('PLACES_INSUFFISANTES',
+                               f"Le nombre de places ne peut pas être inférieur au nombre d'inscrits ({inscrits})")
+        for champ, valeur in donnees.items():
+            setattr(session, champ, valeur)
+        session.save(update_fields=list(donnees))
+        return session
+
     def fiche_session(self, utilisateur, session_id):
         """SCRUM-168 : en-tête de la fiche d'une session et nombres des onglets Apprenants, Formateurs, Entreprises et
         Planning. Même filtrage par centre que la liste (SCRUM-167) : 404 SESSION_INTROUVABLE si la session n'existe
