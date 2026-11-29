@@ -33,6 +33,7 @@ from quali_formation.serializers import (
     FormationSerializer,
     ItemSerializer,
     PersonneCreationSerializer,
+    RechercheSessionsSerializer,
     SessionCreationSerializer,
     SessionModificationSerializer,
     SessionPlanningSerializer,
@@ -222,7 +223,11 @@ def sessions_planning(request, utilisateur):
             return _erreur(e)
         session = session_service.lister_sessions(utilisateur).get(pk=session.pk)
         return Response(SessionPlanningSerializer(session).data, status=status.HTTP_201_CREATED)
-    return Response(SessionPlanningSerializer(session_service.lister_sessions(utilisateur), many=True).data)
+    # SCRUM-196 : recherche et filtres facultatifs (paramètres vides ignorés) ; sans paramètre, la liste de la SCRUM-167
+    criteres = RechercheSessionsSerializer(data={k: v for k, v in request.query_params.items() if v.strip()})
+    criteres.is_valid(raise_exception=True)
+    sessions = session_service.rechercher_sessions(utilisateur, **criteres.validated_data)
+    return Response(SessionPlanningSerializer(sessions, many=True).data)
 
 
 @api_view(["GET", "PUT"])

@@ -56,6 +56,7 @@ const ICONES = {
   x: 'M6 6l12 12M18 6L6 18',
   alert: 'M12 3l9.5 17h-19zM12 10v4M12 17v.5',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.5-3.5',
+  filtre: 'M4 5h16l-6 7.5V19l-4-2v-4.5z',
   info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5v.5',
   prerequis: 'M6 21V3M18 21V3M6 8h12M6 13h12M6 18h12',
   methodes: 'M3 5h18v11H3zM8 20h8M12 16v4',

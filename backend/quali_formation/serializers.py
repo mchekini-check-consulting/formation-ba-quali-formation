@@ -383,3 +383,24 @@ class SessionModificationSerializer(SessionCreationSerializer):
 
     formateurs = None
     apprenants = None
+
+
+MSG_PERIODE = 'La date « au » doit être postérieure ou égale à la date « du ».'
+
+
+class RechercheSessionsSerializer(serializers.Serializer):
+    """SCRUM-196 : GET /sessions/?recherche=&formation=&formateur=&modalite=&du=&au= (paramètres facultatifs et
+    cumulables ; `formation` et `formateur` : identifiants ; `du` et `au` : dates AAAA-MM-JJ)."""
+
+    recherche = serializers.CharField(required=False, default='', max_length=200)
+    formation = serializers.IntegerField(required=False, min_value=1)
+    formateur = serializers.IntegerField(required=False, min_value=1)
+    modalite = serializers.ChoiceField(choices=Session.Modalite.choices, required=False, default='')
+    # Période « Du … au … » (demande de la BA) : sessions qui ont au moins un jour dans la période
+    du = serializers.DateField(required=False)
+    au = serializers.DateField(required=False)
+
+    def validate(self, attrs):
+        if attrs.get('du') and attrs.get('au') and attrs['au'] < attrs['du']:
+            raise serializers.ValidationError({'au': [MSG_PERIODE]})
+        return attrs
