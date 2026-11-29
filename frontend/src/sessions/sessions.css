@@ -281,3 +281,43 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .ms-confirmation{margin-top:12px}
 .ms-panneau .pa-corps{gap:16px}
 .ms-panneau h3{font-size:18px;font-weight:700;margin:0}
+
+/* SCRUM-196 : barre de recherche et de filtres de la page Sessions (entre les onglets et le tableau) ; champs de la
+   recherche de Parties prenantes (app-inp), en version compacte */
+.sr-zone{margin:14px 0}
+.sr-barre{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.sr-actions{display:flex;align-items:center;gap:8px}
+.sr-filtrer{min-height:40px;padding:0 14px;font-size:14px;gap:6px}
+.sr-filtrer.ouvert{border-color:var(--brand);color:var(--brand)}
+.sr-nombre{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--brand);color:var(--brand-ink);font-size:12px;font-weight:700}
+.sr-recherche{position:relative;flex:1 1 260px;max-width:380px;display:flex;align-items:center;color:var(--c-attenue)}
+.sr-recherche svg{position:absolute;left:12px;pointer-events:none}
+.sr-barre .app-inp{height:40px;font-size:14px}
+.sr-recherche .app-inp{padding-left:36px}
+.sr-filtres{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 12px;margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.sr-filtres[hidden]{display:none}
+.sr-periode{position:relative}
+.sr-periode-bouton{display:inline-flex;align-items:center;gap:8px;width:auto;cursor:pointer;color:var(--c-texte);font-weight:500;text-align:left}
+.sr-periode-bouton svg{color:var(--c-attenue)}
+.sr-periode-bouton.actif{border-color:var(--brand);color:var(--brand)}
+.sr-calendrier{position:absolute;top:calc(100% + 6px);right:0;z-index:20;width:296px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow);color:var(--ink);font-weight:400}
+.sr-cal-tete{display:flex;align-items:center;justify-content:space-between;font-size:14.5px}
+.sr-cal-nav{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;background:none;color:var(--ink-2);font-size:20px;cursor:pointer}
+.sr-cal-nav:hover{background:var(--surface-2)}
+.sr-cal-aide{margin:6px 0 10px;font-size:12.5px;color:var(--ink-3)}
+.sr-cal-grille{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.sr-cal-semaine{padding-bottom:6px;font-size:12px;font-weight:600;color:var(--ink-3);text-align:center}
+.sr-cal-grille button{height:34px;border:0;border-radius:9px;background:none;color:var(--ink-2);font:inherit;font-size:13.5px;cursor:pointer}
+.sr-cal-grille button:hover{background:var(--surface-2)}
+.sr-cal-grille button.auj{box-shadow:inset 0 0 0 1.5px var(--brand-line);font-weight:700}
+.sr-cal-grille button.dans{background:var(--brand-soft);color:var(--brand);font-weight:700}
+.sr-cal-grille button.borne{background:var(--brand);color:var(--brand-ink)}
+.sr-cal-grille button:focus-visible,.sr-cal-nav:focus-visible{outline:3px solid var(--brand-line);outline-offset:1px}
+.sr-cal-pied{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.sr-cal-pied .btn{min-height:36px;padding:0 14px;font-size:14px}
+@media (max-width:640px){.sr-calendrier{left:0;right:auto}.sr-periode-bouton{flex:1}}
+.sr-filtre{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink-3)}
+.sr-filtre select.app-inp{width:auto;max-width:220px;padding-right:28px}
+.sr-effacer{min-height:40px;padding:0 14px;font-size:14px}
+.sr-aucune{display:flex;flex-direction:column;align-items:center;gap:4px;padding-bottom:28px}
+@media (max-width:640px){.sr-recherche{max-width:none}.sr-filtre{flex:1 1 100%}.sr-filtre select.app-inp{flex:1;max-width:none}}

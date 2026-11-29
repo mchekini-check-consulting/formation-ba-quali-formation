@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
 import { messageFichiersNonEnregistres } from '../formateurs/formateurs'
@@ -6,11 +6,15 @@ import '../formateurs/formateurs.css'
 import Icone from '../components/Icone'
 import { MenuPartiesPrenantes, PanneauPartiePrenante } from '../sessions/PartiesPrenantes'
 import { messageCreation } from '../sessions/typesPersonnes'
-import { listerSessions } from '../sessions/serviceApi'
+import { BarreRechercheSessions, EffacerFiltres } from '../sessions/RechercheSessions'
+import { CRITERES_VIDES, filtreActif, periodeInvalide } from '../sessions/regleRecherche'
+import { rechercherSessions } from '../sessions/serviceApi'
 import {
   aujourdhuiParis, avancement, datesCourtes, etat, formateurs, inscrits, lieu, nombresOnglets, ONGLETS, remplissage, sessionsOnglet,
 } from '../sessions/listeSessions'
 import '../sessions/sessions.css'
+
+const DELAI_RECHERCHE = 250 // ms (SCRUM-196) : la liste se met à jour quand on arrête de taper
 
 // Page Sessions et planning (SCRUM-25, liste par onglets : SCRUM-167) : sessions du centre par onglet (Toutes, En cours,
 // À venir, Passées, avec leur nombre), « + Nouvelle session » et « Parties prenantes » (apprenant, formateur, entreprise
@@ -27,10 +31,21 @@ function SessionsPlanning() {
   const [panneau, setPanneau] = useState(null) // 'apprenant', 'formateur', 'entreprise' ou null
   const [onglet, setOnglet] = useState('toutes')
   const aujourdhui = aujourdhuiParis()
+  // SCRUM-196 : recherche et filtres (cumulés avec l'onglet ; les nombres des onglets en tiennent compte)
+  const [criteres, setCriteres] = useState(CRITERES_VIDES)
+  const derniere = useRef(0) // ignore les réponses d'une recherche déjà remplacée
 
   useEffect(() => {
-    listerSessions().then(setSessions).catch(setErreur)
-  }, [])
+    if (periodeInvalide(criteres)) return undefined // message dans la barre ; la liste affichée reste celle d'avant
+    const n = ++derniere.current
+    const charger = () => rechercherSessions(criteres)
+      .then((liste) => { if (n === derniere.current) { setSessions(liste); setErreur(null) } })
+      .catch((e) => { if (n === derniere.current) setErreur(e) })
+    if (!criteres.recherche.trim()) { void charger(); return undefined } // listes et ouverture : tout de suite
+    const minuteur = setTimeout(charger, DELAI_RECHERCHE)
+    return () => clearTimeout(minuteur)
+  }, [criteres])
+  const actif = filtreActif(criteres)
 
   const nombres = sessions ? nombresOnglets(sessions, aujourdhui) : null
   const lignes = sessions ? sessionsOnglet(sessions, onglet, aujourdhui) : []
@@ -77,10 +92,17 @@ function SessionsPlanning() {
               </button>
             ))}
           </div>
+          <BarreRechercheSessions criteres={criteres} onChanger={setCriteres} />
+          {erreur && <ErreurChargement erreur={erreur} />}
           <div className="sp-tableau" role="tabpanel" id="sessions-onglet" aria-labelledby={`onglet-${onglet}`}>
-            {lignes.length === 0
-              ? <p className="sp-aucune">Aucune session</p>
-              : (
+            {lignes.length === 0 && actif && (
+              <div className="sr-aucune">
+                <p className="sp-aucune">Aucune session ne correspond</p>
+                <EffacerFiltres onEffacer={() => setCriteres(CRITERES_VIDES)} />
+              </div>
+            )}
+            {lignes.length === 0 && !actif && <p className="sp-aucune">Aucune session</p>}
+            {lignes.length > 0 && (
                 <table>
                   <thead>
                     <tr><th scope="col">Dates</th><th scope="col">Formation</th><th scope="col">Lieu</th><th scope="col">Formateur</th><th scope="col">Inscrits</th></tr>

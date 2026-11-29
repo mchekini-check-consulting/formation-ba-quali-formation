@@ -2,6 +2,7 @@
 
 import logging
 import re
+import unicodedata
 from pathlib import Path
 
 import mammoth
@@ -282,6 +283,11 @@ MAX_CV = 1
 MAX_DIPLOMES = 5
 
 
+def _sans_accents(texte):
+    """Minuscules, sans accents (SCRUM-196) : « Lefèvre » est trouvé avec « lefevre »."""
+    return ''.join(c for c in unicodedata.normalize('NFD', texte or '') if not unicodedata.combining(c)).lower()
+
+
 class SessionService:
     """Règles de gestion de Sessions et planning (SCRUM-25)."""
 
@@ -290,6 +296,32 @@ class SessionService:
         # Seulement les sessions des formations du compte
         return (Session.objects.filter(formation__in=formations_visibles(utilisateur))
                 .select_related('formation').prefetch_related('formateurs', 'apprenants'))
+
+    def rechercher_sessions(self, utilisateur, recherche='', formation=None, formateur=None, modalite='', du=None,
+                            au=None):
+        """SCRUM-196 : sessions du centre (même filtrage que la liste, SCRUM-167), filtrées par formation, formateur et
+        modalité (identifiants et code), par période (`du`, `au` : au moins un jour de la session dans la période) et
+        par `recherche` : intitulé de la formation, lieu ou prénom et nom d'un
+        formateur, sans tenir compte des accents ni de la casse. Critères facultatifs et cumulables ; sans critère,
+        la liste de la SCRUM-167."""
+        sessions = self.lister_sessions(utilisateur)
+        if formation:
+            sessions = sessions.filter(formation_id=formation)
+        if formateur:
+            sessions = sessions.filter(formateurs__id=formateur)
+        if modalite:
+            sessions = sessions.filter(modalite=modalite)
+        # Période : au moins un jour de la session entre `du` et `au` (bornes comprises, chacune facultative)
+        if du:
+            sessions = sessions.filter(date_fin__gte=du)
+        if au:
+            sessions = sessions.filter(date_debut__lte=au)
+        texte = _sans_accents(recherche.strip())
+        if not texte:
+            return sessions
+        return [s for s in sessions
+                if any(texte in _sans_accents(t) for t in
+                       [s.formation.intitule, s.lieu, *(f'{f.prenom} {f.nom}' for f in s.formateurs.all())])]
 
     def _session_du_centre(self, utilisateur, session_id):
         """Session du centre du compte (même filtrage que la liste, SCRUM-167) ; 404 SESSION_INTROUVABLE si elle

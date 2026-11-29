@@ -171,3 +171,11 @@ export function modifierSession(id, s) {
     nombre_places: Number(s.places),
   }, 'PUT')
 }
+
+// SCRUM-196 : sessions du centre filtrées (GET /sessions/?recherche=&formation=&formateur=&modalite=&du=&au=, critères vides
+// non envoyés : sans critère, la liste de la SCRUM-167)
+export function rechercherSessions({ recherche = '', formation = '', formateur = '', modalite = '', du = '', au = '' } = {}) {
+  const params = new URLSearchParams(Object.entries({ recherche: recherche.trim(), formation, formateur, modalite, du, au }).filter(([, v]) => v))
+  const requete = params.toString()
+  return appel(requete ? `/sessions/?${requete}` : '/sessions/')
+}
