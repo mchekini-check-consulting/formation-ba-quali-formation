@@ -273,3 +273,11 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .op-aujourdhui{border:1.5px solid var(--brand)}
 .op-passe .op-titre,.op-passe .op-qui,.op-passe .op-heures{color:var(--line-strong)}
 @media (max-width:900px){.op-corps{grid-template-columns:1fr}}
+
+/* SCRUM-36 : bouton « Modifier la session » à droite du titre de la fiche et panneau « Modifier la session » (style des
+   panneaux des SCRUM-179 et 180, formulaire de l'étape 1 de la SCRUM-166) */
+.ms-titre{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 16px;flex-wrap:wrap}
+.ms-modifier{margin-top:6px;min-height:38px;padding:0 16px;font-size:14px;gap:6px}
+.ms-confirmation{margin-top:12px}
+.ms-panneau .pa-corps{gap:16px}
+.ms-panneau h3{font-size:18px;font-weight:700;margin:0}

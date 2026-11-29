@@ -374,3 +374,12 @@ class SessionCreationSerializer(serializers.Serializer):
         if erreurs:
             raise serializers.ValidationError(erreurs)
         return attrs
+
+
+class SessionModificationSerializer(SessionCreationSerializer):
+    """SCRUM-36 : PUT /sessions/<id>/ -> mêmes champs et mêmes règles que l'étape 1 de la création (SCRUM-166).
+    Pas de formateurs ni d'apprenants : ils se gèrent dans leurs onglets (SCRUM-180 et 179) et cet appel n'y touche
+    jamais (envoyés quand même, ils sont ignorés)."""
+
+    formateurs = None
+    apprenants = None
