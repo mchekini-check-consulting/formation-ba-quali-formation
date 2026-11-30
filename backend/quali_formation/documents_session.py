@@ -4,13 +4,15 @@ Choix du modèle (RG20) : modèle de la formation, sinon modèle générique du 
 Chaque {{code}} est remplacé par sa valeur à la source du dictionnaire de données ; une valeur absente reste vide,
 sans erreur (RG21). Passages conditionnels (<em class="cond">Si … :</em>) : affichés sans l'étiquette si la
 condition est vraie, retirés sinon. Le contenu rempli et le PDF sont figés à la génération (RG22).
-Un PDF par apprenant (contrat, convocation, attestation), un par entreprise cliente (convention)."""
+Un PDF par apprenant (contrat, convocation, attestation, certificat), un par entreprise cliente (convention), un
+par session (programme, CGV, feuille d'émargement : décisions BA du 30/11/2026, SCRUM-245)."""
 import html
 import io
 import re
 import unicodedata
 from dataclasses import dataclass, field
-from decimal import Decimal
+from datetime import timedelta
+from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from django.utils import timezone
@@ -36,8 +38,17 @@ VARIABLE = re.compile(r'\{\{\s*([A-Za-z0-9_]+)\s*\}\}')
 BLOC_CONDITIONNEL = re.compile(
     r'<(p|li)(\s[^>]*)?>((?:(?!<(?:p|li)[\s>]).)*?)<em class="cond">(.*?)</em>(.*?)</\1>', re.DOTALL)
 BALISES = re.compile(r'<[^>]+>')
-PREFIXES = {TypeModele.CONVENTION: 'CONV', TypeModele.CONTRAT: 'CTR', TypeModele.CONVOCATION: 'CVC',
-            TypeModele.ATTESTATION: 'ATT'}
+PREFIXES = {TypeModele.PROGRAMME: 'PRG', TypeModele.CGV: 'CGV', TypeModele.CONVENTION: 'CONV',
+            TypeModele.CONTRAT: 'CTR', TypeModele.CONVOCATION: 'CVC', TypeModele.EMARGEMENT: 'EMG',
+            TypeModele.ATTESTATION: 'ATT', TypeModele.CERTIFICAT: 'CRT'}
+# SCRUM-245 : un seul document pour toute la session ; programme et CGV ne dépendent pas des apprenants (décision BA
+# du 30/11/2026 : générables même sans apprenant)
+PAR_SESSION = {TypeModele.PROGRAMME, TypeModele.CGV, TypeModele.EMARGEMENT}
+SANS_APPRENANT = {TypeModele.PROGRAMME, TypeModele.CGV}
+# Variables dont la valeur est déjà du HTML (non échappée) : le tableau d'émargement
+VARIABLES_HTML = {'emargement_tableau'}
+PARAGRAPHE_VARIABLE = re.compile(r'<p(?:\s[^>]*)?>\s*\{\{\s*([A-Za-z0-9_]+)\s*\}\}\s*</p>')
+JOURS = ('lun.', 'mar.', 'mer.', 'jeu.', 'ven.')
 CHAMP_ORGANISME = 'utilisateur.organisme_id'
 MESSAGE_SANS_CLIENT = ('Aucun apprenant de cette session n’est rattaché à une entreprise cliente : pas de convention à '
                        'générer. Pour un particulier qui finance lui-même sa formation, générez le contrat de formation.')
@@ -118,6 +129,39 @@ def _personne(prenom, nom):
     return _joindre(prenom, nom, separateur=' ')
 
 
+def prix_fr(valeur):
+    """Prix saisi dans la fiche formation (« 1200 », « 1 200 », « 850,50 ») -> « 1 200 € », « 850,50 € » ;
+    une saisie qui n'est pas un nombre est reprise telle quelle."""
+    texte = _texte(valeur)
+    if not texte:
+        return ''
+    try:
+        montant = Decimal(re.sub(r'[\s\u00a0\u202f€]', '', texte).replace(',', '.'))
+    except InvalidOperation:
+        return texte
+    if montant == montant.to_integral_value():
+        return f'{int(montant):,} €'.replace(',', ' ')
+    return montant_fr(montant)
+
+
+def tableau_emargement(session, apprenants):
+    """SCRUM-245 : tableau d'émargement (décision BA du 30/11/2026) : une ligne par apprenant, 2 colonnes par jour
+    (matin, après-midi), du premier au dernier jour de la session, sans le samedi ni le dimanche."""
+    jours = []
+    if session.date_debut:
+        jour, fin = session.date_debut, session.date_fin or session.date_debut
+        while jour <= fin:
+            if jour.weekday() < 5:
+                jours.append(jour)
+            jour += timedelta(days=1)
+    dates = ''.join(f'<th colspan="2">{JOURS[j.weekday()]} {date_fr(j)}</th>' for j in jours)
+    demi_journees = '<th>Matin</th><th>Après-midi</th>' * len(jours)
+    cases = '<td></td>' * (2 * len(jours))
+    lignes = ''.join(f'<tr><td>{html.escape(_personne(a.prenom, a.nom))}</td>{cases}</tr>' for a in apprenants)
+    return (f'<table class="emargement"><thead><tr><th rowspan="2">Apprenant</th>{dates}</tr>'
+            f'<tr>{demi_journees}</tr></thead><tbody>{lignes}</tbody></table>')
+
+
 # ---- Valeurs des variables (dictionnaire de données, colonne « Source ») ----
 
 @dataclass
@@ -157,6 +201,14 @@ def _valeurs_formation(f):
         'formation_assistance_distance': _texte(v.get('assistance_dist')),
         'formation_moyens': _joindre(_texte(v.get('methodes')), _texte(v.get('materiel')), _texte(v.get('supports'))),
         'formation_evaluation': _texte(v.get('evaluation')),
+        # SCRUM-245 : blocs « Public et prérequis », « Accès et inscription », « Tarif et financement »,
+        # « Indicateurs de résultats » de la fiche ; date de mise à jour = dernière modification de la fiche
+        'formation_public': _texte(v.get('public')), 'formation_delai_acces': _texte(v.get('delai')),
+        'formation_tarif': _joindre(prix_fr(v.get('tarif')), _texte(v.get('taxe')), _texte(v.get('unite')).lower(),
+                                    separateur=' ') if _texte(v.get('tarif')) else '',
+        'formation_financements': _texte(v.get('financements')),
+        'formation_indicateurs': _joindre(_texte(v.get('resultats_mesures')), _texte(v.get('resultats_plan'))),
+        'formation_date_maj': date_fr(timezone.localtime(f.date_mise_a_jour)) if f.date_mise_a_jour else '',
     }
 
 
@@ -173,6 +225,7 @@ def _valeurs_session(s, apprenants):
         'session_nb_participants': str(len(apprenants)),
         'liste_apprenants': ', '.join(_joindre(_personne(a.prenom, a.nom), a.poste and f'({a.poste})', separateur=' ')
                                       for a in apprenants),
+        'emargement_tableau': tableau_emargement(s, apprenants),
     }
 
 
@@ -242,7 +295,11 @@ def remplir(contenu, contexte):
     valeurs = valeurs_document(contexte)
     contenu = appliquer_conditions(contenu or '', contexte, valeurs)
     contenu = re.sub(r'<span class="logo-ph">.*?</span>', '', contenu, flags=re.DOTALL)
-    return VARIABLE.sub(lambda m: html.escape(valeurs.get(m.group(1), '')), contenu)
+    # SCRUM-245 : un tableau seul dans son paragraphe le remplace (un tableau ne peut pas être dans un paragraphe)
+    contenu = PARAGRAPHE_VARIABLE.sub(
+        lambda m: valeurs.get(m.group(1), '') if m.group(1) in VARIABLES_HTML else m.group(0), contenu)
+    return VARIABLE.sub(lambda m: valeurs.get(m.group(1), '') if m.group(1) in VARIABLES_HTML
+                        else html.escape(valeurs.get(m.group(1), '')), contenu)
 
 
 # ---- PDF ----
@@ -257,6 +314,10 @@ ul, ol { margin: 3pt 0; }
 table.entete { width: 100%; border-bottom: 2px solid #0F766E; margin-bottom: 6pt; }
 td.entete-logo { width: 35%; vertical-align: top; color: #0F766E; font-weight: bold; }
 td.entete-coord { width: 65%; vertical-align: top; text-align: right; font-size: 9pt; }
+table.emargement { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 8.5pt; }
+table.emargement th, table.emargement td { border: 1px solid #6B7280; padding: 3pt; text-align: center; }
+table.emargement td { height: 26pt; }
+table.emargement tbody td:first-child { text-align: left; }
 '''
 
 
@@ -340,7 +401,7 @@ class DocumentSessionService:
         session = self._session(utilisateur, session_id)
         origine = self._type(type_modele)
         apprenants = list(session.apprenants.select_related('entreprise_cliente').order_by('nom', 'prenom', 'id'))
-        if not apprenants:
+        if not apprenants and origine.type not in SANS_APPRENANT:
             raise GenerationImpossible('SESSION_SANS_APPRENANT',
                                        'Cette session n’a pas d’apprenant : ajoutez des apprenants avant de générer les documents.')
         if origine.type == TypeModele.CONVENTION:
@@ -349,6 +410,8 @@ class DocumentSessionService:
                 raise GenerationImpossible('SANS_ENTREPRISE_CLIENTE', MESSAGE_SANS_CLIENT)
             destinataires = [(None, e, [a for a in apprenants if a.entreprise_cliente_id == e.id])
                              for e in sorted(entreprises.values(), key=lambda e: e.raison_sociale)]
+        elif origine.type in PAR_SESSION:
+            destinataires = [(None, None, apprenants)]
         else:
             destinataires = [(a, a.entreprise_cliente, apprenants) for a in apprenants]
         return self._generer(utilisateur, session, origine.type, origine, destinataires)
@@ -361,7 +424,11 @@ class DocumentSessionService:
         with transaction.atomic():
             DocumentGenere.objects.filter(session=session, type=type_modele).delete()
             for apprenant, entreprise, concernes in destinataires:
-                destinataire = entreprise.raison_sociale if apprenant is None else _personne(apprenant.prenom, apprenant.nom)
+                # Document de toute la session (SCRUM-245) : l'intitulé de la formation (décision BA du 30/11/2026)
+                if apprenant is not None:
+                    destinataire = _personne(apprenant.prenom, apprenant.nom)
+                else:
+                    destinataire = entreprise.raison_sociale if entreprise is not None else session.formation.intitule
                 document = DocumentGenere.objects.create(
                     session=session, type=type_modele, source=source, apprenant=apprenant, entreprise=entreprise,
                     destinataire=destinataire, contenu='', date_generation=maintenant)

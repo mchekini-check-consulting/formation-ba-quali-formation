@@ -8,7 +8,7 @@ from django.test import SimpleTestCase, TestCase
 from quali_formation.comparaison import meme_document
 from quali_formation.models import ModeleOrigine
 
-# Les 4 modèles d'origine tels que l'éditeur (TipTap) les renvoie après une modification annulée
+# Les 8 modèles d'origine tels que l'éditeur (TipTap) les renvoie après une modification annulée
 REECRITS = json.loads((Path(__file__).parent / 'donnees_tests' / 'modeles-origine-reecrits-par-l-editeur.json')
                       .read_text(encoding='utf-8'))
 
@@ -48,7 +48,7 @@ class MemeDocumentTests(SimpleTestCase):
 
 
 class ModelesReecritsParLEditeurTests(TestCase):
-    def test_les_4_modeles_d_origine_reecrits_par_l_editeur_restent_le_meme_document(self):
+    def test_les_8_modeles_d_origine_reecrits_par_l_editeur_restent_le_meme_document(self):
         for origine in ModeleOrigine.objects.all():
             with self.subTest(origine.type):
                 self.assertNotEqual(REECRITS[origine.type], origine.contenu)  # l'éditeur a bien réécrit le HTML

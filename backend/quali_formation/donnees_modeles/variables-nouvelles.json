@@ -1,0 +1,51 @@
+[
+ {
+  "categorie": "Formation",
+  "code": "formation_public",
+  "libelle": "Public visé",
+  "exemple": "Managers de proximité, chefs d'équipe",
+  "source": "Formation › Fiche"
+ },
+ {
+  "categorie": "Formation",
+  "code": "formation_delai_acces",
+  "libelle": "Délais d'accès",
+  "exemple": "Inscription jusqu'à 15 jours avant le début de la session",
+  "source": "Formation › Fiche"
+ },
+ {
+  "categorie": "Formation",
+  "code": "formation_tarif",
+  "libelle": "Tarif public",
+  "exemple": "800 € HT par participant",
+  "source": "Formation › Fiche"
+ },
+ {
+  "categorie": "Formation",
+  "code": "formation_financements",
+  "libelle": "Financements mobilisables",
+  "exemple": "OPCO, plan de développement des compétences, financement personnel",
+  "source": "Formation › Fiche"
+ },
+ {
+  "categorie": "Formation",
+  "code": "formation_indicateurs",
+  "libelle": "Indicateurs de résultats",
+  "exemple": "Satisfaction 4,6/5 (2025, 120 répondants, moyenne des questionnaires de fin de formation) ; taux de réussite 95 %",
+  "source": "Formation › Fiche"
+ },
+ {
+  "categorie": "Formation",
+  "code": "formation_date_maj",
+  "libelle": "Date de mise à jour du programme",
+  "exemple": "15/09/2026",
+  "source": "Automatique (date de modification de la fiche formation)"
+ },
+ {
+  "categorie": "Session",
+  "code": "emargement_tableau",
+  "libelle": "Tableau d'émargement",
+  "exemple": "(tableau : une ligne par apprenant, une colonne par demi-journée)",
+  "source": "Automatique (apprenants et dates de la session)"
+ }
+]

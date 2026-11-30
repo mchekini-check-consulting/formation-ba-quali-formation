@@ -12,8 +12,10 @@ import './sessions.css'
 const SOURCES = { FORMATION: 'Modèle de la formation', GENERIQUE: 'Document type' }
 // Documents d'un type au pluriel, avec l'accord de « généré » (fenêtre « Générer à nouveau ? »)
 const PLURIELS = {
+  PROGRAMME: 'programmes déjà générés', CGV: 'CGV déjà générées', // SCRUM-245
   CONVENTION: 'conventions déjà générées', CONTRAT: 'contrats déjà générés',
-  CONVOCATION: 'convocations déjà générées', ATTESTATION: 'attestations déjà générées',
+  CONVOCATION: 'convocations déjà générées', EMARGEMENT: 'feuilles d’émargement déjà générées',
+  ATTESTATION: 'attestations déjà générées', CERTIFICAT: 'certificats déjà générés',
 }
 const jourMois = (iso) => dateFr(iso.slice(0, 10)).slice(0, 5)
 
