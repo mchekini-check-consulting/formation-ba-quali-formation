@@ -29,7 +29,7 @@ function simulerBackend({ modeles = MODELES } = {}) {
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 function afficher() {
-  const router = createMemoryRouter(routes, { initialEntries: ['/modeles/generiques'] })
+  const router = createMemoryRouter(routes, { initialEntries: ['/bibliotheque/documents-types'] })
   render(<RouterProvider router={router} />)
   return router
 }
@@ -79,11 +79,11 @@ describe('Modèles génériques (SCRUM-212)', () => {
     simulerBackend()
     let router = afficher()
     fireEvent.click(within(await carte('Convocation')).getByRole('link', { name: 'Ouvrir Convocation' }))
-    expect(router.state.location.pathname).toBe('/modeles/generiques/convocation')
+    expect(router.state.location.pathname).toBe('/bibliotheque/documents-types/convocation')
     cleanup()
     router = afficher()
     fireEvent.click(within(await carte('Attestation de fin de formation')).getByRole('link', { name: 'Attestation de fin de formation' }))
-    expect(router.state.location.pathname).toBe('/modeles/generiques/attestation')
+    expect(router.state.location.pathname).toBe('/bibliotheque/documents-types/attestation')
   })
 
   it('RG13 retirée : plus de message orange « Pensez à remplir… » (informations saisies à la première connexion)', async () => {

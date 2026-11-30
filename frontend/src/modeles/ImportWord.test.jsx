@@ -39,7 +39,7 @@ beforeAll(() => {
 
 async function ouvrir(options) {
   const fetchMock = simulerBackend(options)
-  const router = createMemoryRouter(routes, { initialEntries: ['/modeles/generiques/convocation'] })
+  const router = createMemoryRouter(routes, { initialEntries: ['/bibliotheque/documents-types/convocation'] })
   render(<RouterProvider router={router} />)
   await screen.findByRole('textbox', { name: 'Convocation' })
   return { fetchMock, router }
@@ -143,7 +143,7 @@ describe('Importer son propre document Word (SCRUM-215)', () => {
     const { fetchMock, router } = await ouvrir()
     await importer(fetchMock)
     fireEvent.click(screen.getByRole('button', { name: '← Retour' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/modeles/generiques'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque/documents-types'))
     expect(appels(fetchMock, '/modeles/CONVOCATION', 'PUT')).toHaveLength(0)
   })
 
@@ -151,7 +151,7 @@ describe('Importer son propre document Word (SCRUM-215)', () => {
     const { fetchMock } = await ouvrir()
     await importer(fetchMock)
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    await screen.findByText('Modèle générique enregistré.')
+    await screen.findByText('Document type enregistré.')
     const [[, premier]] = appels(fetchMock, '/modeles/CONVOCATION', 'PUT')
     const corps = JSON.parse(premier.body)
     expect(corps.nom_fichier_importe).toBe('Convocation Camille.docx')

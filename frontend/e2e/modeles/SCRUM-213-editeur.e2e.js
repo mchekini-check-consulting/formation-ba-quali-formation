@@ -4,7 +4,7 @@ import { creerCompteParApi } from '../outils'
 
 test('mettre un mot en gras, enregistrer, puis le retrouver en rouvrant le modèle', async ({ page }) => {
   await creerCompteParApi(page.request)
-  await page.goto('/modeles/generiques')
+  await page.goto('/bibliotheque/documents-types')
   await page.getByRole('link', { name: 'Convention de formation', exact: true }).click()
   const document = page.getByRole('textbox', { name: 'Convention de formation' })
   await expect(document).toContainText('CONVENTION DE FORMATION PROFESSIONNELLE')
@@ -18,7 +18,7 @@ test('mettre un mot en gras, enregistrer, puis le retrouver en rouvrant le modè
 
   // CA3 : « Enregistrer » -> message (nouveau compte : aucune formation) et statut « Personnalisé »
   await page.getByRole('button', { name: 'Enregistrer' }).click()
-  await expect(page.getByText('Modèle générique enregistré.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Document type enregistré.', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '← Retour' }).click()
   await expect(page.getByRole('article', { name: 'Convention de formation' })).toContainText('Personnalisé')
 
@@ -29,7 +29,7 @@ test('mettre un mot en gras, enregistrer, puis le retrouver en rouvrant le modè
 
 test('modifier sans enregistrer puis « ← Retour » : le modèle reste d’origine', async ({ page }) => {
   await creerCompteParApi(page.request)
-  await page.goto('/modeles/generiques/contrat')
+  await page.goto('/bibliotheque/documents-types/contrat')
   const document = page.getByRole('textbox', { name: 'Contrat de formation' })
   await document.getByText('CONTRAT DE FORMATION PROFESSIONNELLE').click()
   await page.keyboard.type(' MODIFIÉ')

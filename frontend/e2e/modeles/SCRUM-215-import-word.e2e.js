@@ -9,7 +9,7 @@ const DOCX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fichiers',
 
 test('importer un .docx, remplacer « Camille » par une variable, enregistrer : statut « Mon document »', async ({ page }) => {
   await creerCompteParApi(page.request)
-  await page.goto('/modeles/generiques/convocation')
+  await page.goto('/bibliotheque/documents-types/convocation')
   await expect(page.getByRole('textbox', { name: 'Convocation' })).toContainText('CONVOCATION À LA FORMATION')
 
   // CA4 : un fichier qui n'est pas un .docx est refusé
@@ -37,7 +37,7 @@ test('importer un .docx, remplacer « Camille » par une variable, enregistrer :
 
   // CA5 : enregistrer puis revenir à la liste -> « Mon document »
   await page.getByRole('button', { name: 'Enregistrer' }).click()
-  await expect(page.getByText('Modèle générique enregistré.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Document type enregistré.', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '← Retour' }).click()
   await expect(page.getByRole('article', { name: 'Convocation' })).toContainText('Mon document')
 

@@ -38,7 +38,7 @@ beforeAll(() => {
 })
 
 async function ouvrir() {
-  const router = createMemoryRouter(routes, { initialEntries: ['/modeles/generiques/convention'] })
+  const router = createMemoryRouter(routes, { initialEntries: ['/bibliotheque/documents-types/convention'] })
   render(<RouterProvider router={router} />)
   const document = await screen.findByRole('textbox', { name: 'Convention de formation' })
   return { router, document, editeur: document.editor }
@@ -145,7 +145,7 @@ describe('Éditeur d’un modèle générique (SCRUM-213)', () => {
     selectionner(editeur, 'le client')
     fireEvent.click(bouton('Gras'))
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    expect(await screen.findByText('Modèle générique enregistré. 4 formations sur 4 utilisent automatiquement cette nouvelle version (celles qui n’ont pas adapté ce document).')).toBeTruthy()
+    expect(await screen.findByText('Document type enregistré. 4 formations sur 4 utilisent automatiquement cette nouvelle version (celles qui n’ont pas adapté ce document).')).toBeTruthy()
     const [[url, options]] = puts(fetchMock)
     expect(url).toBe('/api/modeles/CONVENTION')
     const { contenu } = JSON.parse(options.body)
@@ -168,7 +168,7 @@ describe('Éditeur d’un modèle générique (SCRUM-213)', () => {
     selectionner(editeur, 'le client')
     fireEvent.click(bouton('Gras'))
     fireEvent.click(screen.getByRole('button', { name: '← Retour' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/modeles/generiques'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque/documents-types'))
     expect(puts(fetchMock)).toHaveLength(0)
   })
 
@@ -183,7 +183,7 @@ describe('Éditeur d’un modèle générique (SCRUM-213)', () => {
     }
     expect(document.querySelector('span[style]').style.color).toBe('rgb(185, 28, 28)')
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    await screen.findByText(/Modèle générique enregistré/)
+    await screen.findByText(/Document type enregistré/)
     expect(JSON.parse(puts(fetchMock)[0][1].body).contenu).toBe(enregistre)
   })
 })
@@ -211,7 +211,7 @@ describe('Modèles d’origine : enregistrés sans perdre leur mise en page', ()
 describe('Message après « Enregistrer » (RG6)', () => {
   it('pluriel, singulier et aucune formation', () => {
     expect(messageEnregistrement({ nb_formations_utilisant: 1, nb_formations: 1 }))
-      .toBe('Modèle générique enregistré. 1 formation sur 1 utilise automatiquement cette nouvelle version (celles qui n’ont pas adapté ce document).')
-    expect(messageEnregistrement({ nb_formations_utilisant: 0, nb_formations: 0 })).toBe('Modèle générique enregistré.')
+      .toBe('Document type enregistré. 1 formation sur 1 utilise automatiquement cette nouvelle version (celles qui n’ont pas adapté ce document).')
+    expect(messageEnregistrement({ nb_formations_utilisant: 0, nb_formations: 0 })).toBe('Document type enregistré.')
   })
 })

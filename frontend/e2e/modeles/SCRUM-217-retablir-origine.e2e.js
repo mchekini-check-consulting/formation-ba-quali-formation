@@ -7,13 +7,13 @@ const MESSAGE = 'Modèle d’origine rétabli. Les modèles de la formation déj
 
 test('modifier, enregistrer, puis rétablir le modèle d’origine : statut « Modèle d’origine »', async ({ page }) => {
   await creerCompteParApi(page.request)
-  await page.goto('/modeles/generiques/convention')
+  await page.goto('/bibliotheque/documents-types/convention')
   const document = page.getByRole('textbox', { name: 'Convention de formation' })
   await document.getByText('CONVENTION DE FORMATION PROFESSIONNELLE').click()
   await page.keyboard.press('End')
   await page.keyboard.type(' MODIFIÉE')
   await page.getByRole('button', { name: 'Enregistrer' }).click()
-  await expect(page.getByText('Modèle générique enregistré.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Document type enregistré.', { exact: true })).toBeVisible()
 
   // Carte « Personnalisé » avec le lien « Rétablir le modèle d'origine »
   await page.getByRole('button', { name: '← Retour' }).click()

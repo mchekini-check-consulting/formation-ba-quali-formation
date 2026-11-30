@@ -13,7 +13,7 @@ const CONVOCATION = {
 }
 const MANAGEMENT = { id: 7, intitule: 'Management d’équipe' }
 const EXCEL = { id: 8, intitule: 'Excel intermédiaire' }
-const MESSAGE = 'Modèle de la formation « Management d’équipe » créé. Il remplace le modèle générique pour les sessions de cette formation.'
+const MESSAGE = 'Modèle de la formation « Management d’équipe » créé.'
 const ok = (json, status = 200) => ({ ok: status < 400, status, json: async () => json })
 
 function simulerBackend({ modele = CONVOCATION, formations = { disponibles: [MANAGEMENT, EXCEL], deja_crees: [] }, creer } = {}) {
@@ -27,6 +27,7 @@ function simulerBackend({ modele = CONVOCATION, formations = { disponibles: [MAN
     if (url.endsWith('/formations/7/modeles/')) {
       return ok({ formation: MANAGEMENT, modeles: [{ ...modele, statut: 'FORMATION', formation: MANAGEMENT }], generiques_appliques: [] })
     }
+    if (url.endsWith('/bibliotheque/')) return ok({ formations: [MANAGEMENT] })
     if (url.endsWith('/modeles/')) return ok({ modeles: [modele] })
     if (url.endsWith('/modeles/convocation')) return ok(modele)
     return ok([])
@@ -43,11 +44,12 @@ beforeAll(() => {
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
-function afficher(adresse = '/modeles/generiques') {
+function afficher(adresse = '/bibliotheque/documents-types') {
   const router = createMemoryRouter(routes, { initialEntries: [adresse] })
   render(<RouterProvider router={router} />)
   return router
 }
+const MODELE_GENERIQUE = /mod[eè]les? g[ée]n[ée]riques?/i // SCRUM-234 CA5 : « document type » partout à l'écran
 async function ouvrirFenetre(options) {
   const fetchMock = simulerBackend(options)
   const router = afficher()
@@ -68,7 +70,7 @@ const editeur = () => screen.getByRole('textbox', { name: 'Convocation' })
 describe('Dupliquer un modèle générique pour une formation (SCRUM-218)', () => {
   it('CA1 : « Dupliquer » ouvre la fenêtre avec seulement les formations sans modèle pour ce document', async () => {
     const { fenetre } = await ouvrirFenetre()
-    expect(within(fenetre).getByText('Créer un modèle propre à une formation, à partir de ce modèle générique. Le modèle générique ne change pas.')).toBeTruthy()
+    expect(within(fenetre).getByText('Créer une version propre à une formation, à partir de ce document type. L’original ne change pas.')).toBeTruthy()
     const liste = await within(fenetre).findByRole('combobox', { name: 'Formation' })
     expect(within(liste).getAllByRole('option').map((o) => o.textContent)).toEqual(['Management d’équipe', 'Excel intermédiaire'])
     expect(within(fenetre).getByRole('button', { name: 'Annuler' })).toBeTruthy()
@@ -119,33 +121,43 @@ describe('Dupliquer un modèle générique pour une formation (SCRUM-218)', () =
 
   it('CA2 : « Créer le modèle de la formation » ouvre l’éditeur sur le modèle générique, avec le bandeau, sans rien créer', async () => {
     const { fetchMock, router } = await ouvrirEditeur()
-    expect(router.state.location.pathname).toBe('/modeles/formations/7/convocation/nouveau')
+    expect(router.state.location.pathname).toBe('/bibliotheque/formations/7/convocation/nouveau')
     expect(editeur().textContent).toContain('MA CONVOCATION')
     const titre = document.querySelector('.mod-entete h1')
     expect(titre.firstChild.textContent).toBe('Convocation')
     expect(within(titre).getByText('Management d’équipe').className).toBe('mod-formation-pastille')
     expect(screen.getByText('Nouveau modèle de la formation « Management d’équipe ».')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe('Nouveau modèle de la formation « Management d’équipe », créé à partir du modèle générique. Il sera enregistré quand vous cliquerez sur Enregistrer. Si vous quittez sans enregistrer, rien n’est créé.')
+    expect(screen.getByRole('status').textContent).toBe('Nouveau modèle de la formation « Management d’équipe », créé à partir du document type. Il sera enregistré quand vous cliquerez sur Enregistrer. Si vous quittez sans enregistrer, rien n’est créé.')
     const fil = screen.getByRole('navigation', { name: 'Fil d\'Ariane' })
-    expect(fil.textContent).toBe('Modèles › Modèles par formation › Management d’équipe › Convocation')
+    expect(fil.textContent).toBe('Bibliothèque › Documents types › Convocation')
     expect(screen.queryByRole('button', { name: 'Voir le modèle d’origine' })).toBeNull()
     expect(creations(fetchMock)).toHaveLength(0) // RG8
+  })
+
+  it('CA5 (SCRUM-234) : liste des documents types, fenêtre « Dupliquer » et nouveau modèle de la formation : jamais « modèle générique »', async () => {
+    const { fenetre } = await ouvrirFenetre()
+    expect(document.body.textContent).not.toMatch(MODELE_GENERIQUE)
+    expect(fenetre.textContent).toContain('à partir de ce document type')
+    cleanup()
+    await ouvrirEditeur()
+    expect(document.body.textContent).not.toMatch(MODELE_GENERIQUE)
   })
 
   it('CA3 / RG8 : « ← Retour » sans enregistrer ne crée rien', async () => {
     const { fetchMock, router } = await ouvrirEditeur()
     act(() => { editeur().editor.commands.insertContent(' AJOUT') })
     fireEvent.click(screen.getByRole('button', { name: '← Retour' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/modeles/generiques'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque/documents-types'))
     expect(creations(fetchMock)).toHaveLength(0)
   })
 
-  it('CA4 : « Enregistrer » crée le modèle de la formation avec le document affiché, message, dossier de la formation (SCRUM-219)', async () => {
+  it('CA4 : « Enregistrer » crée le modèle de la formation avec le document affiché, message, retour sur la Bibliothèque avec la tuile (SCRUM-234 RG35)', async () => {
     const { fetchMock, router } = await ouvrirEditeur()
     act(() => { editeur().editor.commands.insertContent(' PROPRE À LA FORMATION') })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     expect(await screen.findByText(MESSAGE)).toBeTruthy()
-    await waitFor(() => expect(router.state.location.pathname).toBe('/modeles/formations/7'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque'))
+    expect(await screen.findByRole('link', { name: 'Ouvrir le dossier Management d’équipe' })).toBeTruthy()
     const [[adresse, options]] = creations(fetchMock)
     expect(adresse).toMatch(/\/formations\/7\/modeles\/CONVOCATION\/$/)
     const corps = JSON.parse(options.body)
@@ -169,19 +181,19 @@ describe('Dupliquer un modèle générique pour une formation (SCRUM-218)', () =
     })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     expect((await screen.findByRole('alert')).textContent).toBe('Cette formation a déjà son modèle pour ce document.')
-    expect(router.state.location.pathname).toBe('/modeles/formations/7/convocation/nouveau')
+    expect(router.state.location.pathname).toBe('/bibliotheque/formations/7/convocation/nouveau')
   })
 
   it('adresse d’une formation qui a déjà son modèle : message, pas d’éditeur', async () => {
     simulerBackend({ formations: { disponibles: [EXCEL], deja_crees: [MANAGEMENT] } })
-    afficher('/modeles/formations/7/convocation/nouveau')
+    afficher('/bibliotheque/formations/7/convocation/nouveau')
     expect(await screen.findByText('Cette formation a déjà son modèle pour ce document.')).toBeTruthy()
     expect(screen.queryByRole('textbox')).toBeNull()
   })
 
   it('adresse d’une formation inconnue (autre organisme) : message, pas d’éditeur', async () => {
     simulerBackend()
-    afficher('/modeles/formations/999/convocation/nouveau')
+    afficher('/bibliotheque/formations/999/convocation/nouveau')
     expect(await screen.findByText('Formation introuvable.')).toBeTruthy()
     expect(screen.queryByRole('textbox')).toBeNull()
   })

@@ -47,7 +47,7 @@ function afficher(adresse) {
 }
 async function ouvrirEditeur(options) {
   const fetchMock = simulerBackend(options)
-  afficher('/modeles/generiques/convention')
+  afficher('/bibliotheque/documents-types/convention')
   await screen.findByRole('textbox', { name: 'Convention de formation' })
   fireEvent.click(screen.getByRole('button', { name: 'Voir le modèle d’origine' }))
   const fenetre = await screen.findByRole('dialog', { name: /Convention de formation · Modèle d’origine/ })
@@ -56,7 +56,7 @@ async function ouvrirEditeur(options) {
 }
 async function ouvrirDepuisCarte(options) {
   const fetchMock = simulerBackend(options)
-  const router = afficher('/modeles/generiques')
+  const router = afficher('/bibliotheque/documents-types')
   const carte = await screen.findByRole('article', { name: 'Convention de formation' })
   fireEvent.click(within(carte).getByRole('button', { name: 'Rétablir le modèle d’origine' }))
   const fenetre = await screen.findByRole('dialog', { name: /Convention de formation · Modèle d’origine/ })
@@ -110,7 +110,7 @@ describe('Rétablir le modèle d’origine (SCRUM-217)', () => {
 
   it('CA3 : modifications non enregistrées : après rétablissement, l’éditeur affiche le modèle d’origine', async () => {
     simulerBackend()
-    afficher('/modeles/generiques/convention')
+    afficher('/bibliotheque/documents-types/convention')
     await screen.findByRole('textbox', { name: 'Convention de formation' })
     act(() => { editeur().editor.commands.insertContent(' AJOUT NON ENREGISTRÉ') })
     fireEvent.click(screen.getByRole('button', { name: 'Voir le modèle d’origine' }))
@@ -154,7 +154,7 @@ describe('Rétablir le modèle d’origine (SCRUM-217)', () => {
     fireEvent.click(bouton(fenetre, 'Voir ma version'))
     expect(within(fenetre).getByText('MA CONVENTION')).toBeTruthy()
     fireEvent.click(bouton(fenetre, 'Personnaliser'))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/modeles/generiques/convention'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque/documents-types/convention'))
     expect(ecritures(fetchMock)).toHaveLength(0)
   })
 
@@ -190,7 +190,7 @@ describe('Rétablir le modèle d’origine (SCRUM-217)', () => {
       if (url.endsWith('/modeles/')) return ok({ modeles: [modele('PERSONNALISE')] })
       return ok([])
     }))
-    afficher('/modeles/generiques')
+    afficher('/bibliotheque/documents-types')
     const carte = await screen.findByRole('article', { name: 'Convention de formation' })
     fireEvent.click(within(carte).getByRole('button', { name: 'Rétablir le modèle d’origine' }))
     const fenetre = await screen.findByRole('dialog')
@@ -219,7 +219,7 @@ describe('Rétablir le modèle d’origine (SCRUM-217)', () => {
       if (url.endsWith('/formations/3/modeles/')) return ok({ formation: SIENNE.formation, modeles: [SIENNE], generiques_appliques: [] })
       return ok([])
     }))
-    afficher('/modeles/formations/3')
+    afficher('/bibliotheque/formations/3')
     const carte = await screen.findByRole('article', { name: 'Convention de formation' })
     expect(within(carte).getByText('Modèle de la formation')).toBeTruthy()
     expect(within(carte).getByText('CONVENTION DE LA FORMATION')).toBeTruthy()

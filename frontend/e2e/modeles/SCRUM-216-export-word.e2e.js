@@ -27,7 +27,7 @@ function lireDansZip(archive, chemin) {
 
 test('télécharger la Convention en Word : bon nom, variables {{code}}, réimport en étiquettes', async ({ page }) => {
   await creerCompteParApi(page.request)
-  await page.goto('/modeles/generiques/convention')
+  await page.goto('/bibliotheque/documents-types/convention')
   const document = page.getByRole('textbox', { name: 'Convention de formation' })
   await expect(document).toContainText('CONVENTION DE FORMATION PROFESSIONNELLE')
 

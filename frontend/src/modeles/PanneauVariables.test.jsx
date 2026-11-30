@@ -46,7 +46,7 @@ beforeAll(() => {
 
 async function ouvrir(contenu) {
   const fetchMock = simulerBackend(contenu)
-  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/modeles/generiques/convocation'] })} />)
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/bibliotheque/documents-types/convocation'] })} />)
   const document = await screen.findByRole('textbox', { name: 'Convocation' })
   return { fetchMock, document, editeur: document.editor, panneau: screen.getByRole('complementary', { name: 'Variables' }) }
 }
@@ -120,7 +120,7 @@ describe('Panneau Variables (SCRUM-214)', () => {
     fireEvent.click(within(panneau).getByRole('button', { name: 'Date de début' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Aperçu avec des données d’exemple' }))
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    await screen.findByText('Modèle générique enregistré.')
+    await screen.findByText('Document type enregistré.')
     const contenu = contenuEnvoye(fetchMock)
     expect(contenu).toContain('<p>Bonjour{{session_date_debut}} le stagiaire')
     expect(contenu).toContain('{{org_nom}}')
@@ -135,7 +135,7 @@ describe('Panneau Variables (SCRUM-214)', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Aperçu avec des données d’exemple' }))
     act(() => { document.editor.commands.insertContent(' ') })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    await screen.findByText('Modèle générique enregistré.')
+    await screen.findByText('Document type enregistré.')
     expect(contenuEnvoye(fetchMock)).toContain('{{code_client_externe}}')
   })
 })

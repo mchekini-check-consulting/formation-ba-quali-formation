@@ -15,7 +15,8 @@ import { FicheSession } from './sessions/FicheSession'
 import ListePartiesPrenantes from './pages/ListePartiesPrenantes'
 import LandingPage from './landing/LandingPage'
 import {
-  DossierFormation, ModeleFormationNouveau, ModeleFormationOuvert, ModeleOuvert, ModelesAccueil, ModelesGeneriques, ModelesParFormation,
+  AncienneAdresseModeles, Bibliotheque, DossierFormation, ModeleFormationNouveau, ModeleFormationOuvert, ModeleOuvert, ModelesGeneriques,
+  RubriqueQuestionnaires, RubriqueQuiz,
 } from './modeles/Modeles'
 
 // Routes de l'application (utilisées par main.jsx et par les tests)
@@ -41,18 +42,22 @@ export const routes = [
       // Fiche d'une session (SCRUM-168) : remplace la page de la SCRUM-220 (sessions/SessionDetail, plus affichée)
       { path: '/sessions/:id', element: <FicheSession /> },
       { path: '/sessions/nouvelle', element: <><SessionsPlanning key="sous-panneau" /><NouvelleSession /></> }, // panneau par-dessus la liste (SCRUM-166) ; key : liste rechargée à la fermeture
-      // Modèles de documents par dossiers (SCRUM-210) : dossiers vides pour l'instant (US suivantes de l'épic)
       { path: '/parties-prenantes', element: <ListePartiesPrenantes /> }, // SCRUM-209
-      { path: '/modeles', element: <ModelesAccueil /> },
-      { path: '/modeles/generiques', element: <ModelesGeneriques /> },
-      // Modèle générique ouvert (SCRUM-211) : texte et variables en étiquettes ; éditeur avec SCRUM-213
-      { path: '/modeles/generiques/:type', element: <ModeleOuvert /> },
-      // SCRUM-219 : « Modèles par formation », dossier d'une formation, modèle de la formation dans l'éditeur
-      { path: '/modeles/formations', element: <ModelesParFormation /> },
-      { path: '/modeles/formations/:formation', element: <DossierFormation /> },
-      { path: '/modeles/formations/:formation/:type', element: <ModeleFormationOuvert /> },
+      // Bibliothèque (SCRUM-234, ancien menu « Modèles » de l'épic SCRUM-125) : rubriques et dossiers des formations
+      { path: '/bibliotheque', element: <Bibliotheque /> },
+      { path: '/bibliotheque/documents-types', element: <ModelesGeneriques /> },
+      // Document type ouvert dans l'éditeur (SCRUM-211, SCRUM-213)
+      { path: '/bibliotheque/documents-types/:type', element: <ModeleOuvert /> },
+      // Rubriques remplies à partir de SCRUM-235
+      { path: '/bibliotheque/questionnaires', element: <RubriqueQuestionnaires /> },
+      { path: '/bibliotheque/quiz', element: <RubriqueQuiz /> },
+      // SCRUM-219 : dossier d'une formation (tuile de la Bibliothèque), modèle de la formation dans l'éditeur
+      { path: '/bibliotheque/formations/:formation', element: <DossierFormation /> },
+      { path: '/bibliotheque/formations/:formation/:type', element: <ModeleFormationOuvert /> },
       // SCRUM-218 : nouveau modèle de la formation, créé seulement à « Enregistrer » (RG8)
-      { path: '/modeles/formations/:formation/:type/nouveau', element: <ModeleFormationNouveau /> },
+      { path: '/bibliotheque/formations/:formation/:type/nouveau', element: <ModeleFormationNouveau /> },
+      // Anciennes adresses /modeles/... : renvoi vers la même page de la Bibliothèque
+      { path: '/modeles/*', element: <AncienneAdresseModeles /> },
       // Fonctionnalités du menu ou du profil pas encore développées (SCRUM-19)
       { path: '/bientot-disponible/:code', element: <BientotDisponible /> },
       // Écran d'exemple de l'équipe (GET / POST /items)

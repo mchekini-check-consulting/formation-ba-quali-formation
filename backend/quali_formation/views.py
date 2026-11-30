@@ -453,11 +453,11 @@ def entreprise(request, utilisateur, siret):
 # ---- Modèles (épic SCRUM-125) ----
 
 @api_view(["GET"])
-@log_metier("controller", champs=["resultat.nb_formations"])
 @_connexion_requise
-def modeles_resume(request, utilisateur):
-    """SCRUM-210 : GET /modeles/resume -> {nb_modeles, nb_formations} du compte connecté ; 401 NON_CONNECTE."""
-    return Response(modele_service.resume(utilisateur))
+def bibliotheque(request, utilisateur):
+    """SCRUM-234 : GET /bibliotheque/ -> {formations: [{id, intitule}]} : formations de l'organisme, hors archivées,
+    qui ont au moins un élément propre, par ordre alphabétique ; 401. Simple lecture : pas de log métier."""
+    return Response(modele_service.bibliotheque(utilisateur))
 
 
 @api_view(["GET"])
@@ -563,14 +563,6 @@ def formations_pour_duplication(request, utilisateur, type_modele):
         return Response(modele_service.formations_pour_duplication(utilisateur, type_modele))
     except ErreurMetier as e:
         return _erreur(e)
-
-
-@api_view(["GET"])
-@_connexion_requise
-def modeles_par_formation(request, utilisateur):
-    """SCRUM-219 : GET /modeles/formations/ -> {formations: [{id, intitule, nb_modeles}]} de l'organisme, hors
-    archivées ; 401. Simple lecture : pas de log métier."""
-    return Response(modele_service.formations_avec_modeles(utilisateur))
 
 
 @api_view(["GET"])

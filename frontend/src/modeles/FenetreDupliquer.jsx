@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Modal } from '../components/Modal'
+import { lienModeleFormation } from './bibliotheque'
 import { formationsPourDuplication } from './serviceApi'
 
 // SCRUM-218 (maquette SCRUM-218-1, prototype dupModal) : fenêtre « Dupliquer « <Document> » » ouverte depuis la carte
-// d'un modèle générique (RG14). Seules les formations sans modèle pour ce document sont proposées (RG16), hors
+// d'un document type (RG14). Seules les formations sans modèle pour ce document sont proposées (RG16), hors
 // archivées. « Créer le modèle de la formation » ouvre l'éditeur sans rien créer (RG8 : création à « Enregistrer »).
 export function FenetreDupliquer({ modele, onFermer }) {
   const navigate = useNavigate()
@@ -23,7 +24,7 @@ export function FenetreDupliquer({ modele, onFermer }) {
   }, [modele.type])
 
   function creer() {
-    navigate(`/modeles/formations/${choisie}/${modele.type.toLowerCase()}/nouveau`)
+    navigate(`${lienModeleFormation(choisie, modele.type)}/nouveau`)
   }
 
   let corps
@@ -60,7 +61,7 @@ export function FenetreDupliquer({ modele, onFermer }) {
       <dialog open className="mod-fenetre mod-dup" aria-modal="true" aria-labelledby="mod-dup-titre">
         <div className="mod-dup-corps">
           <h2 id="mod-dup-titre">Dupliquer « {modele.nom} »</h2>
-          <p>Créer un modèle propre à une formation, à partir de ce modèle générique. Le modèle générique ne change pas.</p>
+          <p>Créer une version propre à une formation, à partir de ce document type. L’original ne change pas.</p>
           {corps}
         </div>
         <footer className="mod-fenetre-pied">

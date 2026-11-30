@@ -3,7 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
 
-// SCRUM-219 « Consulter et rétablir les modèles d'une formation » (RG7, RG14, RG18, RG19) : GET /modeles/formations/,
+// SCRUM-219 « Consulter et rétablir les modèles d'une formation » (RG7, RG14, RG18, RG19) :
 // GET /formations/<id>/modeles/, GET / PUT /formations/<id>/modeles/<type>/ et POST .../reinitialiser simulés
 const VARIABLES = [{ code: 'apprenant_nom', libelle: 'Nom' }]
 const CATALOGUE = [{ code: 'apprenant_nom', libelle: 'Nom', categorie: 'Apprenant', exemple: 'Martin' }]
@@ -25,9 +25,6 @@ function simulerBackend({ modele = CONVOCATION, retablir = () => ok(RETABLI), en
   const fetchMock = vi.fn(async (url, options = {}) => {
     if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
     if (url.endsWith('/variables/')) return ok(CATALOGUE)
-    if (url.endsWith('/modeles/formations/')) {
-      return ok({ formations: [{ ...EXCEL, nb_modeles: 1 }, { ...AGILE, nb_modeles: 0 }, { id: 9, intitule: 'Bureautique', nb_modeles: 2 }] })
-    }
     if (url.endsWith('/formations/7/modeles/')) return ok({ formation: EXCEL, modeles: [modele], generiques_appliques: AUTRES })
     if (url.endsWith('/formations/8/modeles/')) return ok({ formation: AGILE, modeles: [], generiques_appliques: [...AUTRES, { type: 'CONVOCATION', nom: 'Convocation' }] })
     if (url.endsWith('/formations/99/modeles/')) return ok({ code: 'FORMATION_INTROUVABLE', detail: 'Formation introuvable' }, 404)
@@ -66,87 +63,70 @@ function afficher(adresse) {
 }
 async function ouvrirDossier(options) {
   const fetchMock = simulerBackend(options)
-  const router = afficher('/modeles/formations/7')
+  const router = afficher('/bibliotheque/formations/7')
   const carte = await screen.findByRole('article', { name: 'Convocation' })
   return { fetchMock, router, carte }
 }
 async function ouvrirEditeur(options) {
   const fetchMock = simulerBackend(options)
-  const router = afficher('/modeles/formations/7/convocation')
+  const router = afficher('/bibliotheque/formations/7/convocation')
   await screen.findByRole('textbox', { name: 'Convocation' })
   return { fetchMock, router }
 }
 const editeur = () => screen.getByRole('textbox', { name: 'Convocation' })
+const MODELE_GENERIQUE = /mod[eè]les? g[ée]n[ée]riques?/i // SCRUM-234 CA5 : « document type » partout à l'écran
 
-describe('Modèles par formation (SCRUM-219)', () => {
-  it('CA3 : une carte par formation : « 1 modèle de la formation », « 2 modèles… » ou « Modèles génériques appliqués »', async () => {
+describe('Dossier d’une formation (SCRUM-219)', () => {
+  it('CA1 : formation sans modèle : « Aucun modèle de la formation » et « Aller aux documents types »', async () => {
     simulerBackend()
-    afficher('/modeles/formations')
-    const excel = await screen.findByRole('link', { name: /Excel intermédiaire/ })
-    expect(within(excel).getByText('1 modèle de la formation').className).toBe('mod-carte-en-avant')
-    expect(within(screen.getByRole('link', { name: /Bureautique/ })).getByText('2 modèles de la formation')).toBeTruthy()
-    const agile = screen.getByRole('link', { name: /Gestion de projet agile/ })
-    expect(within(agile).getByText('Modèles génériques appliqués').className).toBe('')
-    expect(excel.getAttribute('href')).toBe('/modeles/formations/7')
-    expect(screen.getByRole('navigation', { name: 'Fil d\'Ariane' }).textContent).toBe('Modèles › Modèles par formation')
-  })
-
-  it('aucune formation : message', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url) => (url.endsWith('/auth/moi') ? ok({ id: 1, email: 'camille@organisme.fr' }) : ok({ formations: [] }))))
-    afficher('/modeles/formations')
-    expect(await screen.findByText('Aucune formation pour le moment.')).toBeTruthy()
-  })
-
-  it('CA1 : formation sans modèle : « Aucun modèle de la formation » et « Aller aux modèles génériques »', async () => {
-    simulerBackend()
-    const router = afficher('/modeles/formations/8')
+    const router = afficher('/bibliotheque/formations/8')
     expect(await screen.findByRole('heading', { name: 'Aucun modèle de la formation' })).toBeTruthy()
-    expect(screen.getByText('Les modèles génériques sont appliqués. Pour créer un modèle propre à cette formation, cliquez sur « Dupliquer » dans Modèles génériques.')).toBeTruthy()
-    expect(screen.getByRole('navigation', { name: 'Fil d\'Ariane' }).textContent).toBe('Modèles › Modèles par formation › Gestion de projet agile')
-    fireEvent.click(screen.getByRole('button', { name: 'Aller aux modèles génériques' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/modeles/generiques'))
+    expect(screen.getByText('Les documents types sont appliqués. Pour créer un modèle propre à cette formation, cliquez sur « Dupliquer » dans Documents types.')).toBeTruthy()
+    expect(screen.getByRole('navigation', { name: 'Fil d\'Ariane' }).textContent).toBe('Bibliothèque › Gestion de projet agile')
+    fireEvent.click(screen.getByRole('button', { name: 'Aller aux documents types' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque/documents-types'))
   })
 
-  it('RG18 bis : modèle différent du modèle générique : mention « Différent du modèle générique » et lien « Rétablir »', async () => {
+  it('RG18 bis : modèle différent du modèle générique : mention « Différent du document type » et lien « Rétablir »', async () => {
     const { carte } = await ouvrirDossier()
-    expect(within(carte).getByText('Différent du modèle générique').className).toContain('mod-mention-different')
-    expect(within(carte).queryByText('Identique au modèle générique')).toBeNull()
-    expect(within(carte).getByRole('button', { name: 'Rétablir le modèle générique' })).toBeTruthy()
+    expect(within(carte).getByText('Différent du document type').className).toContain('mod-mention-different')
+    expect(within(carte).queryByText('Identique au document type')).toBeNull()
+    expect(within(carte).getByRole('button', { name: 'Rétablir le document type' })).toBeTruthy()
   })
 
-  it('RG18 bis : modèle identique au modèle générique : mention « Identique au modèle générique », pas de lien « Rétablir »', async () => {
+  it('RG18 bis : modèle identique au modèle générique : mention « Identique au document type », pas de lien « Rétablir »', async () => {
     const { carte } = await ouvrirDossier({ modele: { ...CONVOCATION, identique_generique: true } })
     expect(within(carte).getByText('Modèle de la formation')).toBeTruthy()
-    expect(within(carte).getByText('Identique au modèle générique')).toBeTruthy()
-    expect(within(carte).queryByText('Différent du modèle générique')).toBeNull()
-    expect(within(carte).queryByRole('button', { name: 'Rétablir le modèle générique' })).toBeNull()
+    expect(within(carte).getByText('Identique au document type')).toBeTruthy()
+    expect(within(carte).queryByText('Différent du document type')).toBeNull()
+    expect(within(carte).queryByRole('button', { name: 'Rétablir le document type' })).toBeNull()
   })
 
   it('CA2 / RG18 : carte « Modèle de la formation » et phrase avec les 3 autres documents ; pas de « Dupliquer » (RG14)', async () => {
     const { carte } = await ouvrirDossier()
     expect(within(carte).getByText('Modèle de la formation').className).toContain('mod-statut-formation')
     expect(within(carte).getByText('CONVOCATION EXCEL')).toBeTruthy() // miniature du vrai document
-    expect(within(carte).getByRole('button', { name: 'Rétablir le modèle générique' })).toBeTruthy()
-    expect(screen.getByText('Modèle générique appliqué : Convention de formation, Contrat de formation, Attestation de fin de formation.')).toBeTruthy()
+    expect(within(carte).getByRole('button', { name: 'Rétablir le document type' })).toBeTruthy()
+    expect(screen.getByText('Document type appliqué : Convention de formation, Contrat de formation, Attestation de fin de formation.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Dupliquer' })).toBeNull()
   })
 
   it('RG7 : un clic sur le modèle de la formation l’ouvre directement dans l’éditeur', async () => {
     const { router, carte } = await ouvrirDossier()
     fireEvent.click(within(carte).getByRole('link', { name: 'Convocation' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/modeles/formations/7/convocation'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque/formations/7/convocation'))
     expect(await screen.findByRole('textbox', { name: 'Convocation' })).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('CA4 / RG19 : « Rétablir le modèle générique » + confirmation : la carte reste, avec le contenu du modèle générique actuel', async () => {
+  it('CA4 / RG19 : « Rétablir le document type » + confirmation : la carte reste, avec le contenu du modèle générique actuel', async () => {
     const { fetchMock, carte } = await ouvrirDossier()
-    fireEvent.click(within(carte).getByRole('button', { name: 'Rétablir le modèle générique' }))
-    const fenetre = await screen.findByRole('dialog', { name: 'Rétablir le modèle générique ?' })
-    expect(within(fenetre).getByText('Le contenu du modèle de la formation « Excel intermédiaire » (convocation) sera remplacé par le modèle générique actuel. Le modèle reste dans le dossier de la formation. Les documents déjà générés ne sont pas modifiés.')).toBeTruthy()
+    fireEvent.click(within(carte).getByRole('button', { name: 'Rétablir le document type' }))
+    const fenetre = await screen.findByRole('dialog', { name: 'Rétablir le document type ?' })
+    expect(within(fenetre).getByText('Le contenu du modèle de la formation « Excel intermédiaire » (convocation) sera remplacé par le document type actuel. Le modèle reste dans le dossier de la formation. Les documents déjà générés ne sont pas modifiés.')).toBeTruthy()
     expect(within(fenetre).getByRole('button', { name: 'Annuler' })).toBeTruthy()
-    fireEvent.click(within(fenetre).getByRole('button', { name: 'Rétablir le modèle générique' }))
-    expect(await screen.findByText('Modèle générique rétabli pour la formation « Excel intermédiaire ».')).toBeTruthy()
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Rétablir le document type' }))
+    expect(await screen.findByText('Contenu du document type rétabli pour la formation « Excel intermédiaire ».')).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     // La carte reste « Modèle de la formation », sa miniature montre le modèle générique
     const apres = screen.getByRole('article', { name: 'Convocation' })
@@ -154,9 +134,9 @@ describe('Modèles par formation (SCRUM-219)', () => {
     expect(within(apres).getByText('CONVOCATION GÉNÉRIQUE')).toBeTruthy()
     expect(within(apres).queryByText('CONVOCATION EXCEL')).toBeNull()
     // RG18 bis : maintenant identique au modèle générique, le lien « Rétablir » disparaît
-    expect(within(apres).getByText('Identique au modèle générique').className).toContain('mod-mention-identique')
-    expect(within(apres).queryByRole('button', { name: 'Rétablir le modèle générique' })).toBeNull()
-    expect(screen.getByText('Modèle générique appliqué : Convention de formation, Contrat de formation, Attestation de fin de formation.')).toBeTruthy()
+    expect(within(apres).getByText('Identique au document type').className).toContain('mod-mention-identique')
+    expect(within(apres).queryByRole('button', { name: 'Rétablir le document type' })).toBeNull()
+    expect(screen.getByText('Document type appliqué : Convention de formation, Contrat de formation, Attestation de fin de formation.')).toBeTruthy()
     const [[adresse, options]] = ecritures(fetchMock)
     expect(adresse).toMatch(/\/formations\/7\/modeles\/CONVOCATION\/reinitialiser$/)
     expect(options.method).toBe('POST')
@@ -173,18 +153,18 @@ describe('Modèles par formation (SCRUM-219)', () => {
       if (options.method === 'POST') return ok(RETABLI)
       return ok([])
     })
-    afficher('/modeles/formations/7')
+    afficher('/bibliotheque/formations/7')
     const carte = await screen.findByRole('article', { name: 'Convocation' })
-    fireEvent.click(within(carte).getByRole('button', { name: 'Rétablir le modèle générique' }))
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Rétablir le modèle générique' }))
+    fireEvent.click(within(carte).getByRole('button', { name: 'Rétablir le document type' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Rétablir le document type' }))
     await waitFor(() => expect(within(screen.getByRole('article', { name: 'Convocation' })).getByText('CONVOCATION GÉNÉRIQUE')).toBeTruthy())
     expect(within(screen.getByRole('article', { name: 'Contrat de formation' })).getByText('CONTRAT EXCEL')).toBeTruthy()
-    expect(screen.getByText('Modèle générique appliqué : Convention de formation, Attestation de fin de formation.')).toBeTruthy()
+    expect(screen.getByText('Document type appliqué : Convention de formation, Attestation de fin de formation.')).toBeTruthy()
   })
 
   it('CA5 : « Annuler » ne modifie rien', async () => {
     const { fetchMock, carte } = await ouvrirDossier()
-    fireEvent.click(within(carte).getByRole('button', { name: 'Rétablir le modèle générique' }))
+    fireEvent.click(within(carte).getByRole('button', { name: 'Rétablir le document type' }))
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.getByRole('article', { name: 'Convocation' })).toBeTruthy()
@@ -193,38 +173,52 @@ describe('Modèles par formation (SCRUM-219)', () => {
 
   it('échec du rétablissement : message dans la fenêtre, la carte reste', async () => {
     const { carte } = await ouvrirDossier({ retablir: () => ok({ code: 'ERREUR', detail: 'Le modèle n’a pas pu être rétabli.' }, 500) })
-    fireEvent.click(within(carte).getByRole('button', { name: 'Rétablir le modèle générique' }))
+    fireEvent.click(within(carte).getByRole('button', { name: 'Rétablir le document type' }))
     const fenetre = await screen.findByRole('dialog')
-    fireEvent.click(within(fenetre).getByRole('button', { name: 'Rétablir le modèle générique' }))
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Rétablir le document type' }))
     expect((await within(fenetre).findByRole('alert')).textContent).toBe('Le modèle n’a pas pu être rétabli.')
     expect(within(screen.getByRole('article', { name: 'Convocation' })).getByText('CONVOCATION EXCEL')).toBeTruthy()
   })
 
   it('formation d’un autre organisme (404) : message', async () => {
     simulerBackend()
-    afficher('/modeles/formations/99')
+    afficher('/bibliotheque/formations/99')
     expect(await screen.findByText(/Formation introuvable/)).toBeTruthy()
+  })
+
+  it('CA5 (SCRUM-234) : dossier, fenêtre « Rétablir le document type ? », éditeur et « Voir le document type » : jamais « modèle générique »', async () => {
+    const { carte } = await ouvrirDossier()
+    expect(document.body.textContent).not.toMatch(MODELE_GENERIQUE)
+    fireEvent.click(within(carte).getByRole('button', { name: 'Rétablir le document type' }))
+    expect((await screen.findByRole('dialog')).textContent).not.toMatch(MODELE_GENERIQUE)
+    cleanup()
+
+    await ouvrirEditeur()
+    expect(document.body.textContent).not.toMatch(MODELE_GENERIQUE)
+    fireEvent.click(screen.getByRole('button', { name: 'Voir le document type' }))
+    await within(await screen.findByRole('dialog', { name: 'Convocation · Document type' })).findByRole('article')
+    expect(document.body.textContent).not.toMatch(MODELE_GENERIQUE)
   })
 })
 
 describe('Éditeur d’un modèle de la formation (SCRUM-219)', () => {
-  it('RG7 : en-tête de la formation, « Voir le modèle générique » à la place de « Voir le modèle d’origine », pas de bandeau', async () => {
+  it('RG7 : en-tête de la formation, « Voir le document type » à la place de « Voir le modèle d’origine », pas de bandeau', async () => {
     await ouvrirEditeur()
     expect(editeur().textContent).toContain('CONVOCATION EXCEL')
-    expect(screen.getByText('Modèle de la formation « Excel intermédiaire ». Il remplace le modèle générique pour toutes les sessions de cette formation.')).toBeTruthy()
-    expect(screen.getByRole('navigation', { name: 'Fil d\'Ariane' }).textContent).toBe('Modèles › Modèles par formation › Excel intermédiaire › Convocation')
+    expect(screen.getByText('Modèle de la formation « Excel intermédiaire ». Il remplace le document type pour toutes les sessions de cette formation.')).toBeTruthy()
+    expect(screen.getByRole('navigation', { name: 'Fil d\'Ariane' }).textContent).toBe('Bibliothèque › Excel intermédiaire › Convocation')
     expect(screen.queryByRole('button', { name: 'Voir le modèle d’origine' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Voir le modèle générique' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Voir le document type' })).toBeTruthy()
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getByRole('complementary', { name: 'Variables' })).toBeTruthy()
   })
 
-  it('« Voir le modèle générique » : le modèle générique en lecture seule, « Fermer » ne change rien', async () => {
+  it('« Voir le document type » : le modèle générique en lecture seule, « Fermer » ne change rien', async () => {
     const { fetchMock } = await ouvrirEditeur()
-    fireEvent.click(screen.getByRole('button', { name: 'Voir le modèle générique' }))
-    const fenetre = await screen.findByRole('dialog', { name: 'Convocation · Modèle générique' })
+    fireEvent.click(screen.getByRole('button', { name: 'Voir le document type' }))
+    const fenetre = await screen.findByRole('dialog', { name: 'Convocation · Document type' })
     expect(within(fenetre).getByText('Lecture seule. Rien n’est modifié.')).toBeTruthy()
-    const document = await within(fenetre).findByRole('article', { name: 'Convocation · Modèle générique' })
+    const document = await within(fenetre).findByRole('article', { name: 'Convocation · Document type' })
     expect(document.textContent).toContain('CONVOCATION GÉNÉRIQUE')
     expect(document.querySelector('[contenteditable="true"]')).toBeNull()
     fireEvent.click(within(fenetre).getAllByRole('button', { name: 'Fermer' })[1])
@@ -241,7 +235,7 @@ describe('Éditeur d’un modèle de la formation (SCRUM-219)', () => {
     expect(adresse).toMatch(/\/formations\/7\/modeles\/CONVOCATION\/$/)
     expect(options.method).toBe('PUT')
     expect(JSON.parse(options.body).contenu).toContain('MODIFIÉ')
-    expect(router.state.location.pathname).toBe('/modeles/formations/7/convocation')
+    expect(router.state.location.pathname).toBe('/bibliotheque/formations/7/convocation')
   })
 
   it('échec de l’enregistrement : message', async () => {
@@ -254,7 +248,7 @@ describe('Éditeur d’un modèle de la formation (SCRUM-219)', () => {
     const { fetchMock, router } = await ouvrirEditeur()
     act(() => { editeur().editor.commands.insertContent(' AJOUT') })
     fireEvent.click(screen.getByRole('button', { name: '← Retour' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/modeles/formations/7'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque/formations/7'))
     expect(ecritures(fetchMock)).toHaveLength(0)
   })
 
@@ -266,7 +260,7 @@ describe('Éditeur d’un modèle de la formation (SCRUM-219)', () => {
       if (url.endsWith('/export.docx')) return { ok: true, status: 200, blob: async () => new Blob(['PK']) }
       return ok(CONVOCATION)
     })
-    afficher('/modeles/formations/7/convocation')
+    afficher('/bibliotheque/formations/7/convocation')
     await screen.findByRole('textbox', { name: 'Convocation' })
     fireEvent.click(screen.getByRole('button', { name: 'Télécharger en Word' }))
     await waitFor(() => expect(telecharges).toEqual(['Modèle - Convocation.docx']))
