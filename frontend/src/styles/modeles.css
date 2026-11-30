@@ -67,6 +67,9 @@
 .mod-modele-nom::before{content:"";flex:none;width:10px;height:10px;border-radius:2px;background:var(--repere)}
 .mod-type-convention,.mod-type-contrat{--repere:#9333EA}
 .mod-type-convocation{--repere:#0284C7}
+/* SCRUM-245 (maquette SCRUM-245-1) */
+.mod-type-programme,.mod-type-cgv{--repere:#0284C7}
+.mod-type-emargement,.mod-type-certificat{--repere:#9333EA}
 .mod-type-attestation{--repere:#DB2777}
 /* Statuts (RG4) : gris « Modèle d'origine », bleu « Personnalisé », vert « Mon document » */
 .mod-statut-pastille{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 10px;background:var(--muted-soft);color:var(--ink-3)}

@@ -7,10 +7,14 @@ from quali_formation.models import TypeModele
 
 
 class TypeModeleTests(SimpleTestCase):
-    def test_rg2_seulement_les_4_modeles_proposes(self):
+    def test_rg2_seulement_les_8_modeles_proposes_dans_l_ordre_d_affichage(self):
         self.assertEqual([(t.value, t.label) for t in TypeModele], [
+            ('PROGRAMME', 'Programme de la formation'),
+            ('CGV', 'Conditions générales de vente'),
             ('CONVENTION', 'Convention de formation'),
             ('CONTRAT', 'Contrat de formation'),
             ('CONVOCATION', 'Convocation'),
+            ('EMARGEMENT', "Feuille d'émargement"),
             ('ATTESTATION', 'Attestation de fin de formation'),
+            ('CERTIFICAT', 'Certificat de réalisation'),
         ])

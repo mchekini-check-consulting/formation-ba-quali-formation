@@ -7,7 +7,7 @@ from quali_formation.services import modele_service
 from quali_formation.tests import connecter, connecter_existant
 
 Statut = ModeleGenerique.Statut
-TYPES = ['CONVENTION', 'CONTRAT', 'CONVOCATION', 'ATTESTATION']
+TYPES = ['PROGRAMME', 'CGV', 'CONVENTION', 'CONTRAT', 'CONVOCATION', 'EMARGEMENT', 'ATTESTATION', 'CERTIFICAT']  # SCRUM-245
 
 
 class ConsulterModelesGeneriquesTests(TestCase):
@@ -28,7 +28,7 @@ class ConsulterModelesGeneriquesTests(TestCase):
         self.assertEqual(reponse.status_code, 401)
         self.assertEqual(reponse.json()['code'], 'NON_CONNECTE')
 
-    def test_ca1_les_4_cartes_avec_contenu_nom_statut_et_variables(self):
+    def test_ca1_les_8_cartes_avec_contenu_nom_statut_et_variables(self):
         modeles = self.lister()['modeles']
         self.assertEqual([m['type'] for m in modeles], TYPES)
         for modele in modeles:

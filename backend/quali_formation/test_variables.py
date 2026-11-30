@@ -18,7 +18,7 @@ class VariablesMigrationTests(TestCase):
 
     def test_les_66_variables_du_fichier_sont_en_base(self):
         fichier = json.loads(FICHIER.read_text(encoding='utf-8'))
-        self.assertEqual(Variable.objects.count(), len(fichier))
+        self.assertEqual(Variable.objects.count(), len(fichier) + 7)  # + les 7 de SCRUM-245
         for v in fichier:
             variable = Variable.objects.get(code=v['code'])
             self.assertEqual((variable.libelle, variable.categorie, variable.ordre, variable.exemple),

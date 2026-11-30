@@ -21,10 +21,11 @@ ORIGINE = ModeleGenerique.Statut.ORIGINE
 class ModelesOrigineMigrationTests(TestCase):
     """Données chargées par la migration 0011 (la base de test applique toutes les migrations)."""
 
-    def test_rg1_les_4_modeles_d_origine_existent_apres_migration(self):
+    def test_rg1_les_4_premiers_modeles_d_origine_existent_apres_migration(self):
         self.assertEqual(sorted(ModeleOrigine.objects.values_list('type', flat=True)), sorted(TypeModele.values))
-        self.assertEqual(list(ModeleOrigine.objects.values_list('nom', flat=True)), [
-            'Convention de formation', 'Contrat de formation', 'Convocation', 'Attestation de fin de formation'])
+        self.assertEqual(list(ModeleOrigine.objects.filter(type__in=[m['type'] for m in MODELES_FICHIER])
+                              .values_list('nom', flat=True)),
+                         ['Convention de formation', 'Contrat de formation', 'Convocation', 'Attestation de fin de formation'])
 
     def test_texte_charge_tel_quel_depuis_le_fichier(self):
         for modele in MODELES_FICHIER:
@@ -52,12 +53,12 @@ class ModelesGeneriquesApiTests(TestCase):
             self.assertEqual(reponse.status_code, 401, url)
             self.assertEqual(reponse.json()['code'], 'NON_CONNECTE')
 
-    def test_ca1_nouveau_compte_voit_les_4_modeles_au_statut_origine(self):
+    def test_ca1_nouveau_compte_voit_les_8_modeles_au_statut_origine(self):
         connecter(self.client)
         reponse = self.client.get('/modeles/')
         self.assertEqual(reponse.status_code, 200)
-        self.assertEqual([(m['type'], m['statut']) for m in reponse.json()['modeles']], [
-            ('CONVENTION', ORIGINE), ('CONTRAT', ORIGINE), ('CONVOCATION', ORIGINE), ('ATTESTATION', ORIGINE)])
+        self.assertEqual([(m['type'], m['statut']) for m in reponse.json()['modeles']],
+                         [(t, ORIGINE) for t in ['PROGRAMME', 'CGV', 'CONVENTION', 'CONTRAT', 'CONVOCATION', 'EMARGEMENT', 'ATTESTATION', 'CERTIFICAT']])
 
     def test_ca2_modele_ouvert_texte_d_origine_et_libelles_des_variables(self):
         connecter(self.client)
@@ -110,7 +111,7 @@ class EnregistrerModeleTests(TestCase):
         self.assertEqual(ModeleOrigine.objects.get(type='CONTRAT').contenu, self.origine)
         self.assertEqual(ModeleGenerique.objects.filter(proprietaire=self.compte, type='CONTRAT').count(), 1)
         statuts = {m['type']: m['statut'] for m in self.client.get('/modeles/').json()['modeles']}
-        self.assertEqual(statuts, {'CONVENTION': ORIGINE, 'CONTRAT': 'PERSONNALISE', 'CONVOCATION': ORIGINE, 'ATTESTATION': ORIGINE})
+        self.assertEqual(statuts, {t: 'PERSONNALISE' if t == 'CONTRAT' else ORIGINE for t in TypeModele.values})
 
     def test_type_inconnu_refuse(self):
         with self.assertRaises(Exception) as erreur:

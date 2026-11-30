@@ -349,13 +349,18 @@ class FormationHistorique(models.Model):
 
 
 class TypeModele(models.TextChoices):
-    """Modèles de documents proposés (épic Modèles SCRUM-125, RG2 : seulement ces 4 ; les modèles prévus plus
-    tard ne sont pas ajoutés ici tant qu'ils ne sont pas proposés). Liste fixe : pas de table."""
+    """Modèles de documents proposés (épic Modèles SCRUM-125, RG1 / RG2 : seulement ces 8 ; les modèles prévus plus
+    tard ne sont pas ajoutés ici tant qu'ils ne sont pas proposés). Liste fixe : pas de table. L'ordre est celui de
+    l'affichage (SCRUM-245)."""
 
+    PROGRAMME = 'PROGRAMME', 'Programme de la formation'
+    CGV = 'CGV', 'Conditions générales de vente'
     CONVENTION = 'CONVENTION', 'Convention de formation'
     CONTRAT = 'CONTRAT', 'Contrat de formation'
     CONVOCATION = 'CONVOCATION', 'Convocation'
+    EMARGEMENT = 'EMARGEMENT', "Feuille d'émargement"
     ATTESTATION = 'ATTESTATION', 'Attestation de fin de formation'
+    CERTIFICAT = 'CERTIFICAT', 'Certificat de réalisation'
 
 
 class ModeleOrigine(models.Model):
