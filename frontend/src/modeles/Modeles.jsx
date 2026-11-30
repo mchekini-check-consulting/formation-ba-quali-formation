@@ -105,7 +105,7 @@ export function Bibliotheque() {
       <nav className="bib-rubriques" aria-label="Rubriques de la Bibliothèque">
         {RUBRIQUES.map((r) => (
           <Link key={r.lien} className="bib-rubrique" to={r.lien}>
-            <span className="bib-rubrique-ic" aria-hidden="true"><Icone nom={r.icone} taille={18} /></span>
+            <span className="bib-rubrique-ic" aria-hidden="true"><Icone nom={r.icone} taille={20} /></span>
             <b>{r.libelle}</b>
           </Link>
         ))}
