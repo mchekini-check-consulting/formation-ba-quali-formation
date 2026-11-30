@@ -200,7 +200,7 @@ describe('Éditeur d’un modèle de la formation (SCRUM-219)', () => {
   it('RG7 : en-tête de la formation, « Voir le document type » à la place de « Voir le modèle d’origine », pas de bandeau', async () => {
     await ouvrirEditeur()
     expect(editeur().textContent).toContain('CONVOCATION EXCEL')
-    expect(screen.getByText('Modèle de la formation « Excel intermédiaire ». Il remplace le document type pour toutes les sessions de cette formation.')).toBeTruthy()
+    expect(screen.queryByText(/Il remplace le document type/)).toBeNull() // SCRUM-244 RG39 bis
     expect(screen.getByRole('navigation', { name: 'Fil d\'Ariane' }).textContent).toBe('Bibliothèque › Excel intermédiaire › Convocation')
     expect(screen.queryByRole('button', { name: 'Voir le modèle d’origine' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Voir le document type' })).toBeTruthy()
@@ -285,10 +285,13 @@ describe('Éditeur d’un modèle de la formation (SCRUM-219)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Le document envoyé est vide ou illisible.')
   })
 
-  it('« ← Retour » sans enregistrer : retour au dossier de la formation, rien n’est envoyé', async () => {
+  it('« ← Retour » › « Quitter sans enregistrer » : retour au dossier de la formation, rien n’est envoyé', async () => {
     const { fetchMock, router } = await ouvrirEditeur()
     act(() => { editeur().editor.commands.insertContent(' AJOUT') })
     fireEvent.click(screen.getByRole('button', { name: '← Retour' }))
+    const quitter = await screen.findByRole('dialog', { name: 'Quitter sans enregistrer ?' }) // SCRUM-244 RG8
+    expect(quitter.textContent).toContain('Vos modifications du document seront perdues.')
+    fireEvent.click(within(quitter).getByRole('button', { name: 'Quitter sans enregistrer' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque/formations/7'))
     expect(ecritures(fetchMock)).toHaveLength(0)
   })

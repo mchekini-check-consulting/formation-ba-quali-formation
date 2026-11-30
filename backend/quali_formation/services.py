@@ -987,20 +987,20 @@ class ModeleService:
             champs_log[CHAMP_ORGANISME] = str(utilisateur.organisme_id)
         return fichier_word(modele.contenu, origine.nom, champs_log)
 
-    def formations_utilisant(self, utilisateur, type_modele):
-        """RG6 : (formations qui utilisent le modèle générique de ce type, formations du compte), hors archivées :
-        celles qui ont leur propre modèle pour ce document (SCRUM-218/219) ne l'utilisent pas."""
-        formations = formations_visibles(utilisateur).exclude(statut=Formation.Statut.ARCHIVEE)
-        utilisant = formations.exclude(modeles__type=str(type_modele).upper())
-        return utilisant.count(), formations.count()
+    def formations_avec_leur_modele(self, utilisateur, type_modele):
+        """SCRUM-244 RG25 : intitulés des formations de l'organisme, hors archivées, qui ont leur propre modèle pour ce
+        document (elles ne suivent pas le document type), par ordre alphabétique sans tenir compte des accents."""
+        formations = (formations_visibles(utilisateur).exclude(statut=Formation.Statut.ARCHIVEE)
+                      .filter(modeles__type=str(type_modele).upper()).distinct())
+        return [f.intitule for f in sorted(formations, key=lambda f: (_sans_accents(f.intitule), f.pk))]
 
     def modifier(self, utilisateur, type_modele, contenu, nom_fichier_importe=None):
         """SCRUM-213 : « Enregistrer » dans l'éditeur. Le modèle enregistré (statut PERSONNALISE, ou IMPORTE
-        après un import Word) et, pour le message de confirmation, le nombre de formations qui utilisent cette
-        nouvelle version (RG6)."""
+        après un import Word) et, pour le message de confirmation (SCRUM-244 RG25), les formations qui gardent leur
+        propre modèle."""
         modele = self.enregistrer(utilisateur, type_modele, contenu, nom_fichier_importe)
-        utilisant, total = self.formations_utilisant(utilisateur, modele.type)
-        return {**self.obtenir(utilisateur, modele.type), 'nb_formations_utilisant': utilisant, 'nb_formations': total}
+        return {**self.obtenir(utilisateur, modele.type),
+                'formations_avec_leur_modele': self.formations_avec_leur_modele(utilisateur, modele.type)}
 
 
 modele_service = ModeleService()

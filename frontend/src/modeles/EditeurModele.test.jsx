@@ -16,7 +16,7 @@ const VARIABLES = [{ code: 'org_nom', libelle: 'Nom de l’organisme' }, { code:
 const ok = (json) => ({ ok: true, status: 200, json: async () => json })
 
 function simulerBackend({ contenu = CONTENU, put = (corps) => ok({ type: 'CONVENTION', statut: 'PERSONNALISE', contenu: corps.contenu,
-  variables: VARIABLES, nb_formations_utilisant: 4, nb_formations: 4 }) } = {}) {
+  variables: VARIABLES, formations_avec_leur_modele: ['Excel intermédiaire'] }) } = {}) {
   const fetchMock = vi.fn(async (url, options = {}) => {
     if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
     if (url.endsWith('/modeles/CONVENTION') && options.method === 'PUT') return put(JSON.parse(options.body))
@@ -55,11 +55,12 @@ function selectionner(editeur, texte) {
 }
 
 describe('Éditeur d’un modèle générique (SCRUM-213)', () => {
-  it('en-tête de la maquette : titre, consigne, boutons actifs, panneau Variables', async () => {
+  it('en-tête de la maquette : titre sans phrase d’aide (SCRUM-244 RG39 bis), boutons actifs, panneau Variables', async () => {
     simulerBackend()
     await ouvrir()
     expect(screen.getByRole('heading', { level: 1, name: 'Convention de formation' })).toBeTruthy()
-    expect(screen.getByText(/Modifiez le texte librement/)).toBeTruthy()
+    expect(document.querySelector('.mod-entete > p')).toBeNull()
+    expect(screen.queryByText(/Modifiez le texte librement/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Voir le modèle d’origine' }).disabled).toBe(false) // SCRUM-217
     expect(screen.getByRole('button', { name: 'Télécharger en Word' }).disabled).toBe(false) // SCRUM-216
     expect(screen.getByRole('button', { name: 'Utiliser mon propre document Word' }).disabled).toBe(false) // SCRUM-215
@@ -139,13 +140,13 @@ describe('Éditeur d’un modèle générique (SCRUM-213)', () => {
     expect(bouton('Centrer').getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('CA3 (RG6) : « Enregistrer » envoie le document modifié et affiche le nombre de formations', async () => {
+  it('CA3, SCRUM-244 CA6 (RG25) : « Enregistrer » envoie le document modifié et cite la formation qui garde son propre modèle', async () => {
     const fetchMock = simulerBackend()
     const { editeur } = await ouvrir()
     selectionner(editeur, 'le client')
     fireEvent.click(bouton('Gras'))
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    expect(await screen.findByText('Document type enregistré. 4 formations sur 4 utilisent automatiquement cette nouvelle version (celles qui n’ont pas adapté ce document).')).toBeTruthy()
+    expect(await screen.findByText('Document type enregistré. La formation « Excel intermédiaire » garde son propre modèle.')).toBeTruthy()
     const [[url, options]] = puts(fetchMock)
     expect(url).toBe('/api/modeles/CONVENTION')
     const { contenu } = JSON.parse(options.body)
@@ -162,12 +163,14 @@ describe('Éditeur d’un modèle générique (SCRUM-213)', () => {
     expect(document.textContent).toContain('CONVENTION DE FORMATION PROFESSIONNELLE')
   })
 
-  it('CA4 (RG8) : modifié puis « ← Retour » sans enregistrer : rien n’est envoyé au serveur', async () => {
+  it('CA4 (RG8) : modifié puis « ← Retour » › « Quitter sans enregistrer » : rien n’est envoyé au serveur', async () => {
     const fetchMock = simulerBackend()
     const { router, editeur } = await ouvrir()
     selectionner(editeur, 'le client')
     fireEvent.click(bouton('Gras'))
     fireEvent.click(screen.getByRole('button', { name: '← Retour' }))
+    const quitter = await screen.findByRole('dialog', { name: 'Quitter sans enregistrer ?' }) // SCRUM-244 RG8
+    fireEvent.click(within(quitter).getByRole('button', { name: 'Quitter sans enregistrer' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque/documents-types'))
     expect(puts(fetchMock)).toHaveLength(0)
   })
@@ -208,10 +211,13 @@ describe('Modèles d’origine : enregistrés sans perdre leur mise en page', ()
   })
 })
 
-describe('Message après « Enregistrer » (RG6)', () => {
-  it('pluriel, singulier et aucune formation', () => {
-    expect(messageEnregistrement({ nb_formations_utilisant: 1, nb_formations: 1 }))
-      .toBe('Document type enregistré. 1 formation sur 1 utilise automatiquement cette nouvelle version (celles qui n’ont pas adapté ce document).')
-    expect(messageEnregistrement({ nb_formations_utilisant: 0, nb_formations: 0 })).toBe('Document type enregistré.')
+describe('Message après « Enregistrer » un document type (SCRUM-244 RG25)', () => {
+  it('une formation, plusieurs formations, aucune formation', () => {
+    expect(messageEnregistrement({ formations_avec_leur_modele: ['Excel intermédiaire'] }))
+      .toBe('Document type enregistré. La formation « Excel intermédiaire » garde son propre modèle.')
+    expect(messageEnregistrement({ formations_avec_leur_modele: ['BA', 'Excel'] }))
+      .toBe('Document type enregistré. Les formations « BA », « Excel » gardent leur propre modèle.')
+    expect(messageEnregistrement({ formations_avec_leur_modele: [] })).toBe('Document type enregistré.')
+    expect(messageEnregistrement({})).toBe('Document type enregistré.')
   })
 })

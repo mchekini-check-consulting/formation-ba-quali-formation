@@ -6,7 +6,7 @@ from django.test import TestCase
 
 from quali_formation.models import Formation, ModeleGenerique, ModeleOrigine
 from quali_formation.services import TAILLE_MAX_CONTENU
-from quali_formation.tests import connecter, connecter_existant
+from quali_formation.tests import connecter
 
 PERSONNALISE = ModeleGenerique.Statut.PERSONNALISE
 # Mise en forme produite par l'éditeur : gras, titre, couleur, alignement, variable
@@ -36,18 +36,12 @@ class ModifierModeleTests(TestCase):
         statuts = {m['type']: m['statut'] for m in self.client.get('/modeles/').json()['modeles']}
         self.assertEqual(statuts['CONVENTION'], PERSONNALISE)
 
-    def test_ca3_rg6_nombre_de_formations_non_archivees_du_compte(self):
+    def test_scrum244_rg25_formations_sans_leur_propre_modele_non_citees(self):
         self.formation()
         self.formation(Formation.Statut.VALIDEE)
-        self.formation(Formation.Statut.ARCHIVEE)
-        self.formation(proprietaire=connecter(self.client, 'autre@organisme-b.fr'))
-        connecter_existant(self.client, self.compte)
         corps = self.put({'contenu': DOCUMENT}).json()
-        self.assertEqual((corps['nb_formations_utilisant'], corps['nb_formations']), (2, 2))
-
-    def test_ca3_aucune_formation(self):
-        corps = self.put({'contenu': DOCUMENT}).json()
-        self.assertEqual((corps['nb_formations_utilisant'], corps['nb_formations']), (0, 0))
+        self.assertEqual(corps['formations_avec_leur_modele'], [])
+        self.assertNotIn('nb_formations', corps)
 
     def test_ca5_rouvrir_conserve_la_mise_en_forme(self):
         self.put({'contenu': DOCUMENT})

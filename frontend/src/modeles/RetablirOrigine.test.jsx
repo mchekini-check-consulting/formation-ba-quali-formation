@@ -69,7 +69,7 @@ const editeur = () => screen.getByRole('textbox', { name: 'Convention de formati
 describe('Rétablir le modèle d’origine (SCRUM-217)', () => {
   it('CA1 : « Voir le modèle d’origine » affiche le modèle d’origine en lecture seule, avec le rappel et les 3 boutons', async () => {
     const { fenetre } = await ouvrirEditeur()
-    expect(within(fenetre).getByText('Lecture seule. Rien n’est modifié. Vous pouvez copier un passage.')).toBeTruthy()
+    expect(within(fenetre).queryByText(/Lecture seule/)).toBeNull() // SCRUM-244 RG39 bis (maquette SCRUM-244-3)
     const document = within(fenetre).getByRole('article', { name: 'Convention de formation · Modèle d’origine' })
     expect(document.querySelector('[contenteditable="true"]')).toBeNull()
     expect(within(document).getByText('Nom')).toBeTruthy() // variable en étiquette

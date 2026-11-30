@@ -139,10 +139,12 @@ describe('Importer son propre document Word (SCRUM-215)', () => {
     expect(document().textContent).toBe('Texte d’origine')
   })
 
-  it('RG8 : importé puis « ← Retour » sans enregistrer -> rien n’est enregistré', async () => {
+  it('RG8, SCRUM-244 : importé puis « ← Retour » : « Quitter sans enregistrer ? », puis quitter -> rien n’est enregistré', async () => {
     const { fetchMock, router } = await ouvrir()
     await importer(fetchMock)
     fireEvent.click(screen.getByRole('button', { name: '← Retour' }))
+    const quitter = await screen.findByRole('dialog', { name: 'Quitter sans enregistrer ?' }) // SCRUM-244 RG8
+    fireEvent.click(within(quitter).getByRole('button', { name: 'Quitter sans enregistrer' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque/documents-types'))
     expect(appels(fetchMock, '/modeles/CONVOCATION', 'PUT')).toHaveLength(0)
   })

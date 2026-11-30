@@ -119,15 +119,15 @@ describe('Dupliquer un modèle générique pour une formation (SCRUM-218)', () =
     expect((await within(fenetre).findByRole('alert')).textContent).toBe('Les formations n’ont pas pu être chargées.')
   })
 
-  it('CA2 : « Créer le modèle de la formation » ouvre l’éditeur sur le modèle générique, avec le bandeau, sans rien créer', async () => {
+  it('CA2 : « Créer le modèle de la formation » ouvre l’éditeur sur le document type, sans bandeau (SCRUM-244), sans rien créer', async () => {
     const { fetchMock, router } = await ouvrirEditeur()
     expect(router.state.location.pathname).toBe('/bibliotheque/formations/7/convocation/nouveau')
     expect(editeur().textContent).toContain('MA CONVOCATION')
     const titre = document.querySelector('.mod-entete h1')
     expect(titre.firstChild.textContent).toBe('Convocation')
     expect(within(titre).getByText('Management d’équipe').className).toBe('mod-formation-pastille')
-    expect(screen.getByText('Nouveau modèle de la formation « Management d’équipe ».')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe('Nouveau modèle de la formation « Management d’équipe », créé à partir du document type. Il sera enregistré quand vous cliquerez sur Enregistrer. Si vous quittez sans enregistrer, rien n’est créé.')
+    expect(screen.queryByText(/Nouveau modèle de la formation/)).toBeNull() // SCRUM-244 RG39 bis
+    expect(screen.queryByRole('status')).toBeNull()
     const fil = screen.getByRole('navigation', { name: 'Fil d\'Ariane' })
     expect(fil.textContent).toBe('Bibliothèque › Documents types › Convocation')
     expect(screen.queryByRole('button', { name: 'Voir le modèle d’origine' })).toBeNull()
@@ -143,10 +143,21 @@ describe('Dupliquer un modèle générique pour une formation (SCRUM-218)', () =
     expect(document.body.textContent).not.toMatch(MODELE_GENERIQUE)
   })
 
-  it('CA3 / RG8 : « ← Retour » sans enregistrer ne crée rien', async () => {
+  it('SCRUM-244 RG8 : nouveau modèle de la formation non modifié : « ← Retour » quitte sans fenêtre, rien n’est créé', async () => {
+    const { fetchMock, router } = await ouvrirEditeur()
+    fireEvent.click(screen.getByRole('button', { name: '← Retour' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque/documents-types'))
+    expect(screen.queryByRole('dialog', { name: 'Quitter sans enregistrer ?' })).toBeNull()
+    expect(creations(fetchMock)).toHaveLength(0)
+  })
+
+  it('CA3 / RG8 : modifié puis « ← Retour » › « Quitter sans enregistrer » ne crée rien', async () => {
     const { fetchMock, router } = await ouvrirEditeur()
     act(() => { editeur().editor.commands.insertContent(' AJOUT') })
     fireEvent.click(screen.getByRole('button', { name: '← Retour' }))
+    const quitter = await screen.findByRole('dialog', { name: 'Quitter sans enregistrer ?' }) // SCRUM-244 RG8
+    expect(quitter.textContent).toContain('Le modèle de la formation ne sera pas créé.')
+    fireEvent.click(within(quitter).getByRole('button', { name: 'Quitter sans enregistrer' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque/documents-types'))
     expect(creations(fetchMock)).toHaveLength(0)
   })

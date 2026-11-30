@@ -39,6 +39,8 @@ test('modifier sans enregistrer puis « ← Retour » : le modèle reste d’ori
   const envois = []
   page.on('request', (r) => { if (r.method() === 'PUT') envois.push(r.url()) })
   await page.getByRole('button', { name: '← Retour' }).click()
+  // SCRUM-244 (RG8) : « Quitter sans enregistrer ? »
+  await page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' }).getByRole('button', { name: 'Quitter sans enregistrer' }).click()
   await expect(page.getByRole('article', { name: 'Contrat de formation' })).toContainText('Modèle d’origine')
   await page.getByRole('link', { name: 'Contrat de formation', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Contrat de formation' })).not.toContainText('MODIFIÉ')
