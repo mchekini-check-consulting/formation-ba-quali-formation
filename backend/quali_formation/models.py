@@ -477,3 +477,70 @@ class Variable(models.Model):
 
     def __str__(self):
         return self.code
+
+
+class TypeFormulaire(models.TextChoices):
+    """Questionnaires et quiz de la Bibliothèque (SCRUM-235)."""
+
+    QUESTIONNAIRE = 'QUESTIONNAIRE', 'Questionnaire'
+    QUIZ = 'QUIZ', 'Quiz'
+
+
+class FormulaireOrigine(models.Model):
+    """Questionnaire d'origine fourni par l'application (RG40) : clé « questionnaires » de questionnaires-et-quiz.json
+    chargée telle quelle par migration, commun à tous les organismes et jamais modifié (RG42). `contenu` :
+    {introduction, sections: [{titre, questions: [{texte, type, options, obligatoire}]}]}, variables écrites {{code}}."""
+
+    code = models.CharField(max_length=40, unique=True)  # ex. SATISFACTION_CHAUD
+    type = models.CharField(max_length=13, choices=TypeFormulaire.choices, default=TypeFormulaire.QUESTIONNAIRE)
+    nom = models.CharField(max_length=200)
+    contenu = models.JSONField()
+    indicateurs = models.CharField(max_length=255, blank=True, default='')  # indicateurs Qualiopi
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        db_table = 'formulaire_origine'
+        ordering = ('id',)
+
+    def __str__(self):
+        return self.nom
+
+
+class Formulaire(models.Model):
+    """Questionnaire ou quiz d'un organisme (SCRUM-235, décision BA du 30/11/2026 : par organisme, pas par compte).
+    Version de l'organisme d'un questionnaire fourni (`origine`, créée à son premier enregistrement, RG42), formulaire
+    créé ou importé, ou copie propre à une formation (`formation` et `source`, SCRUM-240)."""
+
+    class Statut(models.TextChoices):  # RG44
+        ORIGINE = 'ORIGINE', "Modèle d'origine"
+        PERSONNALISE = 'PERSONNALISE', 'Personnalisé'
+        IMPORTE = 'IMPORTE', 'Mon questionnaire / Mon quiz'
+        CREE = 'CREE', 'Créé par vous'
+
+    organisme = models.ForeignKey('Organisme', on_delete=models.CASCADE, related_name='formulaires')
+    type = models.CharField(max_length=13, choices=TypeFormulaire.choices)
+    origine = models.ForeignKey(FormulaireOrigine, on_delete=models.PROTECT, null=True, blank=True,
+                                related_name='versions')
+    formation = models.ForeignKey('Formation', on_delete=models.CASCADE, null=True, blank=True,
+                                  related_name='formulaires')
+    source = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='copies')
+    nom = models.CharField(max_length=200)
+    statut = models.CharField(max_length=12, choices=Statut.choices)
+    contenu = models.JSONField()
+    parametres = models.JSONField(null=True, blank=True)  # quiz seulement (RG57)
+    nom_fichier_importe = models.CharField(max_length=255, null=True, blank=True)
+    version = models.PositiveIntegerField(default=1)  # +1 à chaque enregistrement
+    date_maj = models.DateTimeField(auto_now=True)
+    maj_par = models.ForeignKey('Utilisateur', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    class Meta:
+        db_table = 'formulaire'
+        ordering = ('id',)
+        constraints = (
+            # Une seule version de l'organisme par questionnaire fourni (hors copies de formation)
+            models.UniqueConstraint(fields=('organisme', 'origine'), condition=models.Q(formation__isnull=True),
+                                    name='formulaire_une_version_par_origine'),
+        )
+
+    def __str__(self):
+        return self.nom

@@ -65,6 +65,8 @@ urlpatterns = [
     path('entreprises/<siret:siret>/', views.entreprise),
     # Bibliothèque (SCRUM-234) : formations qui ont au moins un élément propre (tuiles)
     path('bibliotheque/', views.bibliotheque),
+    # Questionnaires et quiz de l'organisme (SCRUM-235) : GET /formulaires/?type=QUESTIONNAIRE|QUIZ
+    path('formulaires/', views.formulaires),
     # Modèles d'origine et modèles génériques du compte (SCRUM-211)
     path('modeles/', views.modeles),
     path('modeles/<str:type_modele>', views.modele),

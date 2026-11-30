@@ -6,6 +6,17 @@ import { ErreurMetier } from '../formations/service'
 // Statuts d'un modèle (RG4) ; FORMATION : modèle de la formation (RG18, SCRUM-219)
 export const STATUTS = { ORIGINE: 'Modèle d’origine', PERSONNALISE: 'Personnalisé', IMPORTE: 'Mon document', FORMATION: 'Modèle de la formation' }
 
+// SCRUM-235 : GET /formulaires/?type=QUESTIONNAIRE|QUIZ -> { formulaires: [{ id (« origine-CODE » tant que l'organisme
+// n'a pas sa version), code_origine, type, nom, statut, contenu, date_maj, nom_fichier_importe, variables }] }
+export const listerFormulaires = (type) => lire(`/formulaires/?type=${encodeURIComponent(type)}`)
+// RG44 / RG50 : étiquette d'une carte, seulement si le formulaire a changé (rien pour un modèle d'origine)
+export function statutFormulaire({ type, statut }) {
+  if (statut === 'PERSONNALISE') return 'Personnalisé'
+  if (statut === 'IMPORTE') return type === 'QUIZ' ? 'Mon quiz' : 'Mon questionnaire'
+  if (statut === 'CREE') return 'Créé par vous'
+  return null
+}
+
 // Appel avec le cookie de connexion : le backend ne lit et n'écrit que les données du compte connecté
 async function lire(chemin, options = {}) {
   let reponse
