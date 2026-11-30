@@ -13,7 +13,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: cc9bada
-      qualif: 02be910
+      qualif: cc9bada
       preprod: ""
       prod: ""
     containerPort: 8000
@@ -65,7 +65,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: cc9bada
-      qualif: 02be910
+      qualif: cc9bada
       preprod: ""
       prod: ""
     containerPort: 8080
