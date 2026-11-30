@@ -932,8 +932,9 @@ class ModeleService:
         return {'formations': [{'id': f.pk, 'intitule': f.intitule} for f in formations]}
 
     def dossier_formation(self, utilisateur, formation_id):
-        """SCRUM-219 : dossier d'une formation (RG15, RG18) : ses modèles de la formation, puis les autres documents,
-        pour lesquels le modèle générique est appliqué ; dans l'ordre de TypeModele. 404 : autre organisme."""
+        """SCRUM-219, SCRUM-247 : dossier d'une formation (RG18) : seulement ses modèles de la formation, dans l'ordre
+        de TypeModele ; les autres documents ne sont pas listés (la formation utilise le document type, RG20).
+        404 : autre organisme."""
         formation = formations_visibles(utilisateur).filter(pk=formation_id).first()
         if formation is None:
             raise FormationIntrouvable()
@@ -944,8 +945,7 @@ class ModeleService:
         types = [t for t in TypeModele.values if t in origines]
         return {'formation': {'id': formation.pk, 'intitule': formation.intitule},
                 'modeles': [self._decrire_formation(utilisateur, origines[t], siens[t], dictionnaire, generiques)
-                            for t in types if t in siens],
-                'generiques_appliques': [{'type': t, 'nom': origines[t].nom} for t in types if t not in siens]}
+                            for t in types if t in siens]}
 
     def obtenir_modele_formation(self, utilisateur, formation_id, type_modele):
         """SCRUM-219 : un modèle de la formation pour l'éditeur (RG7) ; 404 si la formation n'en a pas pour ce document."""

@@ -25,7 +25,7 @@ function simulerBackend({ modele = CONVOCATION, formations = { disponibles: [MAN
       return creer ? creer(url, options) : ok({ ...modele, statut: 'FORMATION', formation: MANAGEMENT }, 201)
     }
     if (url.endsWith('/formations/7/modeles/')) {
-      return ok({ formation: MANAGEMENT, modeles: [{ ...modele, statut: 'FORMATION', formation: MANAGEMENT }], generiques_appliques: [] })
+      return ok({ formation: MANAGEMENT, modeles: [{ ...modele, statut: 'FORMATION', formation: MANAGEMENT }] })
     }
     if (url.endsWith('/bibliotheque/')) return ok({ formations: [MANAGEMENT] })
     if (url.endsWith('/modeles/')) return ok({ modeles: [modele] })

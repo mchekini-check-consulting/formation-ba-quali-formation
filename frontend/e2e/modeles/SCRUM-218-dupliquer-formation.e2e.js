@@ -32,7 +32,7 @@ test('dupliquer la Convocation pour une formation, enregistrer : la formation n�
   await expect(page.getByText('Modèle de la formation « Management d’équipe » créé.', { exact: true })).toBeVisible()
   await expect(page).toHaveURL(/\/bibliotheque$/)
   await page.getByRole('link', { name: 'Ouvrir le dossier Management d’équipe' }).click()
-  await expect(page.getByRole('article', { name: 'Convocation' })).toContainText('Modèle de la formation')
+  await expect(page.getByRole('article', { name: 'Convocation' })).toBeVisible()
   expect(creations).toHaveLength(1)
 
   // CA5 / RG16 : la formation n'est plus proposée pour la convocation

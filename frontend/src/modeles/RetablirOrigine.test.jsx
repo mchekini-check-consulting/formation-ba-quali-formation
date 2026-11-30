@@ -216,12 +216,11 @@ describe('Rétablir le modèle d’origine (SCRUM-217)', () => {
     const SIENNE = { ...modele('PERSONNALISE', '<h1>CONVENTION DE LA FORMATION</h1>'), statut: 'FORMATION', formation: { id: 3, intitule: 'Excel' } }
     vi.stubGlobal('fetch', vi.fn(async (url) => {
       if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
-      if (url.endsWith('/formations/3/modeles/')) return ok({ formation: SIENNE.formation, modeles: [SIENNE], generiques_appliques: [] })
+      if (url.endsWith('/formations/3/modeles/')) return ok({ formation: SIENNE.formation, modeles: [SIENNE] })
       return ok([])
     }))
     afficher('/bibliotheque/formations/3')
     const carte = await screen.findByRole('article', { name: 'Convention de formation' })
-    expect(within(carte).getByText('Modèle de la formation')).toBeTruthy()
     expect(within(carte).getByText('CONVENTION DE LA FORMATION')).toBeTruthy()
   })
 })

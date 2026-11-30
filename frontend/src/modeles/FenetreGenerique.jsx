@@ -4,9 +4,10 @@ import { Modal } from '../components/Modal'
 import { DocumentModele } from './DocumentModele'
 import { obtenirModele } from './serviceApi'
 
-// SCRUM-219 (prototype viewDoc d'un modèle de la formation) : « Voir le document type » depuis l'éditeur d'un
-// modèle de la formation : le document type (modèle générique) du compte, en lecture seule ; rien n'est modifié.
-export function FenetreGenerique({ modele, onFermer }) {
+// SCRUM-219, SCRUM-247 (maquette SCRUM-247-3) : « Voir le document type » depuis l'éditeur d'un modèle de la
+// formation : le document type du compte, en lecture seule. RG39 : `onRetablir` (document affiché différent du
+// document type) ajoute « Rétablir le document type », qui demande confirmation dans l'éditeur.
+export function FenetreGenerique({ modele, onFermer, onRetablir = null }) {
   const [generique, setGenerique] = useState(null)
   const [erreur, setErreur] = useState(null)
 
@@ -21,10 +22,7 @@ export function FenetreGenerique({ modele, onFermer }) {
     <Modal onFermer={onFermer}>
       <dialog open className="mod-fenetre" aria-modal="true" aria-labelledby="mod-generique-titre">
         <header className="mod-fenetre-tete">
-          <div>
-            <h2 id="mod-generique-titre">{modele.nom} · Document type</h2>
-            <p>Lecture seule. Rien n’est modifié.</p>
-          </div>
+          <h2 id="mod-generique-titre">{modele.nom} · Document type</h2>
           <button type="button" className="btn btn-line btn-sm" onClick={onFermer}>Fermer</button>
         </header>
         <div className="mod-fenetre-doc doc-zone">
@@ -34,6 +32,7 @@ export function FenetreGenerique({ modele, onFermer }) {
         </div>
         <footer className="mod-fenetre-pied">
           <button type="button" className="btn btn-line btn-sm" onClick={onFermer}>Fermer</button>
+          {onRetablir && <button type="button" className="btn btn-primary btn-sm" onClick={onRetablir}>Rétablir le document type</button>}
         </footer>
       </dialog>
     </Modal>

@@ -160,6 +160,17 @@ class DocumentsSessionTests(TestCase):
         self.assertEqual(apres, avant)
         self.assertTrue(all('Version 1' in c for c, _, _ in apres.values()))
 
+    def test_scrum247_rg19_rg20_apres_retablir_la_session_utilise_toujours_le_modele_de_la_formation(self):
+        ModeleFormation.objects.create(formation=self.formation, type='CONVOCATION', contenu='<p>Version Excel</p>')
+        self.client.put('/modeles/CONVOCATION', data=json.dumps({'contenu': '<p>Document type du compte</p>'}),
+                        content_type='application/json')
+        url = f'/formations/{self.formation.pk}/modeles/CONVOCATION/reinitialiser'
+        self.assertEqual(self.client.post(url).status_code, 200)
+        self.assertTrue(ModeleFormation.objects.filter(formation=self.formation, type='CONVOCATION').exists())
+        self.assertEqual(self.liste()['CONVOCATION']['source'], 'FORMATION')
+        self.assertEqual(self.generer().json()['source'], 'FORMATION')
+        self.assertTrue(all('Document type du compte' in d.contenu for d in self.documents()))
+
     def test_3a_generer_a_nouveau_remplace_les_documents_de_ce_type(self):
         self.generer()
         self.generer('CONTRAT')
