@@ -144,7 +144,8 @@ export const RubriqueQuiz = () => <DossierModeles titre="Quiz" />
 // formation, RG14 : seulement depuis les modèles génériques).
 // RG7 : un clic sur la miniature ou le nom ouvre directement le modèle (éditeur : SCRUM-213).
 // Carte d'un document (modèle générique ou modèle de la formation) : miniature, nom, statut, puis `actions`
-function CarteDocument({ modele, lien, children }) {
+// RG4 (SCRUM-247) : `etiquette` faux dans le dossier d'une formation (tout y est « Modèle de la formation »)
+function CarteDocument({ modele, lien, etiquette = true, children }) {
   return (
     <article className="mod-modele" aria-label={modele.nom}>
       <Link className="mod-mini" to={lien} aria-label={`Ouvrir ${modele.nom}`}>
@@ -155,7 +156,7 @@ function CarteDocument({ modele, lien, children }) {
       </Link>
       <div className="mod-modele-corps">
         <Link className={`mod-modele-nom mod-type-${modele.type.toLowerCase()}`} to={lien}>{modele.nom}</Link>
-        <span className={`mod-statut-pastille mod-statut-${modele.statut.toLowerCase()}`}>{STATUTS[modele.statut] || modele.statut}</span>
+        {etiquette && <span className={`mod-statut-pastille mod-statut-${modele.statut.toLowerCase()}`}>{STATUTS[modele.statut] || modele.statut}</span>}
         {children}
       </div>
     </article>
@@ -259,6 +260,9 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
   const deLaFormation = formation && !nouveau
   const dossier = formation && lienDossier(formation.id)
   const [fenetreGenerique, setFenetreGenerique] = useState(false)
+  // SCRUM-247 (RG39, RG18 bis) : « Rétablir le document type » dans la fenêtre si le document affiché en diffère
+  const [confirmerRetablir, setConfirmerRetablir] = useState(false)
+  const differentDuGenerique = nonEnregistre || enregistre.identique_generique === false
 
   function importe({ contenu: html, nomFichier }) {
     contenu.current = html
@@ -301,7 +305,7 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
         return
       }
       if (deLaFormation) {
-        await enregistrerModeleFormation(formation.id, modele.type, contenu.current, importAEnregistrer)
+        setEnregistre(await enregistrerModeleFormation(formation.id, modele.type, contenu.current, importAEnregistrer))
         toast(messageEnregistrementFormation(formation.intitule))
         setImportAEnregistrer(null)
         setNonEnregistre(false)
@@ -319,7 +323,8 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
     }
   }
 
-  // Modèle d'origine rétabli : l'éditeur repart du modèle d'origine, sans document importé ni modification en cours
+  // Modèle d'origine (ou document type, SCRUM-247) rétabli : l'éditeur repart de ce contenu, sans document importé ni
+  // modification en cours
   function retabli(origine) {
     contenu.current = origine.contenu
     setAffiche((d) => ({ contenu: origine.contenu, cle: d.cle + 1 }))
@@ -353,7 +358,18 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
         </div>
         {erreur && <p className="mod-erreur" role="alert">{erreur}</p>}
       </div>
-      {fenetreGenerique && <FenetreGenerique modele={modele} onFermer={() => setFenetreGenerique(false)} />}
+      {fenetreGenerique && (
+        <FenetreGenerique modele={modele} onFermer={() => setFenetreGenerique(false)}
+          onRetablir={differentDuGenerique ? () => { setFenetreGenerique(false); setConfirmerRetablir(true) } : null} />
+      )}
+      {confirmerRetablir && (
+        <ConfirmerRetablirGenerique formation={formation} modele={modele} onAnnuler={() => setConfirmerRetablir(false)}
+          onRetabli={(resultat) => {
+            retabli(resultat)
+            setConfirmerRetablir(false)
+            toast(messageGeneriqueRetabli(formation.intitule))
+          }} />
+      )}
       {nouveau && (
         <div className="mod-bandeau" role="status">
           <Icone nom="info" taille={16} />
@@ -451,14 +467,12 @@ function ConfirmerRetablirGenerique({ formation, modele, onAnnuler, onRetabli })
   )
 }
 
-// SCRUM-219 (maquettes SCRUM-219-2/4) : dossier d'une formation : ses modèles de la formation (RG18 : statut
-// « Modèle de la formation » ; RG18 bis : « Identique au document type » ou « Différent du document type », et
-// lien « Rétablir le document type » seulement si différent — écart voulu avec les maquettes), puis
-// « Document type appliqué : … ». SCRUM-234 : ouvert depuis la tuile de la Bibliothèque.
-// Aucun bouton « Dupliquer » ici (RG14). RG7 : un clic sur un modèle l'ouvre directement dans l'éditeur.
+// SCRUM-247 (maquette SCRUM-247-1) : dossier d'une formation, ouvert depuis sa tuile de la Bibliothèque : seulement ses
+// modèles de la formation, en cartes sans étiquette (RG4, RG18) ; lien « Rétablir le document type » seulement s'il
+// en diffère (RG18 bis). Pas de dossier vide (RG60) : retour à la Bibliothèque. Aucun bouton « Dupliquer » ici (RG14).
+// RG7 : un clic sur un modèle l'ouvre directement dans l'éditeur.
 export function DossierFormation() {
   const { formation: id } = useParams()
-  const navigate = useNavigate()
   const toast = useToast()
   const charger = useCallback(() => dossierFormation(id), [id])
   const { donnee, erreur } = useChargement(charger)
@@ -466,41 +480,24 @@ export function DossierFormation() {
   // Modèles rétablis depuis l'ouverture du dossier (par type) : la carte reste, avec le contenu du document type
   const [retablis, setRetablis] = useState({})
   if (!donnee) return <PageEnChargement erreur={erreur} texte="Chargement du dossier…" />
-  const { formation, generiques_appliques: appliques } = donnee
+  const { formation } = donnee
+  if (donnee.modeles.length === 0) return <Navigate to={LIEN_BIBLIOTHEQUE} replace />
   const modeles = donnee.modeles.map((m) => retablis[m.type] || m)
   return (
     <div className="wrap modeles">
       <div className="page-head"><h1>Bibliothèque</h1></div>
       <FilAriane retour={BIBLIOTHEQUE.lien} etapes={[BIBLIOTHEQUE, { libelle: formation.intitule }]} />
-      {modeles.length === 0
-        ? (
-          <section className="mod-vide" aria-labelledby="mod-vide-titre">
-            <Icone nom="dossier" taille={22} />
-            <h2 id="mod-vide-titre">Aucun modèle de la formation</h2>
-            <p>Les documents types sont appliqués. Pour créer un modèle propre à cette formation, cliquez sur « Dupliquer » dans Documents types.</p>
-            <button type="button" className="btn btn-line btn-sm" onClick={() => navigate(DOCUMENTS_TYPES.lien)}>Aller aux documents types</button>
-          </section>
-        )
-        : (
-          <>
-            <div className="mod-grille">
-              {modeles.map((m) => (
-                <CarteDocument key={m.type} modele={m} lien={lienModeleFormation(formation.id, m.type)}>
-                  <span className={`mod-mention ${m.identique_generique ? 'mod-mention-identique' : 'mod-mention-different'}`}>
-                    {m.identique_generique ? 'Identique au document type' : 'Différent du document type'}
-                  </span>
-                  {!m.identique_generique && (
-                    <div className="mod-modele-actions">
-                      <button type="button" className="mod-retablir" onClick={() => setARetablir(m)}>Rétablir le document type</button>
-                    </div>
-                  )}
-                </CarteDocument>
-              ))}
-            </div>
-            {appliques.length > 0
-              && <p className="mod-appliques">Document type appliqué : {appliques.map((d) => d.nom).join(', ')}.</p>}
-          </>
-        )}
+      <div className="mod-grille">
+        {modeles.map((m) => (
+          <CarteDocument key={m.type} modele={m} lien={lienModeleFormation(formation.id, m.type)} etiquette={false}>
+            {!m.identique_generique && (
+              <div className="mod-modele-actions">
+                <button type="button" className="mod-retablir" onClick={() => setARetablir(m)}>Rétablir le document type</button>
+              </div>
+            )}
+          </CarteDocument>
+        ))}
+      </div>
       {aRetablir && (
         <ConfirmerRetablirGenerique formation={formation} modele={aRetablir} onAnnuler={() => setARetablir(null)}
           onRetabli={(retabli) => {

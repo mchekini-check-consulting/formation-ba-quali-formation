@@ -14,7 +14,7 @@ function simulerBackend(bibliotheque = ok({ formations: [EXCEL] })) {
   vi.stubGlobal('fetch', vi.fn(async (url) => {
     if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
     if (url.endsWith('/bibliotheque/')) return bibliotheque
-    if (/\/formations\/1\/modeles\/$/.test(url)) return ok({ formation: EXCEL, modeles: [], generiques_appliques: [] })
+    if (/\/formations\/1\/modeles\/$/.test(url)) return ok({ formation: EXCEL, modeles: [{ id: 1, type: 'CONVOCATION', nom: 'Convocation', statut: 'FORMATION', contenu: '<p>Convocation</p>', variables: [], identique_generique: true }] })
     if (url.endsWith('/modeles/')) return ok({ modeles: [] })
     return ok([])
   }))

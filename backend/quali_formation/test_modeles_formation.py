@@ -43,22 +43,18 @@ class ModelesFormationTests(TestCase):
 
     # ---- Dossier d'une formation ----
 
-    def test_ca1_dossier_sans_modele_de_la_formation(self):
+    def test_dossier_sans_modele_de_la_formation_vide(self):
         corps = self.dossier().json()
-        self.assertEqual(corps['formation'], {'id': self.excel.pk, 'intitule': 'Excel intermédiaire'})
-        self.assertEqual(corps['modeles'], [])
-        self.assertEqual([d['nom'] for d in corps['generiques_appliques']],
-                         ['Convention de formation', 'Contrat de formation', 'Convocation', 'Attestation de fin de formation'])
+        self.assertEqual(corps, {'formation': {'id': self.excel.pk, 'intitule': 'Excel intermédiaire'}, 'modeles': []})
 
-    def test_ca2_rg18_modele_de_convocation_statut_formation_et_3_autres_documents(self):
+    def test_scrum247_ca1_rg18_seulement_le_modele_de_convocation_sans_les_documents_types_appliques(self):
         self.modele()
         corps = self.dossier().json()
+        self.assertEqual(set(corps), {'formation', 'modeles'})
         (modele,) = corps['modeles']
         self.assertEqual((modele['type'], modele['nom'], modele['statut'], modele['contenu']),
                          ('CONVOCATION', 'Convocation', 'FORMATION', SIENNE))
         self.assertEqual(modele['variables'], [{'code': 'apprenant_prenom', 'libelle': 'Prénom'}])
-        self.assertEqual([d['nom'] for d in corps['generiques_appliques']],
-                         ['Convention de formation', 'Contrat de formation', 'Attestation de fin de formation'])
 
     # ---- Éditeur d'un modèle de la formation ----
 
@@ -122,7 +118,6 @@ class ModelesFormationTests(TestCase):
         dossier = self.dossier().json()
         self.assertEqual([(m['id'], m['statut'], m['contenu']) for m in dossier['modeles']],
                          [(sienne.pk, 'FORMATION', '<p>Générique du compte</p>')])
-        self.assertNotIn('Convocation', [d['nom'] for d in dossier['generiques_appliques']])
         self.assertEqual(self.client.get('/bibliotheque/').json()['formations'], [{'id': self.excel.pk, 'intitule': 'Excel intermédiaire'}])
         # Toujours pas proposée pour « Dupliquer » (RG16)
         self.assertEqual(self.client.get('/modeles/CONVOCATION/formations').json()['disponibles'], [])

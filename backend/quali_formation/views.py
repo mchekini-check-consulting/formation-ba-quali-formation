@@ -568,7 +568,7 @@ def formations_pour_duplication(request, utilisateur, type_modele):
 @api_view(["GET"])
 @_connexion_requise
 def dossier_formation(request, utilisateur, pk):
-    """SCRUM-219 : GET /formations/<id>/modeles/ -> {formation, modeles, generiques_appliques} ; 401, 404.
+    """SCRUM-219 : GET /formations/<id>/modeles/ -> {formation, modeles} (SCRUM-247 : seulement ses modèles) ; 401, 404.
     Simple lecture : pas de log métier."""
     try:
         return Response(modele_service.dossier_formation(utilisateur, pk))

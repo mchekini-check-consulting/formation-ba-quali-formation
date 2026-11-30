@@ -69,7 +69,7 @@ export const creerModeleFormation = (formation, type, contenu, nomFichierImporte
   })
 export const messageCreationFormation = (intitule) => `Modèle de la formation « ${intitule} » créé.`
 
-// SCRUM-219 : GET /formations/<id>/modeles/ -> { formation, modeles (statut FORMATION), generiques_appliques: [{ type, nom }] }
+// SCRUM-219, SCRUM-247 : GET /formations/<id>/modeles/ -> { formation, modeles (statut FORMATION) }
 export const dossierFormation = (formation) => lire(`/formations/${encodeURIComponent(formation)}/modeles/`)
 
 const adresseModeleFormation = (formation, type) => `/formations/${encodeURIComponent(formation)}/modeles/${encodeURIComponent(type)}/`
