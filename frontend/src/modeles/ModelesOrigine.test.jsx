@@ -42,21 +42,21 @@ const filAriane = () => screen.getByRole('navigation', { name: "Fil d'Ariane" })
 describe('Modèles génériques (SCRUM-211)', () => {
   it('CA1 : un nouveau compte voit les 4 modèles avec le statut « Modèle d’origine »', async () => {
     simulerBackend()
-    afficher('/modeles/generiques')
+    afficher('/bibliotheque/documents-types')
     for (const nom of ['Convention de formation', 'Contrat de formation', 'Convocation', 'Attestation de fin de formation']) {
       expect((await screen.findByRole('article', { name: nom })).textContent).toContain('Modèle d’origine')
     }
-    expect(filAriane().textContent).toBe('Modèles › Modèles génériques')
+    expect(filAriane().textContent).toBe('Bibliothèque › Documents types')
   })
 
   it('CA2 : un clic ouvre le modèle (dans l’éditeur), son texte d’origine et les variables en étiquettes', async () => {
     simulerBackend()
-    const router = afficher('/modeles/generiques')
+    const router = afficher('/bibliotheque/documents-types')
     fireEvent.click(await screen.findByRole('link', { name: 'Convention de formation' }))
-    expect(router.state.location.pathname).toBe('/modeles/generiques/convention')
+    expect(router.state.location.pathname).toBe('/bibliotheque/documents-types/convention')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Convention de formation' })).toBeTruthy()
-    expect(filAriane().textContent).toBe('Modèles › Modèles génériques › Convention de formation')
+    expect(filAriane().textContent).toBe('Bibliothèque › Documents types › Convention de formation')
     // SCRUM-213 : le modèle s'ouvre dans l'éditeur, avec le même texte et les mêmes étiquettes
     const document = screen.getByRole('textbox', { name: 'Convention de formation' })
     expect(within(document).getByRole('heading', { name: 'CONVENTION DE FORMATION PROFESSIONNELLE' })).toBeTruthy()
@@ -67,27 +67,27 @@ describe('Modèles génériques (SCRUM-211)', () => {
     expect(document.textContent).not.toContain('{{')
   })
 
-  it('« ← Retour » et « Modèles génériques » du fil d’Ariane ramènent à la liste', async () => {
+  it('« ← Retour » et « Documents types » du fil d’Ariane ramènent à la liste', async () => {
     simulerBackend()
-    let router = afficher('/modeles/generiques/convention')
+    let router = afficher('/bibliotheque/documents-types/convention')
     fireEvent.click(await screen.findByRole('button', { name: '← Retour' }))
-    expect(router.state.location.pathname).toBe('/modeles/generiques')
+    expect(router.state.location.pathname).toBe('/bibliotheque/documents-types')
     cleanup()
-    router = afficher('/modeles/generiques/convention')
+    router = afficher('/bibliotheque/documents-types/convention')
     await screen.findByRole('textbox', { name: 'Convention de formation' })
-    fireEvent.click(within(filAriane()).getByRole('link', { name: 'Modèles génériques' }))
-    expect(router.state.location.pathname).toBe('/modeles/generiques')
+    fireEvent.click(within(filAriane()).getByRole('link', { name: 'Documents types' }))
+    expect(router.state.location.pathname).toBe('/bibliotheque/documents-types')
   })
 
   it('modèle inconnu : message du backend', async () => {
     simulerBackend({ '/modeles/devis': { ok: false, status: 404, json: async () => ({ code: 'MODELE_INTROUVABLE', detail: 'Modèle introuvable' }) } })
-    afficher('/modeles/generiques/devis')
+    afficher('/bibliotheque/documents-types/devis')
     expect((await screen.findByRole('alert')).textContent).toContain('Modèle introuvable')
   })
 
   it('statut d’un modèle modifié : « Personnalisé »', async () => {
     simulerBackend({ '/modeles/': ok({ modeles: [{ type: 'CONTRAT', nom: 'Contrat de formation', statut: 'PERSONNALISE' }] }) })
-    afficher('/modeles/generiques')
+    afficher('/bibliotheque/documents-types')
     expect((await screen.findByRole('article', { name: 'Contrat de formation' })).textContent).toContain('Personnalisé')
   })
 })

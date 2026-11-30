@@ -1,4 +1,4 @@
-"""SCRUM-219 « Consulter et rétablir les modèles d'une formation » : GET /modeles/formations/,
+"""SCRUM-219 « Consulter et rétablir les modèles d'une formation » :
 GET /formations/<id>/modeles/, GET / PUT /formations/<id>/modeles/<type>/ et POST .../reinitialiser
 (RG7, RG18, RG19, RG22, RG27)."""
 
@@ -40,24 +40,6 @@ class ModelesFormationTests(TestCase):
 
     def put(self, corps, formation=None):
         return self.client.put(self.url(formation), data=json.dumps(corps), content_type='application/json')
-
-    # ---- « Modèles par formation » ----
-
-    def test_ca3_liste_nombre_de_modeles_de_chaque_formation(self):
-        agile = self.formation('Gestion de projet agile')
-        self.modele()
-        corps = self.client.get('/modeles/formations/').json()
-        self.assertEqual(corps['formations'], [
-            {'id': self.excel.pk, 'intitule': 'Excel intermédiaire', 'nb_modeles': 1},
-            {'id': agile.pk, 'intitule': 'Gestion de projet agile', 'nb_modeles': 0},
-        ])
-
-    def test_liste_seulement_l_organisme_et_hors_archivees(self):
-        self.formation('Ancienne', Formation.Statut.ARCHIVEE)
-        self.formation('Autre centre', proprietaire=connecter(self.client, 'autre@organisme-b.fr'))
-        connecter_existant(self.client, self.compte)
-        intitules = [f['intitule'] for f in self.client.get('/modeles/formations/').json()['formations']]
-        self.assertEqual(intitules, ['Excel intermédiaire'])
 
     # ---- Dossier d'une formation ----
 
@@ -141,7 +123,7 @@ class ModelesFormationTests(TestCase):
         self.assertEqual([(m['id'], m['statut'], m['contenu']) for m in dossier['modeles']],
                          [(sienne.pk, 'FORMATION', '<p>Générique du compte</p>')])
         self.assertNotIn('Convocation', [d['nom'] for d in dossier['generiques_appliques']])
-        self.assertEqual(self.client.get('/modeles/formations/').json()['formations'][0]['nb_modeles'], 1)
+        self.assertEqual(self.client.get('/bibliotheque/').json()['formations'], [{'id': self.excel.pk, 'intitule': 'Excel intermédiaire'}])
         # Toujours pas proposée pour « Dupliquer » (RG16)
         self.assertEqual(self.client.get('/modeles/CONVOCATION/formations').json()['disponibles'], [])
 
@@ -212,7 +194,7 @@ class ModelesFormationTests(TestCase):
     def test_non_connecte_401(self):
         self.modele()
         anonyme = Client()
-        for reponse in (anonyme.get('/modeles/formations/'), anonyme.get(f'/formations/{self.excel.pk}/modeles/'),
+        for reponse in (anonyme.get('/bibliotheque/'), anonyme.get(f'/formations/{self.excel.pk}/modeles/'),
                         anonyme.get(self.url()), self.retablir(client=anonyme),
                         anonyme.put(self.url(), data='{}', content_type='application/json')):
             self.assertEqual(reponse.status_code, 401)
@@ -333,6 +315,5 @@ class LogModelesFormationTests(TestCase):
 
     def test_pas_de_log_pour_les_lectures(self):
         with self.assertNoLogs('quali_formation.metier', level='INFO'):
-            self.client.get('/modeles/formations/')
             self.client.get(f'/formations/{self.formation.pk}/modeles/')
             self.client.get(self.url)

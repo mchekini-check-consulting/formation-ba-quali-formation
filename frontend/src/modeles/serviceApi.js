@@ -23,8 +23,9 @@ async function lire(chemin, options = {}) {
   return json
 }
 
-// SCRUM-210 : GET /modeles/resume -> { nb_modeles, nb_formations } du compte connecté
-export const resumeModeles = () => lire('/modeles/resume')
+// SCRUM-234 : GET /bibliotheque/ -> { formations: [{ id, intitule }] } : formations (hors archivées) qui ont au moins
+// un élément propre, par ordre alphabétique
+export const listerBibliotheque = () => lire('/bibliotheque/')
 
 // SCRUM-211/212 : GET /modeles/ -> { modeles: [{ type, nom, statut, contenu, date_maj, variables }] }
 export const listerModeles = () => lire('/modeles/')
@@ -66,10 +67,7 @@ export const creerModeleFormation = (formation, type, contenu, nomFichierImporte
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(nomFichierImporte ? { contenu, nom_fichier_importe: nomFichierImporte } : { contenu }),
   })
-export const messageCreationFormation = (intitule) => `Modèle de la formation « ${intitule} » créé. Il remplace le modèle générique pour les sessions de cette formation.`
-
-// SCRUM-219 : GET /modeles/formations/ -> { formations: [{ id, intitule, nb_modeles }] } (hors archivées)
-export const listerModelesParFormation = () => lire('/modeles/formations/')
+export const messageCreationFormation = (intitule) => `Modèle de la formation « ${intitule} » créé.`
 
 // SCRUM-219 : GET /formations/<id>/modeles/ -> { formation, modeles (statut FORMATION), generiques_appliques: [{ type, nom }] }
 export const dossierFormation = (formation) => lire(`/formations/${encodeURIComponent(formation)}/modeles/`)
@@ -89,7 +87,7 @@ export const messageEnregistrementFormation = (intitule) => `Document enregistr�
 // SCRUM-219 : POST /formations/<id>/modeles/<type>/reinitialiser -> le modèle de la formation, dont le contenu est
 // maintenant celui du modèle générique actuel (RG19) ; il reste dans le dossier de la formation
 export const retablirGenerique = (formation, type) => lire(`${adresseModeleFormation(formation, type)}reinitialiser`, { method: 'POST' })
-export const messageGeneriqueRetabli = (intitule) => `Modèle générique rétabli pour la formation « ${intitule} ».`
+export const messageGeneriqueRetabli = (intitule) => `Contenu du document type rétabli pour la formation « ${intitule} ».`
 
 // SCRUM-219 : GET /formations/<id>/modeles/<type>/export.docx -> le modèle de la formation enregistré en Word
 export const adresseExportWordFormation = (formation, type) => `${adresseModeleFormation(formation, type)}export.docx`
@@ -122,7 +120,7 @@ export async function telechargerWord(chemin, nomFichier, messageErreur = 'Le fi
 
 // Message après « Enregistrer » (maquette SCRUM-213-2, RG6) ; sans formation, seulement la confirmation
 export function messageEnregistrement({ nb_formations_utilisant: utilisant, nb_formations: total }) {
-  if (!total) return 'Modèle générique enregistré.'
-  return `Modèle générique enregistré. ${utilisant} ${pluriel(utilisant, 'formation')} sur ${total} `
+  if (!total) return 'Document type enregistré.'
+  return `Document type enregistré. ${utilisant} ${pluriel(utilisant, 'formation')} sur ${total} `
     + `${utilisant > 1 ? 'utilisent' : 'utilise'} automatiquement cette nouvelle version (celles qui n’ont pas adapté ce document).`
 }

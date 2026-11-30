@@ -922,12 +922,14 @@ class ModeleService:
                 'identique_generique': meme_document(modele.contenu, self._contenu_generique(utilisateur, origine, generiques)),
                 'variables': [{'code': c, 'libelle': dictionnaire.get(c, c)} for c in variables_du_contenu(modele.contenu)]}
 
-    def formations_avec_modeles(self, utilisateur):
-        """SCRUM-219 : « Modèles par formation » : les formations de l'organisme, hors archivées (RG27, comme le
-        compteur de SCRUM-210), avec leur nombre de modèles de la formation."""
+    def bibliotheque(self, utilisateur):
+        """SCRUM-234 : tuiles « Formations » de la Bibliothèque : les formations de l'organisme, hors archivées
+        (RG27), qui ont au moins un élément propre (RG60 : un modèle de la formation ; plus tard aussi un
+        questionnaire ou un quiz), par ordre alphabétique sans tenir compte des majuscules ni des accents (RG36)."""
         formations = (formations_visibles(utilisateur).exclude(statut=Formation.Statut.ARCHIVEE)
-                      .annotate(nb_modeles=Count('modeles')).order_by('intitule', 'id'))
-        return {'formations': [{'id': f.pk, 'intitule': f.intitule, 'nb_modeles': f.nb_modeles} for f in formations]}
+                      .filter(modeles__isnull=False).distinct())
+        formations = sorted(formations, key=lambda f: (_sans_accents(f.intitule), f.pk))
+        return {'formations': [{'id': f.pk, 'intitule': f.intitule} for f in formations]}
 
     def dossier_formation(self, utilisateur, formation_id):
         """SCRUM-219 : dossier d'une formation (RG15, RG18) : ses modèles de la formation, puis les autres documents,
@@ -999,12 +1001,6 @@ class ModeleService:
         modele = self.enregistrer(utilisateur, type_modele, contenu, nom_fichier_importe)
         utilisant, total = self.formations_utilisant(utilisateur, modele.type)
         return {**self.obtenir(utilisateur, modele.type), 'nb_formations_utilisant': utilisant, 'nb_formations': total}
-
-    def resume(self, utilisateur):
-        """SCRUM-210 : nombre de modèles proposés (RG2 : ceux de TypeModele) et de formations du compte,
-        hors formations archivées (plus de nouveaux documents pour elles)."""
-        formations = formations_visibles(utilisateur).exclude(statut=Formation.Statut.ARCHIVEE)
-        return {'nb_modeles': len(TypeModele), 'nb_formations': formations.count()}
 
 
 modele_service = ModeleService()

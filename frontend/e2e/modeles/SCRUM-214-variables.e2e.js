@@ -7,7 +7,7 @@ const RG10 = ['Session', 'Formation', 'Apprenant', 'Client', 'Prix', 'Fin de for
 
 test('insérer une variable par clic et par glisser-déposer, enregistrer puis rouvrir', async ({ page }) => {
   await creerCompteParApi(page.request)
-  await page.goto('/modeles/generiques/convocation')
+  await page.goto('/bibliotheque/documents-types/convocation')
   const document = page.getByRole('textbox', { name: 'Convocation' })
   const panneau = page.getByRole('complementary', { name: 'Variables' })
   await expect(document).toContainText('CONVOCATION À LA FORMATION')
@@ -41,7 +41,7 @@ test('insérer une variable par clic et par glisser-déposer, enregistrer puis r
   const { contenu } = (await envoi).postDataJSON()
   expect(contenu).toContain('{{session_date_questionnaire}}')
   expect(contenu).toContain('{{formation_certification}}')
-  await expect(page.getByText('Modèle générique enregistré.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Document type enregistré.', { exact: true })).toBeVisible()
 
   // Rouvert : les deux étiquettes sont toujours là
   await page.reload()

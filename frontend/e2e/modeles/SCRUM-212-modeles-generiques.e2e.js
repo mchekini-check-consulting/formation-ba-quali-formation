@@ -6,7 +6,7 @@ const MODELES = ['Convention de formation', 'Contrat de formation', 'Convocation
 
 test('un nouveau compte voit ses 4 modèles génériques et ouvre la convocation', async ({ page }) => {
   await creerCompteParApi(page.request)
-  await page.goto('/modeles/generiques')
+  await page.goto('/bibliotheque/documents-types')
 
   // RG13 retirée : plus de message orange (l'organisme renseigne ses informations à sa première connexion)
   await expect(page.getByRole('article', { name: 'Convention de formation' })).toBeVisible()
@@ -28,6 +28,6 @@ test('un nouveau compte voit ses 4 modèles génériques et ouvre la convocation
 
   // CA4 (RG7) : un clic ouvre directement le modèle
   await miniature.click()
-  await expect(page).toHaveURL(/\/modeles\/generiques\/convocation$/)
+  await expect(page).toHaveURL(/\/bibliotheque\/documents-types\/convocation$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Convocation', exact: true })).toBeVisible()
 })

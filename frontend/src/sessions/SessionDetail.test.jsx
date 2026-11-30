@@ -86,10 +86,10 @@ describe('Page d’une session, onglet Documents (SCRUM-220)', () => {
     expect(within(convocation).getByText('Modèle de la formation').className).toContain('sd-modele-formation')
   })
 
-  it('CA2 : sans modèle de la formation : « Modèle générique »', async () => {
+  it('CA2 : sans modèle de la formation : « Document type » (SCRUM-234)', async () => {
     await ouvrir()
     for (const nom of ['Convention de formation', 'Contrat de formation', 'Attestation de fin de formation']) {
-      expect(within(ligne(nom)).getByText('Modèle générique')).toBeTruthy()
+      expect(within(ligne(nom)).getByText('Document type')).toBeTruthy()
       expect(within(ligne(nom)).getByText('À générer')).toBeTruthy()
       expect(within(ligne(nom)).getByRole('button', { name: 'Générer' })).toBeTruthy()
     }
@@ -122,7 +122,7 @@ describe('Page d’une session, onglet Documents (SCRUM-220)', () => {
     await ouvrir({
       documents: DOCUMENTS.map((d) => (d.type === 'CONVOCATION' ? { ...d, source: 'GENERIQUE', generes: [genere(12, 'CVC-2026-0012', 'Paul Garnier')] } : d)),
     })
-    expect(within(ligne('Convocation')).getByText('Modèle générique')).toBeTruthy()
+    expect(within(ligne('Convocation')).getByText('Document type')).toBeTruthy()
   })
 
   it('3A : « Générer à nouveau » : confirmation ; « Annuler » ne génère rien', async () => {

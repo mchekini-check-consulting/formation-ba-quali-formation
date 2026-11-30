@@ -197,7 +197,7 @@ class AccesBloqueTests(TestCase):
         ('post', '/sessions/', 'sessions/'),
         ('get', '/formateurs/', 'formateurs/'),
         ('get', '/apprenants/', 'apprenants/'),
-        ('get', '/modeles/resume', 'modeles/resume'),
+        ('get', '/bibliotheque/', 'bibliotheque/'),
         ('get', '/modeles/', 'modeles/'),
         ('get', '/modeles/convention', 'modeles/<str:type_modele>'),
         ('get', '/items', 'items'),

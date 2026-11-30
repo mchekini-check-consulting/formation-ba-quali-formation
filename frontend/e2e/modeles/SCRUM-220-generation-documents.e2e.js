@@ -35,9 +35,9 @@ test.skip('générer les convocations avec le modèle de la formation, télécha
   await expect(page.getByRole('heading', { level: 1, name: 'Excel intermédiaire' })).toBeVisible()
   const ligne = (nom) => page.getByRole('row').filter({ has: page.locator('b', { hasText: new RegExp(`^${nom}$`) }) })
 
-  // CA1 / CA2 (RG20) : « Modèle de la formation » pour la convocation, « Modèle générique » pour le contrat
+  // CA1 / CA2 (RG20) : « Modèle de la formation » pour la convocation, « Document type » pour le contrat (SCRUM-234)
   await expect(ligne('Convocation')).toContainText('Modèle de la formation')
-  await expect(ligne('Contrat de formation')).toContainText('Modèle générique')
+  await expect(ligne('Contrat de formation')).toContainText('Document type')
 
   // Générer : une convocation pour l'apprenant
   await ligne('Convocation').getByRole('button', { name: 'Générer' }).click()

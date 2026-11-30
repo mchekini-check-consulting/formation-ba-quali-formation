@@ -9,7 +9,7 @@ import { adressePdf, dateFr, documentsSession, genererDocuments } from './servic
 import './sessions.css'
 
 // Colonne « Modèle utilisé » (RG20) : modèle de la formation, sinon modèle générique (ou d'origine)
-const SOURCES = { FORMATION: 'Modèle de la formation', GENERIQUE: 'Modèle générique' }
+const SOURCES = { FORMATION: 'Modèle de la formation', GENERIQUE: 'Document type' }
 // Documents d'un type au pluriel, avec l'accord de « généré » (fenêtre « Générer à nouveau ? »)
 const PLURIELS = {
   CONVENTION: 'conventions déjà générées', CONTRAT: 'contrats déjà générés',

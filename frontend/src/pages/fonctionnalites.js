@@ -17,7 +17,7 @@ export const SECTIONS_MENU = [
   {
     titre: 'Documents',
     entrees: [
-      { code: 'modeles', icone: 'documents', titre: 'Modèles', lien: '/modeles' }, // SCRUM-210
+      { code: 'modeles', icone: 'documents', titre: 'Bibliothèque', lien: '/bibliotheque' }, // SCRUM-210, renommé SCRUM-234
       { code: 'signature', icone: 'signature', titre: 'Signature électronique', bientot: true },
     ],
   },

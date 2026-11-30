@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { PageEnChargement } from '../components/ErreurChargement'
 import { ConfirmDialog, Modal } from '../components/Modal'
 import Icone from '../components/Icone'
 import { useToast } from '../components/toastContext'
-import { pluriel } from '../formations/catalogue'
+import {
+  adresseBibliotheque, couleurTuile, filtrerFormations, initiales, LIEN_BIBLIOTHEQUE, LIEN_DOCUMENTS_TYPES, lienDocumentType,
+  lienDossier, lienModeleFormation, SEUIL_RECHERCHE,
+} from './bibliotheque'
 import { DocumentModele } from './DocumentModele'
 import { FenetreDupliquer } from './FenetreDupliquer'
 import { FenetreGenerique } from './FenetreGenerique'
@@ -13,9 +16,9 @@ import { EditeurDocument } from './editeur/EditeurDocument'
 import { BoutonImportWord } from './editeur/BoutonImportWord'
 import {
   adresseExportWord, adresseExportWordFormation, creerModeleFormation, dossierFormation, enregistrerModele,
-  enregistrerModeleFormation, formationsPourDuplication, importerWord, listerModeles, listerModelesParFormation,
+  enregistrerModeleFormation, formationsPourDuplication, importerWord, listerBibliotheque, listerModeles,
   listerVariables, messageCreationFormation, messageGeneriqueRetabli, messageEnregistrementFormation, messageEnregistrement,
-  nomFichierWord, obtenirModele, obtenirModeleFormation, resumeModeles, retablirGenerique, STATUTS, telechargerWord,
+  nomFichierWord, obtenirModele, obtenirModeleFormation, retablirGenerique, STATUTS, telechargerWord,
 } from './serviceApi'
 import '../styles/modeles.css'
 
@@ -30,17 +33,6 @@ function useChargement(charger) {
     return () => { actif = false }
   }, [charger])
   return etat.charger === charger ? etat : { donnee: null, erreur: null }
-}
-
-// Carte cliquable : icône, nom en gras, information en gris, chevron à droite
-function Carte({ lien, icone, nom, info, infoEnAvant = false }) {
-  return (
-    <Link className="mod-carte" to={lien}>
-      <span className="mod-carte-ic" aria-hidden="true"><Icone nom={icone} taille={20} /></span>
-      <span className="mod-carte-t"><b>{nom}</b><span className={infoEnAvant ? 'mod-carte-en-avant' : undefined}>{info}</span></span>
-      <span className="mod-carte-chev" aria-hidden="true"><Icone nom="chevDroite" taille={16} /></span>
-    </Link>
-  )
 }
 
 // « ← Retour » et fil d'Ariane : toutes les étapes sont des liens, sauf la dernière (page affichée)
@@ -58,38 +50,93 @@ function FilAriane({ retour, etapes }) {
   )
 }
 
-const MODELES = { libelle: 'Modèles', lien: '/modeles' }
-const GENERIQUES = { libelle: 'Modèles génériques', lien: '/modeles/generiques' }
-const PAR_FORMATION = { libelle: 'Modèles par formation', lien: '/modeles/formations' }
-const chargerResume = () => resumeModeles()
+const BIBLIOTHEQUE = { libelle: 'Bibliothèque', lien: LIEN_BIBLIOTHEQUE }
+const DOCUMENTS_TYPES = { libelle: 'Documents types', lien: LIEN_DOCUMENTS_TYPES }
+// Rubriques de la Bibliothèque (RG29) : rectangles compacts, sans flèche ni texte
+const RUBRIQUES = [
+  { ...DOCUMENTS_TYPES, icone: 'doc' },
+  { libelle: 'Questionnaires', lien: `${LIEN_BIBLIOTHEQUE}/questionnaires`, icone: 'questionnaire' },
+  { libelle: 'Quiz', lien: `${LIEN_BIBLIOTHEQUE}/quiz`, icone: 'quiz' },
+]
+const chargerBibliotheque = () => listerBibliotheque()
 const chargerListe = () => listerModeles()
 
-// SCRUM-210 « Accéder aux modèles par dossiers » (maquette SCRUM-210-1-Accueil-Modeles) : deux dossiers et leur compteur
-export function ModelesAccueil() {
-  const { donnee: resume, erreur } = useChargement(chargerResume)
-  if (!resume) return <PageEnChargement erreur={erreur} texte="Chargement des modèles…" />
-  const { nb_modeles: modeles, nb_formations: formations } = resume
+// Tuile carrée d'une formation (RG30) : initiales dans un carré de couleur fixe, icône de dossier, nom (3 lignes maximum)
+function TuileFormation({ formation }) {
+  const { fond, texte } = couleurTuile(formation.intitule)
+  return (
+    <Link className="bib-tuile" to={lienDossier(formation.id)} aria-label={`Ouvrir le dossier ${formation.intitule}`}>
+      <span className="bib-tuile-initiales" style={{ background: fond, color: texte }} aria-hidden="true">{initiales(formation.intitule)}</span>
+      <span className="bib-tuile-dossier" aria-hidden="true"><Icone nom="dossier" taille={18} /></span>
+      <span className="bib-tuile-nom">{formation.intitule}</span>
+    </Link>
+  )
+}
+
+// Section « Formations » : une tuile par formation qui a au moins un élément propre (RG60), par ordre alphabétique
+// (RG36) ; au-delà de 12, « Rechercher une formation » (RG37). Aucune formation : pas de section (prototype).
+function FormationsBibliotheque({ formations }) {
+  const [recherche, setRecherche] = useState('')
+  const affichees = useMemo(() => filtrerFormations(formations, recherche), [formations, recherche])
+  if (formations.length === 0) return null
+  return (
+    <section className="bib-formations" aria-labelledby="bib-formations-titre">
+      <div className="bib-formations-tete">
+        <h2 id="bib-formations-titre">Formations</h2>
+        {formations.length > SEUIL_RECHERCHE && (
+          <input type="search" className="bib-recherche" placeholder="Rechercher une formation" aria-label="Rechercher une formation"
+            value={recherche} onChange={(e) => setRecherche(e.target.value)} />
+        )}
+      </div>
+      <div className="bib-tuiles">
+        {affichees.map((f) => <TuileFormation key={f.id} formation={f} />)}
+      </div>
+    </section>
+  )
+}
+
+// SCRUM-234 (maquette SCRUM-234-1) : la Bibliothèque remplace « Modèles » : 3 rubriques, puis les formations en tuiles.
+// Plus de message « Pensez à remplir… » (RG13 : le rappel passera sur le tableau de bord).
+export function Bibliotheque() {
+  const { donnee, erreur } = useChargement(chargerBibliotheque)
   return (
     <div className="wrap modeles">
-      <div className="page-head"><h1>Modèles</h1></div>
-      <div className="mod-dossiers">
-        <Carte lien="/modeles/generiques" icone="doc" nom="Modèles génériques" info={`${modeles} ${pluriel(modeles, 'modèle')}`} />
-        <Carte lien="/modeles/formations" icone="dossier" nom="Modèles par formation" info={`${formations} ${pluriel(formations, 'formation')}`} />
-      </div>
+      <div className="page-head"><h1>Bibliothèque</h1></div>
+      <nav className="bib-rubriques" aria-label="Rubriques de la Bibliothèque">
+        {RUBRIQUES.map((r) => (
+          <Link key={r.lien} className="bib-rubrique" to={r.lien}>
+            <span className="bib-rubrique-ic" aria-hidden="true"><Icone nom={r.icone} taille={20} /></span>
+            <b>{r.libelle}</b>
+          </Link>
+        ))}
+      </nav>
+      {donnee
+        ? <FormationsBibliotheque formations={donnee.formations} />
+        : <PageEnChargement erreur={erreur} texte="Chargement des formations…" />}
     </div>
   )
 }
 
-// Un dossier ouvert : titre « Modèles », retour et fil d'Ariane, puis son contenu
+// Anciennes adresses du menu « Modèles » (/modeles/...) : renvoi vers la même page de la Bibliothèque
+export function AncienneAdresseModeles() {
+  const { pathname } = useLocation()
+  return <Navigate to={adresseBibliotheque(pathname)} replace />
+}
+
+// Une rubrique ouverte : titre « Bibliothèque », retour et fil d'Ariane, puis son contenu
 export function DossierModeles({ titre, children }) {
   return (
     <div className="wrap modeles">
-      <div className="page-head"><h1>Modèles</h1></div>
-      <FilAriane retour="/modeles" etapes={[MODELES, { libelle: titre }]} />
+      <div className="page-head"><h1>Bibliothèque</h1></div>
+      <FilAriane retour={LIEN_BIBLIOTHEQUE} etapes={[BIBLIOTHEQUE, { libelle: titre }]} />
       {children}
     </div>
   )
 }
+
+// Rubriques Questionnaires et Quiz : vides jusqu'à SCRUM-235 (décision BA : fil d'Ariane seulement, sans texte)
+export const RubriqueQuestionnaires = () => <DossierModeles titre="Questionnaires" />
+export const RubriqueQuiz = () => <DossierModeles titre="Quiz" />
 
 // SCRUM-212 : carte d'un modèle générique (maquette SCRUM-212-1) : miniature du vrai document (« Ouvrir » au survol),
 // nom avec son repère de couleur, statut (RG4), « Rétablir le modèle d'origine » si modifié (SCRUM-217 : fenêtre
@@ -120,7 +167,7 @@ function CarteModele({ modele: initial }) {
   const [modele, setModele] = useState(initial)
   const [fenetre, setFenetre] = useState(false)
   const [dupliquer, setDupliquer] = useState(false)
-  const lien = `/modeles/generiques/${modele.type.toLowerCase()}`
+  const lien = lienDocumentType(modele.type)
   return (
     <CarteDocument modele={modele} lien={lien}>
       <div className="mod-modele-actions">
@@ -142,7 +189,7 @@ function CarteModele({ modele: initial }) {
 export function ModelesGeneriques() {
   const { donnee, erreur } = useChargement(chargerListe)
   return (
-    <DossierModeles titre="Modèles génériques">
+    <DossierModeles titre="Documents types">
       {donnee
         ? <div className="mod-grille">
             {donnee.modeles.map((m) => <CarteModele key={m.type} modele={m} />)}
@@ -180,7 +227,7 @@ function GuideImport({ onFermer }) {
 function sousTitre(formation, nouveau) {
   if (!formation) return 'Modifiez le texte librement. Glissez les variables à droite dans le document : elles seront remplacées par les vraies informations.'
   if (nouveau) return `Nouveau modèle de la formation « ${formation.intitule} ».`
-  return `Modèle de la formation « ${formation.intitule} ». Il remplace le modèle générique pour toutes les sessions de cette formation.`
+  return `Modèle de la formation « ${formation.intitule} ». Il remplace le document type pour toutes les sessions de cette formation.`
 }
 
 function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau = false }) {
@@ -210,7 +257,7 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
   const [fenetreOrigine, setFenetreOrigine] = useState(null)
   // SCRUM-219 : modèle de la formation déjà enregistré (et pas le nouveau de SCRUM-218)
   const deLaFormation = formation && !nouveau
-  const dossier = formation && `/modeles/formations/${formation.id}`
+  const dossier = formation && lienDossier(formation.id)
   const [fenetreGenerique, setFenetreGenerique] = useState(false)
 
   function importe({ contenu: html, nomFichier }) {
@@ -246,10 +293,11 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
     setErreur(null)
     try {
       if (nouveau) {
-        // RG17 : le modèle de la formation part du document affiché (modèle générique, « Mon document » compris)
+        // RG17 : le modèle de la formation part du document affiché (document type, « Mon document » compris) ;
+        // RG35 : retour sur la Bibliothèque, où la tuile de la formation apparaît
         await creerModeleFormation(formation.id, modele.type, contenu.current, fichierImporte)
         toast(messageCreationFormation(formation.intitule))
-        navigate(dossier)
+        navigate(LIEN_BIBLIOTHEQUE)
         return
       }
       if (deLaFormation) {
@@ -286,9 +334,9 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
 
   return (
     <div className="wrap modeles">
-      <FilAriane retour={deLaFormation ? dossier : '/modeles/generiques'} etapes={formation
-        ? [MODELES, PAR_FORMATION, { libelle: formation.intitule, lien: dossier }, { libelle: modele.nom }]
-        : [MODELES, GENERIQUES, { libelle: modele.nom }]} />
+      <FilAriane retour={deLaFormation ? dossier : DOCUMENTS_TYPES.lien} etapes={deLaFormation
+        ? [BIBLIOTHEQUE, { libelle: formation.intitule, lien: dossier }, { libelle: modele.nom }]
+        : [BIBLIOTHEQUE, DOCUMENTS_TYPES, { libelle: modele.nom }]} />
       <div className="mod-entete">
         <h1>{modele.nom}{formation && <span className="mod-formation-pastille">{formation.intitule}</span>}</h1>
         <p>{sousTitre(formation, nouveau)}</p>
@@ -300,7 +348,7 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
           {!formation
             && <button type="button" className="btn btn-line" onClick={() => setFenetreOrigine({ maVersion: contenu.current })}>Voir le modèle d’origine</button>}
           {deLaFormation
-            && <button type="button" className="btn btn-line" onClick={() => setFenetreGenerique(true)}>Voir le modèle générique</button>}
+            && <button type="button" className="btn btn-line" onClick={() => setFenetreGenerique(true)}>Voir le document type</button>}
           <button type="button" className="btn btn-primary" onClick={enregistrer} disabled={envoi}>Enregistrer</button>
         </div>
         {erreur && <p className="mod-erreur" role="alert">{erreur}</p>}
@@ -309,7 +357,7 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
       {nouveau && (
         <div className="mod-bandeau" role="status">
           <Icone nom="info" taille={16} />
-          <p>Nouveau modèle de la formation « {formation.intitule} », créé à partir du modèle générique. Il sera enregistré quand vous cliquerez sur <b>Enregistrer</b>. Si vous quittez sans enregistrer, rien n’est créé.</p>
+          <p>Nouveau modèle de la formation « {formation.intitule} », créé à partir du document type. Il sera enregistré quand vous cliquerez sur <b>Enregistrer</b>. Si vous quittez sans enregistrer, rien n’est créé.</p>
         </div>
       )}
       {confirmerExport && (
@@ -371,30 +419,8 @@ export function ModeleFormationNouveau() {
   return <EditeurModeleGenerique key={`${modele.type}-${formation.id}`} modele={modele} catalogue={catalogue} formation={formation} nouveau />
 }
 
-// SCRUM-219 (maquette SCRUM-219-1) : « Modèles par formation » : un dossier par formation de l'organisme (hors
-// archivées), avec « N modèle(s) de la formation » ou « Modèles génériques appliqués »
-const chargerParFormation = () => listerModelesParFormation()
-
-export function ModelesParFormation() {
-  const { donnee, erreur } = useChargement(chargerParFormation)
-  let contenu
-  if (!donnee) contenu = <PageEnChargement erreur={erreur} texte="Chargement des formations…" />
-  else if (donnee.formations.length === 0) contenu = <p className="mod-vide-texte">Aucune formation pour le moment.</p>
-  else {
-    contenu = (
-      <div className="mod-dossiers">
-        {donnee.formations.map((f) => (
-          <Carte key={f.id} lien={`/modeles/formations/${f.id}`} icone="dossier" nom={f.intitule} infoEnAvant={f.nb_modeles > 0}
-            info={f.nb_modeles > 0 ? `${f.nb_modeles} ${pluriel(f.nb_modeles, 'modèle')} de la formation` : 'Modèles génériques appliqués'} />
-        ))}
-      </div>
-    )
-  }
-  return <DossierModeles titre="Modèles par formation">{contenu}</DossierModeles>
-}
-
-// SCRUM-219 (maquette SCRUM-219-3) : « Rétablir le modèle générique ? » ; « Annuler » ne change rien. RG19 (décision BA
-// du 2026-11-27) : le contenu est remplacé par le modèle générique actuel, le modèle reste dans le dossier
+// SCRUM-219 (maquette SCRUM-219-3) : « Rétablir le document type ? » ; « Annuler » ne change rien. RG19 (décision BA
+// du 2026-11-27) : le contenu est remplacé par le document type actuel, le modèle reste dans le dossier
 function ConfirmerRetablirGenerique({ formation, modele, onAnnuler, onRetabli }) {
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState(null)
@@ -412,13 +438,13 @@ function ConfirmerRetablirGenerique({ formation, modele, onAnnuler, onRetabli })
     <Modal onFermer={onAnnuler}>
       <dialog open className="mod-fenetre mod-dup" aria-modal="true" aria-labelledby="mod-rg-titre">
         <div className="mod-dup-corps">
-          <h2 id="mod-rg-titre">Rétablir le modèle générique ?</h2>
-          <p>Le contenu du modèle de la formation « {formation.intitule} » ({modele.nom.toLowerCase()}) sera remplacé par le modèle générique actuel. Le modèle reste dans le dossier de la formation. Les documents déjà générés ne sont pas modifiés.</p>
+          <h2 id="mod-rg-titre">Rétablir le document type ?</h2>
+          <p>Le contenu du modèle de la formation « {formation.intitule} » ({modele.nom.toLowerCase()}) sera remplacé par le document type actuel. Le modèle reste dans le dossier de la formation. Les documents déjà générés ne sont pas modifiés.</p>
           {erreur && <p className="mod-erreur" role="alert">{erreur}</p>}
         </div>
         <footer className="mod-fenetre-pied">
           <button type="button" className="btn btn-line btn-sm" onClick={onAnnuler}>Annuler</button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={retablir} disabled={envoi}>Rétablir le modèle générique</button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={retablir} disabled={envoi}>Rétablir le document type</button>
         </footer>
       </dialog>
     </Modal>
@@ -426,9 +452,9 @@ function ConfirmerRetablirGenerique({ formation, modele, onAnnuler, onRetabli })
 }
 
 // SCRUM-219 (maquettes SCRUM-219-2/4) : dossier d'une formation : ses modèles de la formation (RG18 : statut
-// « Modèle de la formation » ; RG18 bis : « Identique au modèle générique » ou « Différent du modèle générique », et
-// lien « Rétablir le modèle générique » seulement si différent — écart voulu avec les maquettes), puis
-// « Modèle générique appliqué : … ».
+// « Modèle de la formation » ; RG18 bis : « Identique au document type » ou « Différent du document type », et
+// lien « Rétablir le document type » seulement si différent — écart voulu avec les maquettes), puis
+// « Document type appliqué : … ». SCRUM-234 : ouvert depuis la tuile de la Bibliothèque.
 // Aucun bouton « Dupliquer » ici (RG14). RG7 : un clic sur un modèle l'ouvre directement dans l'éditeur.
 export function DossierFormation() {
   const { formation: id } = useParams()
@@ -437,42 +463,42 @@ export function DossierFormation() {
   const charger = useCallback(() => dossierFormation(id), [id])
   const { donnee, erreur } = useChargement(charger)
   const [aRetablir, setARetablir] = useState(null)
-  // Modèles rétablis depuis l'ouverture du dossier (par type) : la carte reste, avec le contenu du modèle générique
+  // Modèles rétablis depuis l'ouverture du dossier (par type) : la carte reste, avec le contenu du document type
   const [retablis, setRetablis] = useState({})
   if (!donnee) return <PageEnChargement erreur={erreur} texte="Chargement du dossier…" />
   const { formation, generiques_appliques: appliques } = donnee
   const modeles = donnee.modeles.map((m) => retablis[m.type] || m)
   return (
     <div className="wrap modeles">
-      <div className="page-head"><h1>Modèles</h1></div>
-      <FilAriane retour={PAR_FORMATION.lien} etapes={[MODELES, PAR_FORMATION, { libelle: formation.intitule }]} />
+      <div className="page-head"><h1>Bibliothèque</h1></div>
+      <FilAriane retour={BIBLIOTHEQUE.lien} etapes={[BIBLIOTHEQUE, { libelle: formation.intitule }]} />
       {modeles.length === 0
         ? (
           <section className="mod-vide" aria-labelledby="mod-vide-titre">
             <Icone nom="dossier" taille={22} />
             <h2 id="mod-vide-titre">Aucun modèle de la formation</h2>
-            <p>Les modèles génériques sont appliqués. Pour créer un modèle propre à cette formation, cliquez sur « Dupliquer » dans Modèles génériques.</p>
-            <button type="button" className="btn btn-line btn-sm" onClick={() => navigate(GENERIQUES.lien)}>Aller aux modèles génériques</button>
+            <p>Les documents types sont appliqués. Pour créer un modèle propre à cette formation, cliquez sur « Dupliquer » dans Documents types.</p>
+            <button type="button" className="btn btn-line btn-sm" onClick={() => navigate(DOCUMENTS_TYPES.lien)}>Aller aux documents types</button>
           </section>
         )
         : (
           <>
             <div className="mod-grille">
               {modeles.map((m) => (
-                <CarteDocument key={m.type} modele={m} lien={`/modeles/formations/${formation.id}/${m.type.toLowerCase()}`}>
+                <CarteDocument key={m.type} modele={m} lien={lienModeleFormation(formation.id, m.type)}>
                   <span className={`mod-mention ${m.identique_generique ? 'mod-mention-identique' : 'mod-mention-different'}`}>
-                    {m.identique_generique ? 'Identique au modèle générique' : 'Différent du modèle générique'}
+                    {m.identique_generique ? 'Identique au document type' : 'Différent du document type'}
                   </span>
                   {!m.identique_generique && (
                     <div className="mod-modele-actions">
-                      <button type="button" className="mod-retablir" onClick={() => setARetablir(m)}>Rétablir le modèle générique</button>
+                      <button type="button" className="mod-retablir" onClick={() => setARetablir(m)}>Rétablir le document type</button>
                     </div>
                   )}
                 </CarteDocument>
               ))}
             </div>
             {appliques.length > 0
-              && <p className="mod-appliques">Modèle générique appliqué : {appliques.map((d) => d.nom).join(', ')}.</p>}
+              && <p className="mod-appliques">Document type appliqué : {appliques.map((d) => d.nom).join(', ')}.</p>}
           </>
         )}
       {aRetablir && (

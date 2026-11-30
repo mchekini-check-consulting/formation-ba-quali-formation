@@ -45,7 +45,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 async function ouvrir(options) {
   const fetchMock = simulerBackend(options)
-  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/modeles/generiques/convention'] })} />)
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/bibliotheque/documents-types/convention'] })} />)
   await screen.findByRole('textbox', { name: 'Convention de formation' })
   return fetchMock
 }
@@ -85,7 +85,7 @@ describe('Télécharger un modèle en Word (SCRUM-216)', () => {
     await waitFor(() => expect(telecharges).toHaveLength(1))
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    await screen.findByText('Modèle générique enregistré.')
+    await screen.findByText('Document type enregistré.')
     fireEvent.click(bouton())
     await waitFor(() => expect(telecharges).toHaveLength(2))
     expect(screen.queryByRole('dialog')).toBeNull()

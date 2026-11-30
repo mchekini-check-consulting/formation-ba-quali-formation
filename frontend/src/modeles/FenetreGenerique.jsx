@@ -4,8 +4,8 @@ import { Modal } from '../components/Modal'
 import { DocumentModele } from './DocumentModele'
 import { obtenirModele } from './serviceApi'
 
-// SCRUM-219 (prototype viewDoc d'un modèle de la formation) : « Voir le modèle générique » depuis l'éditeur d'un
-// modèle de la formation : le modèle générique du compte, en lecture seule ; rien n'est modifié.
+// SCRUM-219 (prototype viewDoc d'un modèle de la formation) : « Voir le document type » depuis l'éditeur d'un
+// modèle de la formation : le document type (modèle générique) du compte, en lecture seule ; rien n'est modifié.
 export function FenetreGenerique({ modele, onFermer }) {
   const [generique, setGenerique] = useState(null)
   const [erreur, setErreur] = useState(null)
@@ -22,15 +22,15 @@ export function FenetreGenerique({ modele, onFermer }) {
       <dialog open className="mod-fenetre" aria-modal="true" aria-labelledby="mod-generique-titre">
         <header className="mod-fenetre-tete">
           <div>
-            <h2 id="mod-generique-titre">{modele.nom} · Modèle générique</h2>
+            <h2 id="mod-generique-titre">{modele.nom} · Document type</h2>
             <p>Lecture seule. Rien n’est modifié.</p>
           </div>
           <button type="button" className="btn btn-line btn-sm" onClick={onFermer}>Fermer</button>
         </header>
         <div className="mod-fenetre-doc doc-zone">
           {generique
-            ? <DocumentModele contenu={generique.contenu} variables={generique.variables} nom={`${modele.nom} · Modèle générique`} />
-            : <PageEnChargement erreur={erreur} texte="Chargement du modèle générique…" />}
+            ? <DocumentModele contenu={generique.contenu} variables={generique.variables} nom={`${modele.nom} · Document type`} />
+            : <PageEnChargement erreur={erreur} texte="Chargement du document type…" />}
         </div>
         <footer className="mod-fenetre-pied">
           <button type="button" className="btn btn-line btn-sm" onClick={onFermer}>Fermer</button>

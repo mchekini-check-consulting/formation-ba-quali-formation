@@ -32,7 +32,7 @@ describe('Menu latéral (SCRUM-209)', () => {
     expect(textes(menu().querySelectorAll('.nav-titre'))).toEqual(['Organiser', 'Documents', 'Qualité'])
     expect(textes(menu().querySelectorAll('a, .nav-bientot'))).toEqual([
       'Tableau de bord', 'Formations', 'Sessions', 'Parties prenantes', 'E-learningBientôt',
-      'Modèles', 'Signature électroniqueBientôt', 'QualiopiBientôt',
+      'Bibliothèque', 'Signature électroniqueBientôt', 'QualiopiBientôt',
     ])
     // Retirés du menu
     for (const retire of ['Documents', 'Émargement', 'Évaluations et satisfaction']) {
