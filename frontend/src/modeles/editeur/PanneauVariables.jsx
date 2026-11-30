@@ -18,7 +18,6 @@ export function PanneauVariables({ variables, onInserer, inactif = false }) {
   return (
     <section className="pv" aria-labelledby="pv-titre">
       <h2 id="pv-titre">Variables</h2>
-      <p>Glissez une variable dans le document, ou cliquez dessus pour l’insérer à l’endroit du curseur.</p>
       {parCategorie(variables).map(([categorie, liste], i) => (
         <div key={categorie} className="pv-categorie" role="group" aria-labelledby={`pv-categorie-${i}`}>
           <h3 id={`pv-categorie-${i}`}>{categorie}</h3>

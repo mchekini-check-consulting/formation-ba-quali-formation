@@ -427,6 +427,8 @@ button.db-card{cursor:pointer;transition:box-shadow .2s,transform .2s}button.db-
 .dialog h2{font-size:21px;font-weight:700}
 .dialog p{margin:0;color:var(--ink-2)}
 .dialog .foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:6px}
+/* SCRUM-244 (maquette SCRUM-244-1) : « Quitter sans enregistrer ? » */
+.dlg-quitter .foot{border-top:1px solid var(--line);padding-top:16px}
 .dlg-ic{width:52px;height:52px;border-radius:50%;display:grid;place-items:center}
 .dlg-warn{max-width:560px;padding:0;gap:0;overflow:auto;border-top:6px solid #FB923C}
 .dlg-warn>*{margin-left:26px;margin-right:26px}

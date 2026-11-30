@@ -57,10 +57,7 @@ export function FenetreOrigine({ modele, maVersion = modele.contenu, onFermer, o
     <Modal onFermer={onFermer}>
       <dialog open className="mod-fenetre" aria-modal="true" aria-labelledby="mod-fenetre-titre">
         <header className="mod-fenetre-tete">
-          <div>
-            <h2 id="mod-fenetre-titre">{modele.nom} · {libelleVersion(affichageOrigine, modele)}</h2>
-            <p>Lecture seule. Rien n’est modifié. Vous pouvez copier un passage.</p>
-          </div>
+          <h2 id="mod-fenetre-titre">{modele.nom} · {libelleVersion(affichageOrigine, modele)}</h2>
           <button type="button" className="btn btn-line btn-sm" onClick={onFermer}>Fermer</button>
         </header>
         <div className="mod-fenetre-doc doc-zone">{document}</div>

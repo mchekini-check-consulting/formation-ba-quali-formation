@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { ConfirmerQuitter } from '../components/ConfirmerQuitter'
 import { PageEnChargement } from '../components/ErreurChargement'
+import { useProtectionQuitter } from '../components/protectionQuitter'
 import { ConfirmDialog, Modal } from '../components/Modal'
 import Icone from '../components/Icone'
 import { useToast } from '../components/toastContext'
@@ -225,12 +227,6 @@ function GuideImport({ onFermer }) {
 }
 
 // Phrase sous le titre de l'éditeur : modèle générique, nouveau modèle de la formation ou modèle de la formation
-function sousTitre(formation, nouveau) {
-  if (!formation) return 'Modifiez le texte librement. Glissez les variables à droite dans le document : elles seront remplacées par les vraies informations.'
-  if (nouveau) return `Nouveau modèle de la formation « ${formation.intitule} ».`
-  return `Modèle de la formation « ${formation.intitule} ». Il remplace le document type pour toutes les sessions de cette formation.`
-}
-
 function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau = false }) {
   const toast = useToast()
   const navigate = useNavigate()
@@ -260,6 +256,8 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
   const deLaFormation = formation && !nouveau
   const dossier = formation && lienDossier(formation.id)
   const [fenetreGenerique, setFenetreGenerique] = useState(false)
+  // SCRUM-244 (RG8) : quitter avec des modifications non enregistrées (texte, import Word) demande confirmation
+  const { bloqueur, autoriser } = useProtectionQuitter(nonEnregistre)
   // SCRUM-247 (RG39, RG18 bis) : « Rétablir le document type » dans la fenêtre si le document affiché en diffère
   const [confirmerRetablir, setConfirmerRetablir] = useState(false)
   const differentDuGenerique = nonEnregistre || enregistre.identique_generique === false
@@ -301,6 +299,7 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
         // RG35 : retour sur la Bibliothèque, où la tuile de la formation apparaît
         await creerModeleFormation(formation.id, modele.type, contenu.current, fichierImporte)
         toast(messageCreationFormation(formation.intitule))
+        autoriser()
         navigate(LIEN_BIBLIOTHEQUE)
         return
       }
@@ -344,7 +343,6 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
         : [BIBLIOTHEQUE, DOCUMENTS_TYPES, { libelle: modele.nom }]} />
       <div className="mod-entete">
         <h1>{modele.nom}{formation && <span className="mod-formation-pastille">{formation.intitule}</span>}</h1>
-        <p>{sousTitre(formation, nouveau)}</p>
         <div className="mod-actions">
           <button type="button" className="btn btn-line" disabled={telechargement}
             onClick={() => (nonEnregistre ? setConfirmerExport(true) : telecharger())}>
@@ -370,11 +368,9 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
             toast(messageGeneriqueRetabli(formation.intitule))
           }} />
       )}
-      {nouveau && (
-        <div className="mod-bandeau" role="status">
-          <Icone nom="info" taille={16} />
-          <p>Nouveau modèle de la formation « {formation.intitule} », créé à partir du document type. Il sera enregistré quand vous cliquerez sur <b>Enregistrer</b>. Si vous quittez sans enregistrer, rien n’est créé.</p>
-        </div>
+      {bloqueur.state === 'blocked' && (
+        <ConfirmerQuitter texte={nouveau ? 'Le modèle de la formation ne sera pas créé.' : 'Vos modifications du document seront perdues.'}
+          onContinuer={() => bloqueur.reset()} onQuitter={() => bloqueur.proceed()} />
       )}
       {confirmerExport && (
         <ConfirmDialog titre="Modifications non enregistrées"

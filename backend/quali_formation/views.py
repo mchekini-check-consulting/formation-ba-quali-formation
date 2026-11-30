@@ -488,8 +488,8 @@ def _ouvrir_modele(request, utilisateur, type_modele):
 
 @_connexion_requise
 def _modifier_modele(request, utilisateur, type_modele):
-    """PUT /modeles/<type> {contenu} -> le modèle enregistré (PERSONNALISE) et nb_formations_utilisant /
-    nb_formations (RG6) ; 400 CONTENU_INVALIDE, 401, 404. Journalisé par le service (jamais le contenu)."""
+    """PUT /modeles/<type> {contenu} -> le modèle enregistré (PERSONNALISE) et formations_avec_leur_modele
+    (SCRUM-244 RG25 : intitulés triés) ; 400 CONTENU_INVALIDE, 401, 404. Journalisé par le service (jamais le contenu)."""
     donnees = request.data if isinstance(request.data, dict) else {}
     try:
         return Response(modele_service.modifier(utilisateur, type_modele, donnees.get('contenu'),

@@ -260,17 +260,29 @@ class ModelesFormationTests(TestCase):
 
     # ---- RG6 : message après « Enregistrer » un modèle générique ----
 
-    def test_rg6_les_formations_avec_leur_propre_modele_n_utilisent_pas_le_generique(self):
+    def enregistrer_document_type(self, type_modele='CONVOCATION'):
+        return self.client.put(f'/modeles/{type_modele}', data=json.dumps({'contenu': '<p>Nouvelle</p>'}),
+                               content_type='application/json').json()
+
+    def test_scrum244_ca6_rg25_la_formation_qui_a_son_propre_modele_est_citee(self):
         self.formation('Agile')
-        self.formation('Ancienne', Formation.Statut.ARCHIVEE)
         self.modele()
-        corps = self.client.put('/modeles/CONVOCATION', data=json.dumps({'contenu': '<p>Nouvelle</p>'}),
-                                content_type='application/json').json()
-        self.assertEqual((corps['nb_formations_utilisant'], corps['nb_formations']), (1, 2))
-        # Un autre document : toutes l'utilisent
-        corps = self.client.put('/modeles/CONVENTION', data=json.dumps({'contenu': '<p>Nouvelle</p>'}),
-                                content_type='application/json').json()
-        self.assertEqual((corps['nb_formations_utilisant'], corps['nb_formations']), (2, 2))
+        self.assertEqual(self.enregistrer_document_type()['formations_avec_leur_modele'], ['Excel intermédiaire'])
+        # Un autre document : aucune formation n'a le sien
+        self.assertEqual(self.enregistrer_document_type('CONVENTION')['formations_avec_leur_modele'], [])
+
+    def test_scrum244_rg25_plusieurs_formations_triees_sans_tenir_compte_des_accents_ni_des_majuscules(self):
+        self.modele()
+        self.modele(self.formation('BA débutant'))
+        self.modele(self.formation('écrire un rapport'))
+        self.assertEqual(self.enregistrer_document_type()['formations_avec_leur_modele'],
+                         ['BA débutant', 'écrire un rapport', 'Excel intermédiaire'])
+
+    def test_scrum244_rg25_formation_archivee_ou_d_un_autre_organisme_non_citee(self):
+        self.modele(self.formation('Ancienne', Formation.Statut.ARCHIVEE))
+        autre = connecter(Client(), 'autre@organisme-b.fr')
+        self.modele(self.formation('Autre organisme', proprietaire=autre))
+        self.assertEqual(self.enregistrer_document_type()['formations_avec_leur_modele'], [])
 
     def test_origine_jamais_ecrite(self):
         origine = ModeleOrigine.objects.get(type='CONVOCATION').contenu

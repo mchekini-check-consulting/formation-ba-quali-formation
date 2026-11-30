@@ -1,7 +1,6 @@
 // Modèles de documents (épic SCRUM-125) : appels à l'API Django (/modeles/...).
 // Adresse du backend : apiBase() (src/api.js), passerelle de l'environnement ou /api en local.
 import { apiBase } from '../api'
-import { pluriel } from '../formations/catalogue'
 import { ErreurMetier } from '../formations/service'
 
 // Statuts d'un modèle (RG4) ; FORMATION : modèle de la formation (RG18, SCRUM-219)
@@ -36,7 +35,8 @@ export const obtenirModele = (type) => lire(`/modeles/${encodeURIComponent(type)
 // SCRUM-214 : GET /variables/ -> [{ code, libelle, categorie, exemple }], catégories dans l'ordre de RG10
 export const listerVariables = () => lire('/variables/')
 
-// SCRUM-213 : PUT /modeles/<type> { contenu } -> le modèle enregistré (PERSONNALISE) + nb_formations_utilisant, nb_formations
+// SCRUM-213 : PUT /modeles/<type> { contenu } -> le modèle enregistré (PERSONNALISE) + formations_avec_leur_modele
+// (SCRUM-244 RG25 : intitulés des formations qui gardent leur propre modèle, triés)
 // SCRUM-215 : après un import Word, + nom_fichier_importe -> statut IMPORTE « Mon document »
 export const enregistrerModele = (type, contenu, nomFichierImporte = null) => lire(`/modeles/${encodeURIComponent(type)}`, {
   method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -118,9 +118,11 @@ export async function telechargerWord(chemin, nomFichier, messageErreur = 'Le fi
   setTimeout(() => URL.revokeObjectURL(adresse), 1000)
 }
 
-// Message après « Enregistrer » (maquette SCRUM-213-2, RG6) ; sans formation, seulement la confirmation
-export function messageEnregistrement({ nb_formations_utilisant: utilisant, nb_formations: total }) {
-  if (!total) return 'Document type enregistré.'
-  return `Document type enregistré. ${utilisant} ${pluriel(utilisant, 'formation')} sur ${total} `
-    + `${utilisant > 1 ? 'utilisent' : 'utilise'} automatiquement cette nouvelle version (celles qui n’ont pas adapté ce document).`
+// SCRUM-244 (maquette SCRUM-244-2, RG25) : message après « Enregistrer » un document type ; il cite les formations qui
+// gardent leur propre modèle ; sans formation concernée, seulement la confirmation
+export function messageEnregistrement({ formations_avec_leur_modele: formations = [] }) {
+  const noms = formations.map((f) => `« ${f} »`).join(', ')
+  if (formations.length === 0) return 'Document type enregistré.'
+  if (formations.length === 1) return `Document type enregistré. La formation ${noms} garde son propre modèle.`
+  return `Document type enregistré. Les formations ${noms} gardent leur propre modèle.`
 }

@@ -20,10 +20,10 @@ test('dupliquer la Convocation pour une formation, enregistrer : la formation n�
   await liste.selectOption({ label: 'Management d’équipe' })
   await fenetre.getByRole('button', { name: 'Créer le modèle de la formation' }).click()
 
-  // CA2 : l'éditeur contient le modèle générique, avec le bandeau ; rien n'est encore créé (RG8)
+  // CA2 : l'éditeur contient le document type, sans bandeau (SCRUM-244 RG39 bis) ; rien n'est encore créé (RG8)
   const document = page.getByRole('textbox', { name: 'Convocation' })
   await expect(document).toContainText('CONVOCATION')
-  await expect(page.getByRole('status')).toContainText('Nouveau modèle de la formation « Management d’équipe », créé à partir du document type.')
+  await expect(page.getByText(/Nouveau modèle de la formation/)).toHaveCount(0)
   expect(creations).toEqual([])
 
   // CA4 : « Enregistrer » crée le modèle de la formation ; message, retour sur la Bibliothèque (SCRUM-234 RG35), puis

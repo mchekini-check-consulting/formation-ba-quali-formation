@@ -64,7 +64,7 @@ describe('Panneau Variables (SCRUM-214)', () => {
   it('CA1 (RG10) : catégories dans l’ordre reçu du backend, libellés de la maquette', async () => {
     const { panneau } = await ouvrir()
     expect(within(panneau).getByRole('heading', { level: 2, name: 'Variables' })).toBeTruthy()
-    expect(within(panneau).getByText('Glissez une variable dans le document, ou cliquez dessus pour l’insérer à l’endroit du curseur.')).toBeTruthy()
+    expect(within(panneau).queryByText(/Glissez une variable/)).toBeNull() // SCRUM-244 RG39 bis
     expect(within(panneau).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(RG10)
     const session = within(panneau).getByRole('group', { name: 'Session' })
     expect(within(session).getAllByRole('button').map((b) => b.textContent)).toEqual(['Date de début', 'Lieu'])
