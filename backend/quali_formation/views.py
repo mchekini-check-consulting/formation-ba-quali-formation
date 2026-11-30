@@ -46,6 +46,7 @@ from quali_formation.services import (
     compte_service,
     formation_service,
     formations_visibles,
+    formulaire_service,
     item_service,
     modele_service,
     organisme_service,
@@ -458,6 +459,17 @@ def bibliotheque(request, utilisateur):
     """SCRUM-234 : GET /bibliotheque/ -> {formations: [{id, intitule}]} : formations de l'organisme, hors archivées,
     qui ont au moins un élément propre, par ordre alphabétique ; 401. Simple lecture : pas de log métier."""
     return Response(modele_service.bibliotheque(utilisateur))
+
+
+@api_view(["GET"])
+@_connexion_requise
+def formulaires(request, utilisateur):
+    """SCRUM-235 : GET /formulaires/?type=QUESTIONNAIRE|QUIZ -> {formulaires: [{id, code_origine, type, nom, statut,
+    contenu, date_maj, nom_fichier_importe, variables}]} ; 400 TYPE_INVALIDE, 401. Simple lecture : pas de log métier."""
+    try:
+        return Response(formulaire_service.lister(utilisateur, request.query_params.get('type', '')))
+    except ErreurMetier as e:
+        return _erreur(e)
 
 
 @api_view(["GET"])

@@ -1,5 +1,6 @@
 """Règles de gestion du module Formations (RG01 à RG38), indépendantes de l'API pour être testées seules."""
 
+import json
 import logging
 import re
 import unicodedata
@@ -27,6 +28,8 @@ from quali_formation.models import (
     FormateurDocument,
     Formation,
     FormationHistorique,
+    Formulaire,
+    FormulaireOrigine,
     Item,
     ModeleFormation,
     ModeleGenerique,
@@ -34,6 +37,7 @@ from quali_formation.models import (
     Organisme,
     Sequence,
     Session,
+    TypeFormulaire,
     TypeModele,
     Utilisateur,
     Variable,
@@ -1004,6 +1008,54 @@ class ModeleService:
 
 
 modele_service = ModeleService()
+
+
+class TypeFormulaireInvalide(ErreurMetier):
+    """400 : type de formulaire inconnu (ni QUESTIONNAIRE ni QUIZ)."""
+
+    def __init__(self):
+        super().__init__('TYPE_INVALIDE', 'Type de formulaire inconnu : QUESTIONNAIRE ou QUIZ.')
+
+
+class FormulaireService:
+    """Questionnaires et quiz de la Bibliothèque (SCRUM-235), par organisme (décision BA du 30/11/2026)."""
+
+    @staticmethod
+    def _decrire(formulaire, origine, dictionnaire):
+        """Une carte : `id` « origine-CODE » tant que l'organisme n'a pas sa version (décision BA du 30/11/2026), sinon
+        l'identifiant de sa version ; statut ORIGINE, PERSONNALISE, IMPORTE ou CREE (RG44) ; libellés des variables."""
+        source = formulaire or origine
+        contenu = source.contenu
+        return {
+            'id': f'origine-{origine.code}' if formulaire is None else formulaire.pk,
+            'code_origine': origine.code if origine is not None else None,
+            'type': source.type, 'nom': source.nom,
+            'statut': Formulaire.Statut.ORIGINE if formulaire is None else formulaire.statut,
+            'contenu': contenu, 'date_maj': formulaire.date_maj if formulaire is not None else None,
+            'nom_fichier_importe': formulaire.nom_fichier_importe if formulaire is not None else None,
+            'variables': [{'code': c, 'libelle': dictionnaire.get(c, c)}
+                          for c in variables_du_contenu(json.dumps(contenu, ensure_ascii=False))],
+        }
+
+    def lister(self, utilisateur, type_formulaire):
+        """SCRUM-235 : GET /formulaires/?type=QUESTIONNAIRE|QUIZ -> {formulaires}. Les questionnaires d'origine (RG40,
+        dans l'ordre du fichier), remplacés par la version de l'organisme quand elle existe (RG42), puis ses formulaires
+        créés ou importés ; jamais les copies de formation ni les formulaires d'un autre organisme (RGT1). Aucun quiz
+        fourni (RG41)."""
+        if type_formulaire not in TypeFormulaire.values:
+            raise TypeFormulaireInvalide()
+        siens = (Formulaire.objects.filter(organisme_id=utilisateur.organisme_id, type=type_formulaire,
+                                           formation__isnull=True)
+                 if utilisateur.organisme_id is not None else Formulaire.objects.none())
+        versions = {f.origine_id: f for f in siens if f.origine_id is not None}
+        dictionnaire = dictionnaire_variables()
+        cartes = [self._decrire(versions.get(o.pk), o, dictionnaire)
+                  for o in FormulaireOrigine.objects.filter(type=type_formulaire)]
+        cartes += [self._decrire(f, None, dictionnaire) for f in siens if f.origine_id is None]
+        return {'formulaires': cartes}
+
+
+formulaire_service = FormulaireService()
 
 
 class VariableService:

@@ -166,3 +166,39 @@
 .mod-dup-corps .mod-dup-aucune{color:var(--warn)}
 .mod-formation-pastille{display:inline-block;margin-left:10px;padding:2px 10px;border-radius:999px;background:var(--ok-soft);color:var(--ok);font-size:12px;font-weight:600;vertical-align:middle}
 
+
+/* SCRUM-235 : questionnaires et quiz (maquettes SCRUM-235-1/2) */
+.mod-type-questionnaire,.mod-type-quiz{--repere:#EA580C}
+.frm-barre{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.frm-barre-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.frm-barre-actions .btn:disabled,.mod-modele-actions .btn:disabled{opacity:.55;cursor:not-allowed}
+.frm-depart{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;max-width:620px;margin:24px auto 0}
+.frm-depart-carte{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 22px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font:inherit;color:var(--ink);text-align:center}
+.frm-depart-carte b{font-size:17px}
+.frm-depart-carte span:not(.frm-depart-ic){color:var(--ink-3);font-size:14.5px}
+.frm-depart-carte:disabled{cursor:not-allowed}
+.frm-depart-ic{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--brand-soft);color:var(--brand);margin-bottom:6px}
+
+/* Page d'un questionnaire ou d'un quiz (PageFormulaire) : même présentation pour tous, sans mise en forme (RG50) */
+.pf-page{background:#FFFFFF;color:#1E293B;max-width:794px;margin:0 auto;padding:40px 48px;box-shadow:0 2px 10px rgba(16,24,40,.08);font-size:13.5px;line-height:1.5}
+.pf-entete{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:2px solid #0F766E;padding-bottom:10px;margin-bottom:16px;font-size:11.5px;color:#475569}
+.pf-logo{font-weight:700;letter-spacing:.12em;color:#0F766E}
+.pf-page h1{font-size:17px;text-align:center;letter-spacing:.04em;margin:6px 0 14px;color:#0F172A}
+.pf-page h2{font-size:15px;color:#0F766E;border-bottom:1px solid #E2E8F0;padding-bottom:4px;margin:18px 0 8px}
+.pf-intro{color:#334155;margin:0 0 6px}
+.pf-question{margin:6px 0 10px}
+.pf-intitule{margin:0 0 4px;color:#0F172A;font-weight:600}
+.pf-obligatoire{color:#B42318;font-weight:700}
+.pf-options{list-style:none;display:flex;flex-direction:column;gap:6px;margin:0 0 0 18px;padding:0}
+.pf-options li{display:flex;align-items:center;gap:10px}
+.pf-r{width:15px;height:15px;border:2px solid #9AA7AD;border-radius:50%;flex:none;display:inline-block}
+.pf-r.pf-carre{border-radius:4px}
+.pf-echelle{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-left:18px;font-size:12.5px;color:#64748B}
+.pf-echelle-n{display:flex;flex-direction:column;align-items:center;gap:4px;color:#1E293B}
+.pf-grille{width:calc(100% - 18px);margin-left:18px;border-collapse:collapse;table-layout:fixed;font-size:12px;color:#64748B}
+.pf-grille th{font-weight:500;padding:4px 6px;text-align:center}
+.pf-grille td{padding:6px;text-align:center;border-top:1px solid #E2E8F0}
+.pf-grille td:first-child{text-align:left;color:#1E293B}
+.pf-zone{border-bottom:1px dotted #9AA7AD;color:#64748B;padding:6px 0;width:70%;margin:4px 0 0 18px}
+.pf-zone-courte{width:45%}
+.mod-mini-page .pf-page{margin:0}

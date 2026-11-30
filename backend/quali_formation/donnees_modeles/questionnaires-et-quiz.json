@@ -1,0 +1,2610 @@
+{
+  "questionnaires": [
+    {
+      "code": "ANALYSE_POSITIONNEMENT",
+      "nom": "Analyse du besoin et positionnement",
+      "indicateurs": "4, 8 (et 26 pour l'accessibilité)",
+      "destinataire": "Chaque apprenant",
+      "moment": "Avant la formation",
+      "envoi": "À l'inscription, ou 15 jours avant {{session_date_debut}} ; à remplir avant {{session_date_questionnaire}}",
+      "relances": "J+3 et J+7 si pas de réponse ; alerte au gestionnaire 2 jours avant la session",
+      "niveau": "Obligatoire",
+      "introduction": "Bonjour {{apprenant_prenom}}, vous allez suivre la formation « {{formation_intitule}} » du {{session_date_debut}} au {{session_date_fin}}. Ce questionnaire nous permet de connaître votre parcours, vos attentes et votre niveau, pour adapter la formation à vos besoins. Il prend environ 10 minutes. Vos réponses sont confidentielles : elles sont lues uniquement par l'équipe pédagogique et le formateur.",
+      "sections": [
+        {
+          "titre": "1. Votre parcours",
+          "questions": [
+            {
+              "texte": "Quel poste occupez-vous actuellement ?",
+              "type": "texte_court",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Depuis combien de temps occupez-vous ce poste ?",
+              "type": "choix_unique",
+              "options": [
+                "Moins d'1 an",
+                "1 à 3 ans",
+                "3 à 10 ans",
+                "Plus de 10 ans"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Quelles sont vos principales missions ?",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Quel est votre niveau d'études ou votre dernier diplôme ?",
+              "type": "choix_unique",
+              "options": [
+                "Sans diplôme",
+                "CAP / BEP",
+                "Bac",
+                "Bac +2",
+                "Bac +3 / +4",
+                "Bac +5 et plus"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Avez-vous déjà suivi une formation sur ce sujet ?",
+              "type": "oui_non_precision",
+              "options": [
+                "Si oui : laquelle, quand et avec quel organisme ?"
+              ],
+              "obligatoire": true
+            }
+          ]
+        },
+        {
+          "titre": "2. Votre projet et vos besoins",
+          "questions": [
+            {
+              "texte": "Pourquoi suivez-vous cette formation ?",
+              "type": "choix_multiple",
+              "options": [
+                "Prise de nouvelles fonctions",
+                "Évolution de mon poste ou de mes outils",
+                "Besoin de me perfectionner",
+                "Projet professionnel ou reconversion",
+                "Obligation réglementaire",
+                "Demande de mon employeur",
+                "Autre (préciser)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Qui est à l'origine de votre inscription ?",
+              "type": "choix_unique",
+              "options": [
+                "Moi-même",
+                "Mon employeur ou mon manager",
+                "Un conseiller (France Travail, mission locale…)",
+                "Autre"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Quelles situations concrètes de votre travail voulez-vous mieux gérer après la formation ?",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Qu'attendez-vous en priorité de cette formation ?",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Avez-vous des questions précises que vous aimeriez aborder pendant la formation ?",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "3. Votre niveau actuel (positionnement)",
+          "questions": [
+            {
+              "texte": "Pour chaque objectif de la formation, indiquez votre niveau actuel. Objectifs : {{formation_objectifs}}",
+              "type": "auto_evaluation_objectifs",
+              "options": [
+                "1 – Je ne sais pas faire",
+                "2 – J'ai des notions",
+                "3 – Je sais faire avec de l'aide",
+                "4 – Je maîtrise"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Comment évaluez-vous globalement votre niveau sur le sujet ?",
+              "type": "choix_unique",
+              "options": [
+                "Débutant",
+                "Intermédiaire",
+                "Confirmé",
+                "Expert"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Utilisez-vous déjà ces compétences dans votre travail ?",
+              "type": "choix_unique",
+              "options": [
+                "Souvent",
+                "Parfois",
+                "Rarement",
+                "Jamais"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Quel est, selon vous, votre principal point fort sur ce sujet ?",
+              "type": "texte_court",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Quelle est la principale difficulté que vous rencontrez sur ce sujet ?",
+              "type": "texte_court",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "4. Prérequis",
+          "questions": [
+            {
+              "texte": "Prérequis de la formation : {{formation_prerequis}}. Les remplissez-vous ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "En partie",
+                "Non"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Si « En partie » ou « Non », précisez",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "5. Vos préférences pour apprendre",
+          "questions": [
+            {
+              "texte": "Comment apprenez-vous le mieux ?",
+              "type": "choix_multiple",
+              "options": [
+                "Exemples et démonstrations",
+                "Exercices et cas pratiques",
+                "Échanges en groupe",
+                "Lecture de supports",
+                "Vidéos",
+                "Mises en situation"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Êtes-vous à l'aise avec les outils numériques utilisés en formation (visioconférence, plateforme en ligne) ?",
+              "type": "choix_unique",
+              "options": [
+                "Très à l'aise",
+                "Plutôt à l'aise",
+                "Peu à l'aise",
+                "Pas du tout"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Pour une formation à distance ou mixte : de quel équipement disposez-vous ?",
+              "type": "choix_multiple",
+              "options": [
+                "Ordinateur avec webcam et micro",
+                "Ordinateur sans webcam ou sans micro",
+                "Tablette",
+                "Téléphone uniquement",
+                "Connexion internet stable",
+                "Connexion internet instable",
+                "Je ne suis pas concerné(e)"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Avez-vous déjà utilisé une classe virtuelle (Teams, Zoom…) ou une plateforme de formation en ligne ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui, souvent",
+                "Oui, une ou deux fois",
+                "Non",
+                "Je ne suis pas concerné(e)"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Souhaitez-vous une prise en main des outils numériques avant le début de la formation ?",
+              "type": "oui_non",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "6. Accessibilité et conditions de suivi",
+          "questions": [
+            {
+              "texte": "Avez-vous besoin d'une adaptation pour suivre la formation (situation de handicap, problème de santé, rythme, matériel) ?",
+              "type": "oui_non",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Si oui, souhaitez-vous être contacté(e) par notre référent handicap ({{org_referent_handicap}}) ?",
+              "type": "oui_non",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Avez-vous des contraintes d'organisation (horaires, déplacements, matériel informatique, connexion internet) ?",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "7. Votre disponibilité",
+          "questions": [
+            {
+              "texte": "Disposez-vous du temps nécessaire pour suivre la formation (et les travaux entre les séances, le cas échéant) ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "Plutôt oui",
+                "Plutôt non",
+                "Non"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Votre employeur ou votre entourage est-il informé et favorable à votre formation ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "En partie",
+                "Non",
+                "Non applicable"
+              ],
+              "obligatoire": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "ANALYSE_BESOIN_CLIENT",
+      "nom": "Analyse du besoin de l'entreprise",
+      "indicateurs": "4 (et 1, 5)",
+      "destinataire": "Le client (entreprise ou responsable de la demande)",
+      "moment": "Avant l'inscription / avant la convention",
+      "envoi": "À la création de la demande ou du devis",
+      "relances": "J+3 et J+7",
+      "niveau": "Obligatoire",
+      "introduction": "Madame, Monsieur, pour vous proposer une formation adaptée à votre entreprise et à vos collaborateurs, merci de nous décrire votre besoin. Ce questionnaire prend environ 10 minutes. Vos réponses nous servent à construire ou adapter le programme.",
+      "sections": [
+        {
+          "titre": "1. Votre entreprise",
+          "questions": [
+            {
+              "texte": "Raison sociale",
+              "type": "texte_court",
+              "options": [
+                "prérempli : {{client_nom}}"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Secteur d'activité",
+              "type": "texte_court",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Effectif de l'entreprise",
+              "type": "choix_unique",
+              "options": [
+                "Moins de 11 salariés",
+                "11 à 49",
+                "50 à 249",
+                "250 et plus"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Nom et fonction de la personne qui répond",
+              "type": "texte_court",
+              "options": [],
+              "obligatoire": true
+            }
+          ]
+        },
+        {
+          "titre": "2. Le contexte de la demande",
+          "questions": [
+            {
+              "texte": "Quel est le contexte ou l'origine de la demande ?",
+              "type": "choix_multiple",
+              "options": [
+                "Nouveau projet ou nouvel outil",
+                "Évolution des métiers ou de l'organisation",
+                "Difficultés constatées",
+                "Entretiens professionnels",
+                "Obligation réglementaire",
+                "Plan de développement des compétences",
+                "Intégration de nouveaux collaborateurs",
+                "Autre (préciser)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Décrivez la situation actuelle et les difficultés rencontrées",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Des actions ont-elles déjà été menées sur ce sujet ? Avec quels résultats ?",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "3. Les objectifs attendus",
+          "questions": [
+            {
+              "texte": "Que doivent savoir faire les participants à la fin de la formation ?",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Quels sont les résultats attendus pour l'entreprise ?",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Comment mesurerez-vous l'efficacité de la formation ?",
+              "type": "choix_multiple",
+              "options": [
+                "Observation du manager",
+                "Indicateurs d'activité",
+                "Entretien après la formation",
+                "Retour des participants",
+                "Autre (préciser)"
+              ],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "4. Les participants",
+          "questions": [
+            {
+              "texte": "Nombre de participants",
+              "type": "nombre",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Postes et missions des participants",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Niveau des participants sur le sujet",
+              "type": "choix_unique",
+              "options": [
+                "Débutants",
+                "Intermédiaires",
+                "Confirmés",
+                "Niveaux hétérogènes"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Un participant a-t-il besoin d'une adaptation (handicap, santé, rythme) ?",
+              "type": "oui_non_precision",
+              "options": [
+                "Notre référent handicap vous contactera"
+              ],
+              "obligatoire": true
+            }
+          ]
+        },
+        {
+          "titre": "5. Les modalités souhaitées",
+          "questions": [
+            {
+              "texte": "Modalité",
+              "type": "choix_unique",
+              "options": [
+                "Présentiel dans vos locaux",
+                "Présentiel dans nos locaux",
+                "Distanciel",
+                "Mixte"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Durée souhaitée et rythme (jours consécutifs, demi-journées…)",
+              "type": "texte_court",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Période et contraintes de dates",
+              "type": "texte_court",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Budget envisagé",
+              "type": "texte_court",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Financement envisagé",
+              "type": "choix_unique",
+              "options": [
+                "Entreprise (fonds propres)",
+                "OPCO",
+                "CPF",
+                "Autre",
+                "Je ne sais pas encore"
+              ],
+              "obligatoire": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "SATISFACTION_CHAUD",
+      "nom": "Satisfaction à chaud",
+      "indicateurs": "30 et 2 (taux de satisfaction publié)",
+      "destinataire": "Chaque apprenant",
+      "moment": "Fin de la formation",
+      "envoi": "Le dernier jour, à l'heure de fin de la session (ou à remplir sur place par QR code)",
+      "relances": "J+2 et J+5",
+      "niveau": "Obligatoire",
+      "introduction": "Merci d'avoir suivi la formation « {{formation_intitule}} ». Votre avis nous aide à améliorer nos formations. Ce questionnaire prend environ 5 minutes. Vos réponses sont anonymes pour le formateur.",
+      "sections": [
+        {
+          "titre": "1. Avant la formation",
+          "questions": [
+            {
+              "texte": "Les informations reçues avant la formation (programme, convocation, accès) étaient claires et complètes",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Le délai entre votre inscription et la formation vous a convenu",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Vos attentes et votre niveau ont été pris en compte (questionnaire de positionnement, échange)",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            }
+          ]
+        },
+        {
+          "titre": "2. Les objectifs",
+          "questions": [
+            {
+              "texte": "Les objectifs vous ont été présentés clairement au début de la formation",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Les objectifs ont été atteints",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Pour chaque objectif, votre niveau à la fin de la formation : {{formation_objectifs}}",
+              "type": "auto_evaluation_objectifs",
+              "options": [
+                "1 – Je ne sais pas faire",
+                "2 – J'ai des notions",
+                "3 – Je sais faire avec de l'aide",
+                "4 – Je maîtrise"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "La formation a répondu à vos attentes",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            }
+          ]
+        },
+        {
+          "titre": "3. Le contenu",
+          "questions": [
+            {
+              "texte": "Le contenu était adapté à votre niveau",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Le contenu est utile pour votre travail",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "L'équilibre entre théorie et pratique était adapté",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Les supports remis sont clairs et utiles",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            }
+          ]
+        },
+        {
+          "titre": "4. Le formateur",
+          "questions": [
+            {
+              "texte": "Le formateur maîtrisait son sujet",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Le formateur expliquait clairement",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Le formateur était à l'écoute et disponible pour répondre aux questions",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Les méthodes (exercices, cas pratiques, échanges) vous ont aidé à apprendre",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            }
+          ]
+        },
+        {
+          "titre": "5. L'organisation",
+          "questions": [
+            {
+              "texte": "Conditions matérielles (salle, équipement, outils à distance, connexion)",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Durée de la formation",
+              "type": "choix_unique",
+              "options": [
+                "Trop courte",
+                "Adaptée",
+                "Trop longue"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Rythme de la formation",
+              "type": "choix_unique",
+              "options": [
+                "Trop lent",
+                "Adapté",
+                "Trop rapide"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Accueil et suivi administratif",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            }
+          ]
+        },
+        {
+          "titre": "6. Votre avis global",
+          "questions": [
+            {
+              "texte": "Note globale de la formation",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Recommanderiez-vous cette formation à un collègue ?",
+              "type": "note_0_10",
+              "options": [
+                "0 = pas du tout, 10 = certainement"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Pensez-vous utiliser ce que vous avez appris dans les prochaines semaines ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui, tout de suite",
+                "Oui, plus tard",
+                "Je ne sais pas",
+                "Non"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Ce que vous avez le plus apprécié",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Ce qu'il faudrait améliorer",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Avez-vous rencontré une difficulté ou souhaitez-vous faire une réclamation ?",
+              "type": "oui_non_precision",
+              "options": [
+                "Si oui, la réponse est transmise au gestionnaire (indicateur 31)"
+              ],
+              "obligatoire": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "SATISFACTION_FROID",
+      "nom": "Satisfaction à froid (effets de la formation)",
+      "indicateurs": "30 (et 11)",
+      "destinataire": "Chaque apprenant",
+      "moment": "3 mois après la fin de la formation",
+      "envoi": "Automatiquement 3 mois après {{session_date_fin}} (délai réglable de 2 à 6 mois)",
+      "relances": "J+7 et J+14",
+      "niveau": "Recommandé",
+      "introduction": "Bonjour {{apprenant_prenom}}, il y a quelques mois, vous avez suivi la formation « {{formation_intitule}} ». Nous aimerions savoir ce qu'elle vous a apporté dans votre travail. Ce questionnaire prend environ 5 minutes.",
+      "sections": [
+        {
+          "titre": "1. La mise en pratique",
+          "questions": [
+            {
+              "texte": "Utilisez-vous ce que vous avez appris ?",
+              "type": "choix_unique",
+              "options": [
+                "Souvent",
+                "Parfois",
+                "Rarement",
+                "Jamais"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Donnez un exemple concret d'utilisation",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Si vous l'utilisez peu, pourquoi ?",
+              "type": "choix_multiple",
+              "options": [
+                "Pas l'occasion",
+                "Manque de temps",
+                "Manque de moyens ou d'outils",
+                "Manque de soutien de mon entourage professionnel",
+                "Contenu peu adapté à mon poste",
+                "Autre (préciser)"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Votre entourage professionnel vous a-t-il aidé à mettre en pratique ?",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Avez-vous eu l'occasion d'utiliser ce que vous avez appris dans les semaines qui ont suivi la formation ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui, dès la première semaine",
+                "Oui, dans le premier mois",
+                "Plus tard",
+                "Pas encore"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Les supports remis pendant la formation vous servent-ils encore ?",
+              "type": "choix_unique",
+              "options": [
+                "Souvent",
+                "Parfois",
+                "Rarement",
+                "Jamais",
+                "Je n'ai pas reçu de support"
+              ],
+              "obligatoire": true
+            }
+          ]
+        },
+        {
+          "titre": "2. Les effets",
+          "questions": [
+            {
+              "texte": "La formation a amélioré votre efficacité ou la qualité de votre travail",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "La formation vous a donné plus d'aisance ou de confiance",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Votre niveau aujourd'hui sur chaque objectif : {{formation_objectifs}}",
+              "type": "auto_evaluation_objectifs",
+              "options": [
+                "1 – Je ne sais pas faire",
+                "2 – J'ai des notions",
+                "3 – Je sais faire avec de l'aide",
+                "4 – Je maîtrise"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "La formation a-t-elle eu un effet sur votre situation professionnelle (nouvelles missions, évolution, certification) ?",
+              "type": "oui_non_precision",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Quels résultats concrets avez-vous constatés ? (plusieurs réponses possibles)",
+              "type": "choix_multiple",
+              "options": [
+                "Gain de temps",
+                "Moins d'erreurs",
+                "Meilleure qualité de travail",
+                "Nouvelles tâches ou responsabilités",
+                "Meilleures relations (clients, équipe)",
+                "Obtention d'une certification",
+                "Aucun pour l'instant"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Votre responsable a-t-il constaté une évolution ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "Je ne sais pas",
+                "Non"
+              ],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "3. Avec le recul",
+          "questions": [
+            {
+              "texte": "Quelle note donnez-vous à la formation aujourd'hui ?",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Recommanderiez-vous cette formation ?",
+              "type": "note_0_10",
+              "options": [
+                "0 = pas du tout, 10 = certainement"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Qu'auriez-vous aimé apprendre en plus ?",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Avez-vous besoin d'une formation complémentaire ? Sur quel sujet ?",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "4. Votre situation et vos besoins",
+          "questions": [
+            {
+              "texte": "Votre situation professionnelle a-t-elle changé depuis la formation ?",
+              "type": "choix_unique",
+              "options": [
+                "Non",
+                "Oui, évolution dans la même entreprise",
+                "Oui, nouvel emploi",
+                "Oui, création d'activité",
+                "Oui, recherche d'emploi"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Avez-vous obtenu la certification visée (si la formation en préparait une) ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "En partie",
+                "Non",
+                "En attente",
+                "Pas de certification"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Accepteriez-vous d'être recontacté(e) pour un échange sur votre expérience ?",
+              "type": "oui_non",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "AVIS_ENTREPRISE",
+      "nom": "Avis de l'entreprise cliente",
+      "indicateurs": "30",
+      "destinataire": "Le client (signataire de la convention ou manager)",
+      "moment": "Fin de la formation",
+      "envoi": "Le lendemain de {{session_date_fin}}",
+      "relances": "J+7 et J+14",
+      "niveau": "Obligatoire",
+      "introduction": "Madame, Monsieur, vos collaborateurs ont suivi la formation « {{formation_intitule}} » du {{session_date_debut}} au {{session_date_fin}}. Votre avis nous permet d'améliorer nos prestations. Ce questionnaire prend environ 5 minutes.",
+      "sections": [
+        {
+          "titre": "1. Réponse au besoin",
+          "questions": [
+            {
+              "texte": "La formation a répondu au besoin exprimé lors de l'analyse de votre demande",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Le programme était adapté à vos collaborateurs",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Avez-vous constaté une évolution chez vos collaborateurs ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui, nettement",
+                "Oui, un peu",
+                "Pas encore",
+                "Non"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Retours de vos collaborateurs sur la formation",
+              "type": "choix_unique",
+              "options": [
+                "Très positifs",
+                "Positifs",
+                "Mitigés",
+                "Négatifs",
+                "Pas de retour"
+              ],
+              "obligatoire": true
+            }
+          ]
+        },
+        {
+          "titre": "2. La relation avec l'organisme",
+          "questions": [
+            {
+              "texte": "Qualité de l'analyse de votre besoin et du conseil",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Réactivité et disponibilité de nos équipes",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Respect des engagements (dates, contenu, effectif, prix)",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Qualité des documents administratifs (convention, convocations, attestations, facture)",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Informations sur le déroulement et les résultats de la formation",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            }
+          ]
+        },
+        {
+          "titre": "3. Votre avis global",
+          "questions": [
+            {
+              "texte": "Note globale",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Feriez-vous de nouveau appel à nous ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "Peut-être",
+                "Non"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Avez-vous d'autres besoins de formation à venir ?",
+              "type": "oui_non_precision",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Suggestions d'amélioration",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "AVIS_FORMATEUR",
+      "nom": "Avis du formateur",
+      "indicateurs": "30 (et 10, 12)",
+      "destinataire": "Le formateur de la session",
+      "moment": "Fin de la formation",
+      "envoi": "Le dernier jour de la session",
+      "relances": "J+2 et J+5",
+      "niveau": "Obligatoire",
+      "introduction": "Bonjour {{session_formateur}}, merci pour votre intervention sur « {{formation_intitule}} ». Votre retour nous aide à améliorer l'organisation, le contenu et le suivi des apprenants. Ce questionnaire prend environ 5 minutes.",
+      "sections": [
+        {
+          "titre": "1. Le groupe",
+          "questions": [
+            {
+              "texte": "Le niveau des participants correspondait-il aux prérequis ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "En partie",
+                "Non"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Le groupe était-il homogène ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "Plutôt",
+                "Non"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Implication et participation du groupe",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Avez-vous adapté le déroulé ou le contenu ? Pourquoi ?",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Un participant a-t-il rencontré une difficulté (absences, retard, décrochage, besoin d'adaptation) ?",
+              "type": "oui_non_precision",
+              "options": [
+                "Si oui, le gestionnaire est alerté (indicateur 12)"
+              ],
+              "obligatoire": true
+            }
+          ]
+        },
+        {
+          "titre": "2. Les objectifs et les résultats",
+          "questions": [
+            {
+              "texte": "Les objectifs pédagogiques ont-ils été atteints par le groupe ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui, par tous",
+                "Oui, par la majorité",
+                "Par une minorité",
+                "Non"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "L'évaluation des acquis a-t-elle été réalisée comme prévu ?",
+              "type": "oui_non_precision",
+              "options": [],
+              "obligatoire": true
+            }
+          ]
+        },
+        {
+          "titre": "3. L'organisation",
+          "questions": [
+            {
+              "texte": "Informations reçues avant la session (liste des participants, besoins, programme)",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Conditions matérielles (salle, équipement, outils à distance)",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Relations avec l'équipe de l'organisme",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            }
+          ]
+        },
+        {
+          "titre": "4. Le contenu",
+          "questions": [
+            {
+              "texte": "La durée est-elle adaptée aux objectifs ?",
+              "type": "choix_unique",
+              "options": [
+                "Trop courte",
+                "Adaptée",
+                "Trop longue"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Améliorations à apporter au programme, aux supports ou aux exercices",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Avez-vous besoin d'une formation ou d'un accompagnement (outils, pédagogie, handicap) ?",
+              "type": "oui_non_precision",
+              "options": [
+                "Lien avec l'indicateur 22 (compétences des intervenants)"
+              ],
+              "obligatoire": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "AVIS_FINANCEUR",
+      "nom": "Avis du financeur",
+      "indicateurs": "30",
+      "destinataire": "Le financeur (OPCO, France Travail, région…)",
+      "moment": "Fin de la formation ou une fois par an",
+      "envoi": "À la fin de la session financée, ou une fois par an pour l'ensemble des actions financées",
+      "relances": "J+14",
+      "niveau": "Attendu (si un financeur est concerné)",
+      "introduction": "Madame, Monsieur, vous avez financé la formation « {{formation_intitule}} ». Votre avis sur notre collaboration nous aide à progresser. Ce questionnaire prend environ 3 minutes.",
+      "sections": [
+        {
+          "titre": "Votre appréciation",
+          "questions": [
+            {
+              "texte": "Clarté de notre offre et de nos devis",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Respect des délais de transmission des documents",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Qualité et conformité des documents transmis (convention, émargements, certificat de réalisation, facture)",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Qualité des échanges avec notre organisme",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Retours des bénéficiaires dont vous avez connaissance",
+              "type": "choix_unique",
+              "options": [
+                "Positifs",
+                "Mitigés",
+                "Négatifs",
+                "Pas de retour"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Réactivité de notre organisme à vos demandes",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Respect des engagements pris (dates, contenus, effectifs, durées)",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Qualité des justificatifs de réalisation (émargements, relevés de connexion, certificats de réalisation)",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Adéquation des formations proposées aux besoins de vos publics",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Note globale",
+              "type": "echelle_1_5",
+              "options": [
+                "Échelle 1 à 5 (1 = pas du tout satisfait, 5 = très satisfait)"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Remarques et suggestions",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "Résultats et suivi",
+          "questions": [
+            {
+              "texte": "Les résultats des bénéficiaires (acquis, certification, insertion) vous ont-ils été communiqués ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui, de façon complète",
+                "En partie",
+                "Non",
+                "Non applicable"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Avez-vous constaté des abandons ou des difficultés signalées tardivement ?",
+              "type": "oui_non_precision",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Une réclamation a-t-elle été formulée au cours de la période ?",
+              "type": "oui_non_precision",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Souhaitez-vous poursuivre la collaboration ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "Oui, avec des ajustements",
+                "Non",
+                "Je ne sais pas"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Recommanderiez-vous notre organisme à d'autres financeurs ou entreprises ?",
+              "type": "note_0_10",
+              "options": [],
+              "obligatoire": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "RECLAMATION",
+      "nom": "Formulaire de réclamation",
+      "indicateurs": "31, 32",
+      "destinataire": "Toute personne : apprenant, entreprise, financeur, formateur",
+      "moment": "À tout moment",
+      "envoi": "Lien permanent : site internet, livret d'accueil, signature des e-mails, espace apprenant",
+      "relances": "Aucune ; accusé de réception automatique et réponse sous 10 jours ouvrés (délai réglable)",
+      "niveau": "Obligatoire (une modalité de réclamation doit être connue de tous)",
+      "introduction": "Vous souhaitez nous faire part d'une insatisfaction ou d'un dysfonctionnement ? Ce formulaire est lu par la personne responsable des réclamations de {{org_nom}}. Vous recevrez un accusé de réception, puis une réponse écrite. Chaque réclamation est analysée pour améliorer nos formations.",
+      "sections": [
+        {
+          "titre": "1. Vous",
+          "questions": [
+            {
+              "texte": "Vous êtes",
+              "type": "choix_unique",
+              "options": [
+                "Apprenant(e)",
+                "Entreprise cliente",
+                "Financeur",
+                "Formateur ou intervenant",
+                "Autre"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Nom et prénom (facultatif si vous souhaitez rester anonyme)",
+              "type": "texte_court",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "E-mail ou téléphone pour vous répondre",
+              "type": "texte_court",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Formation concernée",
+              "type": "texte_court",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Date ou période des faits",
+              "type": "texte_court",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "2. Votre réclamation",
+          "questions": [
+            {
+              "texte": "Objet de la réclamation",
+              "type": "choix_unique",
+              "options": [
+                "Information avant la formation (programme, tarif, délais)",
+                "Inscription, convocation ou documents administratifs",
+                "Contenu ou qualité pédagogique",
+                "Formateur ou intervenant",
+                "Organisation (horaires, salle, matériel, plateforme)",
+                "Accessibilité ou adaptation",
+                "Facturation ou financement",
+                "Évaluation, certification ou attestation",
+                "Comportement, respect, sécurité",
+                "Autre"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Décrivez la situation",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Qu'attendez-vous de notre part ?",
+              "type": "choix_multiple",
+              "options": [
+                "Une explication",
+                "Une correction ou un nouvel envoi de document",
+                "Une solution pour la suite de la formation",
+                "Un remboursement ou un geste commercial",
+                "Que la situation ne se reproduise pas",
+                "Autre"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Avez-vous déjà signalé ce problème à quelqu'un de notre organisme ?",
+              "type": "oui_non_precision",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Niveau d'urgence ressenti",
+              "type": "choix_unique",
+              "options": [
+                "Faible",
+                "Moyen",
+                "Élevé"
+              ],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "3. Après traitement (envoyé avec notre réponse)",
+          "questions": [
+            {
+              "texte": "La réponse apportée vous satisfait-elle ?",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Commentaire sur le traitement de votre réclamation",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "questionnaires_optionnels": [
+    {
+      "code": "BESOINS_ACCESSIBILITE",
+      "nom": "Besoins d'accessibilité et d'aménagement",
+      "indicateurs": "4, 8, 26",
+      "destinataire": "Chaque apprenant",
+      "moment": "Avant l'entrée en formation",
+      "envoi": "Avec la convocation, ou dès l'inscription si un besoin a été signalé ; à remplir avant {{session_date_questionnaire}}",
+      "relances": "J+3 ; alerte au référent handicap si une adaptation est demandée",
+      "niveau": "Obligatoire (proposé à tous les apprenants)",
+      "introduction": "Bonjour {{apprenant_prenom}}, nous voulons que chacun puisse suivre la formation « {{formation_intitule}} » dans de bonnes conditions. Ce questionnaire nous aide à prévoir, avec vous, les aménagements utiles (horaires, supports, salle, outils, rythme, examen). Il est facultatif de préciser votre situation : seuls vos besoins nous intéressent. Vos réponses sont confidentielles et ne sont lues que par notre référent handicap, {{org_referent_handicap}}, et la personne qui organise votre formation.",
+      "sections": [
+        {
+          "titre": "1. Vos besoins pour suivre la formation",
+          "questions": [
+            {
+              "texte": "Avez-vous besoin d'un aménagement pour suivre la formation dans de bonnes conditions ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "Non",
+                "Je ne sais pas, j'aimerais en parler"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Dans quels domaines ? (plusieurs réponses possibles)",
+              "type": "choix_multiple",
+              "options": [
+                "Accès aux locaux et déplacements",
+                "Vue (lecture des supports, écran)",
+                "Audition (écoute, échanges oraux)",
+                "Concentration, mémorisation, fatigue",
+                "Lecture, écriture ou calcul (troubles « dys »)",
+                "Communication et relations au groupe",
+                "Santé (traitement, pauses, contraintes médicales)",
+                "Autre"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Quels aménagements vous aideraient ? (plusieurs réponses possibles)",
+              "type": "choix_multiple",
+              "options": [
+                "Supports agrandis ou en format numérique adapté",
+                "Supports remis à l'avance",
+                "Pauses plus fréquentes ou horaires adaptés",
+                "Place réservée dans la salle",
+                "Matériel ou logiciel spécifique (plage braille, synthèse vocale…)",
+                "Interprète en langue des signes ou sous-titrage",
+                "Temps supplémentaire pour les exercices et l'évaluation",
+                "Accompagnement par une personne de votre choix",
+                "Formation à distance ou en mixte",
+                "Autre"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Précisez, si vous le souhaitez, ce qui vous aiderait concrètement",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Bénéficiez-vous déjà d'aménagements au travail, dans vos études ou lors d'examens ?",
+              "type": "oui_non_precision",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "2. Évaluation et certification",
+          "questions": [
+            {
+              "texte": "La formation comprend-elle pour vous une évaluation ou un examen de certification ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "Non",
+                "Je ne sais pas"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Aurez-vous besoin d'un aménagement pour l'évaluation ou l'examen (temps majoré, secrétaire, matériel, salle à part) ?",
+              "type": "oui_non_precision",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "3. Accompagnement",
+          "questions": [
+            {
+              "texte": "Souhaitez-vous un échange avec notre référent handicap avant le début de la formation ?",
+              "type": "oui_non",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Accompagnement extérieur dont vous bénéficiez déjà (facultatif)",
+              "type": "choix_multiple",
+              "options": [
+                "Cap emploi",
+                "Mission locale",
+                "France Travail",
+                "Médecin du travail",
+                "Ressource Handicap Formation (RHF) de l'Agefiph",
+                "Aucun",
+                "Autre"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Comment préférez-vous être contacté(e) ?",
+              "type": "choix_unique",
+              "options": [
+                "Téléphone",
+                "E-mail",
+                "Rendez-vous sur place",
+                "Visioconférence"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Acceptez-vous que nous partagions vos besoins d'aménagement (sans détail sur votre situation) avec le formateur ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "Oui, après en avoir parlé avec moi",
+                "Non"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Autres contraintes d'organisation (transport, horaires, garde d'enfants, matériel informatique)",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "POINT_ETAPE",
+      "nom": "Point d'étape à mi-parcours",
+      "indicateurs": "10, 12 (et 19 en distanciel)",
+      "destinataire": "Chaque apprenant",
+      "moment": "Au milieu de la formation",
+      "envoi": "À la moitié de la durée de la session (ou à chaque fin de module pour un parcours long)",
+      "relances": "J+2 ; alerte au gestionnaire si une réponse signale une difficulté forte",
+      "niveau": "Recommandé (indispensable pour les parcours de plus de 3 jours, l'alternance et le distanciel)",
+      "introduction": "Bonjour {{apprenant_prenom}}, vous êtes à mi-parcours de la formation « {{formation_intitule}} ». Ce point d'étape nous permet d'ajuster la suite à vos besoins et de vous aider si vous rencontrez des difficultés. Il prend environ 4 minutes. Vos réponses sont lues par l'équipe pédagogique.",
+      "sections": [
+        {
+          "titre": "1. Votre progression",
+          "questions": [
+            {
+              "texte": "Où en êtes-vous sur chaque objectif de la formation : {{formation_objectifs}}",
+              "type": "auto_evaluation_objectifs",
+              "options": [
+                "1 – Je ne sais pas faire",
+                "2 – J'ai des notions",
+                "3 – Je sais faire avec de l'aide",
+                "4 – Je maîtrise"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Le rythme de la formation vous convient-il ?",
+              "type": "choix_unique",
+              "options": [
+                "Trop lent",
+                "Adapté",
+                "Un peu rapide",
+                "Trop rapide"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Le niveau des contenus vous convient-il ?",
+              "type": "choix_unique",
+              "options": [
+                "Trop facile",
+                "Adapté",
+                "Un peu difficile",
+                "Trop difficile"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Les exercices et mises en pratique vous aident-ils à progresser ?",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Quel point souhaitez-vous revoir ou approfondir ?",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "2. Vos conditions de suivi",
+          "questions": [
+            {
+              "texte": "Rencontrez-vous des difficultés pour suivre la formation ?",
+              "type": "choix_multiple",
+              "options": [
+                "Aucune",
+                "Manque de temps ou charge de travail",
+                "Difficultés de compréhension",
+                "Problèmes techniques ou de connexion",
+                "Organisation personnelle (transport, horaires, famille)",
+                "Santé ou fatigue",
+                "Relations dans le groupe",
+                "Motivation",
+                "Autre"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "En distanciel : obtenez-vous une réponse à vos questions dans un délai satisfaisant ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "Pas toujours",
+                "Non",
+                "Je ne suis pas concerné(e)"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Envisagez-vous d'arrêter la formation ?",
+              "type": "choix_unique",
+              "options": [
+                "Non",
+                "J'hésite",
+                "Oui"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Souhaitez-vous être contacté(e) par l'équipe pédagogique ?",
+              "type": "oui_non",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Vous sentez-vous respecté(e) et en sécurité dans le groupe et avec l'équipe ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "Plutôt oui",
+                "Plutôt non",
+                "Non"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Que pourrions-nous améliorer pour la suite de la formation ?",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "SORTIE_ANTICIPEE",
+      "nom": "Questionnaire de sortie anticipée",
+      "indicateurs": "3 (taux d'abandon), 12, 32",
+      "destinataire": "L'apprenant qui interrompt sa formation",
+      "moment": "Dès l'arrêt de la formation",
+      "envoi": "Dès que l'arrêt est enregistré dans la session (après l'échange avec le référent pédagogique)",
+      "relances": "J+5",
+      "niveau": "Recommandé (sert au calcul et à l'analyse du taux d'abandon)",
+      "introduction": "Bonjour {{apprenant_prenom}}, vous avez arrêté la formation « {{formation_intitule}} » avant la fin. Nous respectons votre décision. Vos réponses nous aident à comprendre les raisons des abandons et à améliorer nos formations. Ce questionnaire prend environ 3 minutes et reste confidentiel.",
+      "sections": [
+        {
+          "titre": "1. Votre départ",
+          "questions": [
+            {
+              "texte": "Quelle est la raison principale de votre arrêt ?",
+              "type": "choix_unique",
+              "options": [
+                "Raison professionnelle (nouvel emploi, charge de travail, changement de poste)",
+                "Raison personnelle ou familiale",
+                "Santé",
+                "Formation ne correspondant pas à mes attentes",
+                "Niveau trop difficile",
+                "Niveau trop facile",
+                "Rythme ou organisation inadaptés",
+                "Difficultés techniques (distanciel)",
+                "Difficultés financières ou de financement",
+                "Difficultés relationnelles dans le groupe ou avec l'équipe",
+                "Autre"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Autres raisons (plusieurs réponses possibles)",
+              "type": "choix_multiple",
+              "options": [
+                "Raison professionnelle",
+                "Raison personnelle ou familiale",
+                "Santé",
+                "Contenu",
+                "Niveau",
+                "Rythme ou organisation",
+                "Technique",
+                "Financement",
+                "Relations",
+                "Aucune autre"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Pouvez-vous préciser ?",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Aviez-vous parlé de vos difficultés à l'équipe avant d'arrêter ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui, et j'ai reçu une aide",
+                "Oui, mais l'aide n'a pas suffi",
+                "Non",
+                "Je n'ai pas eu de difficulté particulière"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Qu'est-ce qui vous aurait permis de continuer ?",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "2. La suite",
+          "questions": [
+            {
+              "texte": "Souhaitez-vous reprendre la formation plus tard ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui, sur une prochaine session",
+                "Oui, dans un autre format (distanciel, autre rythme)",
+                "Non",
+                "Je ne sais pas"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Souhaitez-vous être recontacté(e) pour en parler ?",
+              "type": "oui_non",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Ce que vous avez déjà suivi vous a-t-il été utile ?",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Si votre départ est lié à une situation de violence, de harcèlement ou de discrimination, souhaitez-vous être contacté(e) de manière confidentielle par notre référent ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "Non",
+                "Je ne suis pas concerné(e)"
+              ],
+              "obligatoire": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "DEVENIR_6_MOIS",
+      "nom": "Enquête de devenir à 6 mois",
+      "indicateurs": "2, 3 (suites de parcours, insertion, poursuite d'études)",
+      "destinataire": "Chaque apprenant",
+      "moment": "6 mois après la fin de la formation",
+      "envoi": "Automatiquement 6 mois après {{session_date_fin}} (délai réglable de 3 à 12 mois)",
+      "relances": "J+7, J+21",
+      "niveau": "Obligatoire pour les formations certifiantes et l'apprentissage ; recommandé pour les autres",
+      "introduction": "Bonjour {{apprenant_prenom}}, il y a environ 6 mois, vous avez terminé la formation « {{formation_intitule}} ». Nous aimerions connaître votre situation aujourd'hui. Vos réponses sont déclaratives et servent à calculer, de façon anonyme, les résultats publiés par notre organisme (taux d'insertion, poursuite d'études). Ce questionnaire prend environ 3 minutes.",
+      "sections": [
+        {
+          "titre": "1. Votre situation aujourd'hui",
+          "questions": [
+            {
+              "texte": "Quelle est votre situation actuelle ?",
+              "type": "choix_unique",
+              "options": [
+                "En emploi dans la même entreprise qu'avant la formation",
+                "En emploi dans une nouvelle entreprise",
+                "À mon compte (création ou reprise d'entreprise)",
+                "En poursuite d'études ou en nouvelle formation",
+                "En recherche d'emploi",
+                "Autre situation"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Si vous êtes en emploi : type de contrat",
+              "type": "choix_unique",
+              "options": [
+                "CDI ou fonctionnaire",
+                "CDD de 6 mois ou plus",
+                "CDD de moins de 6 mois ou intérim",
+                "Contrat en alternance",
+                "Indépendant",
+                "Je ne suis pas en emploi"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Votre emploi est-il en lien avec la formation suivie ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui, directement",
+                "En partie",
+                "Non",
+                "Je ne suis pas en emploi"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Intitulé de votre poste actuel",
+              "type": "texte_court",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Combien de temps après la formation avez-vous trouvé cet emploi ?",
+              "type": "choix_unique",
+              "options": [
+                "Je l'avais déjà",
+                "Moins de 1 mois",
+                "1 à 3 mois",
+                "3 à 6 mois",
+                "Je ne suis pas en emploi"
+              ],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "2. La certification et les suites",
+          "questions": [
+            {
+              "texte": "Si la formation préparait une certification, l'avez-vous obtenue ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui, en totalité",
+                "Oui, en partie (blocs de compétences)",
+                "Non",
+                "En attente de résultat",
+                "Pas de certification prévue"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Si vous poursuivez des études ou une formation, laquelle ?",
+              "type": "texte_court",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "La formation a-t-elle contribué à votre situation actuelle ?",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Évolution depuis la formation (plusieurs réponses possibles)",
+              "type": "choix_multiple",
+              "options": [
+                "Nouvelles responsabilités",
+                "Augmentation de salaire",
+                "Changement de métier",
+                "Création d'activité",
+                "Meilleure confiance en moi",
+                "Aucune évolution pour l'instant"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "Accepteriez-vous d'être recontacté(e) pour témoigner de votre parcours ?",
+              "type": "oui_non",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Commentaire libre",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "AVIS_TUTEUR",
+      "nom": "Avis du tuteur ou maître d'apprentissage",
+      "indicateurs": "13, 30 (et 11, 12)",
+      "destinataire": "Le tuteur ou maître d'apprentissage en entreprise",
+      "moment": "À mi-parcours et en fin de parcours (alternance)",
+      "envoi": "À chaque fin de période en entreprise, ou au minimum à mi-parcours et en fin de contrat",
+      "relances": "J+7, J+14",
+      "niveau": "Obligatoire pour l'alternance et l'apprentissage",
+      "introduction": "Madame, Monsieur, vous accompagnez {{apprenant_civilite}} {{apprenant_prenom}} {{apprenant_nom}} dans le cadre de la formation en alternance « {{formation_intitule}} ». Votre regard sur sa progression et sur notre coordination est essentiel pour ajuster le parcours. Ce questionnaire prend environ 6 minutes.",
+      "sections": [
+        {
+          "titre": "1. La progression de l'alternant",
+          "questions": [
+            {
+              "texte": "Niveau de l'alternant sur chaque objectif de la formation : {{formation_objectifs}}",
+              "type": "auto_evaluation_objectifs",
+              "options": [
+                "1 – Ne sait pas faire",
+                "2 – A des notions",
+                "3 – Sait faire avec de l'aide",
+                "4 – Maîtrise"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Assiduité et ponctualité en entreprise",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Implication et motivation",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Capacité à mettre en pratique ce qui est appris en centre de formation",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Intégration dans l'équipe et respect des règles de l'entreprise",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Points forts observés",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Points à améliorer",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Avez-vous constaté des difficultés qui pourraient mettre en danger la poursuite du contrat ?",
+              "type": "oui_non_precision",
+              "options": [],
+              "obligatoire": true
+            }
+          ]
+        },
+        {
+          "titre": "2. La coordination avec notre organisme",
+          "questions": [
+            {
+              "texte": "Les missions confiées en entreprise sont-elles en lien avec le programme de la formation ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "En partie",
+                "Non"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Êtes-vous suffisamment informé(e) du calendrier et du contenu de la formation ?",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Qualité des échanges avec le référent pédagogique de notre organisme",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Les outils de liaison (livret d'apprentissage, comptes rendus, visites) vous sont-ils utiles ?",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Avez-vous besoin d'un accompagnement dans votre rôle de tuteur ?",
+              "type": "oui_non_precision",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "3. Votre avis global",
+          "questions": [
+            {
+              "texte": "Note globale de la formation, vue de l'entreprise",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Recommanderiez-vous notre organisme pour former d'autres alternants ?",
+              "type": "note_0_10",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Suggestions d'amélioration",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "EVALUATION_CONTENUS",
+      "nom": "Évaluation des contenus et des enseignements (CFA)",
+      "indicateurs": "33 (CFA), 32",
+      "destinataire": "Chaque apprenti",
+      "moment": "À la fin de chaque module ou de chaque année",
+      "envoi": "À la fin de chaque module, ou une fois par an pour l'ensemble des enseignements",
+      "relances": "J+3, J+7",
+      "niveau": "Obligatoire pour les CFA (distinct du questionnaire de satisfaction)",
+      "introduction": "Bonjour {{apprenant_prenom}}, ce questionnaire porte sur le contenu et la qualité des enseignements du module ou de l'année écoulée, et non sur l'organisation générale. Vos réponses sont anonymes et sont analysées chaque année par l'équipe pédagogique pour faire évoluer les enseignements. Il prend environ 6 minutes.",
+      "sections": [
+        {
+          "titre": "1. Le module ou l'enseignement évalué",
+          "questions": [
+            {
+              "texte": "Module ou matière évalué(e)",
+              "type": "texte_court",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Les objectifs du module ont été présentés clairement",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Les contenus étaient à jour et en lien avec le métier préparé",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "La progression des contenus était logique",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Le niveau de difficulté était adapté",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Les méthodes pédagogiques étaient variées et efficaces",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Les supports (cours, ressources en ligne, documents) étaient de bonne qualité",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Les mises en situation préparaient bien aux situations rencontrées en entreprise",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Les évaluations correspondaient à ce qui avait été enseigné",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Les retours sur vos évaluations vous ont aidé(e) à progresser",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            }
+          ]
+        },
+        {
+          "titre": "2. Les enseignements et le lien avec l'entreprise",
+          "questions": [
+            {
+              "texte": "L'enseignant expliquait clairement et répondait aux questions",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Vous avez pu appliquer en entreprise ce que vous avez appris",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Ce qu'il faudrait ajouter au module",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Ce qu'il faudrait retirer ou réduire",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Note globale du module",
+              "type": "echelle_1_5",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Autres suggestions",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "SIGNALEMENT",
+      "nom": "Signalement de violences, harcèlement ou discrimination",
+      "indicateurs": "12, 14, 22",
+      "destinataire": "Toute personne : apprenant, formateur, salarié, témoin",
+      "moment": "À tout moment",
+      "envoi": "Lien permanent : livret d'accueil, règlement intérieur, espace apprenant, affichage en salle",
+      "relances": "Aucune ; transmission immédiate au référent désigné, accusé de réception et prise de contact sans délai",
+      "niveau": "Obligatoire (procédure de prévention et de traitement connue de tous)",
+      "introduction": "Ce formulaire vous permet de signaler, en toute confidentialité, une situation de violence (y compris sexiste ou sexuelle), de harcèlement ou de discrimination, que vous en soyez victime ou témoin. Il est transmis uniquement au référent désigné par {{org_nom}}, qui prendra contact avec vous sans délai si vous laissez vos coordonnées. Vous pouvez rester anonyme. Vous pouvez aussi contacter le 3919 (violences faites aux femmes) ou le 3928 (Défenseur des droits, discriminations). En cas de danger immédiat, appelez le 17 ou le 112.",
+      "sections": [
+        {
+          "titre": "1. Vous",
+          "questions": [
+            {
+              "texte": "Vous êtes",
+              "type": "choix_unique",
+              "options": [
+                "La personne concernée",
+                "Témoin",
+                "Autre"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Votre rôle",
+              "type": "choix_unique",
+              "options": [
+                "Apprenant(e)",
+                "Formateur ou intervenant",
+                "Salarié(e) de l'organisme",
+                "Tuteur ou entreprise d'accueil",
+                "Autre"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Souhaitez-vous être recontacté(e) ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "Non, je souhaite rester anonyme"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Si oui, comment vous joindre (e-mail ou téléphone) ?",
+              "type": "texte_court",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        },
+        {
+          "titre": "2. La situation",
+          "questions": [
+            {
+              "texte": "De quel type de situation s'agit-il ? (plusieurs réponses possibles)",
+              "type": "choix_multiple",
+              "options": [
+                "Propos ou comportements sexistes",
+                "Harcèlement sexuel",
+                "Agression sexuelle",
+                "Harcèlement moral",
+                "Violence physique ou menace",
+                "Discrimination (origine, sexe, handicap, âge, religion, orientation sexuelle…)",
+                "Cyberharcèlement",
+                "Autre"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Où cela s'est-il produit ?",
+              "type": "choix_unique",
+              "options": [
+                "Dans les locaux de formation",
+                "Pendant une classe virtuelle ou sur la plateforme",
+                "En entreprise (stage, alternance)",
+                "Lors d'un déplacement ou d'un temps informel",
+                "En ligne (messagerie, réseaux sociaux)",
+                "Autre"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Quand ? (date ou période)",
+              "type": "texte_court",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Décrivez les faits, avec vos mots",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "La situation est-elle toujours en cours ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "Non",
+                "Je ne sais pas"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Vous sentez-vous en sécurité aujourd'hui ?",
+              "type": "choix_unique",
+              "options": [
+                "Oui",
+                "Non"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Souhaitez-vous une mesure rapide (changement de groupe, accompagnement, mise à distance) ?",
+              "type": "oui_non_precision",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "modeles_quiz_retires": [
+    {
+      "code": "QUIZ_ACQUIS",
+      "nom": "Évaluation des acquis (modèle à compléter)",
+      "indicateurs": "11 (et 8 si passé en entrée)",
+      "destinataire": "Chaque apprenant",
+      "moment": "Fin de la formation (option : aussi en début, pour mesurer la progression)",
+      "envoi": "Lancé par le formateur le dernier jour, ou envoyé à {{session_date_fin}}",
+      "relances": "J+2",
+      "niveau": "Obligatoire (quiz ou grille de mise en situation)",
+      "reglages": [
+        "Seuil de réussite : 70 % (réglable)",
+        "Durée conseillée : 15 à 20 minutes",
+        "Ordre des questions et des réponses mélangé",
+        "Correction affichée à la fin (bonne réponse et explication)",
+        "1 seule tentative ; le formateur peut en autoriser une 2e",
+        "Chaque question est rattachée à un objectif de la formation"
+      ],
+      "resultat": [
+        "Score global en % et « Réussi » / « Non réussi » selon le seuil",
+        "Résultat par objectif : « Acquis » (≥ 70 %), « En cours d'acquisition » (50 à 69 %), « Non acquis » (< 50 %)",
+        "Le résultat par objectif remplit la variable {{resultats_evaluation}} de l'attestation de fin de formation (art. L6353-1 du Code du travail)",
+        "Si le quiz est aussi passé en entrée : progression affichée (score d'entrée → score de fin)"
+      ],
+      "introduction": "Ce quiz permet de vérifier que les objectifs de la formation « {{formation_intitule}} » sont atteints. Répondez seul(e), sans support. Durée : environ 15 minutes.",
+      "sections": [
+        {
+          "titre": "Partie 1 – Auto-évaluation",
+          "questions": [
+            {
+              "texte": "Pour chaque objectif, votre niveau à la fin de la formation : {{formation_objectifs}}",
+              "type": "auto_evaluation_objectifs",
+              "options": [
+                "1 – Je ne sais pas faire",
+                "2 – J'ai des notions",
+                "3 – Je sais faire avec de l'aide",
+                "4 – Je maîtrise"
+              ],
+              "obligatoire": true
+            }
+          ]
+        },
+        {
+          "titre": "Partie 2 – Connaissances (à rédiger par le formateur : 2 à 4 questions par objectif, 10 à 20 questions au total)",
+          "questions": [
+            {
+              "texte": "[Objectif 1] Question à choix unique : une seule bonne réponse parmi 3 ou 4 propositions",
+              "type": "choix_unique_note",
+              "options": [
+                "Exemple (Management d'équipe) : « Quel est le but principal d'un entretien individuel ? » – Faire le point et fixer des objectifs ✓ / Annoncer une sanction / Présenter le planning"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "[Objectif 1] Question à choix multiples : plusieurs bonnes réponses",
+              "type": "choix_multiple_note",
+              "options": [
+                "Exemple : « Quelles attitudes favorisent l'écoute active ? » – Reformuler ✓ / Poser des questions ouvertes ✓ / Couper la parole / Regarder son téléphone"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "[Objectif 2] Question vrai / faux",
+              "type": "vrai_faux_note",
+              "options": [
+                "Exemple : « Un objectif SMART doit être mesurable. » – Vrai ✓"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "[Objectif 2] Question d'ordre : remettre des étapes dans le bon ordre",
+              "type": "ordre_note",
+              "options": [
+                "Exemple : les étapes de la gestion d'un conflit"
+              ],
+              "obligatoire": false
+            },
+            {
+              "texte": "[Objectif 3] Cas pratique : une situation, puis la meilleure réponse",
+              "type": "choix_unique_note",
+              "options": [
+                "Exemple : « Un collaborateur rend un travail en retard pour la 3e fois. Que faites-vous en premier ? »"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "[Objectif 3] Question ouverte courte, corrigée par le formateur",
+              "type": "texte_long_corrige",
+              "options": [
+                "Utile pour vérifier un raisonnement ; non comptée dans le score automatique"
+              ],
+              "obligatoire": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "QUIZ_INTERMEDIAIRE",
+      "nom": "Quiz intermédiaire (modèle à compléter)",
+      "indicateurs": "10 (suivi) et 19 (preuve du suivi à distance)",
+      "destinataire": "Chaque apprenant",
+      "moment": "Pendant la formation, à la fin d'un module",
+      "envoi": "Lancé par le formateur, ou ouvert automatiquement à la fin d'un module e-learning",
+      "relances": "Aucune en présentiel ; J+2 en e-learning",
+      "niveau": "Recommandé ; attendu en e-learning",
+      "reglages": [
+        "5 à 8 questions",
+        "Pas de seuil bloquant",
+        "Correction immédiate après chaque question",
+        "Tentatives illimitées"
+      ],
+      "resultat": [
+        "Score indicatif pour le formateur, pour adapter la suite de la formation",
+        "En e-learning : la réalisation du quiz prouve le suivi effectif (indicateur 19)"
+      ],
+      "introduction": "Petit point d'étape sur le module « … ». Ce quiz n'est pas noté : il sert à vérifier ce qui est acquis et ce qu'il faut revoir.",
+      "sections": [
+        {
+          "titre": "Questions (à rédiger par le formateur)",
+          "questions": [
+            {
+              "texte": "Question à choix unique sur une notion clé du module",
+              "type": "choix_unique_note",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Question vrai / faux",
+              "type": "vrai_faux_note",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Question à choix multiples",
+              "type": "choix_multiple_note",
+              "options": [],
+              "obligatoire": true
+            },
+            {
+              "texte": "Selon vous, quelle notion du module reste la moins claire ?",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "GRILLE_MISE_EN_SITUATION",
+      "nom": "Grille d'évaluation de mise en situation",
+      "indicateurs": "11",
+      "destinataire": "Le formateur remplit une grille par apprenant",
+      "moment": "Fin de la formation (pendant l'exercice pratique)",
+      "envoi": "Disponible pour le formateur le dernier jour de la session",
+      "relances": "Rappel au formateur à J+1 si une grille n'est pas remplie",
+      "niveau": "Alternative ou complément au quiz d'évaluation des acquis",
+      "reglages": [
+        "Un critère observable par objectif (au moins)",
+        "4 niveaux : Non acquis / En cours d'acquisition / Acquis / Maîtrisé",
+        "Observation écrite obligatoire si « Non acquis »"
+      ],
+      "resultat": [
+        "Résultat par objectif repris dans {{resultats_evaluation}} de l'attestation de fin de formation",
+        "Grille signée par le formateur et archivée comme preuve (indicateur 11)"
+      ],
+      "introduction": "Apprenant : {{apprenant_prenom}} {{apprenant_nom}} · Formation : {{formation_intitule}} · Date : {{session_date_fin}} · Formateur : {{session_formateur}}. Mise en situation proposée : …………",
+      "sections": [
+        {
+          "titre": "Critères d'évaluation (un par objectif)",
+          "questions": [
+            {
+              "texte": "Objectif 1 : {{formation_objectifs}} – critère observable : ……",
+              "type": "niveau_4",
+              "options": [
+                "Non acquis",
+                "En cours d'acquisition",
+                "Acquis",
+                "Maîtrisé"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Objectif 2 – critère observable : ……",
+              "type": "niveau_4",
+              "options": [
+                "Non acquis",
+                "En cours d'acquisition",
+                "Acquis",
+                "Maîtrisé"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Objectif 3 – critère observable : ……",
+              "type": "niveau_4",
+              "options": [
+                "Non acquis",
+                "En cours d'acquisition",
+                "Acquis",
+                "Maîtrisé"
+              ],
+              "obligatoire": true
+            },
+            {
+              "texte": "Observations et conseils du formateur",
+              "type": "texte_long",
+              "options": [],
+              "obligatoire": false
+            },
+            {
+              "texte": "Signature du formateur",
+              "type": "signature",
+              "options": [],
+              "obligatoire": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "quiz": []
+}

@@ -14,13 +14,14 @@ import { DocumentModele } from './DocumentModele'
 import { FenetreDupliquer } from './FenetreDupliquer'
 import { FenetreGenerique } from './FenetreGenerique'
 import { FenetreOrigine } from './FenetreOrigine'
+import { PageFormulaire } from './formulaires/PageFormulaire'
 import { EditeurDocument } from './editeur/EditeurDocument'
 import { BoutonImportWord } from './editeur/BoutonImportWord'
 import {
   adresseExportWord, adresseExportWordFormation, creerModeleFormation, dossierFormation, enregistrerModele,
   enregistrerModeleFormation, formationsPourDuplication, importerWord, listerBibliotheque, listerModeles,
-  listerVariables, messageCreationFormation, messageGeneriqueRetabli, messageEnregistrementFormation, messageEnregistrement,
-  nomFichierWord, obtenirModele, obtenirModeleFormation, retablirGenerique, STATUTS, telechargerWord,
+  listerFormulaires, listerVariables, messageCreationFormation, messageGeneriqueRetabli, messageEnregistrementFormation, messageEnregistrement,
+  nomFichierWord, obtenirModele, obtenirModeleFormation, retablirGenerique, STATUTS, statutFormulaire, telechargerWord,
 } from './serviceApi'
 import '../styles/modeles.css'
 
@@ -125,20 +126,21 @@ export function AncienneAdresseModeles() {
   return <Navigate to={adresseBibliotheque(pathname)} replace />
 }
 
-// Une rubrique ouverte : titre « Bibliothèque », retour et fil d'Ariane, puis son contenu
-export function DossierModeles({ titre, children }) {
+// Une rubrique ouverte : titre « Bibliothèque », retour et fil d'Ariane (avec `actions` à droite, SCRUM-235), puis
+// son contenu
+export function DossierModeles({ titre, actions = null, children }) {
   return (
     <div className="wrap modeles">
       <div className="page-head"><h1>Bibliothèque</h1></div>
-      <FilAriane retour={LIEN_BIBLIOTHEQUE} etapes={[BIBLIOTHEQUE, { libelle: titre }]} />
+      <div className="frm-barre">
+        <FilAriane retour={LIEN_BIBLIOTHEQUE} etapes={[BIBLIOTHEQUE, { libelle: titre }]} />
+        {actions && <div className="frm-barre-actions">{actions}</div>}
+      </div>
       {children}
     </div>
   )
 }
 
-// Rubriques Questionnaires et Quiz : vides jusqu'à SCRUM-235 (décision BA : fil d'Ariane seulement, sans texte)
-export const RubriqueQuestionnaires = () => <DossierModeles titre="Questionnaires" />
-export const RubriqueQuiz = () => <DossierModeles titre="Quiz" />
 
 // SCRUM-212 : carte d'un modèle générique (maquette SCRUM-212-1) : miniature du vrai document (« Ouvrir » au survol),
 // nom avec son repère de couleur, statut (RG4), « Rétablir le modèle d'origine » si modifié (SCRUM-217 : fenêtre
@@ -146,24 +148,95 @@ export const RubriqueQuiz = () => <DossierModeles titre="Quiz" />
 // formation, RG14 : seulement depuis les modèles génériques).
 // RG7 : un clic sur la miniature ou le nom ouvre directement le modèle (éditeur : SCRUM-213).
 // Carte d'un document (modèle générique ou modèle de la formation) : miniature, nom, statut, puis `actions`
-// RG4 (SCRUM-247) : `etiquette` faux dans le dossier d'une formation (tout y est « Modèle de la formation »)
-function CarteDocument({ modele, lien, etiquette = true, children }) {
+// RG4 (SCRUM-247) : `etiquette` faux dans le dossier d'une formation (tout y est « Modèle de la formation »).
+// SCRUM-235 : `miniature` (page d'un questionnaire ou d'un quiz) et `etiquette` texte ; sans `lien`, la carte ne
+// s'ouvre pas encore (affichage d'un questionnaire : SCRUM-236).
+function CarteDocument({ modele, lien = null, etiquette = true, miniature = null, children }) {
+  const page = miniature || <DocumentModele contenu={modele.contenu} variables={modele.variables} />
+  const libelle = typeof etiquette === 'string' ? etiquette : etiquette && (STATUTS[modele.statut] || modele.statut)
+  const repere = `mod-modele-nom mod-type-${modele.type.toLowerCase()}`
   return (
     <article className="mod-modele" aria-label={modele.nom}>
-      <Link className="mod-mini" to={lien} aria-label={`Ouvrir ${modele.nom}`}>
-        <span className="mod-mini-page" aria-hidden="true">
-          <DocumentModele contenu={modele.contenu} variables={modele.variables} />
-        </span>
-        <span className="mod-mini-ouvrir" aria-hidden="true"><Icone nom="oeil" taille={16} /> Ouvrir</span>
-      </Link>
+      {lien
+        ? (
+          <Link className="mod-mini" to={lien} aria-label={`Ouvrir ${modele.nom}`}>
+            <span className="mod-mini-page" aria-hidden="true">{page}</span>
+            <span className="mod-mini-ouvrir" aria-hidden="true"><Icone nom="oeil" taille={16} /> Ouvrir</span>
+          </Link>
+        )
+        : <div className="mod-mini"><span className="mod-mini-page" aria-hidden="true">{page}</span></div>}
       <div className="mod-modele-corps">
-        <Link className={`mod-modele-nom mod-type-${modele.type.toLowerCase()}`} to={lien}>{modele.nom}</Link>
-        {etiquette && <span className={`mod-statut-pastille mod-statut-${modele.statut.toLowerCase()}`}>{STATUTS[modele.statut] || modele.statut}</span>}
+        {lien ? <Link className={repere} to={lien}>{modele.nom}</Link> : <span className={repere}>{modele.nom}</span>}
+        {libelle && <span className={`mod-statut-pastille mod-statut-${modele.statut.toLowerCase()}`}>{libelle}</span>}
         {children}
       </div>
     </article>
   )
 }
+
+// SCRUM-235 : actions branchées plus tard (Dupliquer : SCRUM-240, Rétablir : SCRUM-241, Créer : SCRUM-238, Importer :
+// SCRUM-242) : visibles (critères d'acceptation) mais inactives
+const BIENTOT = 'Bientôt disponible'
+
+// SCRUM-235 (maquette SCRUM-235-1, RG43, RG44, RG50) : carte d'un questionnaire ou d'un quiz, comme les documents
+// types : vignette de la page, nom, étiquette seulement si le formulaire a changé (pas de « Modèle d'origine »),
+// « Rétablir le modèle d'origine » si un questionnaire fourni a été modifié ou importé, « Dupliquer »
+function CarteFormulaire({ formulaire }) {
+  const modifie = formulaire.code_origine && ['PERSONNALISE', 'IMPORTE'].includes(formulaire.statut)
+  return (
+    <CarteDocument modele={formulaire} etiquette={statutFormulaire(formulaire)}
+      miniature={<PageFormulaire contenu={formulaire.contenu} nom={formulaire.nom} variables={formulaire.variables} />}>
+      <div className="mod-modele-actions">
+        {modifie && <button type="button" className="mod-retablir" disabled title={BIENTOT}>Rétablir le modèle d’origine</button>}
+        <button type="button" className="btn btn-line btn-sm" disabled title={BIENTOT}>Dupliquer</button>
+      </div>
+    </CarteDocument>
+  )
+}
+
+// SCRUM-235 (maquette SCRUM-235-2, RG41) : rubrique Quiz vide : deux grandes cartes, sans autre texte
+function QuizVide() {
+  return (
+    <div className="frm-depart">
+      <button type="button" className="frm-depart-carte" disabled title={BIENTOT}>
+        <span className="frm-depart-ic" aria-hidden="true"><Icone nom="docplus" taille={22} /></span>
+        <b>Créer un quiz</b><span>À partir de zéro</span>
+      </button>
+      <button type="button" className="frm-depart-carte" disabled title={BIENTOT}>
+        <span className="frm-depart-ic" aria-hidden="true"><Icone nom="up" taille={22} /></span>
+        <b>Importer mon quiz</b><span>Word ou Excel</span>
+      </button>
+    </div>
+  )
+}
+
+const chargerQuestionnaires = () => listerFormulaires('QUESTIONNAIRE')
+const chargerQuiz = () => listerFormulaires('QUIZ')
+
+// SCRUM-235 : rubriques Questionnaires (les 8 questionnaires fournis puis ceux de l'organisme, aucun bouton en haut,
+// RG53) et Quiz (RG41 : « Importer mon quiz » et « Créer un quiz » en haut à droite s'il y a des quiz)
+function RubriqueFormulaires({ titre, charger, quiz = false }) {
+  const { donnee, erreur } = useChargement(charger)
+  if (!donnee) {
+    return <DossierModeles titre={titre}><PageEnChargement erreur={erreur} texte="Chargement…" /></DossierModeles>
+  }
+  const { formulaires } = donnee
+  return (
+    <DossierModeles titre={titre} actions={quiz && formulaires.length > 0 && (
+      <>
+        <button type="button" className="btn btn-line" disabled title={BIENTOT}>Importer mon quiz</button>
+        <button type="button" className="btn btn-primary" disabled title={BIENTOT}>Créer un quiz</button>
+      </>
+    )}>
+      {quiz && formulaires.length === 0
+        ? <QuizVide />
+        : <div className="mod-grille">{formulaires.map((f) => <CarteFormulaire key={f.id} formulaire={f} />)}</div>}
+    </DossierModeles>
+  )
+}
+
+export const RubriqueQuestionnaires = () => <RubriqueFormulaires titre="Questionnaires" charger={chargerQuestionnaires} />
+export const RubriqueQuiz = () => <RubriqueFormulaires titre="Quiz" charger={chargerQuiz} quiz />
 
 function CarteModele({ modele: initial }) {
   const navigate = useNavigate()
