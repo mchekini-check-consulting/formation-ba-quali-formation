@@ -77,7 +77,7 @@ describe('Envois programmés de la session (SCRUM-177)', () => {
     await ouvrirOnglet([VEILLE])
     await screen.findByRole('heading', { name: 'Envois programmés · 1 envoi' })
     expect(lignes('Avant la formation')).toHaveLength(1)
-    expect(within(partie('Avant la formation')).getByText('Convocation + Règlement intérieur')).toBeTruthy()
+    expect(partie('Avant la formation').querySelector('.fe-quoi').textContent).toBe('Convocation + Règlement intérieur')
   })
 
   it('CA5 : partie sans envoi affichée avec « Aucun envoi prévu. » ; les deux boutons restent en place', async () => {

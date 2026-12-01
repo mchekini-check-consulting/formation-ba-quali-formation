@@ -59,6 +59,10 @@ export const programmerEnvoi = (id, corps) => appel(`/sessions/${encodeURICompon
 const urlEnvoi = (id, envoi) => `/sessions/${encodeURIComponent(id)}/envois/${encodeURIComponent(envoi)}/`
 export const modifierEnvoi = (id, envoi, corps) => appel(urlEnvoi(id, envoi), corps, 'PUT')
 export const supprimerEnvoi = (id, envoi) => appel(urlEnvoi(id, envoi), null, 'DELETE')
+// SCRUM-207 : document n° `numero` (à partir de 1) d'un envoi, en lecture seule -> { type, nom, contenu, importe, variables } ;
+// en Word pour un document importé
+export const elementEnvoi = (id, envoi, numero) => appel(`${urlEnvoi(id, envoi)}elements/${encodeURIComponent(numero)}/`)
+export const adresseWordElement = (id, envoi, numero) => `${urlEnvoi(id, envoi)}elements/${encodeURIComponent(numero)}/export.docx`
 // SCRUM-220 : onglet Documents d'une session. GET -> { session, documents: [{ type, nom, source, generes }] } ;
 // source : FORMATION (modèle de la formation) ou GENERIQUE (modèle générique, ou d'origine) (RG20)
 export const documentsSession = (id) => appel(`/sessions/${encodeURIComponent(id)}/documents/`)

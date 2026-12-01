@@ -112,7 +112,7 @@ describe('Modifier ou supprimer un envoi programmé (SCRUM-173)', () => {
     fireEvent.click(within(panneau).getByRole('button', { name: 'Annuler' }))
     expect(screen.queryByRole('dialog', { name: 'Modifier l’envoi' })).toBeNull()
     expect(appels('PUT')).toHaveLength(0)
-    expect(within(lignes('Avant la formation')[0]).getByText('Convocation + Satisfaction à chaud')).toBeTruthy()
+    expect(lignes('Avant la formation')[0].querySelector('.fe-quoi').textContent).toBe('Convocation + Satisfaction à chaud')
   })
 
   it('CA4 : corbeille, « Supprimer » -> l’envoi disparaît, le compteur baisse', async () => {

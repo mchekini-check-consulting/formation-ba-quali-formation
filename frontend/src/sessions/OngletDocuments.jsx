@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { ConfirmDialog } from '../components/Modal'
+import { FenetreDocumentEnvoi } from './FenetreDocumentEnvoi'
 import { FriseEnvois } from './FriseEnvois'
 import { PanneauEnvoi } from './PanneauEnvoi'
 import { libelleElements, MESSAGE_SUPPRIME, messageModifie, messageProgramme } from './regleEnvoi'
@@ -22,6 +23,8 @@ export function OngletDocuments({ session }) {
   const [erreurChargement, setErreurChargement] = useState(null)
   const [enModification, setEnModification] = useState(null)
   const [aSupprimer, setASupprimer] = useState(null)
+  const [lecture, setLecture] = useState(null) // SCRUM-207 : { envoi, numero } du document ouvert
+  const fermerLecture = useCallback(() => setLecture(null), [])
 
   useEffect(() => { envoisSession(session.id).then((r) => setEnvois(r.envois)).catch(setErreurChargement) }, [session.id])
 
@@ -46,7 +49,8 @@ export function OngletDocuments({ session }) {
     contenu = (
       <FriseEnvois envois={envois} session={session}
                    onModifier={(e) => { setConfirmation(null); setEnModification(e) }}
-                   onSupprimer={(e) => { setConfirmation(null); setASupprimer(e) }} />
+                   onSupprimer={(e) => { setConfirmation(null); setASupprimer(e) }}
+                   onOuvrir={(e, numero) => setLecture({ envoi: e, numero })} />
     )
   }
   return (
@@ -97,6 +101,7 @@ export function OngletDocuments({ session }) {
                         setEnvois((liste) => liste.map((e) => (e.id === modifie.id ? modifie : e)))
                       }} />
       )}
+      {lecture && <FenetreDocumentEnvoi sessionId={session.id} envoi={lecture.envoi} numero={lecture.numero} onFermer={fermerLecture} />}
       {aSupprimer && (
         <ConfirmDialog titre="Supprimer cet envoi ?" action="Supprimer" danger icone="trash"
           fondIcone="var(--danger-soft)" couleurIcone="var(--danger)"

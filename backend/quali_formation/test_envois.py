@@ -13,6 +13,8 @@ from quali_formation.models import (
     Formation,
     Formulaire,
     FormulaireOrigine,
+    ModeleFormation,
+    ModeleGenerique,
     Session,
 )
 from quali_formation.tests import connecter
@@ -212,3 +214,54 @@ class ModifierSupprimerEnvoiTests(EnvoisBase):
             self.assertEqual((reponse.status_code, reponse.json()['code']), (404, 'SESSION_INTROUVABLE'))
         envoi = Envoi.objects.get()
         self.assertEqual((envoi.mode, envoi.elements.count()), ('AUTOMATIQUE', 2))
+
+
+class VisualiserDocumentEnvoiTests(EnvoisBase):
+    """SCRUM-207 « Visualiser un document d'un envoi programmé » : GET /sessions/<id>/envois/<envoi>/elements/<n°>/."""
+
+    def setUp(self):
+        super().setUp()
+        self.id_envoi = self.envoi().json()['id']  # 1 : Convocation, 2 : questionnaire d'origine
+
+    def lire(self, numero, suffixe=''):
+        return self.client.get(f'{self.url()}{self.id_envoi}/elements/{numero}/{suffixe}')
+
+    def test_ca1_document_type_sans_personnalisation(self):
+        reponse = self.lire(1)
+        self.assertEqual(reponse.status_code, 200)
+        corps = reponse.json()
+        self.assertEqual((corps['type'], corps['nom'], corps['importe']), ('DOCUMENT', 'Convocation', False))
+        self.assertIn('{{', corps['contenu'])  # variables non remplacées
+        self.assertTrue(corps['variables'])
+        self.assertTrue(all({'code', 'libelle'} <= set(v) for v in corps['variables']))
+
+    def test_ca2_second_element_questionnaire_en_lecture(self):
+        corps = self.lire(2).json()
+        self.assertEqual((corps['type'], corps['nom']), ('QUESTIONNAIRE', self.questionnaire.nom))
+        self.assertIn('sections', corps['contenu'])
+
+    def test_version_qui_sera_envoyee_formation_puis_generique(self):
+        ModeleGenerique.objects.create(proprietaire=self.compte, type='CONVOCATION', contenu='<p>Générique</p>',
+                                       statut='IMPORTE', nom_fichier_importe='convoc.docx')
+        corps = self.lire(1).json()
+        self.assertEqual((corps['contenu'], corps['importe']), ('<p>Générique</p>', True))
+        ModeleFormation.objects.create(formation=self.session.formation, type='CONVOCATION', contenu='<p>Formation</p>')
+        corps = self.lire(1).json()
+        self.assertEqual((corps['contenu'], corps['importe']), ('<p>Formation</p>', False))
+
+    def test_document_en_word(self):
+        reponse = self.lire(1, 'export.docx')
+        self.assertEqual(reponse.status_code, 200)
+        self.assertTrue(reponse['Content-Type'].startswith('application/vnd.openxmlformats-officedocument'))
+        self.assertIn('attachment', reponse['Content-Disposition'])
+        self.assertEqual((self.lire(2, 'export.docx').status_code), 404)  # questionnaire : pas de Word
+
+    def test_element_inexistant_404(self):
+        for numero in (0, 3):
+            reponse = self.lire(numero)
+            self.assertEqual((reponse.status_code, reponse.json()['code']), (404, 'ELEMENT_INTROUVABLE'))
+
+    def test_ca4_document_d_un_autre_centre_inaccessible(self):
+        connecter(self.client, 'autre@organisme.fr')
+        for reponse in (self.lire(1), self.lire(1, 'export.docx')):
+            self.assertEqual((reponse.status_code, reponse.json()['code']), (404, 'SESSION_INTROUVABLE'))
