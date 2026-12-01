@@ -210,23 +210,23 @@ export function controlerParametres(parametres) {
   return null
 }
 
+// RG51 : message à afficher pour la raison de l'encadré rouge (erreurQuestion) de la question n
+const MESSAGES_QUESTION = {
+  'Texte de la question à saisir': (n) => `La question ${n} n'a pas de texte.`,
+  'Au moins 2 réponses à proposer': (n) => `La question ${n} doit proposer au moins 2 réponses.`,
+  'Bonne réponse à indiquer': (n) => `Indiquez la bonne réponse de la question ${n}.`,
+}
+const NOMS_PAR_DEFAUT = ['Nouveau questionnaire', 'Nouveau quiz', 'Sans titre']
+const titreManquant = (nom) => !String(nom || '').trim() || NOMS_PAR_DEFAUT.includes(String(nom).trim())
+
 // RG51 : premier contrôle qui échoue, avec le message à afficher (le serveur fait les mêmes contrôles), sinon null
 export function controler({ nom, type, contenu, parametres }) {
   const quiz = type === 'QUIZ'
-  if (!String(nom || '').trim() || ['Nouveau questionnaire', 'Nouveau quiz', 'Sans titre'].includes(String(nom).trim())) {
-    return `Donnez un titre à votre ${quiz ? 'quiz' : 'questionnaire'} avant d'enregistrer.`
-  }
-  let numero = 0
-  for (const section of contenu.sections) {
-    for (const question of section.questions) {
-      numero += 1
-      const erreur = erreurQuestion(question)
-      if (erreur?.startsWith('Texte')) return `La question ${numero} n'a pas de texte.`
-      if (erreur?.startsWith('Bonne')) return `Indiquez la bonne réponse de la question ${numero}.`
-      if (erreur) return `La question ${numero} doit proposer au moins 2 réponses.`
-    }
-  }
-  if (numero === 0) return 'Ajoutez au moins une question.'
+  if (titreManquant(nom)) return `Donnez un titre à votre ${quiz ? 'quiz' : 'questionnaire'} avant d'enregistrer.`
+  const questions = contenu.sections.flatMap((s) => s.questions)
+  if (questions.length === 0) return 'Ajoutez au moins une question.'
+  const numero = questions.findIndex((question) => erreurQuestion(question)) + 1
+  if (numero > 0) return MESSAGES_QUESTION[erreurQuestion(questions[numero - 1])](numero)
   return quiz ? controlerParametres(parametres) : null
 }
 
