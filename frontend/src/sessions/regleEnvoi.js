@@ -1,4 +1,5 @@
 // SCRUM-170 : règles du panneau « Ajouter un envoi » (onglet Documents de la fiche session)
+import { STATUTS, statutFormulaire } from '../modeles/serviceApi'
 import { normaliser } from './regles'
 import { dateFr } from './serviceApi'
 
@@ -17,10 +18,15 @@ export const cleDestinataire = (d) => `${d.categorie}-${d.id}`
 
 // Éléments de la Bibliothèque proposés à l'étape « Quoi ? » : documents types puis questionnaires (pas de quiz,
 // décision BA) ; `modeles` : réponse de GET /modeles/, `formulaires` : réponse de GET /formulaires/?type=QUESTIONNAIRE
+// SCRUM-171 : chaque élément garde aussi son statut (libellé affiché dans « Choisir dans mes modèles ») et, pour un
+// questionnaire, s'il est fourni par l'application (`fourni`)
 export function elementsBibliotheque(modeles, formulaires) {
   return [
-    ...modeles.map((m) => ({ type: 'DOCUMENT', reference: m.type, nom: m.nom })),
-    ...formulaires.map((f) => ({ type: 'QUESTIONNAIRE', reference: String(f.id), nom: f.nom })),
+    ...modeles.map((m) => ({ type: 'DOCUMENT', reference: m.type, nom: m.nom, statut: STATUTS[m.statut] || '' })),
+    ...formulaires.map((f) => ({
+      type: 'QUESTIONNAIRE', reference: String(f.id), nom: f.nom, fourni: Boolean(f.code_origine),
+      statut: statutFormulaire({ type: 'QUESTIONNAIRE', statut: f.statut }) || STATUTS.ORIGINE,
+    })),
   ]
 }
 
@@ -184,3 +190,18 @@ export function saisieDepuisEnvoi(envoi) {
 // plus inscrit garde celles de l'envoi (le backend le refusera à l'enregistrement)
 export const destinatairesActuels = (destinataires, inscrits) => destinataires.map(
   (d) => inscrits[d.categorie]?.find((p) => p.id === d.id) || d)
+
+// ---- Fenêtre « Choisir dans mes modèles » (SCRUM-171) ----
+export const ONGLETS_CHOIX = [{ type: 'DOCUMENT', titre: 'Documents' }, { type: 'QUESTIONNAIRE', titre: 'Questionnaires' }]
+
+// Groupes d'un onglet (décision BA) : documents, un groupe par type ; questionnaires, « Questionnaires fournis » puis
+// « Mes questionnaires ». Filtre par nom sans accents ni majuscules ; un groupe vide n'est pas affiché.
+export function groupesChoix(elements, type, filtre) {
+  const r = normaliser(filtre.trim())
+  const retenus = elements.filter((e) => e.type === type && (!r || normaliser(e.nom).includes(r)))
+  if (type === 'DOCUMENT') return retenus.map((e) => ({ titre: e.nom, elements: [e] }))
+  return [
+    { titre: 'Questionnaires fournis', elements: retenus.filter((e) => e.fourni) },
+    { titre: 'Mes questionnaires', elements: retenus.filter((e) => !e.fourni) },
+  ].filter((g) => g.elements.length > 0)
+}

@@ -12,7 +12,9 @@ export function Modal({ children, onFermer, classeFond = '' }) {
   // Une seule fois à l'ouverture : on retient l'élément actif pour lui rendre le focus à la fermeture
   useEffect(() => {
     precedent.current = document.activeElement
-    const echap = (e) => { if (e.key === 'Escape') fermer.current?.() }
+    // Fenêtres empilées (SCRUM-171) : seule celle du dessus se ferme avec Échap
+    const dessus = () => [...document.querySelectorAll('.overlay')].at(-1) === fond.current
+    const echap = (e) => { if (e.key === 'Escape' && dessus()) fermer.current?.() }
     const clicFond = (e) => { if (e.target === fond.current) fermer.current?.() }
     document.addEventListener('keydown', echap)
     document.addEventListener('mousedown', clicFond)
