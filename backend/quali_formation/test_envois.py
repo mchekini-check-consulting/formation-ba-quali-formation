@@ -10,6 +10,7 @@ from quali_formation.models import (
     Apprenant,
     Entreprise,
     Envoi,
+    FichierImporte,
     Formateur,
     Formation,
     Formulaire,
@@ -311,3 +312,99 @@ class MaintenantParisTests(TestCase):
     def test_heure_actuelle_a_paris(self):
         from quali_formation.envois import maintenant_paris
         self.assertEqual(str(maintenant_paris().tzinfo), 'Europe/Paris')
+
+
+class ImporterDocumentTests(EnvoisBase):
+    """SCRUM-205 « Importer un document pour un envoi » : POST /sessions/<id>/envois/fichiers/, puis l'envoi."""
+
+    def importer(self, nom='programme.pdf', contenu=b'%PDF-1.4 test', session=None):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        return self.client.post(f'{self.url(session)}fichiers/', {'fichier': SimpleUploadedFile(nom, contenu)})
+
+    def test_ca1_import_d_un_pdf(self):
+        reponse = self.importer()
+        self.assertEqual(reponse.status_code, 201)
+        corps = reponse.json()
+        self.assertEqual((corps['nom'], corps['format'], corps['taille']), ('programme.pdf', 'pdf', 13))
+        f = FichierImporte.objects.get()
+        self.assertEqual((f.organisme, f.envoi, bytes(f.contenu)), (self.compte.organisme, None, b'%PDF-1.4 test'))
+
+    def test_ca4_format_ou_taille_refuses_rien_n_est_importe(self):
+        reponse = self.importer('photo.gif')
+        self.assertEqual((reponse.status_code, reponse.json()['code'], reponse.json()['detail']),
+                         (400, 'FORMAT_INVALIDE', 'Format non accepté. Utilisez un PDF, un Word ou une image.'))
+        reponse = self.importer('gros.pdf', b'x' * (10 * 1024 * 1024 + 1))
+        self.assertEqual((reponse.status_code, reponse.json()['code'], reponse.json()['detail']),
+                         (400, 'FICHIER_TROP_VOLUMINEUX', 'Ce fichier dépasse 10 Mo.'))
+        reponse = self.client.post(f'{self.url()}fichiers/', {})
+        self.assertEqual(reponse.json()['code'], 'FICHIER_REQUIS')
+        self.assertFalse(FichierImporte.objects.exists())
+        for nom in ('a.PDF', 'b.docx', 'c.doc', 'd.jpg', 'e.jpeg', 'f.png'):
+            self.assertEqual(self.importer(nom).status_code, 201, nom)
+
+    def test_ca3_fichier_et_document_de_la_bibliotheque_dans_un_seul_envoi(self):
+        id_fichier = self.importer().json()['id']
+        elements = [{'type': 'FICHIER', 'reference': str(id_fichier)}, {'type': 'DOCUMENT', 'reference': 'CONVOCATION'}]
+        reponse = self.envoi(elements=elements)
+        self.assertEqual(reponse.status_code, 201)
+        self.assertEqual([(e['type'], e['nom']) for e in reponse.json()['elements']],
+                         [('FICHIER', 'programme.pdf'), ('DOCUMENT', 'Convocation')])
+        envoi = Envoi.objects.get()
+        self.assertEqual(FichierImporte.objects.get().envoi, envoi)
+        # Le fichier est rattaché à cet envoi seulement : un autre envoi ne peut pas le reprendre
+        reponse = self.envoi(elements=[{'type': 'FICHIER', 'reference': str(id_fichier)}])
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (400, 'ELEMENT_INTROUVABLE'))
+
+    def test_ca5_pas_dans_la_bibliotheque(self):
+        self.importer()
+        modeles = self.client.get('/modeles/').json()['modeles']
+        questionnaires = self.client.get('/formulaires/?type=QUESTIONNAIRE').json()['formulaires']
+        self.assertNotIn('programme.pdf', [m['nom'] for m in modeles] + [q['nom'] for q in questionnaires])
+
+    def test_ca6_fichier_d_un_autre_centre_inaccessible(self):
+        id_fichier = self.importer().json()['id']
+        id_envoi = self.envoi(elements=[{'type': 'FICHIER', 'reference': str(id_fichier)}]).json()['id']
+        connecter(self.client, 'autre@organisme.fr')
+        self.assertEqual(self.importer().json()['code'], 'SESSION_INTROUVABLE')
+        reponse = self.client.get(f'{self.url()}{id_envoi}/elements/1/fichier')
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (404, 'SESSION_INTROUVABLE'))
+
+    def test_fichier_d_un_autre_centre_ne_peut_pas_etre_mis_dans_un_envoi(self):
+        from quali_formation.tests import creer_centre
+        autre = FichierImporte.objects.create(organisme=creer_centre('Autre'), nom='x.pdf', format='pdf', taille=1,
+                                              contenu=b'x')
+        for reference in (str(autre.pk), 'abc'):
+            reponse = self.envoi(elements=[{'type': 'FICHIER', 'reference': reference}])
+            self.assertEqual((reponse.status_code, reponse.json()['code']), (400, 'ELEMENT_INTROUVABLE'))
+
+    def test_lecture_tel_quel_pdf_affiche_word_telecharge(self):
+        pdf = self.importer().json()['id']
+        word = self.importer('convention.docx', b'PK word').json()['id']
+        id_envoi = self.envoi(elements=[{'type': 'FICHIER', 'reference': str(pdf)},
+                                        {'type': 'FICHIER', 'reference': str(word)},
+                                        {'type': 'DOCUMENT', 'reference': 'CONVOCATION'}]).json()['id']
+        base = f'{self.url()}{id_envoi}/elements/'
+        self.assertEqual(self.client.get(f'{base}1/').json(),
+                         {'type': 'FICHIER', 'nom': 'programme.pdf', 'format': 'pdf', 'contenu': None, 'importe': False,
+                          'variables': []})
+        self.assertTrue(self.client.get(f'{base}2/').json()['importe'])
+        reponse = self.client.get(f'{base}1/fichier')
+        self.assertEqual((reponse.status_code, reponse['Content-Type'], reponse.content), (200, 'application/pdf', b'%PDF-1.4 test'))
+        self.assertTrue(reponse['Content-Disposition'].startswith('inline'))
+        reponse = self.client.get(f'{base}2/fichier')
+        self.assertTrue(reponse['Content-Disposition'].startswith('attachment'))
+        self.assertEqual(self.client.get(f'{base}3/fichier').status_code, 404)  # document type : pas un fichier
+
+    def test_modification_retirer_le_fichier_le_supprime_suppression_de_l_envoi_aussi(self):
+        f1 = self.importer().json()['id']
+        f2 = self.importer('b.png', b'png').json()['id']
+        id_envoi = self.envoi(elements=[{'type': 'FICHIER', 'reference': str(f1)},
+                                        {'type': 'FICHIER', 'reference': str(f2)}]).json()['id']
+        donnees = {'elements': [{'type': 'FICHIER', 'reference': str(f2)}],
+                   'destinataires': [{'categorie': 'APPRENANT', 'id': self.sophie.pk}],
+                   'date': '2026-12-02', 'heure': '09:00', 'mode': 'RAPPEL'}
+        reponse = self.client.put(f'{self.url()}{id_envoi}/', donnees, content_type='application/json')
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(list(FichierImporte.objects.values_list('pk', flat=True)), [f2])
+        self.client.delete(f'{self.url()}{id_envoi}/')
+        self.assertFalse(FichierImporte.objects.exists())

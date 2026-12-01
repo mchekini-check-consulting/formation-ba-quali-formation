@@ -11,10 +11,12 @@ export class ErreurSession extends Error {
 
 export const MESSAGE_ERREUR_SERVEUR = 'Une erreur est survenue. Rechargez la page.'
 
-// `methode` : 'DELETE' pour un retrait (sans corps) ; sinon POST si `corps` est donné, GET sinon
+// `methode` : 'DELETE' pour un retrait (sans corps) ; sinon POST si `corps` est donné, GET sinon. `corps` FormData :
+// envoi d'un fichier (SCRUM-205), sans en-tête JSON
 async function appel(chemin, corps, methode) {
   let options = { credentials: 'include' }
-  if (corps) options = { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) }
+  if (corps instanceof FormData) options = { method: 'POST', credentials: 'include', body: corps }
+  else if (corps) options = { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) }
   if (methode) options = { ...options, method: methode }
   let reponse
   try {
@@ -67,6 +69,27 @@ export const supprimerEnvoi = (id, envoi) => appel(urlEnvoi(id, envoi), null, 'D
 // en Word pour un document importé
 export const elementEnvoi = (id, envoi, numero) => appel(`${urlEnvoi(id, envoi)}elements/${encodeURIComponent(numero)}/`)
 export const adresseWordElement = (id, envoi, numero) => `${urlEnvoi(id, envoi)}elements/${encodeURIComponent(numero)}/export.docx`
+// SCRUM-205 : importer un fichier pour un envoi (POST multipart, champ « fichier ») -> { id, nom, format, taille } ; 400
+// FORMAT_INVALIDE / FICHIER_TROP_VOLUMINEUX. Lecture du fichier importé d'un envoi, tel quel
+export function importerFichierEnvoi(id, fichier) {
+  const formulaire = new FormData()
+  formulaire.append('fichier', fichier)
+  return appel(`/sessions/${encodeURIComponent(id)}/envois/fichiers/`, formulaire)
+}
+export const adresseFichierElement = (id, envoi, numero) => `${urlEnvoi(id, envoi)}elements/${encodeURIComponent(numero)}/fichier`
+export async function lireFichierElement(id, envoi, numero) {
+  let reponse
+  try {
+    reponse = await fetch(`${apiBase()}${adresseFichierElement(id, envoi, numero)}`, { credentials: 'include' })
+  } catch {
+    throw new ErreurSession('RESEAU', 'Le serveur ne répond pas : vérifiez que le backend est lancé.')
+  }
+  if (!reponse.ok) {
+    const json = await reponse.json().catch(() => null)
+    throw new ErreurSession(json?.code || 'SERVEUR', json?.detail || MESSAGE_ERREUR_SERVEUR)
+  }
+  return reponse.blob()
+}
 // SCRUM-220 : onglet Documents d'une session. GET -> { session, documents: [{ type, nom, source, generes }] } ;
 // source : FORMATION (modèle de la formation) ou GENERIQUE (modèle générique, ou d'origine) (RG20)
 export const documentsSession = (id) => appel(`/sessions/${encodeURIComponent(id)}/documents/`)

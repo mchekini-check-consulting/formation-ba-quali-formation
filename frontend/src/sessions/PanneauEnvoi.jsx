@@ -1,17 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import Modal from '../components/Modal'
 import { listerFormulaires, listerModeles } from '../modeles/serviceApi'
 import {
-  CATEGORIES, cleDestinataire, cleElement, corpsEnvoi, destinatairesActuels, elementsBibliotheque, envoiComplet, etapesVisibles,
+  ACCEPT_IMPORT, CATEGORIES, cleDestinataire, cleElement, corpsEnvoi, destinatairesActuels, elementsBibliotheque, envoiComplet, etapesVisibles,
   filtrerElements, filtrerInscrits, HEURE_PAR_DEFAUT, inscritsParCategorie, messageSansEmail, MODES_ENVOI,
   dateHeurePassee, maintenantParis, MESSAGE_DATE_PASSEE, saisieDepuisEnvoi, sousTitreEnvoi, suggestionPassee, suggestionsDates,
-  TYPES_ELEMENT,
+  messageRefus, refusFichier, TYPES_ELEMENT,
 } from './regleEnvoi'
 import { FenetreChoixModeles } from './FenetreChoixModeles'
 import {
-  apprenantsSession, dateFr, entreprisesSession, formateursSession, modifierEnvoi, programmerEnvoi,
+  apprenantsSession, dateFr, entreprisesSession, formateursSession, importerFichierEnvoi, modifierEnvoi, programmerEnvoi,
 } from './serviceApi'
 
 // Demande de la BA : en modification, « enregistrer » au lieu de « programmer »
@@ -102,6 +102,10 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
   const [erreur, setErreur] = useState(null)
   const [envoiEnCours, setEnvoiEnCours] = useState(false)
   const [choixModeles, setChoixModeles] = useState(false) // SCRUM-171
+  // SCRUM-205 : fichiers de l'ordinateur importés pour cet envoi
+  const selecteur = useRef(null)
+  const [importEnCours, setImportEnCours] = useState(false)
+  const [refus, setRefus] = useState([])
 
   useEffect(() => {
     Promise.all([listerModeles(), listerFormulaires('QUESTIONNAIRE'), entreprisesSession(session.id),
@@ -128,6 +132,28 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
     setAjoutElement(false)
   }
   // SCRUM-171 : éléments cochés dans « Choisir dans mes modèles », ajoutés à la suite (sans doublon)
+  // SCRUM-205 : chaque fichier choisi est contrôlé (format, 10 Mo), puis envoyé au serveur ; les fichiers refusés sont
+  // nommés dans le message, les autres sont importés (décision BA) et s'ajoutent à l'étape 1, « envoyé tel quel »
+  async function importer(fichiers) {
+    setErreur(null)
+    setImportEnCours(true)
+    const messages = []
+    const importes = []
+    for (const f of fichiers) {
+      const motif = refusFichier(f)
+      if (motif) { messages.push(messageRefus(f.name, motif)); continue }
+      try {
+        const cree = await importerFichierEnvoi(session.id, f)
+        importes.push({ type: 'FICHIER', reference: String(cree.id), nom: cree.nom })
+      } catch (e) {
+        messages.push(messageRefus(f.name, e.message))
+      }
+    }
+    setRefus(messages)
+    if (importes.length) ajouterElements(importes)
+    setImportEnCours(false)
+  }
+
   function ajouterElements(nouveaux) {
     setErreur(null)
     setElements((liste) => [...liste, ...nouveaux.filter((n) => !liste.some((e) => cleElement(e) === cleElement(n)))])
@@ -217,8 +243,15 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
                     )}
                   <div className="pe-autres">
                     <button type="button" className="btn od-bouton" onClick={() => setChoixModeles(true)}>Choisir dans mes modèles</button>
-                    <button type="button" className="btn od-bouton" disabled>Importer un document</button>
+                    <button type="button" className="btn od-bouton" disabled={importEnCours} onClick={() => selecteur.current?.click()}>
+                      {importEnCours ? 'Import en cours…' : 'Importer un document'}
+                    </button>
+                    <input ref={selecteur} type="file" multiple accept={ACCEPT_IMPORT} hidden data-testid="pe-fichiers"
+                           onChange={(e) => { const liste = [...e.target.files]; e.target.value = ''; if (liste.length) importer(liste) }} />
                   </div>
+                  {refus.length > 0 && (
+                    <div className="errtxt ns-erreur pe-refus" role="alert">{refus.map((m) => <p key={m}>{m}</p>)}</div>
+                  )}
                 </section>
 
                 {etapes.deux && (
