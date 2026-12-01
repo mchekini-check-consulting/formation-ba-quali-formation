@@ -13,8 +13,9 @@ test('ouvrir « Satisfaction à chaud », l’aperçu, puis le modèle d’origi
   await expect(page.getByRole('navigation', { name: "Fil d'Ariane" })).toHaveText('Bibliothèque › Questionnaires › Satisfaction à chaud')
   await expect(page.locator('.frm-meta')).toHaveText(/Modèle d’origine\s*25 questions/)
   const feuille = page.getByRole('article', { name: 'Satisfaction à chaud' })
-  await expect(feuille.locator('.pf-question')).toHaveCount(25)
-  await expect(feuille.locator('.pf-intro')).toContainText('[Intitulé de la formation]')
+  // SCRUM-237 : la page s'ouvre directement modifiable, ses textes dans des champs
+  await expect(feuille.locator('.pm-question')).toHaveCount(25)
+  await expect(feuille.getByRole('textbox', { name: 'Texte d’introduction' })).toHaveValue(/\{\{formation_intitule\}\}/)
   await expect(page.getByRole('button', { name: /Créer un questionnaire/ })).toHaveCount(0)
 
   // CA2 : aperçu : la variable est remplacée par l'exemple, rien n'est modifiable

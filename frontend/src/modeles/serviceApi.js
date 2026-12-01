@@ -13,6 +13,11 @@ export const listerFormulaires = (type) => lire(`/formulaires/?type=${encodeURIC
 // GET /formulaires/<id>/origine -> la version fournie (404 si le formulaire n'en a pas)
 export const obtenirFormulaire = (id) => lire(`/formulaires/${encodeURIComponent(id)}/`)
 export const obtenirOrigineFormulaire = (id) => lire(`/formulaires/${encodeURIComponent(id)}/origine`)
+// SCRUM-237 : PUT /formulaires/<id>/ { nom, contenu } -> la page enregistrée (au premier enregistrement d'un
+// questionnaire fourni : la version de l'organisme, statut PERSONNALISE) ; 400 avec le message RG51
+export const enregistrerFormulaire = (id, { nom, contenu }) => lire(`/formulaires/${encodeURIComponent(id)}/`, {
+  method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom, contenu }),
+})
 // RG44 / RG50 : étiquette d'une carte, seulement si le formulaire a changé (rien pour un modèle d'origine)
 export function statutFormulaire({ type, statut }) {
   if (statut === 'PERSONNALISE') return 'Personnalisé'

@@ -1028,6 +1028,59 @@ def nombre_de_questions(contenu):
     return sum(len(s.get('questions') or []) for s in (contenu or {}).get('sections') or [])
 
 
+class FormulaireInvalide(ErreurMetier):
+    """400 : formulaire refusé à l'enregistrement (RG51, RG46 ter) ; `question` : numéro de la question en cause."""
+
+    def __init__(self, message, question=None, code='FORMULAIRE_INVALIDE'):
+        super().__init__(code, message, question=question)
+
+
+# RG49 : types d'un questionnaire ; RG55 : types d'un quiz (modifiés à partir de SCRUM-239)
+TYPES_QUESTIONNAIRE = ('choix_unique', 'choix_multiple', 'echelle_1_5', 'note_0_10', 'oui_non', 'oui_non_precision',
+                       'auto_evaluation_objectifs', 'texte_court', 'texte_long', 'nombre')
+TYPES_QUIZ = ('choix_unique_note', 'choix_multiple_note', 'vrai_faux_note', 'ordre_note', 'texte_long_corrige',
+              'niveau_4', 'auto_evaluation_objectifs', 'texte_long', 'signature')
+TYPES_AVEC_REPONSES = ('choix_unique', 'choix_multiple', 'choix_unique_note', 'choix_multiple_note', 'vrai_faux_note',
+                       'ordre_note', 'niveau_4')
+NOMS_PAR_DEFAUT = ('Nouveau questionnaire', 'Nouveau quiz', 'Sans titre')
+TAILLE_MAX_FORMULAIRE = 500_000  # caractères du contenu en JSON
+
+
+def _chaine(valeur):
+    return valeur.strip() if isinstance(valeur, str) else ''
+
+
+def controler_formulaire(type_formulaire, nom, contenu):
+    """RG51 : contrôles à l'enregistrement, dans l'ordre du prototype ; lève FormulaireInvalide avec le message à
+    afficher et le numéro de la question. Le contenu est aussi vérifié dans sa forme (JSON attendu)."""
+    if not isinstance(contenu, dict) or not isinstance(contenu.get('sections'), list) or not contenu['sections'] \
+            or not isinstance(contenu.get('introduction', ''), str) \
+            or len(json.dumps(contenu, ensure_ascii=False)) > TAILLE_MAX_FORMULAIRE:
+        raise FormulaireInvalide('Le formulaire envoyé est illisible.', code='CONTENU_INVALIDE')
+    quiz = type_formulaire == TypeFormulaire.QUIZ
+    if not _chaine(nom) or _chaine(nom) in NOMS_PAR_DEFAUT:
+        raise FormulaireInvalide(f'Donnez un titre à votre {"quiz" if quiz else "questionnaire"} avant d\'enregistrer.')
+    numero = 0
+    for section in contenu['sections']:
+        if not isinstance(section, dict) or not isinstance(section.get('titre', ''), str) \
+                or not isinstance(section.get('questions'), list):
+            raise FormulaireInvalide('Le formulaire envoyé est illisible.', code='CONTENU_INVALIDE')
+        for question in section['questions']:
+            numero += 1
+            options = question.get('options', []) if isinstance(question, dict) else None
+            if not isinstance(question, dict) or question.get('type') not in TYPES_QUESTIONNAIRE + TYPES_QUIZ \
+                    or not isinstance(options, list) or not all(isinstance(o, str) for o in options) \
+                    or not isinstance(question.get('texte', ''), str):
+                raise FormulaireInvalide('Le formulaire envoyé est illisible.', numero, code='CONTENU_INVALIDE')
+            if not _chaine(question.get('texte')):
+                raise FormulaireInvalide(f'La question {numero} n\'a pas de texte.', numero)
+            if question['type'] in TYPES_AVEC_REPONSES and question['type'] != 'vrai_faux_note' \
+                    and len([o for o in options if o.strip()]) < 2:
+                raise FormulaireInvalide(f'La question {numero} doit proposer au moins 2 réponses.', numero)
+    if numero == 0:
+        raise FormulaireInvalide('Ajoutez au moins une question.')
+
+
 class FormulaireService:
     """Questionnaires et quiz de la Bibliothèque (SCRUM-235), par organisme (décision BA du 30/11/2026)."""
 
@@ -1090,6 +1143,37 @@ class FormulaireService:
         page = self._decrire(formulaire, origine, dictionnaire_variables())
         return {**page, 'nombre_questions': nombre_de_questions(page['contenu']),
                 'parametres': formulaire.parametres if formulaire is not None else None}
+
+    @log_metier("service", champs=[CHAMP_ORGANISME, "identifiant"], message="Formulaire enregistré")
+    def enregistrer(self, utilisateur, identifiant, nom, contenu):
+        """SCRUM-237 : PUT /formulaires/<id>/ « Enregistrer » (RG47 : rien n'est enregistré avant). Au premier
+        enregistrement d'un questionnaire fourni, la version de l'organisme est créée (statut PERSONNALISE, RG42) ; le
+        questionnaire d'origine n'est jamais modifié. RG46 ter : le titre ne change que pour un formulaire créé ou
+        importé sans modèle d'origine (ni copie de formation). RG51 : contrôles, rien n'est enregistré s'ils échouent.
+        `version` +1 à chaque enregistrement."""
+        formulaire, origine = self._trouver(utilisateur, identifiant)
+        actuel = formulaire.nom if formulaire is not None else origine.nom
+        titre_modifiable = formulaire is not None and formulaire.origine_id is None and formulaire.formation_id is None
+        nom = _chaine(nom) if nom is not None else actuel
+        if nom != actuel and not titre_modifiable:
+            raise FormulaireInvalide('Le titre de ce questionnaire ne se modifie pas.', code='TITRE_NON_MODIFIABLE')
+        type_formulaire = formulaire.type if formulaire is not None else origine.type
+        controler_formulaire(type_formulaire, nom, contenu)
+        contenu = {'introduction': contenu.get('introduction', ''), 'sections': contenu['sections']}
+        try:
+            with transaction.atomic():
+                if formulaire is None:
+                    formulaire = Formulaire.objects.create(
+                        organisme_id=utilisateur.organisme_id, type=origine.type, origine=origine, nom=origine.nom,
+                        statut=Formulaire.Statut.PERSONNALISE, contenu=contenu, maj_par=utilisateur)
+                else:
+                    formulaire.nom, formulaire.contenu, formulaire.maj_par = nom, contenu, utilisateur
+                    formulaire.version += 1
+                    formulaire.save()
+        except IntegrityError as exc:  # deux premiers enregistrements en même temps : une seule version par origine
+            raise FormulaireInvalide('Ce questionnaire vient d\'être enregistré : rouvrez-le avant de le modifier.',
+                                     code='DEJA_ENREGISTRE') from exc
+        return self.obtenir(utilisateur, formulaire.pk)
 
     def origine(self, utilisateur, identifiant):
         """SCRUM-236 : GET /formulaires/<id>/origine -> la version fournie, en lecture seule (RG45) ; 404 pour un
