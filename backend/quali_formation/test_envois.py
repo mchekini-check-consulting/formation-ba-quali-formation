@@ -1,10 +1,11 @@
 """SCRUM-170 « Programmer un envoi depuis l'onglet Documents » : GET / POST /sessions/<id>/envois/."""
 
-from datetime import date
+from datetime import date, datetime
+from unittest import mock
 
 from django.test import TestCase
 
-from quali_formation.envois import message_sans_email
+from quali_formation.envois import PARIS, message_sans_email
 from quali_formation.models import (
     Apprenant,
     Entreprise,
@@ -24,6 +25,10 @@ class EnvoisBase(TestCase):
     """Session du centre avec apprenants, formateur et entreprises (préparation commune)."""
 
     def setUp(self):
+        # « Maintenant » fixé au 28/11/2026 10:00 à Paris : les envois de décembre 2026 sont à venir
+        patch = mock.patch('quali_formation.envois.maintenant_paris', return_value=datetime(2026, 11, 28, 10, 0, tzinfo=PARIS))
+        patch.start()
+        self.addCleanup(patch.stop)
         self.compte = connecter(self.client)
         org = self.compte.organisme
         formation = Formation.objects.create(reference='F-1', intitule='Excel avancé', proprietaire=self.compte)
@@ -272,3 +277,37 @@ class VisualiserDocumentEnvoiTests(EnvoisBase):
         connecter(self.client, 'autre@organisme.fr')
         for reponse in (self.lire(1), self.lire(1, 'export.docx')):
             self.assertEqual((reponse.status_code, reponse.json()['code']), (404, 'SESSION_INTROUVABLE'))
+
+
+class DateAVenirTests(EnvoisBase):
+    """Un envoi ne peut être programmé ni modifié à une date et une heure déjà passées (heure de Paris)."""
+
+    MESSAGE = 'La date et l’heure de l’envoi doivent être à venir.'
+
+    def test_programmer_dans_le_passe_refuse_quel_que_soit_le_mode(self):
+        for date_envoi, heure, mode in (('2026-11-27', '09:00', 'AUTOMATIQUE'), ('2026-11-28', '09:59', 'RAPPEL'),
+                                        ('2026-11-28', '10:00', 'AUTOMATIQUE')):
+            reponse = self.envoi(date=date_envoi, heure=heure, mode=mode)
+            self.assertEqual((reponse.status_code, reponse.json()['code'], reponse.json()['detail']),
+                             (400, 'DATE_PASSEE', self.MESSAGE))
+        self.assertFalse(Envoi.objects.exists())
+        self.assertEqual(self.envoi(date='2026-11-28', heure='10:01').status_code, 201)
+
+    def test_modifier_dans_le_passe_refuse(self):
+        id_envoi = self.envoi().json()['id']
+        donnees = {'elements': [{'type': 'DOCUMENT', 'reference': 'PROGRAMME'}],
+                   'destinataires': [{'categorie': 'APPRENANT', 'id': self.sophie.pk}],
+                   'date': '2026-11-01', 'heure': '09:00', 'mode': 'RAPPEL'}
+        reponse = self.client.put(f'{self.url()}{id_envoi}/', donnees, content_type='application/json')
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (400, 'DATE_PASSEE'))
+        self.assertEqual(str(Envoi.objects.get().date_envoi), '2026-12-02')
+
+    def test_heure_de_paris(self):
+        # 28/11/2026 10:00 à Paris = 09:00 UTC : 09:30 à Paris est déjà passé, même si 09:30 UTC ne l'est pas
+        self.assertEqual(self.envoi(date='2026-11-28', heure='09:30').json()['code'], 'DATE_PASSEE')
+
+
+class MaintenantParisTests(TestCase):
+    def test_heure_actuelle_a_paris(self):
+        from quali_formation.envois import maintenant_paris
+        self.assertEqual(str(maintenant_paris().tzinfo), 'Europe/Paris')

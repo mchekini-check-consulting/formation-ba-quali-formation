@@ -6,7 +6,8 @@ import { listerFormulaires, listerModeles } from '../modeles/serviceApi'
 import {
   CATEGORIES, cleDestinataire, cleElement, corpsEnvoi, destinatairesActuels, elementsBibliotheque, envoiComplet, etapesVisibles,
   filtrerElements, filtrerInscrits, HEURE_PAR_DEFAUT, inscritsParCategorie, messageSansEmail, MODES_ENVOI,
-  saisieDepuisEnvoi, sousTitreEnvoi, suggestionsDates, TYPES_ELEMENT,
+  dateHeurePassee, maintenantParis, MESSAGE_DATE_PASSEE, saisieDepuisEnvoi, sousTitreEnvoi, suggestionPassee, suggestionsDates,
+  TYPES_ELEMENT,
 } from './regleEnvoi'
 import { FenetreChoixModeles } from './FenetreChoixModeles'
 import {
@@ -116,6 +117,9 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
   const saisie = { elements, destinataires, date, heure, mode }
   const etapes = etapesVisibles(saisie)
   const verbe = envoi ? 'enregistrer' : 'programmer'
+  // Date et heure à venir (heure de Paris), en création comme en modification, quel que soit le mode
+  const maintenant = maintenantParis()
+  const passee = dateHeurePassee(date, heure, maintenant)
   const sansEmail = messageSansEmail(destinataires.filter((d) => !d.email).map((d) => d.nom), verbe)
 
   function choisirElement(e) {
@@ -159,6 +163,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
   }
 
   async function programmer() {
+    if (passee) return // le message est déjà affiché sous les champs : rien n'est enregistré
     if (!envoiComplet(saisie)) {
       if (!sansEmail) setErreur(msgIncomplet(verbe))
       return // rien n'est enregistré, quel que soit le mode
@@ -243,7 +248,8 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
                     <div className="pe-suggestions">
                       {suggestionsDates(session).map((s) => (
                         <button type="button" key={s.libelle} className={`pe-suggestion${date === s.date ? ' on' : ''}`}
-                                title={dateFr(s.date)} onClick={() => { setErreur(null); setDate(s.date) }}>
+                                title={dateFr(s.date)} disabled={suggestionPassee(s.date, maintenant)}
+                                onClick={() => { setErreur(null); setDate(s.date) }}>
                           {s.libelle}
                         </button>
                       ))}
@@ -252,6 +258,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
                       <label>Date<input type="date" className="inp" required value={date} onChange={(e) => setDate(e.target.value)} /></label>
                       <label>Heure<input type="time" className="inp" required value={heure} onChange={(e) => setHeure(e.target.value)} /></label>
                     </div>
+                    {passee && <p className="errtxt ns-erreur" role="alert">{MESSAGE_DATE_PASSEE}</p>}
                   </section>
                 )}
 

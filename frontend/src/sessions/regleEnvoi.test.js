@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  delaiEnvoi, destinatairesActuels, envoiComplet, etapesVisibles, filtrerElements, libelleMode, messageModifie, messageProgramme, messageSansEmail, nombreEnvois,
-  partiesFrise, resumeDestinataires, saisieDepuisEnvoi, suggestionsDates,
+  dateHeurePassee, delaiEnvoi, destinatairesActuels, envoiComplet, etapesVisibles, filtrerElements, libelleMode,
+  maintenantParis, messageModifie, messageProgramme, messageSansEmail, nombreEnvois, partiesFrise, resumeDestinataires,
+  saisieDepuisEnvoi, suggestionPassee, suggestionsDates,
 } from './regleEnvoi'
 
 // SCRUM-170 : règles du panneau « Ajouter un envoi »
@@ -116,5 +117,20 @@ describe('Modifier un envoi', () => {
     expect(saisie.elements).toEqual([{ type: 'DOCUMENT', reference: 'P', nom: 'P' }])
     const inscrits = { FORMATEUR: [{ categorie: 'FORMATEUR', id: 1, nom: 'N', email: 'n@b.fr' }], APPRENANT: [] }
     expect(destinatairesActuels(saisie.destinataires, inscrits).map((d) => d.email)).toEqual(['n@b.fr', 'a@b.fr'])
+  })
+})
+
+// Date et heure à venir (heure de Paris)
+describe('Date et heure à venir', () => {
+  it('heure actuelle à Paris, été comme hiver', () => {
+    expect(maintenantParis(new Date('2026-12-01T17:05:00Z'))).toBe('2026-12-01T18:05')
+    expect(maintenantParis(new Date('2026-07-01T22:30:00Z'))).toBe('2026-07-02T00:30')
+  })
+
+  it('date et heure passées à la minute près ; suggestion passée', () => {
+    const maintenant = '2026-12-02T11:00'
+    expect([dateHeurePassee('2026-12-02', '10:59', maintenant), dateHeurePassee('2026-12-02', '11:00', maintenant),
+      dateHeurePassee('2026-12-02', '11:01', maintenant), dateHeurePassee('', '09:00', maintenant)]).toEqual([true, true, false, false])
+    expect([suggestionPassee('2026-12-01', maintenant), suggestionPassee('2026-12-02', maintenant)]).toEqual([true, false])
   })
 })

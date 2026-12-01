@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
 
 // SCRUM-173 « Modifier ou supprimer un envoi programmé » : backend simulé (le backend refuse un envoi d'un autre centre :
@@ -23,7 +23,9 @@ const AUTRE = { ...VEILLE, id: 2, date: '2026-12-07', heure: '10:00', mode: 'RAP
 const ok = (json, status = 200) => ({ ok: status < 400, status, json: async () => json })
 const NOMS = { CONVOCATION: 'Convocation', 'origine-SAT': 'Satisfaction à chaud', PROGRAMME: 'Programme de la formation' }
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+// « Aujourd'hui » fixé au 20/11/2026 à Paris : les envois de décembre 2026 sont à venir
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T10:00:00+01:00') }) })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
 async function ouvrirOnglet() {
   vi.stubGlobal('fetch', vi.fn(async (url, options = {}) => {
@@ -162,4 +164,16 @@ describe('Modifier ou supprimer un envoi programmé (SCRUM-173)', () => {
     expect(await screen.findByText('Envoi introuvable')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Envois programmés · 2 envois' })).toBeTruthy()
   })
+
+  it('en modification aussi : date et heure passées -> message, « Enregistrer » n’enregistre rien', async () => {
+    vi.setSystemTime(new Date('2026-12-03T12:00:00+01:00')) // l'envoi du 02/12 est passé
+    const panneau = await ouvrirModification()
+    expect(within(panneau).getByText('La date et l’heure de l’envoi doivent être à venir.')).toBeTruthy()
+    fireEvent.click(within(panneau).getByRole('button', { name: 'Enregistrer' }))
+    expect(appels('PUT')).toHaveLength(0)
+    fireEvent.click(within(panneau).getByRole('button', { name: 'Dernier jour' })) // 05/12 à 09:00 : à venir
+    fireEvent.click(within(panneau).getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(appels('PUT')).toHaveLength(1))
+  })
 })
+
