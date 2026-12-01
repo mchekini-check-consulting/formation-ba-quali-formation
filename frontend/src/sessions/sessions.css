@@ -417,3 +417,4 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .cm-nom span{font-size:12px;color:var(--ink-3)}
 .cm-deja label{cursor:default;opacity:.6}
 .cm-vide{margin:0;padding:24px 8px;text-align:center;font-size:14px;color:var(--ink-3)}
+.pe-suggestion:disabled{opacity:.45;cursor:not-allowed;background:var(--surface)}

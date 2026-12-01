@@ -1,7 +1,11 @@
 """SCRUM-170 « Programmer un envoi depuis l'onglet Documents » : règles métier des envois d'une session (couche
 service). Les envois ne sont lus et écrits que pour une session du centre du compte connecté (404 sinon)."""
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 from django.db import transaction
+from django.utils import timezone
 
 from quali_formation.models import (
     Envoi,
@@ -35,6 +39,22 @@ def message_sans_email(noms, verbe='programmer'):
                 f'Ajoutez son adresse ou décochez-le pour {verbe} l’envoi.')
     return (f'{len(noms)} destinataires n’ont pas d’adresse e-mail : {", ".join(noms)}. '
             f'Ajoutez leur adresse ou décochez-les pour {verbe} l’envoi.')
+
+
+PARIS = ZoneInfo('Europe/Paris')
+MESSAGE_DATE_PASSEE = 'La date et l’heure de l’envoi doivent être à venir.'
+
+
+def maintenant_paris():
+    """Date et heure actuelles à Paris (heure de référence des envois, demande de la BA)."""
+    return timezone.now().astimezone(PARIS)
+
+
+def controler_a_venir(date_envoi, heure_envoi):
+    """Un envoi ne peut être programmé ni modifié à une date et une heure déjà passées (heure de Paris), quel que soit
+    le mode : 400 DATE_PASSEE sinon, rien n'est enregistré."""
+    if datetime.combine(date_envoi, heure_envoi, tzinfo=PARIS) <= maintenant_paris():
+        raise ErreurMetier('DATE_PASSEE', MESSAGE_DATE_PASSEE)
 
 
 def document_introuvable():
@@ -112,6 +132,7 @@ class EnvoiService:
         et mode : contrôlés par le sérialiseur). 404 SESSION_INTROUVABLE (autre centre), 400 ELEMENT_INTROUVABLE,
         DESTINATAIRE_INTROUVABLE (pas inscrit à la session), DESTINATAIRE_SANS_EMAIL (rien n'est enregistré)."""
         session = session_service._session_du_centre(utilisateur, session_id)
+        controler_a_venir(date_envoi, heure_envoi)
         choisis, retenus = self._controler(utilisateur, session, elements, destinataires)
         with transaction.atomic():
             envoi = Envoi.objects.create(session=session, date_envoi=date_envoi, heure_envoi=heure_envoi, mode=mode,
@@ -133,6 +154,7 @@ class EnvoiService:
         SESSION_INTROUVABLE (autre centre), ENVOI_INTROUVABLE (pas un envoi de cette session)."""
         session = session_service._session_du_centre(utilisateur, session_id)
         envoi = self._envoi_de_la_session(session, envoi_id)
+        controler_a_venir(date_envoi, heure_envoi)
         # Demande de la BA : en modification, « enregistrer » au lieu de « programmer »
         choisis, retenus = self._controler(utilisateur, session, elements, destinataires, 'enregistrer')
         with transaction.atomic():

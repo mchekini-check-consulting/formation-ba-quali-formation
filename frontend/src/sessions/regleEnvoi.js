@@ -205,3 +205,17 @@ export function groupesChoix(elements, type, filtre) {
     { titre: 'Mes questionnaires', elements: retenus.filter((e) => !e.fourni) },
   ].filter((g) => g.elements.length > 0)
 }
+
+// ---- Date et heure à venir (demande de la BA, création et modification) ----
+export const MESSAGE_DATE_PASSEE = 'La date et l’heure de l’envoi doivent être à venir.'
+
+// « AAAA-MM-JJTHH:MM » actuel à Paris (heure de référence des envois)
+export const maintenantParis = (maintenant = new Date()) => new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+}).format(maintenant).replace(' ', 'T')
+
+// Date et heure saisies déjà passées (à la minute près, comme le serveur)
+export const dateHeurePassee = (date, heure, maintenant) => Boolean(date && heure) && `${date}T${heure}` <= maintenant
+
+// Suggestion de l'étape « Quand ? » dont la date est déjà passée : affichée désactivée
+export const suggestionPassee = (date, maintenant) => date < maintenant.slice(0, 10)
