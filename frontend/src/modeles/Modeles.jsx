@@ -16,12 +16,17 @@ import { FenetreGenerique } from './FenetreGenerique'
 import { FenetreOrigine } from './FenetreOrigine'
 import { FenetreOrigineFormulaire } from './formulaires/FenetreOrigineFormulaire'
 import { PageFormulaire } from './formulaires/PageFormulaire'
+import {
+  ajouterPartie, ajouterQuestion, CATEGORIES_VARIABLES, controler, insererVariable, modifier, nombreQuestions,
+  numeroQuestion, TYPES_QUESTIONNAIRE,
+} from './formulaires/questions'
+import { PanneauVariables } from './editeur/PanneauVariables'
 import { EditeurDocument } from './editeur/EditeurDocument'
 import { BoutonImportWord } from './editeur/BoutonImportWord'
 import {
   adresseExportWord, adresseExportWordFormation, creerModeleFormation, dossierFormation, enregistrerModele,
   enregistrerModeleFormation, formationsPourDuplication, importerWord, listerBibliotheque, listerModeles,
-  listerFormulaires, listerVariables, messageCreationFormation, obtenirFormulaire, messageGeneriqueRetabli, messageEnregistrementFormation, messageEnregistrement,
+  enregistrerFormulaire, listerFormulaires, listerVariables, messageCreationFormation, obtenirFormulaire, messageGeneriqueRetabli, messageEnregistrementFormation, messageEnregistrement,
   nomFichierWord, obtenirModele, obtenirModeleFormation, retablirGenerique, STATUTS, statutFormulaire, telechargerWord,
 } from './serviceApi'
 import '../styles/modeles.css'
@@ -243,53 +248,178 @@ export const RubriqueQuiz = () => <RubriqueFormulaires titre="Quiz" charger={cha
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
 // En-tête (RG45) : nombre de questions ; quiz : points et seuil de réussite (RG57 : 70 % par défaut)
-function resumeFormulaire({ type, contenu, nombre_questions: questions, parametres }) {
+function resumeFormulaire({ type, contenu, parametres }) {
+  const questions = nombreQuestions(contenu)
   if (type !== 'QUIZ') return pluriel(questions, 'question')
-  const points = (contenu.sections || []).flatMap((s) => s.questions).reduce((n, q) => n + (Number(q.points) || 0), 0)
+  const points = contenu.sections.flatMap((s) => s.questions).reduce((n, q) => n + (Number(q.points) || 0), 0)
   return `${pluriel(questions, 'question')} · ${pluriel(points, 'point')} · réussite à ${parametres?.seuil ?? 70} %`
 }
 
-// SCRUM-236 (maquettes SCRUM-236-1/2, RG45) : page d'un questionnaire ou d'un quiz, telle que le répondant la verra.
-// En haut : nom, statut (« Modèle d'origine » affiché ici, pas sur les cartes), nombre de questions, « Voir le modèle
-// d'origine » (questionnaire fourni seulement), « Enregistrer » (actif avec SCRUM-237). « Aperçu avec des données
-// d'exemple » : variables remplacées par les exemples de la table Variable. Pas encore de modification (SCRUM-237) ni
-// de « + Créer un questionnaire » (SCRUM-238).
-function PageDuFormulaire({ formulaire, catalogue }) {
+// SCRUM-237 (maquette SCRUM-237-1, RG46) : panneau de droite, comme pour les documents types : import (SCRUM-242),
+// « Ajouter une question » (un bouton par type), « Variables » (cliquer dans un texte puis sur une variable)
+function PanneauFormulaire({ quiz, catalogue, onAjouter, onInserer }) {
+  const mot = quiz ? 'quiz' : 'questionnaire'
+  return (
+    <aside className="frm-panneau" aria-label={`Outils de modification du ${mot}`}>
+      <button type="button" className="mod-word" disabled title={BIENTOT}>
+        <Icone nom="up" taille={16} /> Importer mon {mot} (Word ou Excel)
+      </button>
+      <button type="button" className="pm-lien frm-modele-excel" disabled title={BIENTOT}>Télécharger le modèle Excel</button>
+      <section className="pv" aria-labelledby="frm-ajouter-titre">
+        <h2 id="frm-ajouter-titre">Ajouter une question</h2>
+        <div className="frm-types">
+          {TYPES_QUESTIONNAIRE.map(([type, libelle]) => (
+            <button key={type} type="button" className="frm-type" onMouseDown={(e) => e.preventDefault()}
+              onClick={() => onAjouter(type)}>{libelle}</button>
+          ))}
+        </div>
+      </section>
+      <div onMouseDown={(e) => { if (e.target.closest('button')) e.preventDefault() }}>
+        <PanneauVariables variables={catalogue.filter((v) => CATEGORIES_VARIABLES.includes(v.categorie))} onInserer={onInserer} />
+      </div>
+    </aside>
+  )
+}
+
+// SCRUM-236 / 237 (maquettes SCRUM-236-1/2, SCRUM-237-1/2, RG45 à RG52) : page d'un questionnaire ou d'un quiz, telle
+// que le répondant la verra et directement modifiable. En haut : nom, statut (« Modèle d'origine » affiché ici, pas sur
+// les cartes), nombre de questions, « Modifications non enregistrées », « Voir le modèle d'origine » (questionnaire
+// fourni), « Enregistrer ». « + Ajouter une partie » et « Aperçu avec des données d'exemple » (variables remplacées par
+// les exemples de la table Variable, rien n'est modifiable) au-dessus de la page. RG47 : rien n'est enregistré avant
+// « Enregistrer » ; quitter avec des modifications demande confirmation (SCRUM-244). Pas encore de
+// « + Créer un questionnaire » (SCRUM-238) ni de réglages des quiz (SCRUM-239).
+function PageDuFormulaire({ formulaire: initial, catalogue }) {
+  const toast = useToast()
+  const [formulaire, setFormulaire] = useState(initial)
+  const [contenu, setContenu] = useState(initial.contenu)
+  const [nom, setNom] = useState(initial.nom)
+  const [modifie, setModifie] = useState(false)
+  const [afficherErreurs, setAfficherErreurs] = useState(false)
+  const [erreur, setErreur] = useState(null)
+  const [envoi, setEnvoi] = useState(false)
   const [apercu, setApercu] = useState(false)
   const [fenetreOrigine, setFenetreOrigine] = useState(false)
-  const rubrique = formulaire.type === 'QUIZ' ? { libelle: 'Quiz', lien: LIEN_QUIZ }
-    : { libelle: 'Questionnaires', lien: LIEN_QUESTIONNAIRES }
+  const { bloqueur } = useProtectionQuitter(modifie)
+  // Question où se trouve le curseur et dernier texte cliqué (panneau de droite)
+  const position = useRef(null)
+  const dernierChamp = useRef(null)
+  const quiz = formulaire.type === 'QUIZ'
+  const rubrique = quiz ? { libelle: 'Quiz', lien: LIEN_QUIZ } : { libelle: 'Questionnaires', lien: LIEN_QUESTIONNAIRES }
   const exemples = Object.fromEntries(catalogue.filter((v) => v.exemple).map((v) => [v.code, v.exemple]))
+  // RG46 ter : titre modifiable seulement pour un formulaire créé ou importé sans modèle d'origine
+  const titreModifiable = !formulaire.code_origine && ['CREE', 'IMPORTE'].includes(formulaire.statut)
+
+  function changer(nouveau) {
+    setContenu(nouveau)
+    setModifie(true)
+  }
+  // Après un ajout : le curseur dans le nouveau texte, une fois la page affichée
+  const placerCurseur = (selecteur) => setTimeout(() => document.querySelector(selecteur)?.focus(), 0)
+
+  function ajouterQuestionDuType(type) {
+    const { contenu: nouveau, position: ajoutee } = ajouterQuestion(contenu, position.current, type)
+    changer(nouveau)
+    position.current = ajoutee
+    placerCurseur(`textarea[aria-label="Question ${numeroQuestion(nouveau, ajoutee)}"]`)
+  }
+
+  function ajouterUnePartie() {
+    const nouveau = ajouterPartie(contenu)
+    changer(nouveau)
+    position.current = { s: nouveau.sections.length - 1, q: 0 }
+    placerCurseur(`input[aria-label="Titre de la partie ${nouveau.sections.length}"]`)
+  }
+
+  // RG52 : la variable {{code}} est insérée à l'endroit du curseur, dans le dernier texte cliqué
+  function insererUneVariable(code) {
+    const cible = dernierChamp.current
+    if (!cible || !document.body.contains(cible.champ)) {
+      toast('Cliquez d’abord dans un texte.')
+      return
+    }
+    const { champ, chemin } = cible
+    const { valeur, curseur } = insererVariable(champ.value, champ.selectionStart ?? champ.value.length,
+      champ.selectionEnd ?? champ.value.length, code)
+    changer(modifier(contenu, chemin, valeur))
+    setTimeout(() => { champ.focus(); champ.setSelectionRange(curseur, curseur) }, 0)
+  }
+
+  async function enregistrer() {
+    setErreur(null)
+    const refus = controler({ nom, type: formulaire.type, contenu })
+    if (refus) {
+      setAfficherErreurs(true)
+      setErreur(refus)
+      return
+    }
+    setEnvoi(true)
+    try {
+      const enregistre = await enregistrerFormulaire(formulaire.id, { nom, contenu })
+      setFormulaire(enregistre)
+      setContenu(enregistre.contenu)
+      setNom(enregistre.nom)
+      setModifie(false)
+      setAfficherErreurs(false)
+      toast(quiz ? 'Quiz enregistré.' : 'Questionnaire enregistré.')
+    } catch (e) {
+      setAfficherErreurs(true)
+      setErreur(e.message)
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
   return (
     <div className="wrap modeles">
       <FilAriane retour={rubrique.lien} etapes={[BIBLIOTHEQUE, rubrique, { libelle: formulaire.nom }]} />
       <div className="mod-entete">
         <div className="frm-titre">
-          <h1>{formulaire.nom}</h1>
+          <h1>{nom || formulaire.nom}</h1>
           <p className="frm-meta">
             <span className={`mod-statut-pastille mod-statut-${formulaire.statut.toLowerCase()}`}>
               {statutFormulaire(formulaire) || STATUTS.ORIGINE}
             </span>
-            <span>{resumeFormulaire(formulaire)}</span>
+            <span>{resumeFormulaire({ ...formulaire, contenu })}</span>
+            {modifie && <span className="frm-non-enregistre">Modifications non enregistrées</span>}
           </p>
         </div>
         <div className="mod-actions">
           {formulaire.code_origine
             && <button type="button" className="btn btn-line" onClick={() => setFenetreOrigine(true)}>Voir le modèle d’origine</button>}
-          <button type="button" className="btn btn-primary" disabled title={BIENTOT}>Enregistrer</button>
+          <button type="button" className="btn btn-primary" onClick={enregistrer} disabled={envoi}>Enregistrer</button>
         </div>
+        {erreur && <p className="mod-erreur" role="alert">{erreur}</p>}
       </div>
-      <div className="frm-outils" role="toolbar" aria-label={`Outils du ${formulaire.type === 'QUIZ' ? 'quiz' : 'questionnaire'}`}>
-        <label className="edt-apercu-case">
-          <input type="checkbox" checked={apercu} onChange={(e) => setApercu(e.target.checked)} />
-          Aperçu avec des données d’exemple
-        </label>
-      </div>
-      <div className="frm-feuille">
-        <PageFormulaire contenu={formulaire.contenu} nom={formulaire.nom} variables={formulaire.variables}
-          mode={apercu ? 'apercu' : 'lecture'} exemples={exemples} libelle={apercu ? `${formulaire.nom} (aperçu)` : formulaire.nom} />
+      <div className="frm-edition">
+        <div className="frm-colonne">
+          <div className="frm-outils" role="toolbar" aria-label={`Outils du ${quiz ? 'quiz' : 'questionnaire'}`}>
+            <button type="button" className="btn btn-line btn-sm" onClick={ajouterUnePartie} disabled={apercu}>
+              <Icone nom="plus" taille={14} /> Ajouter une partie
+            </button>
+            <span className="edt-sep" aria-hidden="true" />
+            <label className="edt-apercu-case">
+              <input type="checkbox" checked={apercu} onChange={(e) => setApercu(e.target.checked)} />
+              Aperçu avec des données d’exemple
+            </label>
+          </div>
+          <div className="frm-feuille">
+            {apercu
+              ? <PageFormulaire contenu={contenu} nom={nom} variables={catalogue} mode="apercu" exemples={exemples}
+                  libelle={`${nom} (aperçu)`} />
+              : <PageFormulaire contenu={contenu} nom={nom} mode="modification" titreModifiable={titreModifiable}
+                  afficherErreurs={afficherErreurs} onContenu={changer}
+                  onNom={(valeur) => { setNom(valeur); setModifie(true) }}
+                  onPosition={(p) => { position.current = p }}
+                  onChamp={(chemin, champ) => { dernierChamp.current = { chemin, champ } }} />}
+          </div>
+        </div>
+        {!apercu && <PanneauFormulaire quiz={quiz} catalogue={catalogue} onAjouter={ajouterQuestionDuType} onInserer={insererUneVariable} />}
       </div>
       {fenetreOrigine && <FenetreOrigineFormulaire formulaire={formulaire} onFermer={() => setFenetreOrigine(false)} />}
+      {bloqueur.state === 'blocked' && (
+        <ConfirmerQuitter texte="Vos modifications seront perdues." onContinuer={() => bloqueur.reset()}
+          onQuitter={() => bloqueur.proceed()} />
+      )}
     </div>
   )
 }

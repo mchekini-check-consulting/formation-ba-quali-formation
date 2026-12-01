@@ -99,11 +99,15 @@ describe('Haut de page : cloche et profil', () => {
 
   it('« Se déconnecter » : message si le serveur refuse ou ne répond pas', async () => {
     await afficher()
-    fetchMock.mockImplementationOnce(async () => ({ ok: false, status: 500, json: async () => null }))
+    // Seule la déconnexion échoue : les autres appels de la page (parfois plus tardifs sur la CI) répondent normalement
+    const normal = fetchMock.getMockImplementation()
+    const deconnexionEnEchec = (echec) => fetchMock.mockImplementation(async (url, options) => (
+      url.endsWith('/auth/logout') ? echec() : normal(url, options)))
+    deconnexionEnEchec(async () => ({ ok: false, status: 500, json: async () => null }))
     fireEvent.click(profil())
     fireEvent.click(screen.getByRole('menuitem', { name: 'Se déconnecter' }))
     expect((await screen.findByRole('alert')).textContent).toBe('La déconnexion a échoué. Réessayez.')
-    fetchMock.mockImplementationOnce(async () => { throw new TypeError('réseau') })
+    deconnexionEnEchec(async () => { throw new TypeError('réseau') })
     fireEvent.click(screen.getByRole('menuitem', { name: 'Se déconnecter' }))
     expect((await screen.findByRole('alert')).textContent).toContain('Le serveur ne répond pas')
   })

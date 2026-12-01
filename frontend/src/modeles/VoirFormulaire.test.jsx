@@ -60,10 +60,11 @@ describe('Page d’un questionnaire (SCRUM-236)', () => {
     fireEvent.click(within(carte).getByRole('link', { name: 'Satisfaction à chaud' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque/questionnaires/origine-SATISFACTION_CHAUD'))
     const page = await screen.findByRole('article', { name: 'Satisfaction à chaud' })
-    expect(within(page).getByRole('heading', { level: 1 }).textContent).toBe('SATISFACTION À CHAUD')
-    expect([...page.querySelectorAll('.pf-intitule b')].map((b) => b.textContent)).toEqual(['1.', '2.', '3.'])
+    // SCRUM-237 : la page s'ouvre directement modifiable (RG45), avec ses textes dans des champs
+    expect(within(page).getByRole('textbox', { name: 'Titre' }).value).toBe('Satisfaction à chaud')
+    expect([...page.querySelectorAll('.pm-numero')].map((b) => b.textContent)).toEqual(['1.', '2.', '3.'])
     expect(page.querySelectorAll('.pf-obligatoire')).toHaveLength(2)
-    expect(page.textContent).toContain('[Intitulé de la formation]')
+    expect(within(page).getByRole('textbox', { name: 'Texte d’introduction' }).value).toContain('{{formation_intitule}}')
   })
 
   it('RG45 : en-tête : nom, statut « Modèle d’origine », nombre de questions, « Voir le modèle d’origine », « Enregistrer » ; pas de « Créer un questionnaire »', async () => {
@@ -72,7 +73,7 @@ describe('Page d’un questionnaire (SCRUM-236)', () => {
     expect(document.querySelector('.frm-meta').textContent).toBe('Modèle d’origine3 questions')
     expect(screen.getByRole('navigation', { name: 'Fil d\'Ariane' }).textContent).toBe('Bibliothèque › Questionnaires › Satisfaction à chaud')
     expect(screen.getByRole('button', { name: 'Voir le modèle d’origine' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Enregistrer' }).disabled).toBe(true) // actif avec SCRUM-237
+    expect(screen.getByRole('button', { name: 'Enregistrer' }).disabled).toBe(false) // actif depuis SCRUM-237
     expect(screen.queryByRole('button', { name: /Créer un questionnaire/ })).toBeNull()
     expect(document.querySelector('.mod-entete p:not(.frm-meta)')).toBeNull() // RG50 : pas de phrase d'aide
   })
@@ -91,14 +92,14 @@ describe('Page d’un questionnaire (SCRUM-236)', () => {
     expect(apercu.textContent).not.toContain('[Intitulé de la formation]')
     expect(apercu.querySelectorAll('input, textarea, select, [contenteditable="true"]')).toHaveLength(0)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Aperçu avec des données d’exemple' }))
-    expect(screen.getByRole('article', { name: 'Satisfaction à chaud' }).textContent).toContain('[Intitulé de la formation]')
+    expect(screen.getByRole('textbox', { name: 'Texte d’introduction' }).value).toContain('{{formation_intitule}}')
   })
 
   it('CA3 : questionnaire « Personnalisé » : la version fournie dans une fenêtre avec « Rétablir le modèle d’origine » et « Fermer »', async () => {
     const personnalise = { ...SATISFACTION, id: 12, statut: 'PERSONNALISE' }
     const { page } = await ouvrir(personnalise)
     expect(document.querySelector('.frm-meta').textContent).toBe('Personnalisé3 questions')
-    expect(page.textContent).toContain('Les informations reçues')
+    expect(within(page).getByRole('textbox', { name: 'Question 1' }).value).toContain('Les informations reçues')
     voirOrigine()
     const fenetre = await screen.findByRole('dialog', { name: 'Modèle d’origine · Satisfaction à chaud' })
     expect((await within(fenetre).findByRole('article')).textContent).toContain('Version fournie')

@@ -472,12 +472,17 @@ def formulaires(request, utilisateur):
         return _erreur(e)
 
 
-@api_view(["GET"])
+@api_view(["GET", "PUT"])
 @_connexion_requise
 def formulaire(request, utilisateur, identifiant):
-    """SCRUM-236 : GET /formulaires/<id>/ (<id> : « origine-CODE » ou identifiant) -> la page du formulaire
-    (nombre_questions, parametres en plus des champs de la liste) ; 401, 404. Simple lecture : pas de log métier."""
+    """Un questionnaire ou un quiz : /formulaires/<id>/ (<id> : « origine-CODE » ou identifiant)
+    - GET (SCRUM-236) : la page du formulaire (nombre_questions, parametres en plus des champs de la liste) ; 401, 404.
+    - PUT (SCRUM-237) {nom?, contenu: {introduction, sections}} : la page enregistrée ; 400 FORMULAIRE_INVALIDE (message
+      RG51 et numéro de la question), CONTENU_INVALIDE, TITRE_NON_MODIFIABLE ; 401, 404. Journalisé par le service."""
     try:
+        if request.method == 'PUT':
+            return Response(formulaire_service.enregistrer(utilisateur, identifiant, request.data.get('nom'),
+                                                           request.data.get('contenu')))
         return Response(formulaire_service.obtenir(utilisateur, identifiant))
     except ErreurMetier as e:
         return _erreur(e)

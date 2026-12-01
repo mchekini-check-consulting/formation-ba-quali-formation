@@ -222,3 +222,131 @@ class PageFormulaireTests(TestCase):
         with self.assertNoLogs('quali_formation.metier', level='INFO'):
             self.client.get('/formulaires/origine-SATISFACTION_CHAUD/')
             self.client.get('/formulaires/origine-SATISFACTION_CHAUD/origine')
+
+
+def question(texte='Une question', type_question='oui_non', options=None, obligatoire=True):
+    return {'texte': texte, 'type': type_question, 'options': options or [], 'obligatoire': obligatoire}
+
+
+class EnregistrerFormulaireTests(TestCase):
+    """SCRUM-237 « Modifier un questionnaire ou un quiz sur la page » : PUT /formulaires/<id>/ (RG42, RG46 ter, RG47,
+    RG51)."""
+
+    def setUp(self):
+        self.compte = connecter(self.client)
+        self.origine = FormulaireOrigine.objects.get(code='SATISFACTION_CHAUD')
+        self.contenu_origine = json.loads(json.dumps(self.origine.contenu))
+
+    def put(self, contenu, identifiant='origine-SATISFACTION_CHAUD', nom=None, client=None):
+        corps = {'contenu': contenu} if nom is None else {'nom': nom, 'contenu': contenu}
+        return (client or self.client).put(f'/formulaires/{identifiant}/', data=json.dumps(corps),
+                                           content_type='application/json')
+
+    def modifie(self):
+        contenu = json.loads(json.dumps(self.origine.contenu))
+        contenu['sections'][0]['questions'][1]['texte'] = 'Le délai vous a-t-il convenu ?'
+        return contenu
+
+    def test_ca6_premier_enregistrement_cree_la_version_personnalisee_sans_toucher_a_l_origine(self):
+        reponse = self.put(self.modifie())
+        self.assertEqual(reponse.status_code, 200)
+        page = reponse.json()
+        sienne = Formulaire.objects.get(organisme=self.compte.organisme, origine=self.origine)
+        self.assertEqual((page['id'], page['statut'], page['nom'], page['code_origine'], page['nombre_questions']),
+                         (sienne.pk, 'PERSONNALISE', 'Satisfaction à chaud', 'SATISFACTION_CHAUD', 25))
+        self.assertEqual((sienne.version, sienne.maj_par_id, sienne.type), (1, self.compte.pk, 'QUESTIONNAIRE'))
+        self.assertEqual(sienne.contenu['sections'][0]['questions'][1]['texte'], 'Le délai vous a-t-il convenu ?')
+        self.assertEqual(FormulaireOrigine.objects.get(pk=self.origine.pk).contenu, self.contenu_origine)
+        cartes = self.client.get('/formulaires/', {'type': 'QUESTIONNAIRE'}).json()['formulaires']
+        self.assertEqual((cartes[2]['nom'], cartes[2]['statut']), ('Satisfaction à chaud', 'PERSONNALISE'))
+
+    def test_enregistrements_suivants_meme_version_numero_plus_un(self):
+        self.put(self.modifie())
+        sienne = Formulaire.objects.get(origine=self.origine)
+        contenu = self.modifie()
+        contenu['introduction'] = 'Nouvelle introduction {{formation_intitule}}'
+        for identifiant in (sienne.pk, 'origine-SATISFACTION_CHAUD'):
+            self.assertEqual(self.put(contenu, identifiant).status_code, 200)
+        sienne.refresh_from_db()
+        self.assertEqual((Formulaire.objects.count(), sienne.version, sienne.statut), (1, 3, 'PERSONNALISE'))
+        self.assertEqual(sienne.contenu['introduction'], 'Nouvelle introduction {{formation_intitule}}')
+
+    def test_rg48_parties_et_questions_dans_l_ordre_envoye(self):
+        contenu = {'introduction': '', 'sections': [
+            {'titre': 'B', 'questions': [question('Deuxième'), question('Choix', 'choix_unique', ['a', 'b'])]},
+            {'titre': 'A', 'questions': [question('Première', 'texte_long', obligatoire=False)]}]}
+        page = self.put(contenu).json()
+        self.assertEqual(page['contenu'], contenu)
+        self.assertEqual(page['nombre_questions'], 3)
+
+    def test_ca4_rg51_question_sans_texte_message_et_numero_rien_n_est_enregistre(self):
+        contenu = self.modifie()
+        contenu['sections'][0]['questions'][2]['texte'] = '  '
+        reponse = self.put(contenu)
+        self.assertEqual(reponse.status_code, 400)
+        self.assertEqual(reponse.json(), {'code': 'FORMULAIRE_INVALIDE', 'detail': 'La question 3 n\'a pas de texte.',
+                                          'question': 3})
+        self.assertFalse(Formulaire.objects.exists())
+
+    def test_rg51_question_a_choix_avec_moins_de_2_reponses(self):
+        contenu = {'introduction': '', 'sections': [{'titre': 'A', 'questions': [
+            question('Q1'), question('Q2', 'choix_multiple', ['Seule', '  '])]}]}
+        reponse = self.put(contenu).json()
+        self.assertEqual((reponse['detail'], reponse['question']), ('La question 2 doit proposer au moins 2 réponses.', 2))
+
+    def test_rg51_au_moins_une_question(self):
+        reponse = self.put({'introduction': '', 'sections': [{'titre': 'A', 'questions': []}]}).json()
+        self.assertEqual((reponse['code'], reponse['detail']), ('FORMULAIRE_INVALIDE', 'Ajoutez au moins une question.'))
+
+    def test_rg51_titre_obligatoire_pour_un_formulaire_cree(self):
+        cree = Formulaire.objects.create(organisme=self.compte.organisme, type='QUIZ', nom='Quiz', statut='CREE',
+                                         contenu={'introduction': '', 'sections': []})
+        contenu = {'introduction': '', 'sections': [{'titre': 'A', 'questions': [question()]}]}
+        for nom in ('', 'Nouveau quiz'):
+            reponse = self.put(contenu, cree.pk, nom=nom).json()
+            self.assertEqual(reponse['detail'], 'Donnez un titre à votre quiz avant d\'enregistrer.', nom)
+
+    def test_rg46_ter_titre_modifiable_seulement_sans_modele_d_origine(self):
+        cree = Formulaire.objects.create(organisme=self.compte.organisme, type='QUESTIONNAIRE', nom='Point d’étape',
+                                         statut='CREE', contenu={'introduction': '', 'sections': []})
+        contenu = {'introduction': '', 'sections': [{'titre': 'A', 'questions': [question()]}]}
+        self.assertEqual(self.put(contenu, cree.pk, nom='  Point d’étape à mi-parcours ').json()['nom'],
+                         'Point d’étape à mi-parcours')
+        reponse = self.put(self.modifie(), nom='Mon autre titre')
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (400, 'TITRE_NON_MODIFIABLE'))
+        self.assertFalse(Formulaire.objects.filter(origine=self.origine).exists())
+        self.assertEqual(self.put(self.modifie(), nom='Satisfaction à chaud').status_code, 200)  # titre inchangé : accepté
+
+    def test_contenu_illisible_400(self):
+        for contenu in (None, 'texte', {'sections': []}, {'sections': [{'titre': 'A'}]},
+                        {'sections': [{'titre': 'A', 'questions': [{'texte': 'Q', 'type': 'inconnu', 'options': []}]}]},
+                        {'sections': [{'titre': 'A', 'questions': [{'texte': 'Q', 'type': 'oui_non', 'options': [1]}]}]},
+                        {'introduction': 5, 'sections': [{'titre': 'A', 'questions': [question()]}]}):
+            reponse = self.put(contenu)
+            self.assertEqual((reponse.status_code, reponse.json()['code']), (400, 'CONTENU_INVALIDE'), contenu)
+        self.assertFalse(Formulaire.objects.exists())
+
+    def test_rgt1_put_sur_le_formulaire_d_un_autre_organisme_404(self):
+        autre = Client()
+        autre_compte = connecter(autre, 'autre@organisme-b.fr')
+        sienne = Formulaire.objects.create(organisme=autre_compte.organisme, type='QUESTIONNAIRE', origine=self.origine,
+                                           nom=self.origine.nom, statut='PERSONNALISE', contenu=self.modifie())
+        reponse = self.put(self.modifie(), sienne.pk)
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (404, 'FORMULAIRE_INTROUVABLE'))
+        sienne.refresh_from_db()
+        self.assertEqual(sienne.version, 1)
+        # Mon enregistrement par l'adresse d'origine crée ma propre version, sans toucher à la sienne
+        self.assertEqual(self.put(self.modifie()).status_code, 200)
+        self.assertEqual(Formulaire.objects.filter(origine=self.origine).count(), 2)
+
+    def test_adresse_inconnue_404_et_non_connecte_401(self):
+        self.assertEqual(self.put(self.modifie(), 'origine-INCONNU').status_code, 404)
+        self.assertEqual(self.put(self.modifie(), client=Client()).status_code, 401)
+
+    def test_log_info_formulaire_enregistre_sans_contenu(self):
+        with self.assertLogs('quali_formation.metier', level='INFO') as logs:
+            self.put(self.modifie())
+        (ligne,) = logs.records
+        self.assertEqual((ligne.levelname, ligne.layer, ligne.getMessage(), ligne.identifiant),
+                         ('INFO', 'service', 'Formulaire enregistré', 'origine-SATISFACTION_CHAUD'))
+        self.assertNotIn('délai', json.dumps(ligne.__dict__, default=str))
