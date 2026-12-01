@@ -65,7 +65,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: 12c7201
-      qualif: "2577576"
+      qualif: 12c7201
       preprod: ""
       prod: ""
     containerPort: 8080
