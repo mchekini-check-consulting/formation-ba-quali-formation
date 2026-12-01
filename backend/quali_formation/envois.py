@@ -2,15 +2,18 @@
 service). Les envois ne sont lus et écrits que pour une session du centre du compte connecté (404 sinon)."""
 
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from quali_formation.models import (
     Envoi,
     EnvoiDestinataire,
     EnvoiElement,
+    FichierImporte,
     ModeleFormation,
     ModeleGenerique,
     ModeleOrigine,
@@ -18,6 +21,8 @@ from quali_formation.models import (
 )
 from quali_formation.services import (
     CHAMP_ORGANISME,
+    FORMATS_DOCUMENT,
+    TAILLE_MAX_DOCUMENT,
     ErreurMetier,
     FormulaireIntrouvable,
     dictionnaire_variables,
@@ -57,6 +62,15 @@ def controler_a_venir(date_envoi, heure_envoi):
         raise ErreurMetier('DATE_PASSEE', MESSAGE_DATE_PASSEE)
 
 
+# SCRUM-205 : fichiers importés pour un envoi (mêmes formats et taille que les documents des formateurs)
+MESSAGE_FICHIER_TROP_GROS = 'Ce fichier dépasse 10 Mo.'
+MESSAGE_FORMAT_REFUSE = 'Format non accepté. Utilisez un PDF, un Word ou une image.'
+FORMATS_WORD = ('doc', 'docx')
+TYPES_MIME = {'pdf': 'application/pdf', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png',
+              'doc': 'application/msword',
+              'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}
+
+
 def document_introuvable():
     """SCRUM-207 : 404 ELEMENT_INTROUVABLE pour un document d'envoi absent (message écrit une seule fois)."""
     return ErreurMetier('ELEMENT_INTROUVABLE', 'Document introuvable', 404)
@@ -64,11 +78,19 @@ def document_introuvable():
 
 class EnvoiService:
     @staticmethod
-    def _element(utilisateur, type_element, reference):
-        """(type, référence, nom) d'un élément de la Bibliothèque : document type ou questionnaire du centre (pas de
-        quiz, décision BA). 400 ELEMENT_INTROUVABLE sinon."""
+    def _element(utilisateur, type_element, reference, envoi=None):
+        """(type, référence, nom) d'un élément : document type ou questionnaire du centre (pas de quiz, décision BA), ou
+        fichier importé par le centre (SCRUM-205), libre ou déjà rattaché à cet envoi. 400 ELEMENT_INTROUVABLE sinon."""
         introuvable = ErreurMetier('ELEMENT_INTROUVABLE', 'Un document ou questionnaire choisi n’existe pas dans la '
                                    'Bibliothèque.')
+        if type_element == EnvoiElement.Type.FICHIER:
+            ref = str(reference)
+            libre = Q(envoi__isnull=True) | Q(envoi=envoi) if envoi else Q(envoi__isnull=True)
+            fichier = (FichierImporte.objects.filter(libre, pk=int(ref), organisme_id=utilisateur.organisme_id).first()
+                       if ref.isdigit() and len(ref) < 19 and utilisateur.organisme_id else None)
+            if fichier is None:
+                raise ErreurMetier('ELEMENT_INTROUVABLE', 'Un fichier importé est introuvable : importez-le à nouveau.')
+            return type_element, str(fichier.pk), fichier.nom
         if type_element == EnvoiElement.Type.DOCUMENT:
             modele = ModeleOrigine.objects.filter(type=reference).first()
             if modele is None:
@@ -97,12 +119,12 @@ class EnvoiService:
             possibles[(Categorie.FORMATEUR, f.pk)] = (f, f'{f.prenom} {f.nom}', (f.email or '').strip())
         return possibles
 
-    def _controler(self, utilisateur, session, elements, destinataires, verbe='programmer'):
+    def _controler(self, utilisateur, session, elements, destinataires, verbe='programmer', envoi=None):
         """Éléments et destinataires retenus (doublons ignorés) ; 400 ELEMENT_INTROUVABLE, DESTINATAIRE_INTROUVABLE (pas
         inscrit à la session), DESTINATAIRE_SANS_EMAIL. Rien n'est enregistré ici."""
         choisis = []
         for e in elements:
-            element = self._element(utilisateur, e['type'], e['reference'])
+            element = self._element(utilisateur, e['type'], e['reference'], envoi)
             if element not in choisis:  # un même élément une seule fois
                 choisis.append(element)
         possibles = self._possibles(session)
@@ -120,9 +142,13 @@ class EnvoiService:
 
     @staticmethod
     def _ecrire_contenu(envoi, choisis, retenus):
-        """(Ré)écrit les éléments et les destinataires de l'envoi."""
+        """(Ré)écrit les éléments et les destinataires de l'envoi. SCRUM-205 : rattache les fichiers importés choisis à
+        l'envoi et supprime ceux qui en ont été retirés."""
         EnvoiElement.objects.bulk_create(
             EnvoiElement(envoi=envoi, type=t, reference=r, nom=n, ordre=i) for i, (t, r, n) in enumerate(choisis))
+        fichiers = [int(r) for t, r, _ in choisis if t == EnvoiElement.Type.FICHIER]
+        FichierImporte.objects.filter(pk__in=fichiers).update(envoi=envoi)
+        envoi.fichiers.exclude(pk__in=fichiers).delete()
         EnvoiDestinataire.objects.bulk_create(
             EnvoiDestinataire(envoi=envoi, categorie=categorie, nom=nom, email=email, **{categorie.lower(): objet})
             for (categorie, _), objet, nom, email in retenus)
@@ -156,7 +182,7 @@ class EnvoiService:
         envoi = self._envoi_de_la_session(session, envoi_id)
         controler_a_venir(date_envoi, heure_envoi)
         # Demande de la BA : en modification, « enregistrer » au lieu de « programmer »
-        choisis, retenus = self._controler(utilisateur, session, elements, destinataires, 'enregistrer')
+        choisis, retenus = self._controler(utilisateur, session, elements, destinataires, 'enregistrer', envoi)
         with transaction.atomic():
             envoi.date_envoi, envoi.heure_envoi, envoi.mode = date_envoi, heure_envoi, mode
             envoi.save(update_fields=['date_envoi', 'heure_envoi', 'mode'])
@@ -205,6 +231,10 @@ class EnvoiService:
         d'un fichier Word (l'écran la télécharge alors en Word, décision BA). Questionnaire : sa page en lecture seule.
         404 ELEMENT_INTROUVABLE si l'élément n'existe plus dans la Bibliothèque."""
         session, element = self._element_de_l_envoi(utilisateur, session_id, envoi_id, numero)
+        if element.type == EnvoiElement.Type.FICHIER:  # SCRUM-205 : affiché tel quel, ou téléchargé (Word)
+            fichier = self._fichier_de_l_element(element)
+            return {'type': element.type, 'nom': fichier.nom, 'format': fichier.format, 'contenu': None,
+                    'importe': fichier.format in FORMATS_WORD, 'variables': []}
         dictionnaire = dictionnaire_variables()
         if element.type == EnvoiElement.Type.DOCUMENT:
             origine = ModeleOrigine.objects.filter(type=element.reference).first()
@@ -224,13 +254,48 @@ class EnvoiService:
         """GET /sessions/<id>/envois/<envoi>/elements/<n°>/export.docx : le document type en Word (version qui sera
         envoyée, variables écrites {{code}}) ; 404 ELEMENT_INTROUVABLE pour un questionnaire."""
         session, element = self._element_de_l_envoi(utilisateur, session_id, envoi_id, numero)
-        origine = ModeleOrigine.objects.filter(type=element.reference).first()             if element.type == EnvoiElement.Type.DOCUMENT else None
+        origine = (ModeleOrigine.objects.filter(type=element.reference).first()
+                   if element.type == EnvoiElement.Type.DOCUMENT else None)
         if origine is None:
             raise document_introuvable()
         contenu, _ = self._modele_envoye(utilisateur, session, origine)
         champs_log = {'class': 'EnvoiService', 'method': 'element_word', 'type_modele': origine.type,
                       CHAMP_ORGANISME: str(utilisateur.organisme_id)}
         return fichier_word(contenu, origine.nom, champs_log)
+
+    # ---- Importer un document pour un envoi (SCRUM-205) ----
+    def importer_fichier(self, utilisateur, session_id, fichier):
+        """POST /sessions/<id>/envois/fichiers/ (multipart, champ « fichier ») : enregistre le fichier, pas encore
+        rattaché à un envoi (il le sera au clic sur « Programmer »). PDF, Word, JPG ou PNG, 10 Mo au plus : 400
+        FORMAT_INVALIDE / FICHIER_TROP_VOLUMINEUX / FICHIER_REQUIS sinon. 404 SESSION_INTROUVABLE (autre centre)."""
+        session_service._session_du_centre(utilisateur, session_id)
+        if fichier is None:
+            raise ErreurMetier('FICHIER_REQUIS', 'Choisissez un fichier.')
+        nom = fichier.name[:255]
+        extension = Path(nom).suffix.lower().lstrip('.')
+        if extension not in FORMATS_DOCUMENT:
+            raise ErreurMetier('FORMAT_INVALIDE', MESSAGE_FORMAT_REFUSE)
+        if fichier.size > TAILLE_MAX_DOCUMENT:
+            raise ErreurMetier('FICHIER_TROP_VOLUMINEUX', MESSAGE_FICHIER_TROP_GROS)
+        return FichierImporte.objects.create(organisme_id=utilisateur.organisme_id, nom=nom, format=extension,
+                                             taille=fichier.size, contenu=fichier.read(), importe_par=utilisateur)
+
+    @staticmethod
+    def _fichier_de_l_element(element):
+        """Fichier importé d'un élément FICHIER, rattaché à son envoi ; 404 ELEMENT_INTROUVABLE sinon."""
+        fichier = FichierImporte.objects.filter(pk=int(element.reference), envoi_id=element.envoi_id).first()
+        if fichier is None:
+            raise document_introuvable()
+        return fichier
+
+    def element_fichier(self, utilisateur, session_id, envoi_id, numero):
+        """GET /sessions/<id>/envois/<envoi>/elements/<n°>/fichier : (contenu, type MIME, nom) du fichier importé, tel
+        quel ; 404 ELEMENT_INTROUVABLE pour un document type ou un questionnaire."""
+        _, element = self._element_de_l_envoi(utilisateur, session_id, envoi_id, numero)
+        if element.type != EnvoiElement.Type.FICHIER:
+            raise document_introuvable()
+        fichier = self._fichier_de_l_element(element)
+        return bytes(fichier.contenu), TYPES_MIME.get(fichier.format, 'application/octet-stream'), fichier.nom
 
 
 envoi_service = EnvoiService()

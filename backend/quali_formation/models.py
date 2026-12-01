@@ -574,6 +574,7 @@ class EnvoiElement(models.Model):
     class Type(models.TextChoices):
         DOCUMENT = 'DOCUMENT', 'Document'
         QUESTIONNAIRE = 'QUESTIONNAIRE', 'Questionnaire'
+        FICHIER = 'FICHIER', 'Fichier importé'  # SCRUM-205 : `reference` = identifiant du fichier
 
     envoi = models.ForeignKey(Envoi, on_delete=models.CASCADE, related_name='elements')
     type = models.CharField(max_length=13, choices=Type.choices)
@@ -606,3 +607,25 @@ class EnvoiDestinataire(models.Model):
     class Meta:
         db_table = 'envoi_destinataire'
         ordering = ('id',)
+
+
+class FichierImporte(models.Model):
+    """SCRUM-205 : fichier de l'ordinateur importé pour un envoi (PDF, Word, JPG, PNG, 10 Mo au plus), envoyé tel quel.
+    Enregistré en base dès son choix dans le panneau (`envoi` vide), puis rattaché à l'envoi au clic sur « Programmer » ;
+    jamais dans la Bibliothèque. Visible seulement par son centre. Supprimé avec son envoi."""
+
+    organisme = models.ForeignKey(Organisme, on_delete=models.CASCADE, related_name='+')
+    envoi = models.ForeignKey(Envoi, on_delete=models.CASCADE, null=True, blank=True, related_name='fichiers')
+    nom = models.CharField(max_length=255)
+    format = models.CharField(max_length=10)  # extension, en minuscules : pdf, jpg, jpeg, png, doc, docx
+    taille = models.PositiveIntegerField()  # en octets
+    contenu = models.BinaryField()
+    date_import = models.DateTimeField(auto_now_add=True)
+    importe_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    class Meta:
+        db_table = 'fichier_importe'
+        ordering = ('date_import', 'id')
+
+    def __str__(self):
+        return self.nom

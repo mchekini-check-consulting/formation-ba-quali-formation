@@ -10,7 +10,8 @@ export const CATEGORIES = [
   { valeur: 'APPRENANT', libelle: 'Apprenants' },
   { valeur: 'FORMATEUR', libelle: 'Formateurs' },
 ]
-export const TYPES_ELEMENT = { DOCUMENT: 'Document', QUESTIONNAIRE: 'Questionnaire' }
+// FICHIER (SCRUM-205) : fichier importé de l'ordinateur, affiché « envoyé tel quel »
+export const TYPES_ELEMENT = { DOCUMENT: 'Document', QUESTIONNAIRE: 'Questionnaire', FICHIER: 'envoyé tel quel' }
 
 // Clé unique d'un élément ou d'un destinataire (ex. « DOCUMENT-CONVOCATION », « APPRENANT-12 »)
 export const cleElement = (e) => `${e.type}-${e.reference}`
@@ -219,3 +220,21 @@ export const dateHeurePassee = (date, heure, maintenant) => Boolean(date && heur
 
 // Suggestion de l'étape « Quand ? » dont la date est déjà passée : affichée désactivée
 export const suggestionPassee = (date, maintenant) => date < maintenant.slice(0, 10)
+
+// ---- Importer un document (SCRUM-205) : PDF, Word, JPG, PNG, 10 Mo au plus par fichier ----
+export const FORMATS_IMPORT = ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png']
+export const ACCEPT_IMPORT = FORMATS_IMPORT.map((f) => `.${f}`).join(',')
+export const TAILLE_MAX_IMPORT = 10 * 1024 * 1024
+export const MESSAGE_FICHIER_TROP_GROS = 'Ce fichier dépasse 10 Mo.'
+export const MESSAGE_FORMAT_REFUSE = 'Format non accepté. Utilisez un PDF, un Word ou une image.'
+
+// Motif de refus d'un fichier (format, puis taille), ou null s'il est accepté
+export function refusFichier({ name, size }) {
+  const extension = String(name).toLowerCase().split('.').pop()
+  if (!String(name).includes('.') || !FORMATS_IMPORT.includes(extension)) return MESSAGE_FORMAT_REFUSE
+  if (size > TAILLE_MAX_IMPORT) return MESSAGE_FICHIER_TROP_GROS
+  return null
+}
+
+// Message d'un fichier refusé, qui le nomme (décision BA : les autres fichiers du lot sont importés)
+export const messageRefus = (nom, motif) => `"${nom}" : ${motif}`
