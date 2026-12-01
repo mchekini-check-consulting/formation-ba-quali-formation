@@ -1051,6 +1051,8 @@ def _chaine(valeur):
 
 
 MESSAGE_ILLISIBLE = 'Le formulaire envoyé est illisible.'
+# RG57 : paramètres d'un nouveau quiz (modifiables avec SCRUM-239)
+PARAMETRES_QUIZ_DEFAUT = {'seuil': 70, 'acquis': 70, 'en_cours': 50, 'tentatives': 1, 'melange': True, 'correction': True}
 
 
 def _contenu_lisible(contenu):
@@ -1123,6 +1125,23 @@ class FormulaireService:
             'variables': [{'code': c, 'libelle': dictionnaire.get(c, c)}
                           for c in variables_du_contenu(json.dumps(contenu, ensure_ascii=False))],
         }
+
+    @log_metier("service", champs=[CHAMP_ORGANISME, "type_formulaire", "resultat.id"], message="Formulaire créé")
+    def creer(self, utilisateur, type_formulaire, nom, contenu):
+        """SCRUM-238 : POST /formulaires/ « Enregistrer » un nouveau questionnaire ou quiz (RG47 : rien n'est créé
+        avant). Statut CREE (RG54), sans modèle d'origine ni formation : toujours dans la Bibliothèque, même créé
+        depuis une copie de formation (RG53 ter). RG51 : mêmes contrôles qu'à la modification. Quiz : paramètres par
+        défaut (RG57)."""
+        if type_formulaire not in TypeFormulaire.values:
+            raise TypeFormulaireInvalide()
+        nom = _chaine(nom)
+        controler_formulaire(type_formulaire, nom, contenu)
+        formulaire = Formulaire.objects.create(
+            organisme_id=utilisateur.organisme_id, type=type_formulaire, nom=nom, statut=Formulaire.Statut.CREE,
+            contenu={'introduction': contenu.get('introduction', ''), 'sections': contenu['sections']},
+            parametres=dict(PARAMETRES_QUIZ_DEFAUT) if type_formulaire == TypeFormulaire.QUIZ else None,
+            maj_par=utilisateur)
+        return self.obtenir(utilisateur, formulaire.pk)
 
     def lister(self, utilisateur, type_formulaire):
         """SCRUM-235 : GET /formulaires/?type=QUESTIONNAIRE|QUIZ -> {formulaires}. Les questionnaires d'origine (RG40,

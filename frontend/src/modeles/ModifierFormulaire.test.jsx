@@ -169,7 +169,6 @@ describe('Modifier un questionnaire sur la page (SCRUM-237)', () => {
     await ouvrir()
     expect(screen.getByRole('button', { name: /Importer mon questionnaire \(Word ou Excel\)/ }).disabled).toBe(true)
     expect(screen.getByRole('button', { name: 'Télécharger le modèle Excel' }).disabled).toBe(true)
-    expect(screen.queryByRole('button', { name: /Créer un questionnaire/ })).toBeNull() // SCRUM-238
   })
 
   it('CA6 : enregistrer un modèle d’origine modifié : PUT, message, statut « Personnalisé », plus de modification en attente', async () => {

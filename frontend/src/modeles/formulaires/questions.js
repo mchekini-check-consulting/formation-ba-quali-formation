@@ -9,6 +9,14 @@ export const TYPES_QUESTIONNAIRE = [
   ['auto_evaluation_objectifs', 'Auto-évaluation par objectif'], ['texte_court', 'Réponse courte'],
   ['texte_long', 'Réponse longue'], ['nombre', 'Nombre'],
 ]
+// RG55 : types d'un quiz (prototype TYZ) ; proposés dans la barre et le panneau avec SCRUM-239, ici seulement leur nom
+export const TYPES_QUIZ = [
+  ['choix_unique_note', 'Choix unique (noté)'], ['choix_multiple_note', 'Choix multiples (noté)'],
+  ['vrai_faux_note', 'Vrai / Faux (noté)'], ['ordre_note', 'Remettre dans l’ordre (noté)'],
+  ['texte_long_corrige', 'Réponse libre corrigée par le formateur'], ['niveau_4', 'Niveau d’acquisition (grille)'],
+  ['auto_evaluation_objectifs', 'Auto-évaluation par objectif'], ['texte_long', 'Réponse longue (non notée)'],
+  ['signature', 'Signature'],
+]
 export const AVEC_OPTIONS = new Set(['choix_unique', 'choix_multiple', 'choix_unique_note', 'choix_multiple_note',
   'vrai_faux_note', 'ordre_note', 'niveau_4'])
 const REPONSES_PAR_DEFAUT = ['Réponse 1', 'Réponse 2']
@@ -21,6 +29,18 @@ export const nouvelleQuestion = (type = 'choix_unique') => ({
   texte: '', type, options: AVEC_OPTIONS.has(type) ? [...REPONSES_PAR_DEFAUT] : [], obligatoire: true,
 })
 export const nouvellePartie = () => ({ titre: 'Nouvelle partie', questions: [nouvelleQuestion()] })
+
+// SCRUM-238 (RG53, maquette SCRUM-238-1) : formulaire « Nouveau » à compléter, gardé dans le navigateur jusqu'à
+// « Enregistrer » : « Partie 1 » avec une première question à choix unique (quiz : choix unique noté) et 2 réponses vides
+export function nouveauFormulaire(type) {
+  const quiz = type === 'QUIZ'
+  return {
+    id: null, code_origine: null, type, statut: 'NOUVEAU', nom: quiz ? 'Nouveau quiz' : 'Nouveau questionnaire',
+    nom_fichier_importe: null, date_maj: null, variables: [], parametres: null,
+    contenu: { introduction: '', sections: [{ titre: 'Partie 1', questions: [
+      { ...nouvelleQuestion(quiz ? 'choix_unique_note' : 'choix_unique'), options: ['', ''] }] }] },
+  }
+}
 
 export const nombreQuestions = (contenu) => contenu.sections.reduce((n, s) => n + s.questions.length, 0)
 

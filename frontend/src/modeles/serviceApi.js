@@ -15,6 +15,10 @@ export const obtenirFormulaire = (id) => lire(`/formulaires/${encodeURIComponent
 export const obtenirOrigineFormulaire = (id) => lire(`/formulaires/${encodeURIComponent(id)}/origine`)
 // SCRUM-237 : PUT /formulaires/<id>/ { nom, contenu } -> la page enregistrée (au premier enregistrement d'un
 // questionnaire fourni : la version de l'organisme, statut PERSONNALISE) ; 400 avec le message RG51
+// SCRUM-238 : POST /formulaires/ { type, nom, contenu } -> 201 la page du formulaire créé (« Créé par vous »)
+export const creerFormulaire = (type, { nom, contenu }) => lire('/formulaires/', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type, nom, contenu }),
+})
 export const enregistrerFormulaire = (id, { nom, contenu }) => lire(`/formulaires/${encodeURIComponent(id)}/`, {
   method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom, contenu }),
 })
@@ -23,6 +27,7 @@ export function statutFormulaire({ type, statut }) {
   if (statut === 'PERSONNALISE') return 'Personnalisé'
   if (statut === 'IMPORTE') return type === 'QUIZ' ? 'Mon quiz' : 'Mon questionnaire'
   if (statut === 'CREE') return 'Créé par vous'
+  if (statut === 'NOUVEAU') return 'Nouveau' // SCRUM-238 : pas encore enregistré
   return null
 }
 

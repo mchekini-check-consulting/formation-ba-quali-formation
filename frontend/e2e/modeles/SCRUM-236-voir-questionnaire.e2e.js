@@ -16,7 +16,7 @@ test('ouvrir « Satisfaction à chaud », l’aperçu, puis le modèle d’origi
   // SCRUM-237 : la page s'ouvre directement modifiable, ses textes dans des champs
   await expect(feuille.locator('.pm-question')).toHaveCount(25)
   await expect(feuille.getByRole('textbox', { name: 'Texte d’introduction' })).toHaveValue(/\{\{formation_intitule\}\}/)
-  await expect(page.getByRole('button', { name: /Créer un questionnaire/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Créer un questionnaire' })).toBeVisible() // SCRUM-238
 
   // CA2 : aperçu : la variable est remplacée par l'exemple, rien n'est modifiable
   await page.getByRole('checkbox', { name: 'Aperçu avec des données d’exemple' }).check()
