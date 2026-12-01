@@ -1017,6 +1017,17 @@ class TypeFormulaireInvalide(ErreurMetier):
         super().__init__('TYPE_INVALIDE', 'Type de formulaire inconnu : QUESTIONNAIRE ou QUIZ.')
 
 
+class FormulaireIntrouvable(ErreurMetier):
+    """404 : formulaire inexistant, d'un autre organisme, ou sans modèle d'origine (sans dire lequel des trois)."""
+
+    def __init__(self):
+        super().__init__('FORMULAIRE_INTROUVABLE', 'Questionnaire introuvable', 404)
+
+
+def nombre_de_questions(contenu):
+    return sum(len(s.get('questions') or []) for s in (contenu or {}).get('sections') or [])
+
+
 class FormulaireService:
     """Questionnaires et quiz de la Bibliothèque (SCRUM-235), par organisme (décision BA du 30/11/2026)."""
 
@@ -1053,6 +1064,41 @@ class FormulaireService:
                   for o in FormulaireOrigine.objects.filter(type=type_formulaire)]
         cartes += [self._decrire(f, None, dictionnaire) for f in siens if f.origine_id is None]
         return {'formulaires': cartes}
+
+    @staticmethod
+    def _trouver(utilisateur, identifiant):
+        """(formulaire de l'organisme ou None, questionnaire d'origine ou None) pour une adresse /formulaires/<id>/ :
+        « origine-CODE » (sa version si l'organisme l'a enregistrée, sinon le questionnaire fourni) ou l'identifiant
+        d'un formulaire de l'organisme connecté. 404 sinon (RGT1)."""
+        siens = Formulaire.objects.filter(organisme_id=utilisateur.organisme_id).select_related('origine')
+        identifiant = str(identifiant)
+        if identifiant.startswith('origine-'):
+            origine = FormulaireOrigine.objects.filter(code=identifiant.removeprefix('origine-')).first()
+            if origine is None:
+                raise FormulaireIntrouvable()
+            return siens.filter(origine=origine, formation__isnull=True).first(), origine
+        valide = identifiant.isdigit() and len(identifiant) < 19  # au-delà : pas un identifiant (évite une erreur 500)
+        formulaire = siens.filter(pk=int(identifiant)).first() if valide else None
+        if formulaire is None:
+            raise FormulaireIntrouvable()
+        return formulaire, formulaire.origine
+
+    def obtenir(self, utilisateur, identifiant):
+        """SCRUM-236 : GET /formulaires/<id>/ -> la page d'un formulaire (RG45) : contenu, statut, nombre de questions,
+        paramètres (quiz) et libellés des variables."""
+        formulaire, origine = self._trouver(utilisateur, identifiant)
+        page = self._decrire(formulaire, origine, dictionnaire_variables())
+        return {**page, 'nombre_questions': nombre_de_questions(page['contenu']),
+                'parametres': formulaire.parametres if formulaire is not None else None}
+
+    def origine(self, utilisateur, identifiant):
+        """SCRUM-236 : GET /formulaires/<id>/origine -> la version fournie, en lecture seule (RG45) ; 404 pour un
+        formulaire créé ou importé sans modèle d'origine."""
+        _, origine = self._trouver(utilisateur, identifiant)
+        if origine is None:
+            raise FormulaireIntrouvable()
+        page = self._decrire(None, origine, dictionnaire_variables())
+        return {**page, 'nombre_questions': nombre_de_questions(page['contenu'])}
 
 
 formulaire_service = FormulaireService()

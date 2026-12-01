@@ -474,6 +474,27 @@ def formulaires(request, utilisateur):
 
 @api_view(["GET"])
 @_connexion_requise
+def formulaire(request, utilisateur, identifiant):
+    """SCRUM-236 : GET /formulaires/<id>/ (<id> : « origine-CODE » ou identifiant) -> la page du formulaire
+    (nombre_questions, parametres en plus des champs de la liste) ; 401, 404. Simple lecture : pas de log métier."""
+    try:
+        return Response(formulaire_service.obtenir(utilisateur, identifiant))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def formulaire_origine(request, utilisateur, identifiant):
+    """SCRUM-236 : GET /formulaires/<id>/origine -> le questionnaire fourni, en lecture seule ; 401, 404."""
+    try:
+        return Response(formulaire_service.origine(utilisateur, identifiant))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
 def modeles(request, utilisateur):
     """SCRUM-211/212 : GET /modeles/ -> {modeles: les 4 modèles génériques du compte (type, nom, statut, contenu,
     date_maj, variables)} ; 401. Simple lecture : pas de log métier."""

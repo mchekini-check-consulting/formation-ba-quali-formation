@@ -8,19 +8,20 @@ import Icone from '../components/Icone'
 import { useToast } from '../components/toastContext'
 import {
   adresseBibliotheque, couleurTuile, filtrerFormations, initiales, LIEN_BIBLIOTHEQUE, LIEN_DOCUMENTS_TYPES, lienDocumentType,
-  lienDossier, lienModeleFormation, SEUIL_RECHERCHE,
+  LIEN_QUESTIONNAIRES, LIEN_QUIZ, lienDossier, lienFormulaire, lienModeleFormation, SEUIL_RECHERCHE,
 } from './bibliotheque'
 import { DocumentModele } from './DocumentModele'
 import { FenetreDupliquer } from './FenetreDupliquer'
 import { FenetreGenerique } from './FenetreGenerique'
 import { FenetreOrigine } from './FenetreOrigine'
+import { FenetreOrigineFormulaire } from './formulaires/FenetreOrigineFormulaire'
 import { PageFormulaire } from './formulaires/PageFormulaire'
 import { EditeurDocument } from './editeur/EditeurDocument'
 import { BoutonImportWord } from './editeur/BoutonImportWord'
 import {
   adresseExportWord, adresseExportWordFormation, creerModeleFormation, dossierFormation, enregistrerModele,
   enregistrerModeleFormation, formationsPourDuplication, importerWord, listerBibliotheque, listerModeles,
-  listerFormulaires, listerVariables, messageCreationFormation, messageGeneriqueRetabli, messageEnregistrementFormation, messageEnregistrement,
+  listerFormulaires, listerVariables, messageCreationFormation, obtenirFormulaire, messageGeneriqueRetabli, messageEnregistrementFormation, messageEnregistrement,
   nomFichierWord, obtenirModele, obtenirModeleFormation, retablirGenerique, STATUTS, statutFormulaire, telechargerWord,
 } from './serviceApi'
 import '../styles/modeles.css'
@@ -175,16 +176,17 @@ function CarteDocument({ modele, lien = null, etiquette = true, miniature = null
 }
 
 // SCRUM-235 : actions branchées plus tard (Dupliquer : SCRUM-240, Rétablir : SCRUM-241, Créer : SCRUM-238, Importer :
-// SCRUM-242) : visibles (critères d'acceptation) mais inactives
+// SCRUM-242, Enregistrer : SCRUM-237) : visibles (critères d'acceptation) mais inactives
 const BIENTOT = 'Bientôt disponible'
 
 // SCRUM-235 (maquette SCRUM-235-1, RG43, RG44, RG50) : carte d'un questionnaire ou d'un quiz, comme les documents
 // types : vignette de la page, nom, étiquette seulement si le formulaire a changé (pas de « Modèle d'origine »),
-// « Rétablir le modèle d'origine » si un questionnaire fourni a été modifié ou importé, « Dupliquer »
+// « Rétablir le modèle d'origine » si un questionnaire fourni a été modifié ou importé, « Dupliquer ».
+// SCRUM-236 (RG45) : un clic sur la vignette ou le nom ouvre la page du formulaire
 function CarteFormulaire({ formulaire }) {
   const modifie = formulaire.code_origine && ['PERSONNALISE', 'IMPORTE'].includes(formulaire.statut)
   return (
-    <CarteDocument modele={formulaire} etiquette={statutFormulaire(formulaire)}
+    <CarteDocument modele={formulaire} etiquette={statutFormulaire(formulaire)} lien={lienFormulaire(formulaire)}
       miniature={<PageFormulaire contenu={formulaire.contenu} nom={formulaire.nom} variables={formulaire.variables} />}>
       <div className="mod-modele-actions">
         {modifie && <button type="button" className="mod-retablir" disabled title={BIENTOT}>Rétablir le modèle d’origine</button>}
@@ -237,6 +239,70 @@ function RubriqueFormulaires({ titre, charger, quiz = false }) {
 
 export const RubriqueQuestionnaires = () => <RubriqueFormulaires titre="Questionnaires" charger={chargerQuestionnaires} />
 export const RubriqueQuiz = () => <RubriqueFormulaires titre="Quiz" charger={chargerQuiz} quiz />
+
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
+
+// En-tête (RG45) : nombre de questions ; quiz : points et seuil de réussite (RG57 : 70 % par défaut)
+function resumeFormulaire({ type, contenu, nombre_questions: questions, parametres }) {
+  if (type !== 'QUIZ') return pluriel(questions, 'question')
+  const points = (contenu.sections || []).flatMap((s) => s.questions).reduce((n, q) => n + (Number(q.points) || 0), 0)
+  return `${pluriel(questions, 'question')} · ${pluriel(points, 'point')} · réussite à ${parametres?.seuil ?? 70} %`
+}
+
+// SCRUM-236 (maquettes SCRUM-236-1/2, RG45) : page d'un questionnaire ou d'un quiz, telle que le répondant la verra.
+// En haut : nom, statut (« Modèle d'origine » affiché ici, pas sur les cartes), nombre de questions, « Voir le modèle
+// d'origine » (questionnaire fourni seulement), « Enregistrer » (actif avec SCRUM-237). « Aperçu avec des données
+// d'exemple » : variables remplacées par les exemples de la table Variable. Pas encore de modification (SCRUM-237) ni
+// de « + Créer un questionnaire » (SCRUM-238).
+function PageDuFormulaire({ formulaire, catalogue }) {
+  const [apercu, setApercu] = useState(false)
+  const [fenetreOrigine, setFenetreOrigine] = useState(false)
+  const rubrique = formulaire.type === 'QUIZ' ? { libelle: 'Quiz', lien: LIEN_QUIZ }
+    : { libelle: 'Questionnaires', lien: LIEN_QUESTIONNAIRES }
+  const exemples = Object.fromEntries(catalogue.filter((v) => v.exemple).map((v) => [v.code, v.exemple]))
+  return (
+    <div className="wrap modeles">
+      <FilAriane retour={rubrique.lien} etapes={[BIBLIOTHEQUE, rubrique, { libelle: formulaire.nom }]} />
+      <div className="mod-entete">
+        <div className="frm-titre">
+          <h1>{formulaire.nom}</h1>
+          <p className="frm-meta">
+            <span className={`mod-statut-pastille mod-statut-${formulaire.statut.toLowerCase()}`}>
+              {statutFormulaire(formulaire) || STATUTS.ORIGINE}
+            </span>
+            <span>{resumeFormulaire(formulaire)}</span>
+          </p>
+        </div>
+        <div className="mod-actions">
+          {formulaire.code_origine
+            && <button type="button" className="btn btn-line" onClick={() => setFenetreOrigine(true)}>Voir le modèle d’origine</button>}
+          <button type="button" className="btn btn-primary" disabled title={BIENTOT}>Enregistrer</button>
+        </div>
+      </div>
+      <div className="frm-outils" role="toolbar" aria-label={`Outils du ${formulaire.type === 'QUIZ' ? 'quiz' : 'questionnaire'}`}>
+        <label className="edt-apercu-case">
+          <input type="checkbox" checked={apercu} onChange={(e) => setApercu(e.target.checked)} />
+          Aperçu avec des données d’exemple
+        </label>
+      </div>
+      <div className="frm-feuille">
+        <PageFormulaire contenu={formulaire.contenu} nom={formulaire.nom} variables={formulaire.variables}
+          mode={apercu ? 'apercu' : 'lecture'} exemples={exemples} libelle={apercu ? `${formulaire.nom} (aperçu)` : formulaire.nom} />
+      </div>
+      {fenetreOrigine && <FenetreOrigineFormulaire formulaire={formulaire} onFermer={() => setFenetreOrigine(false)} />}
+    </div>
+  )
+}
+
+// La page et les exemples de l'aperçu (GET /variables/), chargés ensemble
+export function FormulaireOuvert() {
+  const { id } = useParams()
+  const charger = useCallback(() => Promise.all([obtenirFormulaire(id), listerVariables()]), [id])
+  const { donnee, erreur } = useChargement(charger)
+  if (!donnee) return <PageEnChargement erreur={erreur} texte="Chargement du questionnaire…" />
+  const [formulaire, catalogue] = donnee
+  return <PageDuFormulaire key={formulaire.id} formulaire={formulaire} catalogue={catalogue} />
+}
 
 function CarteModele({ modele: initial }) {
   const navigate = useNavigate()

@@ -9,6 +9,10 @@ export const STATUTS = { ORIGINE: 'Modèle d’origine', PERSONNALISE: 'Personna
 // SCRUM-235 : GET /formulaires/?type=QUESTIONNAIRE|QUIZ -> { formulaires: [{ id (« origine-CODE » tant que l'organisme
 // n'a pas sa version), code_origine, type, nom, statut, contenu, date_maj, nom_fichier_importe, variables }] }
 export const listerFormulaires = (type) => lire(`/formulaires/?type=${encodeURIComponent(type)}`)
+// SCRUM-236 : GET /formulaires/<id>/ -> la page (mêmes champs + nombre_questions, parametres) ;
+// GET /formulaires/<id>/origine -> la version fournie (404 si le formulaire n'en a pas)
+export const obtenirFormulaire = (id) => lire(`/formulaires/${encodeURIComponent(id)}/`)
+export const obtenirOrigineFormulaire = (id) => lire(`/formulaires/${encodeURIComponent(id)}/origine`)
 // RG44 / RG50 : étiquette d'une carte, seulement si le formulaire a changé (rien pour un modèle d'origine)
 export function statutFormulaire({ type, statut }) {
   if (statut === 'PERSONNALISE') return 'Personnalisé'

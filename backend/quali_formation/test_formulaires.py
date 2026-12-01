@@ -9,6 +9,7 @@ from django.apps import apps
 from django.test import Client, TestCase
 
 from quali_formation.models import Formation, Formulaire, FormulaireOrigine, Variable
+from quali_formation.services import nombre_de_questions
 from quali_formation.tests import connecter
 
 FICHIER = Path(__file__).resolve().parent / 'donnees_modeles' / 'questionnaires-et-quiz.json'
@@ -19,10 +20,6 @@ NOMS = ['Analyse du besoin et positionnement', "Analyse du besoin de l'entrepris
         'Satisfaction à froid (effets de la formation)', "Avis de l'entreprise cliente", 'Avis du formateur',
         'Avis du financeur', 'Formulaire de réclamation']
 MIGRATION = importlib.import_module('quali_formation.migrations.0024_questionnaires_origine_donnees')
-
-
-def nombre_de_questions(contenu):
-    return sum(len(s['questions']) for s in contenu['sections'])
 
 
 class QuestionnairesOrigineMigrationTests(TestCase):
@@ -141,3 +138,87 @@ class ListeFormulairesTests(TestCase):
     def test_simple_lecture_pas_de_log_metier(self):
         with self.assertNoLogs('quali_formation.metier', level='INFO'):
             self.lister()
+
+
+class PageFormulaireTests(TestCase):
+    """SCRUM-236 « Voir un questionnaire ou un quiz » : GET /formulaires/<id>/ et GET /formulaires/<id>/origine (RG45)."""
+
+    def setUp(self):
+        self.compte = connecter(self.client)
+        self.origine = FormulaireOrigine.objects.get(code='SATISFACTION_CHAUD')
+
+    def version(self, statut='PERSONNALISE', organisme=None, **champs):
+        return Formulaire.objects.create(organisme=organisme or self.compte.organisme, type='QUESTIONNAIRE',
+                                         origine=self.origine, nom=self.origine.nom, statut=statut,
+                                         contenu={'introduction': 'Ma version', 'sections': [
+                                             {'titre': 'A', 'questions': [{'texte': 'Q', 'type': 'oui_non',
+                                                                           'options': [], 'obligatoire': True}]}]},
+                                         **champs)
+
+    def test_ca1_questionnaire_fourni_avec_toutes_ses_questions(self):
+        reponse = self.client.get('/formulaires/origine-SATISFACTION_CHAUD/')
+        self.assertEqual(reponse.status_code, 200)
+        page = reponse.json()
+        self.assertEqual((page['id'], page['nom'], page['statut'], page['code_origine']),
+                         ('origine-SATISFACTION_CHAUD', 'Satisfaction à chaud', 'ORIGINE', 'SATISFACTION_CHAUD'))
+        self.assertEqual(page['contenu'], self.origine.contenu)
+        self.assertEqual(page['nombre_questions'], nombre_de_questions(self.origine.contenu))
+        self.assertEqual(page['nombre_questions'], 25)
+        self.assertIsNone(page['parametres'])
+        self.assertIn({'code': 'formation_intitule', 'libelle': 'Intitulé de la formation'}, page['variables'])
+
+    def test_version_de_l_organisme_par_son_identifiant_ou_par_l_adresse_d_origine(self):
+        sienne = self.version()
+        for adresse in (f'/formulaires/{sienne.pk}/', '/formulaires/origine-SATISFACTION_CHAUD/'):
+            page = self.client.get(adresse).json()
+            self.assertEqual((page['id'], page['statut'], page['nombre_questions']), (sienne.pk, 'PERSONNALISE', 1), adresse)
+
+    def test_quiz_avec_ses_parametres(self):
+        quiz = Formulaire.objects.create(organisme=self.compte.organisme, type='QUIZ', nom='Quiz Excel', statut='CREE',
+                                         contenu={'introduction': '', 'sections': []}, parametres={'seuil': 70})
+        page = self.client.get(f'/formulaires/{quiz.pk}/').json()
+        self.assertEqual((page['type'], page['parametres'], page['nombre_questions'], page['code_origine']),
+                         ('QUIZ', {'seuil': 70}, 0, None))
+
+    def test_ca3_origine_d_un_questionnaire_personnalise_la_version_fournie(self):
+        sienne = self.version()
+        reponse = self.client.get(f'/formulaires/{sienne.pk}/origine')
+        self.assertEqual(reponse.status_code, 200)
+        origine = reponse.json()
+        self.assertEqual((origine['statut'], origine['contenu'], origine['nombre_questions']),
+                         ('ORIGINE', self.origine.contenu, 25))
+
+    def test_ca4_origine_d_un_questionnaire_encore_d_origine(self):
+        origine = self.client.get('/formulaires/origine-SATISFACTION_CHAUD/origine').json()
+        self.assertEqual((origine['id'], origine['statut']), ('origine-SATISFACTION_CHAUD', 'ORIGINE'))
+
+    def test_origine_d_un_formulaire_cree_404(self):
+        cree = Formulaire.objects.create(organisme=self.compte.organisme, type='QUESTIONNAIRE', nom='Le mien',
+                                         statut='CREE', contenu={'introduction': '', 'sections': []})
+        self.assertEqual(self.client.get(f'/formulaires/{cree.pk}/').status_code, 200)
+        reponse = self.client.get(f'/formulaires/{cree.pk}/origine')
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (404, 'FORMULAIRE_INTROUVABLE'))
+
+    def test_rgt1_formulaire_d_un_autre_organisme_404(self):
+        autre = Client()
+        autre_compte = connecter(autre, 'autre@organisme-b.fr')
+        sienne = self.version(organisme=autre_compte.organisme)
+        for adresse in (f'/formulaires/{sienne.pk}/', f'/formulaires/{sienne.pk}/origine'):
+            self.assertEqual(self.client.get(adresse).status_code, 404, adresse)
+        # Son adresse d'origine donne le questionnaire fourni, pas la version de l'autre organisme
+        self.assertEqual(self.client.get('/formulaires/origine-SATISFACTION_CHAUD/').json()['statut'], 'ORIGINE')
+
+    def test_adresses_inconnues_404(self):
+        for adresse in ('/formulaires/origine-INCONNU/', '/formulaires/999999/', '/formulaires/abc/',
+                        '/formulaires/99999999999999999999999/', '/formulaires/origine-INCONNU/origine'):
+            reponse = self.client.get(adresse)
+            self.assertEqual((reponse.status_code, reponse.json()['code']), (404, 'FORMULAIRE_INTROUVABLE'), adresse)
+
+    def test_non_connecte_401(self):
+        for adresse in ('/formulaires/origine-SATISFACTION_CHAUD/', '/formulaires/origine-SATISFACTION_CHAUD/origine'):
+            self.assertEqual(Client().get(adresse).status_code, 401, adresse)
+
+    def test_simple_lecture_pas_de_log_metier(self):
+        with self.assertNoLogs('quali_formation.metier', level='INFO'):
+            self.client.get('/formulaires/origine-SATISFACTION_CHAUD/')
+            self.client.get('/formulaires/origine-SATISFACTION_CHAUD/origine')

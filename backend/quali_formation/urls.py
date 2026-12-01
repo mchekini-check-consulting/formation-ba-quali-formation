@@ -67,6 +67,9 @@ urlpatterns = [
     path('bibliotheque/', views.bibliotheque),
     # Questionnaires et quiz de l'organisme (SCRUM-235) : GET /formulaires/?type=QUESTIONNAIRE|QUIZ
     path('formulaires/', views.formulaires),
+    # Page d'un questionnaire ou d'un quiz et sa version fournie (SCRUM-236) : <id> = « origine-CODE » ou identifiant
+    path('formulaires/<str:identifiant>/', views.formulaire),
+    path('formulaires/<str:identifiant>/origine', views.formulaire_origine),
     # Modèles d'origine et modèles génériques du compte (SCRUM-211)
     path('modeles/', views.modeles),
     path('modeles/<str:type_modele>', views.modele),

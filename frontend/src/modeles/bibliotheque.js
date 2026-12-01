@@ -15,6 +15,10 @@ export const LIEN_DOCUMENTS_TYPES = `${LIEN_BIBLIOTHEQUE}/documents-types`
 export const lienDocumentType = (type) => `${LIEN_DOCUMENTS_TYPES}/${type.toLowerCase()}`
 export const lienDossier = (formation) => `${LIEN_BIBLIOTHEQUE}/formations/${formation}`
 export const lienModeleFormation = (formation, type) => `${lienDossier(formation)}/${type.toLowerCase()}`
+// SCRUM-236 : page d'un questionnaire ou d'un quiz (`id` : « origine-CODE » ou identifiant)
+export const LIEN_QUESTIONNAIRES = `${LIEN_BIBLIOTHEQUE}/questionnaires`
+export const LIEN_QUIZ = `${LIEN_BIBLIOTHEQUE}/quiz`
+export const lienFormulaire = ({ type, id }) => `${type === 'QUIZ' ? LIEN_QUIZ : LIEN_QUESTIONNAIRES}/${encodeURIComponent(id)}`
 
 // Ancienne adresse du menu « Modèles » -> adresse de la Bibliothèque (favoris, liens déjà partagés)
 export function adresseBibliotheque(ancienne) {
