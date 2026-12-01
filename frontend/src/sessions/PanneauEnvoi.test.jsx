@@ -79,7 +79,7 @@ describe('Panneau « Ajouter un envoi » (SCRUM-170)', () => {
     const panneau = await ouvrirPanneau()
     expect(within(panneau).getByText('Excel avancé · du 03/12/2026 au 05/12/2026')).toBeTruthy() // nom et dates de la session
     expect(etapes(panneau)).toEqual(['1Quoi ?'])
-    expect(within(panneau).getByRole('button', { name: 'Choisir dans mes modèles' }).disabled).toBe(true)
+    expect(within(panneau).getByRole('button', { name: 'Choisir dans mes modèles' }).disabled).toBe(false) // actif depuis SCRUM-171
     expect(within(panneau).getByRole('button', { name: 'Importer un document' }).disabled).toBe(true)
     expect(within(panneau).getByText('La recherche s’effectue dans votre Bibliothèque.')).toBeTruthy()
   })

@@ -8,6 +8,7 @@ import {
   filtrerElements, filtrerInscrits, HEURE_PAR_DEFAUT, inscritsParCategorie, messageSansEmail, MODES_ENVOI,
   saisieDepuisEnvoi, sousTitreEnvoi, suggestionsDates, TYPES_ELEMENT,
 } from './regleEnvoi'
+import { FenetreChoixModeles } from './FenetreChoixModeles'
 import {
   apprenantsSession, dateFr, entreprisesSession, formateursSession, modifierEnvoi, programmerEnvoi,
 } from './serviceApi'
@@ -99,6 +100,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
   const [mode, setMode] = useState(initiale?.mode || '')
   const [erreur, setErreur] = useState(null)
   const [envoiEnCours, setEnvoiEnCours] = useState(false)
+  const [choixModeles, setChoixModeles] = useState(false) // SCRUM-171
 
   useEffect(() => {
     Promise.all([listerModeles(), listerFormulaires('QUESTIONNAIRE'), entreprisesSession(session.id),
@@ -120,6 +122,13 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
     setErreur(null)
     setElements((liste) => [...liste, e])
     setAjoutElement(false)
+  }
+  // SCRUM-171 : éléments cochés dans « Choisir dans mes modèles », ajoutés à la suite (sans doublon)
+  function ajouterElements(nouveaux) {
+    setErreur(null)
+    setElements((liste) => [...liste, ...nouveaux.filter((n) => !liste.some((e) => cleElement(e) === cleElement(n)))])
+    setAjoutElement(false)
+    setChoixModeles(false)
   }
   function retirerElement(e) {
     const restants = elements.filter((x) => cleElement(x) !== cleElement(e))
@@ -202,7 +211,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
                       </button>
                     )}
                   <div className="pe-autres">
-                    <button type="button" className="btn od-bouton" disabled>Choisir dans mes modèles</button>
+                    <button type="button" className="btn od-bouton" onClick={() => setChoixModeles(true)}>Choisir dans mes modèles</button>
                     <button type="button" className="btn od-bouton" disabled>Importer un document</button>
                   </div>
                 </section>
@@ -269,6 +278,10 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
           </button>
         </div>
       </dialog>
+      {choixModeles && donnees && (
+        <FenetreChoixModeles bibliotheque={donnees.bibliotheque} choisis={elements} onAjouter={ajouterElements}
+                             onFermer={() => setChoixModeles(false)} />
+      )}
     </Modal>
   )
 }
