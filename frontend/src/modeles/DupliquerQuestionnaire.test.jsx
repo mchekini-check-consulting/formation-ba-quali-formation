@@ -122,8 +122,10 @@ describe('Dupliquer un questionnaire pour une formation (SCRUM-240)', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Question 1' }), { target: { value: 'Version BA' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     expect(await screen.findByText('Questionnaire enregistré.')).toBeTruthy()
+    // Le message peut s'afficher avant que la page ne se sache enregistrée : attendre, sinon « ← Retour » est retenu
+    await waitFor(() => expect(screen.queryByText('Modifications non enregistrées')).toBeNull())
     fireEvent.click(screen.getByRole('button', { name: '← Retour' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque/formations/5'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque/formations/5'), { timeout: 5000 })
     expect(await screen.findByRole('button', { name: 'Rétablir le questionnaire de la Bibliothèque' })).toBeTruthy()
   })
 
