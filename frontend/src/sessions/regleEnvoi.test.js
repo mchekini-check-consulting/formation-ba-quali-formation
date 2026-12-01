@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { envoiComplet, etapesVisibles, filtrerElements, messageSansEmail, suggestionsDates } from './regleEnvoi'
+import {
+  envoiComplet, etapesVisibles, filtrerElements, messageProgramme, messageSansEmail, suggestionsDates,
+} from './regleEnvoi'
 
 // SCRUM-170 : règles du panneau « Ajouter un envoi »
 describe('Suggestions de dates (étape « Quand ? »)', () => {
@@ -52,5 +54,12 @@ describe('Messages et recherche', () => {
       { type: 'QUESTIONNAIRE', reference: '7', nom: 'Évaluation à chaud' }]
     expect(filtrerElements(elements, 'evaluation', [])).toEqual([elements[1]])
     expect(filtrerElements(elements, '', [elements[0]])).toEqual([elements[1]])
+  })
+
+  it('message de confirmation : ce qui est envoyé, la date, l’heure et le mode', () => {
+    expect(messageProgramme({ elements: [{ nom: 'Convocation' }], date: '2026-12-03', heure: '09:00', mode: 'AUTOMATIQUE' }))
+      .toBe('"Convocation" programmé le 03/12/2026 à 09:00 (envoi automatique).')
+    expect(messageProgramme({ elements: [{ nom: 'A' }, { nom: 'B' }], date: '2026-12-08', heure: '09:00', mode: 'RAPPEL' }))
+      .toBe('2 éléments programmés le 08/12/2026 à 09:00 (rappel).')
   })
 })

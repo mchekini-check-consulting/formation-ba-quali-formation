@@ -206,6 +206,8 @@ export function PanneauEnvoi({ session, onFermer, onProgramme }) {
                         <label key={c.valeur} className="pe-case">
                           <input type="checkbox" checked={categories.includes(c.valeur)} onChange={() => basculerCategorie(c.valeur)} />
                           {c.libelle}
+                          {/* Demande de la BA : nombre d'inscrits de la session pour ce groupe */}
+                          {' '}<span className="pe-nombre">{donnees.inscrits[c.valeur].length}</span>
                         </label>
                       ))}
                     </div>

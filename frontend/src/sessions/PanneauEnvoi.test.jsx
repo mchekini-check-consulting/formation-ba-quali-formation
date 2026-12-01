@@ -37,7 +37,8 @@ function simulerBackend() {
     }
     if (url.endsWith('/sessions/5/envois/') && options.method === 'POST') {
       const corps = JSON.parse(options.body)
-      return ok({ id: 1, ...corps, date: corps.date, heure: corps.heure }, 201)
+      const noms = { CONVOCATION: 'Convocation', 'origine-SATISFACTION': 'Satisfaction à chaud' }
+      return ok({ id: 1, ...corps, elements: corps.elements.map((e) => ({ ...e, nom: noms[e.reference] })) }, 201)
     }
     return ok([])
   })
@@ -68,7 +69,7 @@ const envois = () => fetch.mock.calls.filter(([u, o]) => u.endsWith('/envois/') 
 
 async function remplirJusquaQuand(panneau) {
   chercherEtChoisir(panneau, 'convoc', '^Convocation')
-  fireEvent.click(within(panneau).getByRole('checkbox', { name: 'Apprenants' }))
+  fireEvent.click(within(panneau).getByRole('checkbox', { name: 'Apprenants 2' }))
   fireEvent.click(within(within(panneau).getByRole('list', { name: 'Apprenants' })).getAllByRole('checkbox')[0]) // Sophie
 }
 
@@ -122,8 +123,9 @@ describe('Panneau « Ajouter un envoi » (SCRUM-170)', () => {
   it('CA3 : « Apprenants » coché -> recherche et apprenants de la session, puis étape 3 dès un destinataire', async () => {
     const panneau = await ouvrirPanneau()
     chercherEtChoisir(panneau, 'convoc', '^Convocation')
-    for (const c of ['Entreprises', 'Apprenants', 'Formateurs']) expect(within(panneau).getByRole('checkbox', { name: c }).checked).toBe(false)
-    fireEvent.click(within(panneau).getByRole('checkbox', { name: 'Apprenants' }))
+    // Nombre d'inscrits de la session à côté de chaque case
+    for (const c of ['Entreprises 1', 'Apprenants 2', 'Formateurs 1']) expect(within(panneau).getByRole('checkbox', { name: c }).checked).toBe(false)
+    fireEvent.click(within(panneau).getByRole('checkbox', { name: 'Apprenants 2' }))
     const liste = within(panneau).getByRole('list', { name: 'Apprenants' })
     expect(within(liste).getAllByRole('listitem').map((l) => l.querySelector('b').textContent)).toEqual(['Sophie Leroy', 'Thomas Petit'])
     fireEvent.change(within(panneau).getByRole('searchbox', { name: 'Rechercher : Apprenants' }), { target: { value: 'sophie' } })
@@ -139,8 +141,8 @@ describe('Panneau « Ajouter un envoi » (SCRUM-170)', () => {
   it('« Tout sélectionner » coche puis décoche toute la liste ; décocher la catégorie retire ses destinataires', async () => {
     const panneau = await ouvrirPanneau()
     chercherEtChoisir(panneau, 'convoc', '^Convocation')
-    fireEvent.click(within(panneau).getByRole('checkbox', { name: 'Formateurs' }))
-    fireEvent.click(within(panneau).getByRole('checkbox', { name: 'Entreprises' }))
+    fireEvent.click(within(panneau).getByRole('checkbox', { name: 'Formateurs 1' }))
+    fireEvent.click(within(panneau).getByRole('checkbox', { name: 'Entreprises 1' }))
     const tout = within(within(panneau).getByRole('list', { name: 'Entreprises' }).parentElement).getByRole('checkbox', { name: 'Tout sélectionner' })
     fireEvent.click(tout)
     expect(within(within(panneau).getByRole('list', { name: 'Entreprises' })).getByRole('checkbox').checked).toBe(true)
@@ -148,7 +150,7 @@ describe('Panneau « Ajouter un envoi » (SCRUM-170)', () => {
     fireEvent.click(tout)
     expect(etapes(panneau)).not.toContain('3Quand ?')
     fireEvent.click(tout)
-    fireEvent.click(within(panneau).getByRole('checkbox', { name: 'Entreprises' }))
+    fireEvent.click(within(panneau).getByRole('checkbox', { name: 'Entreprises 1' }))
     expect(within(panneau).queryByRole('list', { name: 'Entreprises' })).toBeNull()
     expect(etapes(panneau)).not.toContain('3Quand ?')
   })
@@ -199,7 +201,7 @@ describe('Panneau « Ajouter un envoi » (SCRUM-170)', () => {
       destinataires: [{ categorie: 'APPRENANT', id: 11 }],
       date: '2026-12-03', heure: '14:30', mode: 'RAPPEL',
     })
-    expect(screen.getByRole('status').textContent).toContain('L’envoi a été programmé pour le 03/12/2026 à 14:30.')
+    expect(screen.getByRole('status').textContent).toContain('2 éléments programmés le 03/12/2026 à 14:30 (rappel).')
   })
 
   it('CA6 : étape incomplète -> rien n’est enregistré ; « Annuler » ferme sans enregistrer', async () => {
