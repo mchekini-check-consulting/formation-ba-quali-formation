@@ -202,3 +202,14 @@
 .pf-zone{border-bottom:1px dotted #9AA7AD;color:#64748B;padding:6px 0;width:70%;margin:4px 0 0 18px}
 .pf-zone-courte{width:45%}
 .mod-mini-page .pf-page{margin:0}
+
+/* SCRUM-236 : page d'un questionnaire ou d'un quiz (maquettes SCRUM-236-1/2/3) */
+.frm-titre{display:flex;flex-direction:column;gap:8px}
+.frm-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0;color:var(--ink-3);font-size:14.5px}
+.frm-outils{display:flex;align-items:center;gap:12px;margin:16px 0 12px;padding:8px 14px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.frm-outils .edt-apercu-case{margin-top:0}
+.frm-feuille{padding:24px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px}
+.frm-fenetre-actions{display:flex;align-items:center;gap:8px;flex:none}
+.frm-fenetre-actions .btn:disabled{opacity:.55;cursor:not-allowed}
+.mod-actions .btn:disabled{opacity:.55;cursor:not-allowed}
+@media (max-width:760px){.frm-feuille{padding:8px}.pf-page{padding:20px 16px}}

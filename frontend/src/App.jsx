@@ -16,7 +16,7 @@ import ListePartiesPrenantes from './pages/ListePartiesPrenantes'
 import LandingPage from './landing/LandingPage'
 import {
   AncienneAdresseModeles, Bibliotheque, DossierFormation, ModeleFormationNouveau, ModeleFormationOuvert, ModeleOuvert, ModelesGeneriques,
-  RubriqueQuestionnaires, RubriqueQuiz,
+  FormulaireOuvert, RubriqueQuestionnaires, RubriqueQuiz,
 } from './modeles/Modeles'
 
 // Routes de l'application (utilisées par main.jsx et par les tests)
@@ -51,6 +51,9 @@ export const routes = [
       // Rubriques remplies à partir de SCRUM-235
       { path: '/bibliotheque/questionnaires', element: <RubriqueQuestionnaires /> },
       { path: '/bibliotheque/quiz', element: <RubriqueQuiz /> },
+      // Page d'un questionnaire ou d'un quiz (SCRUM-236)
+      { path: '/bibliotheque/questionnaires/:id', element: <FormulaireOuvert /> },
+      { path: '/bibliotheque/quiz/:id', element: <FormulaireOuvert /> },
       // SCRUM-219 : dossier d'une formation (tuile de la Bibliothèque), modèle de la formation dans l'éditeur
       { path: '/bibliotheque/formations/:formation', element: <DossierFormation /> },
       { path: '/bibliotheque/formations/:formation/:type', element: <ModeleFormationOuvert /> },
