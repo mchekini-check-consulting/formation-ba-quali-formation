@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+import secrets
 import unicodedata
 from pathlib import Path
 
@@ -1593,7 +1594,8 @@ _HASH_FACTICE = []
 
 def _hash_factice():
     if not _HASH_FACTICE:
-        _HASH_FACTICE.append(make_password('compte-inexistant'))
+        # Hash d'un mot de passe tiré au hasard : même temps de calcul qu'un compte existant, sans mot de passe écrit en dur
+        _HASH_FACTICE.append(make_password(secrets.token_urlsafe(32)))
     return _HASH_FACTICE[0]
 
 
