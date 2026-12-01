@@ -37,6 +37,11 @@ def message_sans_email(noms):
             'Ajoutez leur adresse ou décochez-les pour programmer l’envoi.')
 
 
+def document_introuvable():
+    """SCRUM-207 : 404 ELEMENT_INTROUVABLE pour un document d'envoi absent (message écrit une seule fois)."""
+    return ErreurMetier('ELEMENT_INTROUVABLE', 'Document introuvable', 404)
+
+
 class EnvoiService:
     @staticmethod
     def _element(utilisateur, type_element, reference):
@@ -168,7 +173,7 @@ class EnvoiService:
         session = session_service._session_du_centre(utilisateur, session_id)
         elements = list(self._envoi_de_la_session(session, envoi_id).elements.all())
         if not 1 <= numero <= len(elements):
-            raise ErreurMetier('ELEMENT_INTROUVABLE', 'Document introuvable', 404)
+            raise document_introuvable()
         return session, elements[numero - 1]
 
     def element(self, utilisateur, session_id, envoi_id, numero):
@@ -181,14 +186,14 @@ class EnvoiService:
         if element.type == EnvoiElement.Type.DOCUMENT:
             origine = ModeleOrigine.objects.filter(type=element.reference).first()
             if origine is None:
-                raise ErreurMetier('ELEMENT_INTROUVABLE', 'Document introuvable', 404)
+                raise document_introuvable()
             contenu, importe = self._modele_envoye(utilisateur, session, origine)
             return {'type': element.type, 'nom': origine.nom, 'contenu': contenu, 'importe': importe,
                     'variables': [{'code': c, 'libelle': dictionnaire.get(c, c)} for c in variables_du_contenu(contenu)]}
         try:
             page = formulaire_service.obtenir(utilisateur, element.reference)
         except FormulaireIntrouvable:
-            raise ErreurMetier('ELEMENT_INTROUVABLE', 'Document introuvable', 404) from None
+            raise document_introuvable() from None
         return {'type': element.type, 'nom': page['nom'], 'contenu': page['contenu'], 'importe': False,
                 'variables': page['variables']}
 
@@ -198,7 +203,7 @@ class EnvoiService:
         session, element = self._element_de_l_envoi(utilisateur, session_id, envoi_id, numero)
         origine = ModeleOrigine.objects.filter(type=element.reference).first()             if element.type == EnvoiElement.Type.DOCUMENT else None
         if origine is None:
-            raise ErreurMetier('ELEMENT_INTROUVABLE', 'Document introuvable', 404)
+            raise document_introuvable()
         contenu, _ = self._modele_envoye(utilisateur, session, origine)
         champs_log = {'class': 'EnvoiService', 'method': 'element_word', 'type_modele': origine.type,
                       CHAMP_ORGANISME: str(utilisateur.organisme_id)}
