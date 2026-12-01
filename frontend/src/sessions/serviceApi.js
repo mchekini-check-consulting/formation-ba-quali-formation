@@ -55,6 +55,10 @@ export const retirerApprenantSession = (id, apprenant) =>
 // SCRUM-177 : envois programmés de la session (GET -> { envois: [{ id, date, heure, mode, elements, destinataires }] })
 export const envoisSession = (id) => appel(`/sessions/${encodeURIComponent(id)}/envois/`)
 export const programmerEnvoi = (id, corps) => appel(`/sessions/${encodeURIComponent(id)}/envois/`, corps)
+// SCRUM-173 : modifier (PUT, même corps que la création) ou supprimer (DELETE) un envoi programmé ; 404 ENVOI_INTROUVABLE
+const urlEnvoi = (id, envoi) => `/sessions/${encodeURIComponent(id)}/envois/${encodeURIComponent(envoi)}/`
+export const modifierEnvoi = (id, envoi, corps) => appel(urlEnvoi(id, envoi), corps, 'PUT')
+export const supprimerEnvoi = (id, envoi) => appel(urlEnvoi(id, envoi), null, 'DELETE')
 // SCRUM-220 : onglet Documents d'une session. GET -> { session, documents: [{ type, nom, source, generes }] } ;
 // source : FORMATION (modèle de la formation) ou GENERIQUE (modèle générique, ou d'origine) (RG20)
 export const documentsSession = (id) => appel(`/sessions/${encodeURIComponent(id)}/documents/`)

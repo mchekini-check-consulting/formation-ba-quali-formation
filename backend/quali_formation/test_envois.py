@@ -18,7 +18,9 @@ from quali_formation.models import (
 from quali_formation.tests import connecter
 
 
-class EnvoisSessionTests(TestCase):
+class EnvoisBase(TestCase):
+    """Session du centre avec apprenants, formateur et entreprises (préparation commune)."""
+
     def setUp(self):
         self.compte = connecter(self.client)
         org = self.compte.organisme
@@ -53,6 +55,10 @@ class EnvoisSessionTests(TestCase):
         }
         donnees.update(changements)
         return self.client.post(self.url(), donnees, content_type='application/json')
+
+
+class EnvoisSessionTests(EnvoisBase):
+    """SCRUM-170 : programmer un envoi, liste des envois."""
 
     def test_ca6_programmer_enregistre_l_envoi_avec_tous_ses_elements(self):
         reponse = self.envoi()
@@ -145,3 +151,64 @@ class EnvoisSessionTests(TestCase):
         entreprises = self.client.get(f'/sessions/{self.session.pk}/entreprises/').json()['entreprises']
         self.assertEqual({e['raison_sociale']: e['email'] for e in entreprises},
                          {'Atelier Leroy': 'rh@leroy.fr', 'Société Durand': ''})
+
+
+class ModifierSupprimerEnvoiTests(EnvoisBase):
+    """SCRUM-173 « Modifier ou supprimer un envoi programmé » : PUT / DELETE /sessions/<id>/envois/<envoi>/."""
+
+    def setUp(self):
+        super().setUp()
+        self.id_envoi = self.envoi().json()['id']
+
+    def url_envoi(self, envoi=None, session=None):
+        return f'{self.url(session)}{envoi or self.id_envoi}/'
+
+    def modifier(self, url=None, **changements):
+        donnees = {'elements': [{'type': 'DOCUMENT', 'reference': 'PROGRAMME'}],
+                   'destinataires': [{'categorie': 'APPRENANT', 'id': self.paul.pk}],
+                   'date': '2026-12-07', 'heure': '14:30', 'mode': 'RAPPEL'}
+        donnees.update(changements)
+        return self.client.put(url or self.url_envoi(), donnees, content_type='application/json')
+
+    def test_ca2_enregistrer_remplace_tout_l_envoi(self):
+        reponse = self.modifier()
+        self.assertEqual(reponse.status_code, 200)
+        corps = reponse.json()
+        self.assertEqual((corps['id'], corps['date'], corps['heure'], corps['mode']),
+                         (self.id_envoi, '2026-12-07', '14:30', 'RAPPEL'))
+        self.assertEqual([e['nom'] for e in corps['elements']], ['Programme de la formation'])
+        self.assertEqual([(d['categorie'], d['nom']) for d in corps['destinataires']], [('APPRENANT', 'Paul Durand')])
+        envoi = Envoi.objects.get()
+        self.assertEqual((envoi.elements.count(), envoi.destinataires.count(), str(envoi.date_envoi)),
+                         (1, 1, '2026-12-07'))
+
+    def test_modification_invalide_rien_ne_change(self):
+        for changement, statut in (({'elements': []}, 400), ({'mode': ''}, 400),
+                                   ({'destinataires': [{'categorie': 'APPRENANT', 'id': self.thomas.pk}]}, 400),
+                                   ({'elements': [{'type': 'DOCUMENT', 'reference': 'INCONNU'}]}, 400)):
+            self.assertEqual(self.modifier(**changement).status_code, statut, changement)
+        envoi = Envoi.objects.get()
+        self.assertEqual((str(envoi.date_envoi), envoi.mode, envoi.elements.count(), envoi.destinataires.count()),
+                         ('2026-12-02', 'AUTOMATIQUE', 2, 3))
+
+    def test_ca4_supprimer_l_envoi_et_son_contenu(self):
+        reponse = self.client.delete(self.url_envoi())
+        self.assertEqual(reponse.status_code, 204)
+        self.assertFalse(Envoi.objects.exists())
+        self.assertEqual(self.client.get(self.url()).json()['envois'], [])
+        self.assertEqual(self.client.delete(self.url_envoi()).json()['code'], 'ENVOI_INTROUVABLE')
+
+    def test_envoi_d_une_autre_session_introuvable(self):
+        autre = Session.objects.create(formation=self.session.formation, date_debut=date(2026, 12, 10),
+                                       date_fin=date(2026, 12, 10))
+        for reponse in (self.client.delete(self.url_envoi(session=autre)),
+                        self.modifier(url=self.url_envoi(session=autre))):
+            self.assertEqual((reponse.status_code, reponse.json()['code']), (404, 'ENVOI_INTROUVABLE'))
+        self.assertEqual(Envoi.objects.count(), 1)
+
+    def test_ca6_envoi_d_un_autre_centre_ni_modifiable_ni_supprimable(self):
+        connecter(self.client, 'autre@organisme.fr')
+        for reponse in (self.modifier(), self.client.delete(self.url_envoi())):
+            self.assertEqual((reponse.status_code, reponse.json()['code']), (404, 'SESSION_INTROUVABLE'))
+        envoi = Envoi.objects.get()
+        self.assertEqual((envoi.mode, envoi.elements.count()), ('AUTOMATIQUE', 2))

@@ -1,3 +1,4 @@
+import Icone from '../components/Icone'
 import {
   delaiEnvoi, libelleElements, libelleMode, nombreEnvois, partiesFrise, resumeDestinataires,
 } from './regleEnvoi'
@@ -5,8 +6,8 @@ import { dateFr } from './serviceApi'
 
 // SCRUM-177 : carte « Envois programmés · N envois », frise verticale (choix de la BA) en trois parties toujours affichées
 // (avant, pendant, après la formation), envois triés par date puis heure. Une ligne par envoi : date et heure, délai,
-// documents, destinataires et mode.
-export function FriseEnvois({ envois, session }) {
+// documents, destinataires et mode. SCRUM-173 : stylo (`onModifier`) et corbeille (`onSupprimer`) sur chaque envoi.
+export function FriseEnvois({ envois, session, onModifier, onSupprimer }) {
   return (
     <section className="fe-carte" aria-labelledby="fe-titre">
       <h2 id="fe-titre">Envois programmés <span className="fe-nombre">· {nombreEnvois(envois.length)}</span></h2>
@@ -23,6 +24,16 @@ export function FriseEnvois({ envois, session }) {
                       <div className="fe-ligne">
                         <span className="fe-quand">{dateFr(e.date)} · {e.heure}</span>
                         <span className="fe-delai">{delaiEnvoi(e.date, session)}</span>
+                        <span className="fe-actions">
+                          <button type="button" className="fe-icone" aria-label={`Modifier l’envoi du ${dateFr(e.date)} à ${e.heure}`}
+                                  title="Modifier" onClick={() => onModifier(e)}>
+                            <Icone nom="pen" taille={15} />
+                          </button>
+                          <button type="button" className="fe-icone fe-supprimer" aria-label={`Supprimer l’envoi du ${dateFr(e.date)} à ${e.heure}`}
+                                  title="Supprimer" onClick={() => onSupprimer(e)}>
+                            <Icone nom="trash" taille={15} />
+                          </button>
+                        </span>
                       </div>
                       <p className="fe-quoi">{libelleElements(e.elements)}</p>
                       <div className="fe-ligne fe-detail">

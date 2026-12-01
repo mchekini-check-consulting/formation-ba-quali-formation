@@ -159,3 +159,27 @@ export function resumeDestinataires(destinataires) {
 }
 
 export const libelleMode = (mode) => MODES_ENVOI.find((m) => m.valeur === mode)?.libelle || mode
+
+// ---- Modifier ou supprimer un envoi (SCRUM-173) ----
+// Après « Enregistrer » : « "Convocation" modifié, programmé le 03/12/2026 à 09:00 (rappel). » ;
+// « 2 éléments modifiés, programmés le 08/12/2026 à 09:00 (rappel). » (décision BA : comme à la création)
+export function messageModifie({ elements, date, heure, mode }) {
+  const quoi = elements.length === 1 ? `"${elements[0].nom}" modifié, programmé` : `${elements.length} éléments modifiés, programmés`
+  return `${quoi} le ${dateFr(date)} à ${heure} (${MODES_CONFIRMATION[mode]}).`
+}
+export const MESSAGE_SUPPRIME = 'Envoi supprimé.'
+
+// Saisie du panneau à partir d'un envoi enregistré (stylo) : 4 étapes déjà remplies
+export function saisieDepuisEnvoi(envoi) {
+  return {
+    elements: envoi.elements.map(({ type, reference, nom }) => ({ type, reference, nom })),
+    destinataires: envoi.destinataires.map(({ categorie, id, nom, email }) => ({ categorie, id, nom, email })),
+    categories: CATEGORIES.map((c) => c.valeur).filter((v) => envoi.destinataires.some((d) => d.categorie === v)),
+    date: envoi.date, heure: envoi.heure, mode: envoi.mode,
+  }
+}
+
+// Destinataires repris avec les informations actuelles des inscrits (adresse e-mail à jour) ; un destinataire qui n'est
+// plus inscrit garde celles de l'envoi (le backend le refusera à l'enregistrement)
+export const destinatairesActuels = (destinataires, inscrits) => destinataires.map(
+  (d) => inscrits[d.categorie]?.find((p) => p.id === d.id) || d)

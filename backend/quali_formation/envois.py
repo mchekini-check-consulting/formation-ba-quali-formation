@@ -66,11 +66,9 @@ class EnvoiService:
             possibles[(Categorie.FORMATEUR, f.pk)] = (f, f'{f.prenom} {f.nom}', (f.email or '').strip())
         return possibles
 
-    def programmer(self, utilisateur, session_id, date_envoi, heure_envoi, mode, elements, destinataires):
-        """POST /sessions/<id>/envois/ : enregistre un envoi complet (au moins un élément et un destinataire, date, heure
-        et mode : contrôlés par le sérialiseur). 404 SESSION_INTROUVABLE (autre centre), 400 ELEMENT_INTROUVABLE,
-        DESTINATAIRE_INTROUVABLE (pas inscrit à la session), DESTINATAIRE_SANS_EMAIL (rien n'est enregistré)."""
-        session = session_service._session_du_centre(utilisateur, session_id)
+    def _controler(self, utilisateur, session, elements, destinataires):
+        """Éléments et destinataires retenus (doublons ignorés) ; 400 ELEMENT_INTROUVABLE, DESTINATAIRE_INTROUVABLE (pas
+        inscrit à la session), DESTINATAIRE_SANS_EMAIL. Rien n'est enregistré ici."""
         choisis = []
         for e in elements:
             element = self._element(utilisateur, e['type'], e['reference'])
@@ -87,16 +85,57 @@ class EnvoiService:
         sans_email = [nom for _, _, nom, email in retenus if not email]
         if sans_email:
             raise ErreurMetier('DESTINATAIRE_SANS_EMAIL', message_sans_email(sans_email))
+        return choisis, retenus
+
+    @staticmethod
+    def _ecrire_contenu(envoi, choisis, retenus):
+        """(Ré)écrit les éléments et les destinataires de l'envoi."""
+        EnvoiElement.objects.bulk_create(
+            EnvoiElement(envoi=envoi, type=t, reference=r, nom=n, ordre=i) for i, (t, r, n) in enumerate(choisis))
+        EnvoiDestinataire.objects.bulk_create(
+            EnvoiDestinataire(envoi=envoi, categorie=categorie, nom=nom, email=email, **{categorie.lower(): objet})
+            for (categorie, _), objet, nom, email in retenus)
+
+    def programmer(self, utilisateur, session_id, date_envoi, heure_envoi, mode, elements, destinataires):
+        """POST /sessions/<id>/envois/ : enregistre un envoi complet (au moins un élément et un destinataire, date, heure
+        et mode : contrôlés par le sérialiseur). 404 SESSION_INTROUVABLE (autre centre), 400 ELEMENT_INTROUVABLE,
+        DESTINATAIRE_INTROUVABLE (pas inscrit à la session), DESTINATAIRE_SANS_EMAIL (rien n'est enregistré)."""
+        session = session_service._session_du_centre(utilisateur, session_id)
+        choisis, retenus = self._controler(utilisateur, session, elements, destinataires)
         with transaction.atomic():
             envoi = Envoi.objects.create(session=session, date_envoi=date_envoi, heure_envoi=heure_envoi, mode=mode,
                                          cree_par=utilisateur)
-            EnvoiElement.objects.bulk_create(
-                EnvoiElement(envoi=envoi, type=t, reference=r, nom=n, ordre=i) for i, (t, r, n) in enumerate(choisis))
-            EnvoiDestinataire.objects.bulk_create(
-                EnvoiDestinataire(envoi=envoi, categorie=categorie, nom=nom, email=email,
-                                  **{categorie.lower(): objet})
-                for (categorie, _), objet, nom, email in retenus)
+            self._ecrire_contenu(envoi, choisis, retenus)
         return envoi
+
+    @staticmethod
+    def _envoi_de_la_session(session, envoi_id):
+        """SCRUM-173 : envoi de cette session (donc du centre) ; 404 ENVOI_INTROUVABLE sinon."""
+        envoi = session.envois.filter(pk=envoi_id).first()
+        if envoi is None:
+            raise ErreurMetier('ENVOI_INTROUVABLE', 'Envoi introuvable', 404)
+        return envoi
+
+    def modifier(self, utilisateur, session_id, envoi_id, date_envoi, heure_envoi, mode, elements, destinataires):
+        """SCRUM-173 : PUT /sessions/<id>/envois/<envoi>/ « Enregistrer » : remplace les éléments, destinataires, date,
+        heure et mode de l'envoi, avec les mêmes contrôles qu'à la création (rien n'est modifié s'ils échouent). 404
+        SESSION_INTROUVABLE (autre centre), ENVOI_INTROUVABLE (pas un envoi de cette session)."""
+        session = session_service._session_du_centre(utilisateur, session_id)
+        envoi = self._envoi_de_la_session(session, envoi_id)
+        choisis, retenus = self._controler(utilisateur, session, elements, destinataires)
+        with transaction.atomic():
+            envoi.date_envoi, envoi.heure_envoi, envoi.mode = date_envoi, heure_envoi, mode
+            envoi.save(update_fields=['date_envoi', 'heure_envoi', 'mode'])
+            envoi.elements.all().delete()
+            envoi.destinataires.all().delete()
+            self._ecrire_contenu(envoi, choisis, retenus)
+        return Envoi.objects.prefetch_related('elements', 'destinataires').get(pk=envoi.pk)
+
+    def supprimer(self, utilisateur, session_id, envoi_id):
+        """SCRUM-173 : DELETE /sessions/<id>/envois/<envoi>/ : supprime l'envoi, ses éléments et ses destinataires. 404
+        SESSION_INTROUVABLE (autre centre), ENVOI_INTROUVABLE."""
+        session = session_service._session_du_centre(utilisateur, session_id)
+        self._envoi_de_la_session(session, envoi_id).delete()
 
     def lister(self, utilisateur, session_id):
         """GET /sessions/<id>/envois/ : envois de la session, par date et heure. 404 pour une session d'un autre centre."""
