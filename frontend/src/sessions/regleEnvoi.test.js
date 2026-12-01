@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  envoiComplet, etapesVisibles, filtrerElements, messageProgramme, messageSansEmail, suggestionsDates,
+  delaiEnvoi, envoiComplet, etapesVisibles, filtrerElements, libelleMode, messageProgramme, messageSansEmail, nombreEnvois,
+  partiesFrise, resumeDestinataires, suggestionsDates,
 } from './regleEnvoi'
 
 // SCRUM-170 : règles du panneau « Ajouter un envoi »
@@ -61,5 +62,32 @@ describe('Messages et recherche', () => {
       .toBe('"Convocation" programmé le 03/12/2026 à 09:00 (envoi automatique).')
     expect(messageProgramme({ elements: [{ nom: 'A' }, { nom: 'B' }], date: '2026-12-08', heure: '09:00', mode: 'RAPPEL' }))
       .toBe('2 éléments programmés le 08/12/2026 à 09:00 (rappel).')
+  })
+})
+
+// SCRUM-177 : frise des envois programmés
+describe('Frise des envois programmés', () => {
+  const session = { date_debut: '2026-12-03', date_fin: '2026-12-05' }
+
+  it('délai par rapport à la session', () => {
+    expect(['2026-11-03', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-07', '2027-02-05']
+      .map((d) => delaiEnvoi(d, session))).toEqual(['J-30', 'J-1', '1er jour', 'Jour 2', 'Dernier jour', 'J+2', 'J+62'])
+    expect(delaiEnvoi('2026-12-10', { date_debut: '2026-12-10', date_fin: '2026-12-10' })).toBe('1er jour')
+  })
+
+  it('trois parties toujours présentes, envois triés par date puis heure ; session d’un jour', () => {
+    const e = (id, date, heure) => ({ id, date, heure })
+    const parties = partiesFrise([e(1, '2026-12-08', '09:00'), e(2, '2026-12-01', '10:00'), e(3, '2026-12-01', '08:00')], session)
+    expect(parties.map((p) => [p.titre, p.envois.map((x) => x.id)])).toEqual([
+      ['Avant la formation', [3, 2]], ['Pendant la formation · du 03/12 au 05/12', []], ['Après la formation', [1]]])
+    expect(partiesFrise([], { date_debut: '2026-12-10', date_fin: '2026-12-10' })[1].titre).toBe('Pendant la formation · le 10/12')
+  })
+
+  it('destinataires par groupe, nombre d’envois et mode', () => {
+    const d = (categorie) => ({ categorie })
+    expect(resumeDestinataires([d('FORMATEUR'), d('APPRENANT'), d('APPRENANT'), d('ENTREPRISE')]))
+      .toBe('Entreprises (1) · Apprenants (2) · Formateurs (1)')
+    expect([nombreEnvois(1), nombreEnvois(3)]).toEqual(['1 envoi', '3 envois'])
+    expect([libelleMode('AUTOMATIQUE'), libelleMode('RAPPEL'), libelleMode('AUTRE')]).toEqual(['Automatique', 'Me le rappeler', 'AUTRE'])
   })
 })

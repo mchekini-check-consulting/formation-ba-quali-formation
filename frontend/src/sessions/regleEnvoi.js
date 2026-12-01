@@ -116,3 +116,46 @@ export function messageProgramme({ elements, date, heure, mode }) {
 // En-tête du panneau : « BA - Quali_formation · du 26/11/2026 au 05/12/2026 »
 export const sousTitreEnvoi = (session) =>
   `${session.formation_intitule} · du ${dateFr(session.date_debut)} au ${dateFr(session.date_fin)}`
+
+// ---- Frise des envois programmés (SCRUM-177) ----
+const ecartJours = (de, a) => Math.round((enDate(a) - enDate(de)) / 86400000)
+const jourMois = (iso) => dateFr(iso).slice(0, 5)
+
+// « 1 envoi », « 3 envois »
+export const nombreEnvois = (n) => `${n} ${n > 1 ? 'envois' : 'envoi'}`
+
+// Délai par rapport à la session : « J-30 », « J-1 » (avant le 1er jour), « 1er jour », « Jour 2 » (décision BA),
+// « Dernier jour », « J+2 » (après le dernier jour)
+export function delaiEnvoi(date, { date_debut: debut, date_fin: fin }) {
+  if (date < debut) return `J-${ecartJours(date, debut)}`
+  if (date > fin) return `J+${ecartJours(fin, date)}`
+  if (date === debut) return '1er jour'
+  if (date === fin) return 'Dernier jour'
+  return `Jour ${ecartJours(debut, date) + 1}`
+}
+
+// Trois parties de la frise, toujours affichées, envois triés par date puis heure
+export function partiesFrise(envois, session) {
+  const { date_debut: debut, date_fin: fin } = session
+  const tries = [...envois].sort((a, b) => `${a.date} ${a.heure}`.localeCompare(`${b.date} ${b.heure}`) || a.id - b.id)
+  const periode = debut === fin ? `le ${jourMois(debut)}` : `du ${jourMois(debut)} au ${jourMois(fin)}`
+  return [
+    { cle: 'avant', titre: 'Avant la formation', envois: tries.filter((e) => e.date < debut) },
+    { cle: 'pendant', titre: `Pendant la formation · ${periode}`, envois: tries.filter((e) => e.date >= debut && e.date <= fin) },
+    { cle: 'apres', titre: 'Après la formation', envois: tries.filter((e) => e.date > fin) },
+  ]
+}
+
+// « Convocation + Règlement intérieur »
+export const libelleElements = (elements) => elements.map((e) => e.nom).join(' + ')
+
+// « Entreprises (1) · Apprenants (3) · Formateurs (1) », dans l'ordre de l'étape « À qui ? »
+export function resumeDestinataires(destinataires) {
+  return CATEGORIES
+    .map((c) => [c.libelle, destinataires.filter((d) => d.categorie === c.valeur).length])
+    .filter(([, n]) => n > 0)
+    .map(([libelle, n]) => `${libelle} (${n})`)
+    .join(' · ')
+}
+
+export const libelleMode = (mode) => MODES_ENVOI.find((m) => m.valeur === mode)?.libelle || mode

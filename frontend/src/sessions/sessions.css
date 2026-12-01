@@ -374,3 +374,22 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .pe-comment legend{width:100%;margin-bottom:10px}
 .pe-aide{margin:0;font-size:13px;color:var(--ink-3)}
 .pe-nombre{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);font-size:12px;font-weight:600}
+/* ---- Frise des envois programmés (SCRUM-177) : frise verticale, choix de la BA ---- */
+.fe-carte{margin-top:16px}
+.fe-carte h2{margin:0 0 14px;font-size:16px;line-height:24px;font-weight:700;color:var(--ink)}
+.fe-nombre{font-size:14px;font-weight:500;color:var(--fs-secondaire)}
+.fe-frise{margin:0;padding:0;list-style:none}
+.fe-partie{position:relative;padding:0 0 18px 24px}
+.fe-partie::before{content:"";position:absolute;left:5px;top:16px;bottom:0;width:2px;background:var(--line)}
+.fe-partie:last-child::before{display:none}
+.fe-partie h3{position:relative;margin:0 0 8px;font-size:14px;font-weight:700;color:var(--ink)}
+.fe-partie h3::before{content:"";position:absolute;left:-24px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--brand)}
+.fe-aucun{margin:0;font-size:13px;color:var(--fs-secondaire)}
+.fe-envois{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.fe-envoi{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.fe-ligne{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+.fe-quand{font-size:13px;font-weight:600;color:var(--ink-2)}
+.fe-delai{padding:2px 8px;border-radius:999px;background:var(--brand-soft);color:var(--brand-text);font-size:12px;font-weight:700}
+.fe-quoi{margin:4px 0;font-size:14px;font-weight:600;color:var(--ink)}
+.fe-detail{font-size:13px;color:var(--fs-secondaire)}
+.fe-mode{font-size:12px;font-weight:600;color:var(--ink-2)}

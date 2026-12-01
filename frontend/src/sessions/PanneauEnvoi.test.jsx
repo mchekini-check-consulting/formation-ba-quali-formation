@@ -35,6 +35,7 @@ function simulerBackend() {
     if (url.endsWith('/sessions/5/formateurs/')) {
       return ok({ formateurs: [{ id: 1, prenom: 'Nadia', nom: 'Haddad', email: 'nadia@exemple.fr' }] })
     }
+    if (url.endsWith('/sessions/5/envois/') && options.method !== 'POST') return ok({ envois: [] }) // SCRUM-177
     if (url.endsWith('/sessions/5/envois/') && options.method === 'POST') {
       const corps = JSON.parse(options.body)
       const noms = { CONVOCATION: 'Convocation', 'origine-SATISFACTION': 'Satisfaction à chaud' }

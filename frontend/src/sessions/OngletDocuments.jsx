@@ -1,17 +1,34 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
+import { FriseEnvois } from './FriseEnvois'
 import { PanneauEnvoi } from './PanneauEnvoi'
 import { messageProgramme } from './regleEnvoi'
 import { REPERES_QUALIOPI } from './regleFiche'
+import { envoisSession } from './serviceApi'
 
 // SCRUM-178 : onglet Documents de la fiche session. Message « aucun document » et « Voir les repères Qualiopi », qui
 // affiche à droite la colonne des 11 repères (choix de la BA : colonne dans l'onglet, pas de maquette). Colonne masquée
 // par défaut. SCRUM-170 : « + Ajouter un document » ouvre le panneau « Ajouter un envoi » ; après « Programmer », message
-// de confirmation.
+// de confirmation. SCRUM-177 : dès qu'un envoi existe (GET /sessions/<id>/envois/, seulement ceux du centre), la frise
+// « Envois programmés » remplace le message ; l'envoi programmé y est ajouté aussitôt, sans recharger la page.
 export function OngletDocuments({ session }) {
   const [reperes, setReperes] = useState(false)
   const [panneau, setPanneau] = useState(false)
   const [confirmation, setConfirmation] = useState(null)
+  const [envois, setEnvois] = useState(null)
+  const [erreurChargement, setErreurChargement] = useState(null)
+
+  useEffect(() => { envoisSession(session.id).then((r) => setEnvois(r.envois)).catch(setErreurChargement) }, [session.id])
+
+  let contenu
+  if (envois === null) {
+    contenu = erreurChargement ? <ErreurChargement erreur={erreurChargement} /> : <p className="chargement">Chargement des envois…</p>
+  } else if (envois.length === 0) {
+    contenu = <p className="od-vide">Aucun document envoyé ni programmé pour cette session.</p>
+  } else {
+    contenu = <FriseEnvois envois={envois} session={session} />
+  }
   return (
     <div className={`od-grille${reperes ? ' avec-reperes' : ''}`}>
       {/* Demande de la BA : pas de titre, boutons compacts comme les autres onglets, « + Ajouter un document » tout à
@@ -32,7 +49,7 @@ export function OngletDocuments({ session }) {
             <button type="button" className="sp-fermer" aria-label="Fermer le message" onClick={() => setConfirmation(null)}><Icone nom="x" taille={18} /></button>
           </div>
         )}
-        <p className="od-vide">Aucun document envoyé ni programmé pour cette session.</p>
+        {contenu}
       </section>
       {reperes && (
         <aside className="card od-reperes" id="od-reperes" aria-labelledby="od-reperes-titre">
@@ -46,7 +63,11 @@ export function OngletDocuments({ session }) {
       )}
       {panneau && (
         <PanneauEnvoi session={session} onFermer={() => setPanneau(false)}
-                      onProgramme={(envoi) => { setPanneau(false); setConfirmation(messageProgramme(envoi)) }} />
+                      onProgramme={(envoi) => {
+                        setPanneau(false)
+                        setConfirmation(messageProgramme(envoi))
+                        setEnvois((liste) => [...(liste || []), envoi])
+                      }} />
       )}
     </div>
   )
