@@ -37,7 +37,7 @@ export function PageFormulaire({ contenu, nom, variables = [], organisme = 'Nom 
                 <b>{debuts[s] + q}.</b> {texteAvecVariables(question.texte, libelles, valeurs)}
                 {question.obligatoire && <span className="pf-obligatoire" title="Obligatoire"> *</span>}
               </p>
-              <Reponse question={question} />
+              <Reponse question={question} corrige={mode === 'lecture'} />
             </div>
           ))}
         </Fragment>

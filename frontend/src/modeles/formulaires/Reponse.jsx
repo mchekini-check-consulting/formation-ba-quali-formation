@@ -12,12 +12,20 @@ const ZONES_TEXTE = { texte_court: 'Réponse courte', nombre: 'Nombre', signatur
 
 export const Rond = ({ carre = false }) => <span className={`pf-r${carre ? ' pf-carre' : ''}`} aria-hidden="true" />
 
-export function Reponse({ question }) {
+// `corrige` (SCRUM-239, quiz en lecture) : les bonnes réponses sont surlignées avec « Bonne réponse » ; jamais dans
+// l'aperçu (ce que voit le répondant)
+export function Reponse({ question, corrige = false }) {
   const { type, options = [] } = question
   if (AVEC_OPTIONS.has(type)) {
+    const bonnes = corrige ? question.bonnes_reponses || [] : []
     return (
       <ul className="pf-options">
-        {options.map((o, i) => <li key={i}><Rond carre={type.includes('multiple')} />{o}</li>)}
+        {options.map((o, i) => (
+          <li key={i} className={bonnes.includes(i) ? 'pf-bonne' : undefined}>
+            <Rond carre={type.includes('multiple')} />{o}
+            {bonnes.includes(i) && <span className="pf-bonne-texte">Bonne réponse</span>}
+          </li>
+        ))}
       </ul>
     )
   }

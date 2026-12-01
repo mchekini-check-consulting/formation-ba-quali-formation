@@ -98,7 +98,9 @@ describe('Modifier un formulaire (SCRUM-237)', () => {
     expect(erreurQuestion(q('  '))).toBe('Texte de la question à saisir')
     expect(erreurQuestion(q('Choix', 'choix_unique', ['a', ' ']))).toBe('Au moins 2 réponses à proposer')
     expect(erreurQuestion(q('Choix', 'choix_unique', ['a', 'b']))).toBeNull()
-    expect(erreurQuestion(q('Vrai ?', 'vrai_faux_note', []))).toBeNull()
+    // SCRUM-239 (RG56) : une question notée à cocher doit avoir sa bonne réponse
+    expect(erreurQuestion(q('Vrai ?', 'vrai_faux_note', ['Vrai', 'Faux']))).toBe('Bonne réponse à indiquer')
+    expect(erreurQuestion({ ...q('Vrai ?', 'vrai_faux_note', ['Vrai', 'Faux']), bonnes_reponses: [0] })).toBeNull()
   })
 
   it('RG51 : contrôles à l’enregistrement, dans l’ordre, avec le numéro de la question', () => {
