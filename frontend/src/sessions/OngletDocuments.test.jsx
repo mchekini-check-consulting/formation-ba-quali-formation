@@ -17,16 +17,18 @@ async function ouvrirOngletDocuments() {
   vi.stubGlobal('fetch', vi.fn(async (url) => {
     if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
     if (url.endsWith('/sessions/5/')) return ok(EXCEL)
+    if (url.endsWith('/sessions/5/envois/')) return ok({ envois: [] }) // SCRUM-177 : session sans envoi
     return ok([])
   }))
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/sessions/5'] })} />)
   fireEvent.click(await screen.findByRole('tab', { name: 'Documents' }))
+  await screen.findByText('Aucun document envoyé ni programmé pour cette session.')
   return screen.getByRole('tabpanel')
 }
 const boutonReperes = (nom) => screen.getByRole('button', { name: nom })
 
 describe('Onglet Documents de la fiche session (SCRUM-178)', () => {
-  it('CA1 : message « aucun document », deux boutons, repères masqués, sans appel serveur', async () => {
+  it('CA1 : message « aucun document », deux boutons, repères masqués ; les repères ne font aucun appel serveur', async () => {
     const panneau = await ouvrirOngletDocuments()
     const appels = fetch.mock.calls.length
     expect(within(panneau).getByText('Aucun document envoyé ni programmé pour cette session.')).toBeTruthy()
@@ -36,6 +38,7 @@ describe('Onglet Documents de la fiche session (SCRUM-178)', () => {
       .toEqual(['Voir les repères Qualiopi', '+ Ajouter un document'])
     expect(boutonReperes('Voir les repères Qualiopi').getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByRole('heading', { name: 'Repères Qualiopi' })).toBeNull()
+    fireEvent.click(boutonReperes('Voir les repères Qualiopi'))
     expect(fetch.mock.calls.length).toBe(appels)
   })
 
