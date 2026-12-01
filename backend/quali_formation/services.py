@@ -1051,8 +1051,17 @@ def _chaine(valeur):
 
 
 MESSAGE_ILLISIBLE = 'Le formulaire envoyé est illisible.'
-# RG57 : paramètres d'un nouveau quiz (modifiables avec SCRUM-239)
+# RG57 : paramètres proposés à la création d'un quiz, modifiables dans « Paramètres du quiz » (SCRUM-239)
 PARAMETRES_QUIZ_DEFAUT = {'seuil': 70, 'acquis': 70, 'en_cours': 50, 'tentatives': 1, 'melange': True, 'correction': True}
+# RG56 : questions notées (points, objectif évalué) ; celles qui ont une bonne réponse à cocher (rond), et une seule
+TYPES_NOTES = ('choix_unique_note', 'choix_multiple_note', 'vrai_faux_note', 'ordre_note', 'texte_long_corrige')
+TYPES_BONNE_REPONSE = ('choix_unique_note', 'choix_multiple_note', 'vrai_faux_note')
+TYPES_UNE_BONNE_REPONSE = ('choix_unique_note', 'vrai_faux_note')
+
+
+def _nombre(valeur):
+    """La valeur si c'est un nombre (pas un booléen), sinon None."""
+    return valeur if isinstance(valeur, (int, float)) and not isinstance(valeur, bool) else None
 
 
 def _contenu_lisible(contenu):
@@ -1085,9 +1094,52 @@ def _controler_question(question, numero):
         raise FormulaireInvalide(f'La question {numero} doit proposer au moins 2 réponses.', numero)
 
 
-def controler_formulaire(type_formulaire, nom, contenu):
+def _controler_bonnes_reponses(question, numero):
+    """RG56 : au moins une bonne réponse (rond) parmi les réponses proposées ; une seule pour choix unique et vrai / faux."""
+    bonnes = question.get('bonnes_reponses', [])
+    nombre_reponses = len(question.get('options', []))
+    if not isinstance(bonnes, list) or not all(_nombre(b) is not None and int(b) == b and 0 <= b < nombre_reponses
+                                               for b in bonnes):
+        raise FormulaireInvalide(MESSAGE_ILLISIBLE, numero, code='CONTENU_INVALIDE')
+    if not bonnes:
+        raise FormulaireInvalide(f'Indiquez la bonne réponse de la question {numero}.', numero)
+    if question['type'] in TYPES_UNE_BONNE_REPONSE and len(set(bonnes)) > 1:
+        raise FormulaireInvalide(f'La question {numero} n\'accepte qu\'une bonne réponse.', numero)
+
+
+def _controler_notation(question, numero):
+    """RG56 pour une question notée de quiz : points (0 ou plus), objectif évalué (1 à 5), bonne(s) réponse(s)."""
+    if question['type'] not in TYPES_NOTES:
+        return
+    points = _nombre(question.get('points', 1))
+    if points is None or points < 0:
+        raise FormulaireInvalide(f'Les points de la question {numero} doivent être 0 ou plus.', numero)
+    objectif = _nombre(question.get('objectif', 1))
+    if objectif is None or objectif not in (1, 2, 3, 4, 5):
+        raise FormulaireInvalide(f'L\'objectif évalué de la question {numero} doit être compris entre 1 et 5.', numero)
+    if question['type'] in TYPES_BONNE_REPONSE:
+        _controler_bonnes_reponses(question, numero)
+
+
+def controler_parametres(parametres):
+    """RG57 : paramètres d'un quiz, décidés par l'organisme ; messages exacts du prototype."""
+    if not isinstance(parametres, dict) or not all(isinstance(parametres.get(c), bool) for c in ('melange', 'correction')):
+        raise FormulaireInvalide(MESSAGE_ILLISIBLE, code='CONTENU_INVALIDE')
+    seuil, acquis, en_cours, tentatives = (_nombre(parametres.get(c)) for c in ('seuil', 'acquis', 'en_cours', 'tentatives'))
+    if seuil is None or not 0 <= seuil <= 100:
+        raise FormulaireInvalide('Le seuil de réussite doit être compris entre 0 et 100 %.')
+    if acquis is None or not 1 <= acquis <= 100:
+        raise FormulaireInvalide('Le palier « Acquis » doit être compris entre 1 et 100 %.')
+    if en_cours is None or not 0 <= en_cours < acquis:
+        raise FormulaireInvalide('Le palier « En cours d\'acquisition » doit être inférieur au palier « Acquis ».')
+    if tentatives is None or int(tentatives) != tentatives or tentatives < 1:
+        raise FormulaireInvalide('Le nombre de tentatives doit être d\'au moins 1.')
+
+
+def controler_formulaire(type_formulaire, nom, contenu, parametres=None):
     """RG51 : contrôles à l'enregistrement, dans l'ordre du prototype ; lève FormulaireInvalide avec le message à
-    afficher et le numéro de la question. Le contenu est aussi vérifié dans sa forme (JSON attendu)."""
+    afficher et le numéro de la question. Le contenu est aussi vérifié dans sa forme (JSON attendu). Quiz : questions
+    notées (RG56) puis paramètres (RG57)."""
     if not _contenu_lisible(contenu):
         raise FormulaireInvalide(MESSAGE_ILLISIBLE, code='CONTENU_INVALIDE')
     if not _chaine(nom) or _chaine(nom) in NOMS_PAR_DEFAUT:
@@ -1102,8 +1154,11 @@ def controler_formulaire(type_formulaire, nom, contenu):
             if not _question_lisible(question):
                 raise FormulaireInvalide(MESSAGE_ILLISIBLE, numero, code='CONTENU_INVALIDE')
             _controler_question(question, numero)
+            _controler_notation(question, numero)
     if numero == 0:
         raise FormulaireInvalide('Ajoutez au moins une question.')
+    if type_formulaire == TypeFormulaire.QUIZ:
+        controler_parametres(parametres)
 
 
 class FormulaireService:
@@ -1127,19 +1182,21 @@ class FormulaireService:
         }
 
     @log_metier("service", champs=[CHAMP_ORGANISME, "type_formulaire", "resultat.id"], message="Formulaire créé")
-    def creer(self, utilisateur, type_formulaire, nom, contenu):
+    def creer(self, utilisateur, type_formulaire, nom, contenu, parametres=None):
         """SCRUM-238 : POST /formulaires/ « Enregistrer » un nouveau questionnaire ou quiz (RG47 : rien n'est créé
         avant). Statut CREE (RG54), sans modèle d'origine ni formation : toujours dans la Bibliothèque, même créé
         depuis une copie de formation (RG53 ter). RG51 : mêmes contrôles qu'à la modification. Quiz : paramètres par
-        défaut (RG57)."""
+        défaut (RG57) s'ils ne sont pas envoyés, sinon ceux de « Paramètres du quiz » (SCRUM-239)."""
         if type_formulaire not in TypeFormulaire.values:
             raise TypeFormulaireInvalide()
         nom = _chaine(nom)
-        controler_formulaire(type_formulaire, nom, contenu)
+        quiz = type_formulaire == TypeFormulaire.QUIZ
+        parametres = (parametres if parametres is not None else dict(PARAMETRES_QUIZ_DEFAUT)) if quiz else None
+        controler_formulaire(type_formulaire, nom, contenu, parametres)
         formulaire = Formulaire.objects.create(
             organisme_id=utilisateur.organisme_id, type=type_formulaire, nom=nom, statut=Formulaire.Statut.CREE,
             contenu={'introduction': contenu.get('introduction', ''), 'sections': contenu['sections']},
-            parametres=dict(PARAMETRES_QUIZ_DEFAUT) if type_formulaire == TypeFormulaire.QUIZ else None,
+            parametres=parametres,
             maj_par=utilisateur)
         return self.obtenir(utilisateur, formulaire.pk)
 
@@ -1187,12 +1244,13 @@ class FormulaireService:
                 'parametres': formulaire.parametres if formulaire is not None else None}
 
     @log_metier("service", champs=[CHAMP_ORGANISME, "identifiant"], message="Formulaire enregistré")
-    def enregistrer(self, utilisateur, identifiant, nom, contenu):
+    def enregistrer(self, utilisateur, identifiant, nom, contenu, parametres=None):
         """SCRUM-237 : PUT /formulaires/<id>/ « Enregistrer » (RG47 : rien n'est enregistré avant). Au premier
         enregistrement d'un questionnaire fourni, la version de l'organisme est créée (statut PERSONNALISE, RG42) ; le
         questionnaire d'origine n'est jamais modifié. RG46 ter : le titre ne change que pour un formulaire créé ou
         importé sans modèle d'origine (ni copie de formation). RG51 : contrôles, rien n'est enregistré s'ils échouent.
-        `version` +1 à chaque enregistrement."""
+        `version` +1 à chaque enregistrement. Quiz : `parametres` de « Paramètres du quiz » (SCRUM-239, RG57), sinon
+        ceux déjà enregistrés."""
         formulaire, origine = self._trouver(utilisateur, identifiant)
         actuel = formulaire.nom if formulaire is not None else origine.nom
         titre_modifiable = formulaire is not None and formulaire.origine_id is None and formulaire.formation_id is None
@@ -1200,7 +1258,11 @@ class FormulaireService:
         if nom != actuel and not titre_modifiable:
             raise FormulaireInvalide('Le titre de ce questionnaire ne se modifie pas.', code='TITRE_NON_MODIFIABLE')
         type_formulaire = formulaire.type if formulaire is not None else origine.type
-        controler_formulaire(type_formulaire, nom, contenu)
+        if type_formulaire == TypeFormulaire.QUIZ and parametres is None:
+            parametres = (formulaire.parametres if formulaire is not None else None) or dict(PARAMETRES_QUIZ_DEFAUT)
+        elif type_formulaire != TypeFormulaire.QUIZ:
+            parametres = None
+        controler_formulaire(type_formulaire, nom, contenu, parametres)
         contenu = {'introduction': contenu.get('introduction', ''), 'sections': contenu['sections']}
         try:
             with transaction.atomic():
@@ -1210,6 +1272,7 @@ class FormulaireService:
                         statut=Formulaire.Statut.PERSONNALISE, contenu=contenu, maj_par=utilisateur)
                 else:
                     formulaire.nom, formulaire.contenu, formulaire.maj_par = nom, contenu, utilisateur
+                    formulaire.parametres = parametres
                     formulaire.version += 1
                     formulaire.save()
         except IntegrityError as exc:  # deux premiers enregistrements en même temps : une seule version par origine

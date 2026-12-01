@@ -18,7 +18,7 @@ import { FenetreOrigineFormulaire } from './formulaires/FenetreOrigineFormulaire
 import { PageFormulaire } from './formulaires/PageFormulaire'
 import {
   ajouterPartie, ajouterQuestion, CATEGORIES_VARIABLES, controler, insererVariable, modifier, nombreQuestions,
-  nouveauFormulaire, numeroQuestion, TYPES_QUESTIONNAIRE,
+  nouveauFormulaire, numeroQuestion, totalPoints, TYPES_QUESTIONNAIRE, TYPES_QUIZ,
 } from './formulaires/questions'
 import { PanneauVariables } from './editeur/PanneauVariables'
 import { EditeurDocument } from './editeur/EditeurDocument'
@@ -253,17 +253,42 @@ export const RubriqueQuiz = () => <RubriqueFormulaires titre="Quiz" charger={cha
 
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
-// En-tête (RG45) : nombre de questions ; quiz : points et seuil de réussite (RG57 : 70 % par défaut)
+// En-tête (RG45) : nombre de questions ; quiz : total des points (RG56) et seuil de réussite (RG57 : 70 % par défaut)
 function resumeFormulaire({ type, contenu, parametres }) {
   const questions = nombreQuestions(contenu)
   if (type !== 'QUIZ') return pluriel(questions, 'question')
-  const points = contenu.sections.flatMap((s) => s.questions).reduce((n, q) => n + (Number(q.points) || 0), 0)
-  return `${pluriel(questions, 'question')} · ${pluriel(points, 'point')} · réussite à ${parametres?.seuil ?? 70} %`
+  return `${pluriel(questions, 'question')} · ${pluriel(totalPoints(contenu), 'point')} · réussite à ${parametres?.seuil ?? 70} %`
+}
+
+// SCRUM-239 (maquette SCRUM-239-2, RG57) : « Paramètres du quiz », décidés par l'organisme pour chaque quiz
+const CHAMPS_PARAMETRES = [['seuil', 'Seuil de réussite (%)'], ['tentatives', 'Nombre de tentatives'],
+  ['acquis', '« Acquis » à partir de (%)'], ['en_cours', '« En cours d\'acquisition » à partir de (%)']]
+const INTERRUPTEURS_PARAMETRES = [['melange', 'Mélanger les questions'], ['correction', 'Afficher la correction à la fin']]
+
+function ParametresQuiz({ parametres, onChanger }) {
+  return (
+    <section className="pv frm-parametres" aria-labelledby="frm-parametres-titre">
+      <h2 id="frm-parametres-titre">Paramètres du quiz</h2>
+      {CHAMPS_PARAMETRES.map(([cle, libelle]) => (
+        <label key={cle} className="frm-champ">
+          {libelle}
+          <input type="number" min={cle === 'tentatives' ? 1 : 0} max={cle === 'tentatives' ? undefined : 100}
+            value={parametres[cle] ?? ''} onChange={(e) => onChanger(cle, e.target.value === '' ? '' : Number(e.target.value))} />
+        </label>
+      ))}
+      {INTERRUPTEURS_PARAMETRES.map(([cle, libelle]) => (
+        <label key={cle} className="pm-obligatoire">
+          <input type="checkbox" role="switch" checked={Boolean(parametres[cle])} onChange={(e) => onChanger(cle, e.target.checked)} />
+          <span aria-hidden="true" />{libelle}
+        </label>
+      ))}
+    </section>
+  )
 }
 
 // SCRUM-237 (maquette SCRUM-237-1, RG46) : panneau de droite, comme pour les documents types : import (SCRUM-242),
 // « Ajouter une question » (un bouton par type), « Variables » (cliquer dans un texte puis sur une variable)
-function PanneauFormulaire({ quiz, catalogue, onAjouter, onInserer }) {
+function PanneauFormulaire({ quiz, catalogue, parametres, onAjouter, onInserer, onParametre }) {
   const mot = quiz ? 'quiz' : 'questionnaire'
   return (
     <aside className="frm-panneau" aria-label={`Outils de modification du ${mot}`}>
@@ -274,12 +299,13 @@ function PanneauFormulaire({ quiz, catalogue, onAjouter, onInserer }) {
       <section className="pv" aria-labelledby="frm-ajouter-titre">
         <h2 id="frm-ajouter-titre">Ajouter une question</h2>
         <div className="frm-types">
-          {TYPES_QUESTIONNAIRE.map(([type, libelle]) => (
+          {(quiz ? TYPES_QUIZ : TYPES_QUESTIONNAIRE).map(([type, libelle]) => (
             <button key={type} type="button" className="frm-type" onMouseDown={(e) => e.preventDefault()}
               onClick={() => onAjouter(type)}>{libelle}</button>
           ))}
         </div>
       </section>
+      {quiz && <ParametresQuiz parametres={parametres || {}} onChanger={onParametre} />}
       <div onMouseDown={(e) => { if (e.target.closest('button')) e.preventDefault() }}>
         <PanneauVariables variables={catalogue.filter((v) => CATEGORIES_VARIABLES.includes(v.categorie))} onInserer={onInserer} />
       </div>
@@ -292,14 +318,15 @@ function PanneauFormulaire({ quiz, catalogue, onAjouter, onInserer }) {
 // les cartes), nombre de questions, « Modifications non enregistrées », « Voir le modèle d'origine » (questionnaire
 // fourni), « Enregistrer ». « + Ajouter une partie » et « Aperçu avec des données d'exemple » (variables remplacées par
 // les exemples de la table Variable, rien n'est modifiable) au-dessus de la page. RG47 : rien n'est enregistré avant
-// « Enregistrer » ; quitter avec des modifications demande confirmation (SCRUM-244). Pas encore de
-// « + Créer un questionnaire » (SCRUM-238) ni de réglages des quiz (SCRUM-239).
+// « Enregistrer » ; quitter avec des modifications demande confirmation (SCRUM-244). « + Créer un … » (SCRUM-238).
+// Quiz (SCRUM-239) : bonnes réponses, points et objectif sur la page, « Paramètres du quiz » dans le panneau.
 function PageDuFormulaire({ formulaire: initial, catalogue }) {
   const toast = useToast()
   const navigate = useNavigate()
   const [formulaire, setFormulaire] = useState(initial)
   const [contenu, setContenu] = useState(initial.contenu)
   const [nom, setNom] = useState(initial.nom)
+  const [parametres, setParametres] = useState(initial.parametres)
   const [modifie, setModifie] = useState(false)
   const [afficherErreurs, setAfficherErreurs] = useState(false)
   const [erreur, setErreur] = useState(null)
@@ -362,7 +389,7 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
 
   async function enregistrer() {
     setErreur(null)
-    const refus = controler({ nom, type: formulaire.type, contenu })
+    const refus = controler({ nom, type: formulaire.type, contenu, parametres })
     if (refus) {
       setAfficherErreurs(true)
       setErreur(refus)
@@ -372,16 +399,17 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
     try {
       if (nouveau) {
         // RG47 : un nouveau formulaire enregistré ramène à la liste, où sa carte porte « Créé par vous »
-        const cree = await creerFormulaire(formulaire.type, { nom, contenu })
+        const cree = await creerFormulaire(formulaire.type, { nom, contenu, parametres })
         toast(`${quiz ? 'Quiz' : 'Questionnaire'} « ${cree.nom} » créé.`)
         autoriser()
         navigate(rubrique.lien)
         return
       }
-      const enregistre = await enregistrerFormulaire(formulaire.id, { nom, contenu })
+      const enregistre = await enregistrerFormulaire(formulaire.id, { nom, contenu, parametres })
       setFormulaire(enregistre)
       setContenu(enregistre.contenu)
       setNom(enregistre.nom)
+      setParametres(enregistre.parametres)
       setModifie(false)
       setAfficherErreurs(false)
       toast(quiz ? 'Quiz enregistré.' : 'Questionnaire enregistré.')
@@ -403,7 +431,7 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
             <span className={`mod-statut-pastille mod-statut-${formulaire.statut.toLowerCase()}`}>
               {statutFormulaire(formulaire) || STATUTS.ORIGINE}
             </span>
-            <span>{resumeFormulaire({ ...formulaire, contenu })}</span>
+            <span>{resumeFormulaire({ ...formulaire, contenu, parametres })}</span>
             {modifie && <span className="frm-non-enregistre">Modifications non enregistrées</span>}
           </p>
         </div>
@@ -436,14 +464,17 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
               ? <PageFormulaire contenu={contenu} nom={nom} variables={catalogue} mode="apercu" exemples={exemples}
                   libelle={`${nom} (aperçu)`} />
               : <PageFormulaire contenu={contenu} nom={nom} mode="modification" titreModifiable={titreModifiable}
-                  selectionnerTitre={nouveau}
+                  selectionnerTitre={nouveau} quiz={quiz}
                   afficherErreurs={afficherErreurs} onContenu={changer}
                   onNom={(valeur) => { setNom(valeur); setModifie(true) }}
                   onPosition={(p) => { position.current = p }}
                   onChamp={(chemin, champ) => { dernierChamp.current = { chemin, champ } }} />}
           </div>
         </div>
-        {!apercu && <PanneauFormulaire quiz={quiz} catalogue={catalogue} onAjouter={ajouterQuestionDuType} onInserer={insererUneVariable} />}
+        {!apercu && (
+          <PanneauFormulaire quiz={quiz} catalogue={catalogue} parametres={parametres} onAjouter={ajouterQuestionDuType}
+            onInserer={insererUneVariable} onParametre={(cle, valeur) => { setParametres((p) => ({ ...p, [cle]: valeur })); setModifie(true) }} />
+        )}
       </div>
       {fenetreOrigine && <FenetreOrigineFormulaire formulaire={formulaire} onFermer={() => setFenetreOrigine(false)} />}
       {bloqueur.state === 'blocked' && (

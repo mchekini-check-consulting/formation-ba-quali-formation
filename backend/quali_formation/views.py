@@ -467,12 +467,13 @@ def formulaires(request, utilisateur):
     """Questionnaires et quiz de l'organisme : /formulaires/
     - GET (SCRUM-235) ?type=QUESTIONNAIRE|QUIZ -> {formulaires: [{id, code_origine, type, nom, statut, contenu, date_maj,
       nom_fichier_importe, variables}]} ; 400 TYPE_INVALIDE, 401. Simple lecture : pas de log métier.
-    - POST (SCRUM-238) {type, nom, contenu: {introduction, sections}} -> 201 la page du formulaire créé (« Créé par
+    - POST (SCRUM-238) {type, nom, contenu: {introduction, sections}, parametres? (quiz, SCRUM-239)} -> 201 la page
+      du formulaire créé (« Créé par
       vous ») ; 400 TYPE_INVALIDE, FORMULAIRE_INVALIDE (message RG51), CONTENU_INVALIDE ; 401. Journalisé par le service."""
     try:
         if request.method == 'POST':
             cree = formulaire_service.creer(utilisateur, request.data.get('type', ''), request.data.get('nom'),
-                                            request.data.get('contenu'))
+                                            request.data.get('contenu'), request.data.get('parametres'))
             return Response(cree, status=status.HTTP_201_CREATED)
         return Response(formulaire_service.lister(utilisateur, request.query_params.get('type', '')))
     except ErreurMetier as e:
@@ -484,12 +485,13 @@ def formulaires(request, utilisateur):
 def formulaire(request, utilisateur, identifiant):
     """Un questionnaire ou un quiz : /formulaires/<id>/ (<id> : « origine-CODE » ou identifiant)
     - GET (SCRUM-236) : la page du formulaire (nombre_questions, parametres en plus des champs de la liste) ; 401, 404.
-    - PUT (SCRUM-237) {nom?, contenu: {introduction, sections}} : la page enregistrée ; 400 FORMULAIRE_INVALIDE (message
-      RG51 et numéro de la question), CONTENU_INVALIDE, TITRE_NON_MODIFIABLE ; 401, 404. Journalisé par le service."""
+    - PUT (SCRUM-237) {nom?, contenu: {introduction, sections}, parametres? (quiz, SCRUM-239)} : la page enregistrée ;
+      400 FORMULAIRE_INVALIDE (message RG51 / RG57 et numéro de la question), CONTENU_INVALIDE, TITRE_NON_MODIFIABLE ;
+      401, 404. Journalisé par le service."""
     try:
         if request.method == 'PUT':
             return Response(formulaire_service.enregistrer(utilisateur, identifiant, request.data.get('nom'),
-                                                           request.data.get('contenu')))
+                                                           request.data.get('contenu'), request.data.get('parametres')))
         return Response(formulaire_service.obtenir(utilisateur, identifiant))
     except ErreurMetier as e:
         return _erreur(e)

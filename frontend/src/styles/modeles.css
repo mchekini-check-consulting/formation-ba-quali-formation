@@ -271,5 +271,23 @@
 .pm-raison{margin:6px 0 0;color:#B42318;font-size:13px;font-weight:600}
 .pm-ajouter{display:inline-flex;align-items:center;gap:6px;margin:4px 0 8px;padding:4px 8px;border:1px dashed transparent;border-radius:8px;background:none;font:inherit;font-size:13.5px;color:var(--brand-text);cursor:pointer}
 .pm-ajouter:hover{border-color:var(--brand-line);background:var(--brand-soft)}
+/* SCRUM-239 : quiz (maquettes SCRUM-239-1/2) : points, objectif, bonne réponse, paramètres */
+.pm-petit{display:inline-flex;align-items:center;gap:6px;font-size:13.5px}
+.pm-petit input{width:64px;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:8px}
+.pm-petit select{padding:4px 6px}
+.pm-bonne{flex:none;width:18px;height:18px;padding:0;border:2px solid #9AA7AD;border-radius:50%;background:#FFFFFF;cursor:pointer}
+.pm-bonne.pf-carre{border-radius:4px}
+.pm-bonne:hover{border-color:var(--brand)}
+.pm-bonne-oui{border-color:var(--brand);background:radial-gradient(circle,var(--brand) 45%,transparent 50%)}
+.pm-bonne-oui.pf-carre{background:var(--brand)}
+.pm-option-bonne{background:#ECFDF5;border-radius:8px}
+.pm-bonne-texte{flex:none;font-size:12px;font-weight:600;color:var(--brand)}
+.pm-ordre{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#F1F5F9;font-size:12px;font-weight:700;color:#475569}
+.pm-champ:disabled{color:inherit;opacity:1}
+.pf-bonne{background:#ECFDF5;border-radius:6px;font-weight:600}
+.pf-bonne-texte{margin-left:8px;font-size:12px;color:var(--brand);font-weight:600}
+.frm-parametres{display:flex;flex-direction:column;gap:10px}
+.frm-champ{display:flex;flex-direction:column;gap:4px;font-size:13.5px;font-weight:600;color:var(--ink-2)}
+.frm-champ input{font:inherit;font-weight:400;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 @media (max-width:1100px){.frm-edition{grid-template-columns:1fr}.frm-panneau{position:static}}
 @media (max-width:760px){.pm-barre{display:flex}.pm-x,.pm-partie .pm-actions{opacity:1}}

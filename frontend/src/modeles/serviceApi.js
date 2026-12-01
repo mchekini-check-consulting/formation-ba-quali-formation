@@ -16,11 +16,14 @@ export const obtenirOrigineFormulaire = (id) => lire(`/formulaires/${encodeURICo
 // SCRUM-237 : PUT /formulaires/<id>/ { nom, contenu } -> la page enregistrée (au premier enregistrement d'un
 // questionnaire fourni : la version de l'organisme, statut PERSONNALISE) ; 400 avec le message RG51
 // SCRUM-238 : POST /formulaires/ { type, nom, contenu } -> 201 la page du formulaire créé (« Créé par vous »)
-export const creerFormulaire = (type, { nom, contenu }) => lire('/formulaires/', {
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type, nom, contenu }),
+// SCRUM-239 : + parametres d'un quiz (RG57)
+export const creerFormulaire = (type, { nom, contenu, parametres = null }) => lire('/formulaires/', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(parametres ? { type, nom, contenu, parametres } : { type, nom, contenu }),
 })
-export const enregistrerFormulaire = (id, { nom, contenu }) => lire(`/formulaires/${encodeURIComponent(id)}/`, {
-  method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom, contenu }),
+export const enregistrerFormulaire = (id, { nom, contenu, parametres = null }) => lire(`/formulaires/${encodeURIComponent(id)}/`, {
+  method: 'PUT', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(parametres ? { nom, contenu, parametres } : { nom, contenu }),
 })
 // RG44 / RG50 : étiquette d'une carte, seulement si le formulaire a changé (rien pour un modèle d'origine)
 export function statutFormulaire({ type, statut }) {

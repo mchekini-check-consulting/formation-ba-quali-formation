@@ -9,7 +9,7 @@ export const TYPES_QUESTIONNAIRE = [
   ['auto_evaluation_objectifs', 'Auto-évaluation par objectif'], ['texte_court', 'Réponse courte'],
   ['texte_long', 'Réponse longue'], ['nombre', 'Nombre'],
 ]
-// RG55 : types d'un quiz (prototype TYZ) ; proposés dans la barre et le panneau avec SCRUM-239, ici seulement leur nom
+// RG55 : types d'un quiz (prototype TYZ), proposés dans la barre et le panneau d'un quiz (SCRUM-239)
 export const TYPES_QUIZ = [
   ['choix_unique_note', 'Choix unique (noté)'], ['choix_multiple_note', 'Choix multiples (noté)'],
   ['vrai_faux_note', 'Vrai / Faux (noté)'], ['ordre_note', 'Remettre dans l’ordre (noté)'],
@@ -20,13 +20,26 @@ export const TYPES_QUIZ = [
 export const AVEC_OPTIONS = new Set(['choix_unique', 'choix_multiple', 'choix_unique_note', 'choix_multiple_note',
   'vrai_faux_note', 'ordre_note', 'niveau_4'])
 const REPONSES_PAR_DEFAUT = ['Réponse 1', 'Réponse 2']
+const VRAI_FAUX = ['Vrai', 'Faux']
+// RG56 : questions notées (points, objectif évalué) ; celles dont la bonne réponse se coche (rond), et une seule
+export const TYPES_NOTES = new Set(['choix_unique_note', 'choix_multiple_note', 'vrai_faux_note', 'ordre_note', 'texte_long_corrige'])
+export const TYPES_BONNE_REPONSE = new Set(['choix_unique_note', 'choix_multiple_note', 'vrai_faux_note'])
+const TYPES_UNE_BONNE_REPONSE = new Set(['choix_unique_note', 'vrai_faux_note'])
+// RG57 : paramètres proposés à la création d'un quiz
+export const PARAMETRES_QUIZ_DEFAUT = { seuil: 70, acquis: 70, en_cours: 50, tentatives: 1, melange: true, correction: true }
 // Catégories proposées dans le panneau Variables d'un formulaire (prototype FBV), dans l'ordre RG10
 export const CATEGORIES_VARIABLES = ['Session', 'Formation', 'Apprenant', 'Organisme']
 
 const copie = (contenu) => structuredClone(contenu)
 
-export const nouvelleQuestion = (type = 'choix_unique') => ({
-  texte: '', type, options: AVEC_OPTIONS.has(type) ? [...REPONSES_PAR_DEFAUT] : [], obligatoire: true,
+// RG56 : une question notée a 1 point et l'objectif 1 par défaut, sans bonne réponse ; vrai / faux : réponses fixes
+function noter(question) {
+  if (!TYPES_NOTES.has(question.type)) return question
+  return { bonnes_reponses: [], points: 1, objectif: 1, ...question }
+}
+export const nouvelleQuestion = (type = 'choix_unique') => noter({
+  texte: '', type, obligatoire: true,
+  options: type === 'vrai_faux_note' ? [...VRAI_FAUX] : (AVEC_OPTIONS.has(type) ? [...REPONSES_PAR_DEFAUT] : []),
 })
 export const nouvellePartie = () => ({ titre: 'Nouvelle partie', questions: [nouvelleQuestion()] })
 
@@ -36,13 +49,16 @@ export function nouveauFormulaire(type) {
   const quiz = type === 'QUIZ'
   return {
     id: null, code_origine: null, type, statut: 'NOUVEAU', nom: quiz ? 'Nouveau quiz' : 'Nouveau questionnaire',
-    nom_fichier_importe: null, date_maj: null, variables: [], parametres: null,
+    nom_fichier_importe: null, date_maj: null, variables: [], parametres: quiz ? { ...PARAMETRES_QUIZ_DEFAUT } : null,
     contenu: { introduction: '', sections: [{ titre: 'Partie 1', questions: [
       { ...nouvelleQuestion(quiz ? 'choix_unique_note' : 'choix_unique'), options: ['', ''] }] }] },
   }
 }
 
 export const nombreQuestions = (contenu) => contenu.sections.reduce((n, s) => n + s.questions.length, 0)
+// RG56 : total des points des questions notées (en haut de la page)
+export const totalPoints = (contenu) => contenu.sections.flatMap((s) => s.questions)
+  .reduce((n, q) => n + (TYPES_NOTES.has(q.type) ? Number(q.points) || 0 : 0), 0)
 
 // Numéro (à partir de 1) de la question en position { s, q }
 export const numeroQuestion = (contenu, { s, q }) =>
@@ -67,6 +83,24 @@ export function changerType(contenu, { s, q }, type) {
     question.options = [...REPONSES_PAR_DEFAUT]
   }
   question.type = type
+  // SCRUM-239 (prototype) : vrai / faux garde ses 2 réponses fixes ; une seule bonne réponse si le type l'exige
+  if (type === 'vrai_faux_note') question.options = [...VRAI_FAUX]
+  const notee = noter(question)
+  notee.bonnes_reponses = (notee.bonnes_reponses || []).filter((r) => r < notee.options.length)
+  if (TYPES_UNE_BONNE_REPONSE.has(type)) notee.bonnes_reponses = notee.bonnes_reponses.slice(0, 1)
+  if (!TYPES_NOTES.has(type)) delete notee.bonnes_reponses
+  nouveau.sections[s].questions[q] = notee
+  return nouveau
+}
+
+// RG56 : clic sur le rond d'une réponse : seule bonne réponse (choix unique, vrai / faux), ou ajoutée / retirée
+// (choix multiples)
+export function basculerBonneReponse(contenu, { s, q }, r) {
+  const nouveau = copie(contenu)
+  const question = nouveau.sections[s].questions[q]
+  const bonnes = question.bonnes_reponses || []
+  if (TYPES_UNE_BONNE_REPONSE.has(question.type)) question.bonnes_reponses = [r]
+  else question.bonnes_reponses = bonnes.includes(r) ? bonnes.filter((b) => b !== r) : [...bonnes, r].sort((a, b) => a - b)
   return nouveau
 }
 
@@ -117,7 +151,12 @@ export function ajouterReponse(contenu, { s, q }) {
 
 export function supprimerReponse(contenu, { s, q }, r) {
   const nouveau = copie(contenu)
-  nouveau.sections[s].questions[q].options.splice(r, 1)
+  const question = nouveau.sections[s].questions[q]
+  question.options.splice(r, 1)
+  // Les bonnes réponses suivent leur réponse (prototype optdel)
+  if (question.bonnes_reponses) {
+    question.bonnes_reponses = question.bonnes_reponses.filter((b) => b !== r).map((b) => (b > r ? b - 1 : b))
+  }
   return nouveau
 }
 
@@ -152,25 +191,43 @@ export function erreurQuestion(question) {
   if (!String(question.texte || '').trim()) return 'Texte de la question à saisir'
   if (AVEC_OPTIONS.has(question.type) && question.type !== 'vrai_faux_note'
     && question.options.filter((o) => String(o).trim()).length < 2) return 'Au moins 2 réponses à proposer'
+  if (TYPES_BONNE_REPONSE.has(question.type) && !(question.bonnes_reponses || []).length) return 'Bonne réponse à indiquer'
   return null
 }
 
+const entre = (valeur, min, max) => valeur !== '' && valeur !== null && Number.isFinite(Number(valeur))
+  && Number(valeur) >= min && Number(valeur) <= max
+
+// RG57 : contrôles des paramètres d'un quiz, messages exacts du prototype ; sinon null
+export function controlerParametres(parametres) {
+  const { seuil, acquis, en_cours: enCours, tentatives } = parametres || {}
+  if (!entre(seuil, 0, 100)) return 'Le seuil de réussite doit être compris entre 0 et 100 %.'
+  if (!entre(acquis, 1, 100)) return 'Le palier « Acquis » doit être compris entre 1 et 100 %.'
+  if (!entre(enCours, 0, 99) || Number(enCours) >= Number(acquis)) {
+    return 'Le palier « En cours d\'acquisition » doit être inférieur au palier « Acquis ».'
+  }
+  if (!entre(tentatives, 1, Infinity) || !Number.isInteger(Number(tentatives))) return 'Le nombre de tentatives doit être d\'au moins 1.'
+  return null
+}
+
+// RG51 : message à afficher pour la raison de l'encadré rouge (erreurQuestion) de la question n
+const MESSAGES_QUESTION = {
+  'Texte de la question à saisir': (n) => `La question ${n} n'a pas de texte.`,
+  'Au moins 2 réponses à proposer': (n) => `La question ${n} doit proposer au moins 2 réponses.`,
+  'Bonne réponse à indiquer': (n) => `Indiquez la bonne réponse de la question ${n}.`,
+}
+const NOMS_PAR_DEFAUT = ['Nouveau questionnaire', 'Nouveau quiz', 'Sans titre']
+const titreManquant = (nom) => !String(nom || '').trim() || NOMS_PAR_DEFAUT.includes(String(nom).trim())
+
 // RG51 : premier contrôle qui échoue, avec le message à afficher (le serveur fait les mêmes contrôles), sinon null
-export function controler({ nom, type, contenu }) {
+export function controler({ nom, type, contenu, parametres }) {
   const quiz = type === 'QUIZ'
-  if (!String(nom || '').trim() || ['Nouveau questionnaire', 'Nouveau quiz', 'Sans titre'].includes(String(nom).trim())) {
-    return `Donnez un titre à votre ${quiz ? 'quiz' : 'questionnaire'} avant d'enregistrer.`
-  }
-  let numero = 0
-  for (const section of contenu.sections) {
-    for (const question of section.questions) {
-      numero += 1
-      const erreur = erreurQuestion(question)
-      if (erreur?.startsWith('Texte')) return `La question ${numero} n'a pas de texte.`
-      if (erreur) return `La question ${numero} doit proposer au moins 2 réponses.`
-    }
-  }
-  return numero === 0 ? 'Ajoutez au moins une question.' : null
+  if (titreManquant(nom)) return `Donnez un titre à votre ${quiz ? 'quiz' : 'questionnaire'} avant d'enregistrer.`
+  const questions = contenu.sections.flatMap((s) => s.questions)
+  if (questions.length === 0) return 'Ajoutez au moins une question.'
+  const numero = questions.findIndex((question) => erreurQuestion(question)) + 1
+  if (numero > 0) return MESSAGES_QUESTION[erreurQuestion(questions[numero - 1])](numero)
+  return quiz ? controlerParametres(parametres) : null
 }
 
 // RG52 : insère {{code}} dans `texte` à la place de la sélection [debut, fin] ; renvoie le texte et la position du curseur

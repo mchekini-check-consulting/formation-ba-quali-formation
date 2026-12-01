@@ -381,7 +381,8 @@ class CreerFormulaireTests(TestCase):
 
     def test_rg57_quiz_avec_les_parametres_par_defaut(self):
         contenu = {'introduction': '', 'sections': [{'titre': 'Partie 1', 'questions': [
-            question('Quelle fonction calcule une moyenne ?', 'choix_unique_note', ['SOMME', 'MOYENNE'])]}]}
+            {**question('Quelle fonction calcule une moyenne ?', 'choix_unique_note', ['SOMME', 'MOYENNE']),
+             'bonnes_reponses': [1], 'points': 1, 'objectif': 1}]}]}
         page = self.post({'type': 'QUIZ', 'nom': 'Quiz Excel', 'contenu': contenu}).json()
         self.assertEqual((page['type'], page['statut'], page['parametres']), ('QUIZ', 'CREE', {
             'seuil': 70, 'acquis': 70, 'en_cours': 50, 'tentatives': 1, 'melange': True, 'correction': True}))
@@ -431,3 +432,120 @@ class CreerFormulaireTests(TestCase):
         trace = json.dumps(ligne.__dict__, default=str)
         self.assertNotIn('accueil', trace)
         self.assertNotIn('Internet', trace)
+
+
+def question_notee(texte='Quelle fonction calcule une moyenne ?', type_question='choix_unique_note',
+                   options=('SOMME', 'MOYENNE', 'MAX'), bonnes=(1,), points=1, objectif=1):
+    return {'texte': texte, 'type': type_question, 'options': list(options), 'obligatoire': True,
+            'bonnes_reponses': list(bonnes), 'points': points, 'objectif': objectif}
+
+
+class ParametrerQuizTests(TestCase):
+    """SCRUM-239 « Paramétrer un quiz » : bonnes réponses, points, objectif et paramètres dans PUT et POST /formulaires/
+    (RG51, RG55, RG56, RG57)."""
+
+    def setUp(self):
+        self.compte = connecter(self.client)
+        self.parametres = {'seuil': 70, 'acquis': 70, 'en_cours': 50, 'tentatives': 1, 'melange': True, 'correction': True}
+
+    def contenu(self, *questions):
+        return {'introduction': '', 'sections': [{'titre': 'Partie 1', 'questions': list(questions or [question_notee()])}]}
+
+    def creer(self, contenu=None, parametres=None):
+        corps = {'type': 'QUIZ', 'nom': 'Quiz Excel', 'contenu': contenu or self.contenu()}
+        if parametres is not None:
+            corps['parametres'] = parametres
+        return self.client.post('/formulaires/', data=json.dumps(corps), content_type='application/json')
+
+    def enregistrer(self, identifiant, contenu=None, parametres=None):
+        corps = {'contenu': contenu or self.contenu(), 'parametres': parametres or self.parametres}
+        return self.client.put(f'/formulaires/{identifiant}/', data=json.dumps(corps), content_type='application/json')
+
+    def refus(self, reponse):
+        self.assertEqual(reponse.status_code, 400)
+        return reponse.json()['detail']
+
+    def test_rg55_rg56_les_9_types_et_les_notes_sont_enregistres(self):
+        contenu = self.contenu(
+            question_notee(),
+            question_notee('Fonctions de texte', 'choix_multiple_note', ('GAUCHE', 'SOMME', 'DROITE'), (0, 2), points=2, objectif=3),
+            question_notee('Excel est un tableur', 'vrai_faux_note', ('Vrai', 'Faux'), (0,), objectif=2),
+            question_notee('Remettez dans l’ordre', 'ordre_note', ('Ouvrir', 'Saisir', 'Enregistrer'), (), points=3),
+            question_notee('Expliquez un TCD', 'texte_long_corrige', (), (), points=4, objectif=5),
+            {**question('Votre niveau', 'niveau_4', ['Débutant', 'Intermédiaire', 'Avancé', 'Expert'])},
+            question('Vos objectifs', 'auto_evaluation_objectifs'), question('Un commentaire ?', 'texte_long'),
+            question('Signature', 'signature'))
+        reponse = self.creer(contenu)
+        self.assertEqual(reponse.status_code, 201)
+        page = reponse.json()
+        self.assertEqual(page['contenu'], contenu)
+        self.assertEqual(page['nombre_questions'], 9)
+
+    def test_ca2_rg51_question_notee_sans_bonne_reponse(self):
+        detail = self.refus(self.creer(self.contenu(question(), question_notee(bonnes=()))))
+        self.assertEqual(detail, 'Indiquez la bonne réponse de la question 2.')
+        self.assertFalse(Formulaire.objects.exists())
+
+    def test_ca1_choix_unique_une_seule_bonne_reponse_choix_multiples_plusieurs(self):
+        self.assertEqual(self.refus(self.creer(self.contenu(question_notee(bonnes=(0, 1))))),
+                         'La question 1 n\'accepte qu\'une bonne réponse.')
+        self.assertEqual(self.refus(self.creer(self.contenu(question_notee(type_question='vrai_faux_note', options=('Vrai', 'Faux'),
+                                                                           bonnes=(0, 1))))),
+                         'La question 1 n\'accepte qu\'une bonne réponse.')
+        cree = self.creer(self.contenu(question_notee(type_question='choix_multiple_note', bonnes=(0, 2))))
+        self.assertEqual(cree.status_code, 201)
+        self.assertEqual(cree.json()['contenu']['sections'][0]['questions'][0]['bonnes_reponses'], [0, 2])
+
+    def test_rg56_points_et_objectif(self):
+        self.assertEqual(self.refus(self.creer(self.contenu(question_notee(points=-1)))),
+                         'Les points de la question 1 doivent être 0 ou plus.')
+        for objectif in (0, 6, 2.5, '3'):
+            self.assertEqual(self.refus(self.creer(self.contenu(question_notee(objectif=objectif)))),
+                             'L\'objectif évalué de la question 1 doit être compris entre 1 et 5.', objectif)
+        self.assertEqual(self.creer(self.contenu(question_notee(points=0, objectif=5))).status_code, 201)
+
+    def test_bonne_reponse_hors_des_reponses_proposees_illisible(self):
+        reponse = self.creer(self.contenu(question_notee(bonnes=(7,))))
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (400, 'CONTENU_INVALIDE'))
+
+    def test_ca4_rg57_seuil_enregistre_puis_rouvert(self):
+        quiz = self.creer().json()
+        self.assertEqual(quiz['parametres'], self.parametres)  # valeurs proposées à la création
+        reponse = self.enregistrer(quiz['id'], parametres={**self.parametres, 'seuil': 80, 'tentatives': 3, 'melange': False})
+        self.assertEqual(reponse.status_code, 200)
+        rouvert = self.client.get(f'/formulaires/{quiz["id"]}/').json()
+        self.assertEqual((rouvert['parametres']['seuil'], rouvert['parametres']['tentatives'], rouvert['parametres']['melange']),
+                         (80, 3, False))
+
+    def test_ca5_rg57_en_cours_superieur_ou_egal_a_acquis_refuse_rien_n_est_enregistre(self):
+        quiz = self.creer().json()
+        detail = self.refus(self.enregistrer(quiz['id'], parametres={**self.parametres, 'acquis': 70, 'en_cours': 80}))
+        self.assertEqual(detail, 'Le palier « En cours d\'acquisition » doit être inférieur au palier « Acquis ».')
+        self.assertEqual(self.refus(self.enregistrer(quiz['id'], parametres={**self.parametres, 'en_cours': 70}))[:24],
+                         'Le palier « En cours d\'a')
+        self.assertEqual(Formulaire.objects.get().parametres, self.parametres)
+
+    def test_rg57_seuil_acquis_et_tentatives(self):
+        quiz = self.creer().json()
+        cas = (({'seuil': 101}, 'Le seuil de réussite doit être compris entre 0 et 100 %.'),
+               ({'seuil': -1}, 'Le seuil de réussite doit être compris entre 0 et 100 %.'),
+               ({'acquis': 0, 'en_cours': 0}, 'Le palier « Acquis » doit être compris entre 1 et 100 %.'),
+               ({'acquis': 101}, 'Le palier « Acquis » doit être compris entre 1 et 100 %.'),
+               ({'tentatives': 0}, 'Le nombre de tentatives doit être d\'au moins 1.'),
+               ({'tentatives': 1.5}, 'Le nombre de tentatives doit être d\'au moins 1.'))
+        for valeurs, message in cas:
+            self.assertEqual(self.refus(self.enregistrer(quiz['id'], parametres={**self.parametres, **valeurs})), message, valeurs)
+        reponse = self.enregistrer(quiz['id'], parametres={**self.parametres, 'melange': 'oui'})
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (400, 'CONTENU_INVALIDE'))
+
+    def test_put_sans_parametres_garde_ceux_enregistres(self):
+        quiz = self.creer(parametres={**self.parametres, 'seuil': 60}).json()
+        corps = {'contenu': self.contenu(question_notee(points=2))}
+        self.assertEqual(self.client.put(f'/formulaires/{quiz["id"]}/', data=json.dumps(corps),
+                                         content_type='application/json').json()['parametres']['seuil'], 60)
+
+    def test_un_questionnaire_n_a_pas_de_parametres(self):
+        cree = self.client.post('/formulaires/', data=json.dumps({
+            'type': 'QUESTIONNAIRE', 'nom': 'Accueil', 'contenu': self.contenu(question('Q')), 'parametres': self.parametres}),
+            content_type='application/json').json()
+        self.assertIsNone(cree['parametres'])

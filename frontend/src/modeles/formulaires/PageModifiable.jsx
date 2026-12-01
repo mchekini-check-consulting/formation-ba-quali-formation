@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useRef } from 'react'
 import Icone from '../../components/Icone'
 import {
-  AVEC_OPTIONS, ajouterQuestion, ajouterReponse, changerType, deplacerPartie, deplacerQuestion, dupliquerQuestion,
-  erreurQuestion, modifier, supprimerPartie, supprimerQuestion, supprimerReponse, TYPES_QUESTIONNAIRE, TYPES_QUIZ,
+  AVEC_OPTIONS, ajouterQuestion, ajouterReponse, basculerBonneReponse, changerType, deplacerPartie, deplacerQuestion,
+  dupliquerQuestion, erreurQuestion, modifier, supprimerPartie, supprimerQuestion, supprimerReponse,
+  TYPES_BONNE_REPONSE, TYPES_NOTES, TYPES_QUESTIONNAIRE, TYPES_QUIZ,
 } from './questions'
 import { Reponse } from './Reponse'
 
@@ -15,6 +16,9 @@ import { Reponse } from './Reponse'
 // (« Ajouter une question » du panneau) ; `onChamp(chemin, champ)` : dernier texte cliqué (insertion d'une variable).
 // `afficherErreurs` : encadrés rouges, seulement après un « Enregistrer » refusé (RG46 bis).
 // `selectionnerTitre` (SCRUM-238, RG53) : titre « Nouveau … » sélectionné à l'ouverture, pour être remplacé.
+// `quiz` (SCRUM-239, RG55, RG56) : types des quiz ; question notée : « Points » et « Objectif » dans la barre, rond devant
+// chaque réponse pour la bonne réponse (surlignée en vert, « Bonne réponse »), réponses numérotées pour « Remettre
+// dans l'ordre » (l'ordre saisi est le bon), réponses fixes pour « Vrai / Faux ».
 
 // Hauteur d'un texte : une ligne par 70 caractères environ, plus ses retours à la ligne (prototype autoRows)
 const lignes = (texte) => Math.max(1, Math.ceil(String(texte || '').length / 70) + String(texte || '').split('\n').length - 1)
@@ -28,7 +32,7 @@ function BoutonIcone({ icone, libelle, titre, onClick, disabled = false }) {
 }
 
 export function PageModifiable({ contenu, nom, organisme, titreModifiable = false, afficherErreurs = false,
-  selectionnerTitre = false, onContenu, onNom, onPosition = () => {}, onChamp = () => {} }) {
+  selectionnerTitre = false, quiz = false, onContenu, onNom, onPosition = () => {}, onChamp = () => {} }) {
   const titre = useRef(null)
   useEffect(() => {
     if (selectionnerTitre) {
@@ -44,9 +48,10 @@ export function PageModifiable({ contenu, nom, organisme, titreModifiable = fals
     onFocus: (e) => onChamp(chemin, e.target),
     ...autres,
   })
-  // Type d'une question hors liste (ex. quiz avant SCRUM-239) : affiché avec son nom
-  const types = (type) => (TYPES_QUESTIONNAIRE.some(([t]) => t === type) ? TYPES_QUESTIONNAIRE
-    : [...TYPES_QUESTIONNAIRE, TYPES_QUIZ.find(([t]) => t === type) || [type, type]])
+  // Types du formulaire (RG49 / RG55) ; un type hors liste (ex. fichier importé) reste affiché avec son nom
+  const liste = quiz ? TYPES_QUIZ : TYPES_QUESTIONNAIRE
+  const types = (type) => (liste.some(([t]) => t === type) ? liste
+    : [...liste, [...TYPES_QUESTIONNAIRE, ...TYPES_QUIZ].find(([t]) => t === type) || [type, type]])
 
   return (
     <article className="pf-page pf-modification" aria-label={nom}>
@@ -94,6 +99,23 @@ export function PageModifiable({ contenu, nom, organisme, titreModifiable = fals
                       onChange={(e) => onContenu(modifier(contenu, ['sections', s, 'questions', q, 'obligatoire'], e.target.checked))} />
                     <span aria-hidden="true" />Obligatoire
                   </label>
+                  {TYPES_NOTES.has(question.type) && (
+                    <>
+                      <label className="pm-petit">
+                        Points
+                        <input type="number" min="0" aria-label={`Points de la question ${n}`} value={question.points ?? ''}
+                          onChange={(e) => onContenu(modifier(contenu, ['sections', s, 'questions', q, 'points'],
+                            e.target.value === '' ? '' : Number(e.target.value)))} />
+                      </label>
+                      <label className="pm-petit">
+                        Objectif
+                        <select aria-label={`Objectif évalué de la question ${n}`} value={question.objectif ?? 1}
+                          onChange={(e) => onContenu(modifier(contenu, ['sections', s, 'questions', q, 'objectif'], Number(e.target.value)))}>
+                          {[1, 2, 3, 4, 5].map((o) => <option key={o} value={o}>{o}</option>)}
+                        </select>
+                      </label>
+                    </>
+                  )}
                   <span className="pm-actions">
                     <BoutonIcone icone="haut" libelle={`Monter la question ${n}`} titre="Monter" disabled={premiere} onClick={() => deplacer(-1)} />
                     <BoutonIcone icone="chev" libelle={`Descendre la question ${n}`} titre="Descendre" disabled={derniere} onClick={() => deplacer(1)} />
@@ -112,18 +134,37 @@ export function PageModifiable({ contenu, nom, organisme, titreModifiable = fals
                 {AVEC_OPTIONS.has(question.type)
                   ? (
                     <div className="pm-options">
-                      {question.options.map((_, r) => (
-                        <div key={r} className="pm-option">
-                          <span className={`pf-r${question.type.includes('multiple') ? ' pf-carre' : ''}`} aria-hidden="true" />
-                          <input className="pm-champ" aria-label={`Réponse ${r + 1} de la question ${n}`} placeholder={`Réponse ${r + 1}`}
-                            {...champ(['sections', s, 'questions', q, 'options', r])} />
-                          <button type="button" className="pm-x" aria-label={`Supprimer la réponse ${r + 1}`} title="Supprimer la réponse"
-                            onClick={() => onContenu(supprimerReponse(contenu, position, r))}>×</button>
-                        </div>
-                      ))}
-                      <button type="button" className="pm-lien" onClick={() => onContenu(ajouterReponse(contenu, position))}>
-                        + Ajouter une réponse
-                      </button>
+                      {question.options.map((reponse, r) => {
+                        const bonne = (question.bonnes_reponses || []).includes(r)
+                        const fixe = question.type === 'vrai_faux_note'
+                        let repere = <span className={`pf-r${question.type.includes('multiple') ? ' pf-carre' : ''}`} aria-hidden="true" />
+                        if (question.type === 'ordre_note') repere = <span className="pm-ordre" aria-hidden="true">{r + 1}</span>
+                        if (TYPES_BONNE_REPONSE.has(question.type)) {
+                          repere = (
+                            <button type="button" className={`pm-bonne${question.type.includes('multiple') ? ' pf-carre' : ''}${bonne ? ' pm-bonne-oui' : ''}`}
+                              aria-pressed={bonne} aria-label={`Bonne réponse : ${reponse || `Réponse ${r + 1}`}`}
+                              title={bonne ? 'Bonne réponse' : 'Cliquez pour marquer la bonne réponse'}
+                              onClick={() => onContenu(basculerBonneReponse(contenu, position, r))} />
+                          )
+                        }
+                        return (
+                          <div key={r} className={`pm-option${bonne ? ' pm-option-bonne' : ''}`}>
+                            {repere}
+                            <input className="pm-champ" aria-label={`Réponse ${r + 1} de la question ${n}`} placeholder={`Réponse ${r + 1}`}
+                              disabled={fixe} {...champ(['sections', s, 'questions', q, 'options', r])} />
+                            {bonne && <span className="pm-bonne-texte">Bonne réponse</span>}
+                            {!fixe && (
+                              <button type="button" className="pm-x" aria-label={`Supprimer la réponse ${r + 1}`} title="Supprimer la réponse"
+                                onClick={() => onContenu(supprimerReponse(contenu, position, r))}>×</button>
+                            )}
+                          </div>
+                        )
+                      })}
+                      {question.type !== 'vrai_faux_note' && (
+                        <button type="button" className="pm-lien" onClick={() => onContenu(ajouterReponse(contenu, position))}>
+                          + Ajouter une réponse
+                        </button>
+                      )}
                     </div>
                   )
                   : <div className="pm-reponse"><Reponse question={question} /></div>}
