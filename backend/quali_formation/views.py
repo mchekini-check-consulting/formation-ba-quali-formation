@@ -461,12 +461,19 @@ def bibliotheque(request, utilisateur):
     return Response(modele_service.bibliotheque(utilisateur))
 
 
-@api_view(["GET"])
+@api_view(["GET", "POST"])
 @_connexion_requise
 def formulaires(request, utilisateur):
-    """SCRUM-235 : GET /formulaires/?type=QUESTIONNAIRE|QUIZ -> {formulaires: [{id, code_origine, type, nom, statut,
-    contenu, date_maj, nom_fichier_importe, variables}]} ; 400 TYPE_INVALIDE, 401. Simple lecture : pas de log métier."""
+    """Questionnaires et quiz de l'organisme : /formulaires/
+    - GET (SCRUM-235) ?type=QUESTIONNAIRE|QUIZ -> {formulaires: [{id, code_origine, type, nom, statut, contenu, date_maj,
+      nom_fichier_importe, variables}]} ; 400 TYPE_INVALIDE, 401. Simple lecture : pas de log métier.
+    - POST (SCRUM-238) {type, nom, contenu: {introduction, sections}} -> 201 la page du formulaire créé (« Créé par
+      vous ») ; 400 TYPE_INVALIDE, FORMULAIRE_INVALIDE (message RG51), CONTENU_INVALIDE ; 401. Journalisé par le service."""
     try:
+        if request.method == 'POST':
+            cree = formulaire_service.creer(utilisateur, request.data.get('type', ''), request.data.get('nom'),
+                                            request.data.get('contenu'))
+            return Response(cree, status=status.HTTP_201_CREATED)
         return Response(formulaire_service.lister(utilisateur, request.query_params.get('type', '')))
     except ErreurMetier as e:
         return _erreur(e)

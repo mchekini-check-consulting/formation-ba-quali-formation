@@ -214,6 +214,9 @@
 .mod-actions .btn:disabled{opacity:.55;cursor:not-allowed}
 @media (max-width:760px){.frm-feuille{padding:8px}.pf-page{padding:20px 16px}}
 
+/* SCRUM-238 : formulaire « Nouveau » (maquette SCRUM-238-1) */
+.mod-statut-nouveau{background:var(--ok-soft);color:var(--ok)}
+
 /* SCRUM-237 : modification d'un questionnaire ou d'un quiz sur la page (maquettes SCRUM-237-1/2) */
 .frm-edition{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start;margin-top:16px}
 .frm-colonne{min-width:0}

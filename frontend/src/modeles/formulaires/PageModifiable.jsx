@@ -1,8 +1,8 @@
-import { Fragment } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import Icone from '../../components/Icone'
 import {
   AVEC_OPTIONS, ajouterQuestion, ajouterReponse, changerType, deplacerPartie, deplacerQuestion, dupliquerQuestion,
-  erreurQuestion, modifier, supprimerPartie, supprimerQuestion, supprimerReponse, TYPES_QUESTIONNAIRE,
+  erreurQuestion, modifier, supprimerPartie, supprimerQuestion, supprimerReponse, TYPES_QUESTIONNAIRE, TYPES_QUIZ,
 } from './questions'
 import { Reponse } from './Reponse'
 
@@ -14,6 +14,7 @@ import { Reponse } from './Reponse'
 // `onContenu(contenu)` / `onNom(nom)` : chaque modification ; `onPosition({ s, q })` : question où se trouve le curseur
 // (« Ajouter une question » du panneau) ; `onChamp(chemin, champ)` : dernier texte cliqué (insertion d'une variable).
 // `afficherErreurs` : encadrés rouges, seulement après un « Enregistrer » refusé (RG46 bis).
+// `selectionnerTitre` (SCRUM-238, RG53) : titre « Nouveau … » sélectionné à l'ouverture, pour être remplacé.
 
 // Hauteur d'un texte : une ligne par 70 caractères environ, plus ses retours à la ligne (prototype autoRows)
 const lignes = (texte) => Math.max(1, Math.ceil(String(texte || '').length / 70) + String(texte || '').split('\n').length - 1)
@@ -27,7 +28,14 @@ function BoutonIcone({ icone, libelle, titre, onClick, disabled = false }) {
 }
 
 export function PageModifiable({ contenu, nom, organisme, titreModifiable = false, afficherErreurs = false,
-  onContenu, onNom, onPosition = () => {}, onChamp = () => {} }) {
+  selectionnerTitre = false, onContenu, onNom, onPosition = () => {}, onChamp = () => {} }) {
+  const titre = useRef(null)
+  useEffect(() => {
+    if (selectionnerTitre) {
+      titre.current?.focus()
+      titre.current?.select()
+    }
+  }, [selectionnerTitre])
   const sections = contenu.sections
   const debuts = sections.reduce((d, s, i) => [...d, i === 0 ? 1 : d[i - 1] + sections[i - 1].questions.length], [])
   const champ = (chemin, autres = {}) => ({
@@ -36,12 +44,14 @@ export function PageModifiable({ contenu, nom, organisme, titreModifiable = fals
     onFocus: (e) => onChamp(chemin, e.target),
     ...autres,
   })
-  const types = (type) => (TYPES_QUESTIONNAIRE.some(([t]) => t === type) ? TYPES_QUESTIONNAIRE : [...TYPES_QUESTIONNAIRE, [type, type]])
+  // Type d'une question hors liste (ex. quiz avant SCRUM-239) : affiché avec son nom
+  const types = (type) => (TYPES_QUESTIONNAIRE.some(([t]) => t === type) ? TYPES_QUESTIONNAIRE
+    : [...TYPES_QUESTIONNAIRE, TYPES_QUIZ.find(([t]) => t === type) || [type, type]])
 
   return (
     <article className="pf-page pf-modification" aria-label={nom}>
       <div className="pf-entete"><span className="pf-logo">LOGO</span><span>{organisme}</span></div>
-      <input className="pm-titre" aria-label="Titre" value={nom} disabled={!titreModifiable} maxLength={200}
+      <input ref={titre} className="pm-titre" aria-label="Titre" value={nom} disabled={!titreModifiable} maxLength={200}
         title={titreModifiable ? undefined : 'Le titre d’un modèle fourni ne se modifie pas'}
         onChange={(e) => onNom(e.target.value)} />
       <textarea className="pm-champ pf-intro" aria-label="Texte d’introduction" placeholder="Texte d’introduction (facultatif)"

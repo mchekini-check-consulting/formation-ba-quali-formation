@@ -111,7 +111,7 @@ describe('Rubrique Quiz (SCRUM-235)', () => {
     afficher('/bibliotheque/quiz')
     const creer = await screen.findByRole('button', { name: /^Créer un quiz\s*À partir de zéro$/ })
     const importer = screen.getByRole('button', { name: /^Importer mon quiz\s*Word ou Excel$/ })
-    expect([creer.disabled, importer.disabled]).toEqual([true, true])
+    expect([creer.disabled, importer.disabled]).toEqual([false, true]) // « Créer » : SCRUM-238 ; « Importer » : SCRUM-242
     expect(document.querySelectorAll('.frm-depart-carte')).toHaveLength(2)
     expect(document.querySelector('.mod-grille')).toBeNull()
     expect(document.querySelector('.frm-barre-actions')).toBeNull()

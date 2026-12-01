@@ -350,3 +350,84 @@ class EnregistrerFormulaireTests(TestCase):
         self.assertEqual((ligne.levelname, ligne.layer, ligne.getMessage(), ligne.identifiant),
                          ('INFO', 'service', 'Formulaire enregistré', 'origine-SATISFACTION_CHAUD'))
         self.assertNotIn('délai', json.dumps(ligne.__dict__, default=str))
+
+
+class CreerFormulaireTests(TestCase):
+    """SCRUM-238 « Créer un questionnaire ou un quiz » : POST /formulaires/ (RG41, RG51, RG53 ter, RG54, RG57)."""
+
+    def setUp(self):
+        self.compte = connecter(self.client)
+        self.contenu = {'introduction': 'Bonjour {{apprenant_prenom}}', 'sections': [
+            {'titre': 'Partie 1', 'questions': [question('Comment avez-vous connu la formation ?', 'choix_unique',
+                                                         ['Internet', 'Bouche-à-oreille'])]}]}
+
+    def post(self, corps, client=None):
+        return (client or self.client).post('/formulaires/', data=json.dumps(corps), content_type='application/json')
+
+    def test_ca5_rg54_questionnaire_cree_par_vous_sans_origine_ni_formation(self):
+        reponse = self.post({'type': 'QUESTIONNAIRE', 'nom': ' Questionnaire d’accueil ', 'contenu': self.contenu})
+        self.assertEqual(reponse.status_code, 201)
+        page = reponse.json()
+        cree = Formulaire.objects.get()
+        self.assertEqual((page['id'], page['nom'], page['statut'], page['code_origine'], page['nombre_questions']),
+                         (cree.pk, 'Questionnaire d’accueil', 'CREE', None, 1))
+        self.assertEqual((cree.organisme_id, cree.origine_id, cree.formation_id, cree.parametres, cree.version, cree.maj_par_id),
+                         (self.compte.organisme_id, None, None, None, 1, self.compte.pk))
+        self.assertEqual(cree.contenu, self.contenu)
+        cartes = self.client.get('/formulaires/', {'type': 'QUESTIONNAIRE'}).json()['formulaires']
+        self.assertEqual((len(cartes), cartes[-1]['nom'], cartes[-1]['statut']), (9, 'Questionnaire d’accueil', 'CREE'))
+        # Pas de modèle d'origine (RG54)
+        self.assertEqual(self.client.get(f'/formulaires/{cree.pk}/origine').status_code, 404)
+
+    def test_rg57_quiz_avec_les_parametres_par_defaut(self):
+        contenu = {'introduction': '', 'sections': [{'titre': 'Partie 1', 'questions': [
+            question('Quelle fonction calcule une moyenne ?', 'choix_unique_note', ['SOMME', 'MOYENNE'])]}]}
+        page = self.post({'type': 'QUIZ', 'nom': 'Quiz Excel', 'contenu': contenu}).json()
+        self.assertEqual((page['type'], page['statut'], page['parametres']), ('QUIZ', 'CREE', {
+            'seuil': 70, 'acquis': 70, 'en_cours': 50, 'tentatives': 1, 'melange': True, 'correction': True}))
+        self.assertEqual(self.client.get('/formulaires/', {'type': 'QUIZ'}).json()['formulaires'][0]['nom'], 'Quiz Excel')
+
+    def test_ca2_rg51_titre_par_defaut_refuse_rien_n_est_cree(self):
+        for type_formulaire, nom, mot in (('QUESTIONNAIRE', 'Nouveau questionnaire', 'questionnaire'),
+                                          ('QUIZ', 'Nouveau quiz', 'quiz'), ('QUESTIONNAIRE', '  ', 'questionnaire')):
+            reponse = self.post({'type': type_formulaire, 'nom': nom, 'contenu': self.contenu})
+            self.assertEqual((reponse.status_code, reponse.json()['detail']),
+                             (400, f'Donnez un titre à votre {mot} avant d\'enregistrer.'), nom)
+        self.assertFalse(Formulaire.objects.exists())
+
+    def test_rg51_question_sans_texte_refusee(self):
+        self.contenu['sections'][0]['questions'].append(question(''))
+        reponse = self.post({'type': 'QUESTIONNAIRE', 'nom': 'Accueil', 'contenu': self.contenu}).json()
+        self.assertEqual((reponse['detail'], reponse['question']), ('La question 2 n\'a pas de texte.', 2))
+        self.assertFalse(Formulaire.objects.exists())
+
+    def test_rg53_ter_jamais_rattache_a_une_formation_ni_a_un_modele_d_origine(self):
+        formation = Formation.objects.create(reference='F-1', intitule='Excel', proprietaire=self.compte)
+        reponse = self.post({'type': 'QUESTIONNAIRE', 'nom': 'Accueil', 'contenu': self.contenu,
+                             'formation': formation.pk, 'origine': 'SATISFACTION_CHAUD', 'statut': 'PERSONNALISE'})
+        self.assertEqual(reponse.status_code, 201)
+        cree = Formulaire.objects.get()
+        self.assertEqual((cree.formation_id, cree.origine_id, cree.statut), (None, None, 'CREE'))
+
+    def test_type_inconnu_400_et_non_connecte_401(self):
+        reponse = self.post({'type': 'DEVIS', 'nom': 'Accueil', 'contenu': self.contenu})
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (400, 'TYPE_INVALIDE'))
+        self.assertEqual(self.post({'type': 'QUESTIONNAIRE', 'nom': 'Accueil', 'contenu': self.contenu},
+                                   client=Client()).status_code, 401)
+        self.assertFalse(Formulaire.objects.exists())
+
+    def test_rgt1_cree_pour_son_organisme_seulement(self):
+        self.post({'type': 'QUESTIONNAIRE', 'nom': 'Accueil', 'contenu': self.contenu})
+        autre = Client()
+        connecter(autre, 'autre@organisme-b.fr')
+        self.assertEqual(len(autre.get('/formulaires/', {'type': 'QUESTIONNAIRE'}).json()['formulaires']), 8)
+
+    def test_log_info_formulaire_cree_sans_contenu_ni_nom(self):
+        with self.assertLogs('quali_formation.metier', level='INFO') as logs:
+            self.post({'type': 'QUESTIONNAIRE', 'nom': 'Questionnaire d’accueil', 'contenu': self.contenu})
+        (ligne,) = logs.records
+        self.assertEqual((ligne.levelname, ligne.layer, ligne.getMessage(), ligne.type_formulaire),
+                         ('INFO', 'service', 'Formulaire créé', 'QUESTIONNAIRE'))
+        trace = json.dumps(ligne.__dict__, default=str)
+        self.assertNotIn('accueil', trace)
+        self.assertNotIn('Internet', trace)

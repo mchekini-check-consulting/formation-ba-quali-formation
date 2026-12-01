@@ -18,7 +18,7 @@ import { FenetreOrigineFormulaire } from './formulaires/FenetreOrigineFormulaire
 import { PageFormulaire } from './formulaires/PageFormulaire'
 import {
   ajouterPartie, ajouterQuestion, CATEGORIES_VARIABLES, controler, insererVariable, modifier, nombreQuestions,
-  numeroQuestion, TYPES_QUESTIONNAIRE,
+  nouveauFormulaire, numeroQuestion, TYPES_QUESTIONNAIRE,
 } from './formulaires/questions'
 import { PanneauVariables } from './editeur/PanneauVariables'
 import { EditeurDocument } from './editeur/EditeurDocument'
@@ -26,7 +26,7 @@ import { BoutonImportWord } from './editeur/BoutonImportWord'
 import {
   adresseExportWord, adresseExportWordFormation, creerModeleFormation, dossierFormation, enregistrerModele,
   enregistrerModeleFormation, formationsPourDuplication, importerWord, listerBibliotheque, listerModeles,
-  enregistrerFormulaire, listerFormulaires, listerVariables, messageCreationFormation, obtenirFormulaire, messageGeneriqueRetabli, messageEnregistrementFormation, messageEnregistrement,
+  creerFormulaire, enregistrerFormulaire, listerFormulaires, listerVariables, messageCreationFormation, obtenirFormulaire, messageGeneriqueRetabli, messageEnregistrementFormation, messageEnregistrement,
   nomFichierWord, obtenirModele, obtenirModeleFormation, retablirGenerique, STATUTS, statutFormulaire, telechargerWord,
 } from './serviceApi'
 import '../styles/modeles.css'
@@ -203,9 +203,10 @@ function CarteFormulaire({ formulaire }) {
 
 // SCRUM-235 (maquette SCRUM-235-2, RG41) : rubrique Quiz vide : deux grandes cartes, sans autre texte
 function QuizVide() {
+  const navigate = useNavigate()
   return (
     <div className="frm-depart">
-      <button type="button" className="frm-depart-carte" disabled title={BIENTOT}>
+      <button type="button" className="frm-depart-carte" onClick={() => navigate(LIEN_NOUVEAU_QUIZ)}>
         <span className="frm-depart-ic" aria-hidden="true"><Icone nom="docplus" taille={22} /></span>
         <b>Créer un quiz</b><span>À partir de zéro</span>
       </button>
@@ -217,12 +218,17 @@ function QuizVide() {
   )
 }
 
+// SCRUM-238 : page d'un formulaire « Nouveau » (RG53, RG41)
+const LIEN_NOUVEAU_QUESTIONNAIRE = `${LIEN_QUESTIONNAIRES}/nouveau`
+const LIEN_NOUVEAU_QUIZ = `${LIEN_QUIZ}/nouveau`
+
 const chargerQuestionnaires = () => listerFormulaires('QUESTIONNAIRE')
 const chargerQuiz = () => listerFormulaires('QUIZ')
 
 // SCRUM-235 : rubriques Questionnaires (les 8 questionnaires fournis puis ceux de l'organisme, aucun bouton en haut,
 // RG53) et Quiz (RG41 : « Importer mon quiz » et « Créer un quiz » en haut à droite s'il y a des quiz)
 function RubriqueFormulaires({ titre, charger, quiz = false }) {
+  const navigate = useNavigate()
   const { donnee, erreur } = useChargement(charger)
   if (!donnee) {
     return <DossierModeles titre={titre}><PageEnChargement erreur={erreur} texte="Chargement…" /></DossierModeles>
@@ -232,7 +238,7 @@ function RubriqueFormulaires({ titre, charger, quiz = false }) {
     <DossierModeles titre={titre} actions={quiz && formulaires.length > 0 && (
       <>
         <button type="button" className="btn btn-line" disabled title={BIENTOT}>Importer mon quiz</button>
-        <button type="button" className="btn btn-primary" disabled title={BIENTOT}>Créer un quiz</button>
+        <button type="button" className="btn btn-primary" onClick={() => navigate(LIEN_NOUVEAU_QUIZ)}>Créer un quiz</button>
       </>
     )}>
       {quiz && formulaires.length === 0
@@ -290,6 +296,7 @@ function PanneauFormulaire({ quiz, catalogue, onAjouter, onInserer }) {
 // « + Créer un questionnaire » (SCRUM-238) ni de réglages des quiz (SCRUM-239).
 function PageDuFormulaire({ formulaire: initial, catalogue }) {
   const toast = useToast()
+  const navigate = useNavigate()
   const [formulaire, setFormulaire] = useState(initial)
   const [contenu, setContenu] = useState(initial.contenu)
   const [nom, setNom] = useState(initial.nom)
@@ -299,15 +306,24 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
   const [envoi, setEnvoi] = useState(false)
   const [apercu, setApercu] = useState(false)
   const [fenetreOrigine, setFenetreOrigine] = useState(false)
-  const { bloqueur } = useProtectionQuitter(modifie)
+  const { bloqueur, autoriser } = useProtectionQuitter(modifie)
   // Question où se trouve le curseur et dernier texte cliqué (panneau de droite)
   const position = useRef(null)
   const dernierChamp = useRef(null)
   const quiz = formulaire.type === 'QUIZ'
+  const mot = quiz ? 'quiz' : 'questionnaire'
   const rubrique = quiz ? { libelle: 'Quiz', lien: LIEN_QUIZ } : { libelle: 'Questionnaires', lien: LIEN_QUESTIONNAIRES }
+  const lienNouveau = quiz ? LIEN_NOUVEAU_QUIZ : LIEN_NOUVEAU_QUESTIONNAIRE
+  // SCRUM-238 : formulaire pas encore enregistré (gardé dans le navigateur jusqu'à « Enregistrer », RG47)
+  const nouveau = formulaire.statut === 'NOUVEAU'
   const exemples = Object.fromEntries(catalogue.filter((v) => v.exemple).map((v) => [v.code, v.exemple]))
-  // RG46 ter : titre modifiable seulement pour un formulaire créé ou importé sans modèle d'origine
-  const titreModifiable = !formulaire.code_origine && ['CREE', 'IMPORTE'].includes(formulaire.statut)
+  // RG46 ter : titre modifiable seulement pour un formulaire nouveau, créé ou importé sans modèle d'origine
+  const titreModifiable = !formulaire.code_origine && ['NOUVEAU', 'CREE', 'IMPORTE'].includes(formulaire.statut)
+  // RG53 ter : texte de la fenêtre « Quitter sans enregistrer ? » selon ce qui est quitté et ce qui s'ouvre
+  const versNouveau = bloqueur.location?.pathname === lienNouveau
+  let texteQuitter = 'Vos modifications seront perdues.'
+  if (versNouveau) texteQuitter = `Vos modifications seront perdues. Un nouveau ${mot} vide va s’ouvrir.`
+  else if (nouveau) texteQuitter = `Le ${mot} ne sera pas créé.`
 
   function changer(nouveau) {
     setContenu(nouveau)
@@ -354,6 +370,14 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
     }
     setEnvoi(true)
     try {
+      if (nouveau) {
+        // RG47 : un nouveau formulaire enregistré ramène à la liste, où sa carte porte « Créé par vous »
+        const cree = await creerFormulaire(formulaire.type, { nom, contenu })
+        toast(`${quiz ? 'Quiz' : 'Questionnaire'} « ${cree.nom} » créé.`)
+        autoriser()
+        navigate(rubrique.lien)
+        return
+      }
       const enregistre = await enregistrerFormulaire(formulaire.id, { nom, contenu })
       setFormulaire(enregistre)
       setContenu(enregistre.contenu)
@@ -386,6 +410,11 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
         <div className="mod-actions">
           {formulaire.code_origine
             && <button type="button" className="btn btn-line" onClick={() => setFenetreOrigine(true)}>Voir le modèle d’origine</button>}
+          {!nouveau && (
+            <button type="button" className="btn btn-line" onClick={() => navigate(lienNouveau)}>
+              <Icone nom="plus" taille={14} /> Créer un {mot}
+            </button>
+          )}
           <button type="button" className="btn btn-primary" onClick={enregistrer} disabled={envoi}>Enregistrer</button>
         </div>
         {erreur && <p className="mod-erreur" role="alert">{erreur}</p>}
@@ -407,6 +436,7 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
               ? <PageFormulaire contenu={contenu} nom={nom} variables={catalogue} mode="apercu" exemples={exemples}
                   libelle={`${nom} (aperçu)`} />
               : <PageFormulaire contenu={contenu} nom={nom} mode="modification" titreModifiable={titreModifiable}
+                  selectionnerTitre={nouveau}
                   afficherErreurs={afficherErreurs} onContenu={changer}
                   onNom={(valeur) => { setNom(valeur); setModifie(true) }}
                   onPosition={(p) => { position.current = p }}
@@ -417,11 +447,19 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
       </div>
       {fenetreOrigine && <FenetreOrigineFormulaire formulaire={formulaire} onFermer={() => setFenetreOrigine(false)} />}
       {bloqueur.state === 'blocked' && (
-        <ConfirmerQuitter texte="Vos modifications seront perdues." onContinuer={() => bloqueur.reset()}
+        <ConfirmerQuitter texte={texteQuitter} onContinuer={() => bloqueur.reset()}
           onQuitter={() => bloqueur.proceed()} />
       )}
     </div>
   )
+}
+
+// SCRUM-238 : page d'un nouveau questionnaire ou quiz (rien n'est créé avant « Enregistrer ») et les exemples de l'aperçu
+const chargerVariables = () => listerVariables()
+export function NouveauFormulaire({ type }) {
+  const { donnee, erreur } = useChargement(chargerVariables)
+  if (!donnee) return <PageEnChargement erreur={erreur} texte="Chargement…" />
+  return <PageDuFormulaire key={`nouveau-${type}`} formulaire={nouveauFormulaire(type)} catalogue={donnee} />
 }
 
 // La page et les exemples de l'aperçu (GET /variables/), chargés ensemble

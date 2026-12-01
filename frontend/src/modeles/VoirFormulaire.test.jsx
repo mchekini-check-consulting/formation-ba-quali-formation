@@ -67,14 +67,15 @@ describe('Page d’un questionnaire (SCRUM-236)', () => {
     expect(within(page).getByRole('textbox', { name: 'Texte d’introduction' }).value).toContain('{{formation_intitule}}')
   })
 
-  it('RG45 : en-tête : nom, statut « Modèle d’origine », nombre de questions, « Voir le modèle d’origine », « Enregistrer » ; pas de « Créer un questionnaire »', async () => {
+  it('RG45 : en-tête : nom, statut « Modèle d’origine », nombre de questions, « Voir le modèle d’origine », « + Créer un questionnaire » (SCRUM-238), « Enregistrer »', async () => {
     await ouvrir()
     expect(screen.getByRole('heading', { level: 1, name: 'Satisfaction à chaud' })).toBeTruthy()
     expect(document.querySelector('.frm-meta').textContent).toBe('Modèle d’origine3 questions')
     expect(screen.getByRole('navigation', { name: 'Fil d\'Ariane' }).textContent).toBe('Bibliothèque › Questionnaires › Satisfaction à chaud')
     expect(screen.getByRole('button', { name: 'Voir le modèle d’origine' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Enregistrer' }).disabled).toBe(false) // actif depuis SCRUM-237
-    expect(screen.queryByRole('button', { name: /Créer un questionnaire/ })).toBeNull()
+    expect(screen.getAllByRole('button').filter((b) => b.closest('.mod-actions')).map((b) => b.textContent))
+      .toEqual(['Voir le modèle d’origine', ' Créer un questionnaire', 'Enregistrer'])
     expect(document.querySelector('.mod-entete p:not(.frm-meta)')).toBeNull() // RG50 : pas de phrase d'aide
   })
 
