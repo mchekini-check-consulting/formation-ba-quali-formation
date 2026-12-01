@@ -1,11 +1,17 @@
 import { useState } from 'react'
+import Icone from '../components/Icone'
+import { PanneauEnvoi } from './PanneauEnvoi'
+import { messageProgramme } from './regleEnvoi'
 import { REPERES_QUALIOPI } from './regleFiche'
 
-// SCRUM-178 : onglet Documents de la fiche session, front uniquement (aucun appel serveur). Message « aucun document »,
-// « + Ajouter un document » désactivé (US suivantes) et « Voir les repères Qualiopi », qui affiche à droite la colonne
-// des 11 repères (choix de la BA : colonne dans l'onglet, pas de maquette). Colonne masquée par défaut.
-export function OngletDocuments() {
+// SCRUM-178 : onglet Documents de la fiche session. Message « aucun document » et « Voir les repères Qualiopi », qui
+// affiche à droite la colonne des 11 repères (choix de la BA : colonne dans l'onglet, pas de maquette). Colonne masquée
+// par défaut. SCRUM-170 : « + Ajouter un document » ouvre le panneau « Ajouter un envoi » ; après « Programmer », message
+// de confirmation.
+export function OngletDocuments({ session }) {
   const [reperes, setReperes] = useState(false)
+  const [panneau, setPanneau] = useState(false)
+  const [confirmation, setConfirmation] = useState(null)
   return (
     <div className={`od-grille${reperes ? ' avec-reperes' : ''}`}>
       {/* Demande de la BA : pas de titre, boutons compacts comme les autres onglets, « + Ajouter un document » tout à
@@ -16,8 +22,16 @@ export function OngletDocuments() {
                   onClick={() => setReperes(!reperes)}>
             {reperes ? 'Masquer les repères Qualiopi' : 'Voir les repères Qualiopi'}
           </button>
-          <button type="button" className="btn od-bouton" disabled>+ Ajouter un document</button>
+          <button type="button" className="btn od-bouton" onClick={() => { setConfirmation(null); setPanneau(true) }}>
+            + Ajouter un document
+          </button>
         </div>
+        {confirmation && (
+          <div className="sp-bandeau od-bandeau" role="status">
+            <Icone nom="check" taille={18} epaisseur={2.4} /><span>{confirmation}</span>
+            <button type="button" className="sp-fermer" aria-label="Fermer le message" onClick={() => setConfirmation(null)}><Icone nom="x" taille={18} /></button>
+          </div>
+        )}
         <p className="od-vide">Aucun document envoyé ni programmé pour cette session.</p>
       </section>
       {reperes && (
@@ -29,6 +43,10 @@ export function OngletDocuments() {
             ))}
           </ul>
         </aside>
+      )}
+      {panneau && (
+        <PanneauEnvoi session={session} onFermer={() => setPanneau(false)}
+                      onProgramme={(envoi) => { setPanneau(false); setConfirmation(messageProgramme(envoi)) }} />
       )}
     </div>
   )

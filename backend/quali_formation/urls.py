@@ -50,6 +50,8 @@ urlpatterns = [
     path('sessions/<int:pk>/formateurs/<int:formateur>/', views.retirer_formateur_session),
     # Documents d'une session (SCRUM-220) : liste et modèle utilisé, génération (un PDF par apprenant ou par
     # entreprise cliente), téléchargement du PDF figé (organisme connecté seulement)
+    # Envois d'une session (SCRUM-170) : programmer un envoi depuis l'onglet Documents, liste des envois
+    path('sessions/<int:pk>/envois/', views.envois_session),
     path('sessions/<int:pk>/documents/', views.documents_session),
     path('sessions/<int:pk>/documents/<str:type_modele>/generer', views.generer_documents_session),
     path('sessions/<int:pk>/documents/<int:document>/pdf', views.pdf_document_session),

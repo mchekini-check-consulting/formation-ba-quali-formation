@@ -8,6 +8,9 @@ from quali_formation.blocs import blocs_manquants
 from quali_formation.models import (
     Apprenant,
     Entreprise,
+    Envoi,
+    EnvoiDestinataire,
+    EnvoiElement,
     Formateur,
     FormateurDocument,
     Formation,
@@ -404,3 +407,48 @@ class RechercheSessionsSerializer(serializers.Serializer):
         if attrs.get('du') and attrs.get('au') and attrs['au'] < attrs['du']:
             raise serializers.ValidationError({'au': [MSG_PERIODE]})
         return attrs
+
+
+# ---- Envois d'une session (SCRUM-170) ----
+class ElementEnvoiSerializer(serializers.Serializer):
+    """Un élément choisi à l'étape « Quoi ? » : document type (type du modèle) ou questionnaire (identifiant)."""
+
+    type = serializers.ChoiceField(choices=EnvoiElement.Type.choices)
+    reference = serializers.CharField(max_length=40)
+
+
+class DestinataireEnvoiSerializer(serializers.Serializer):
+    """Un destinataire coché à l'étape « À qui ? »."""
+
+    categorie = serializers.ChoiceField(choices=EnvoiDestinataire.Categorie.choices)
+    id = serializers.IntegerField(min_value=1)
+
+
+class ProgrammerEnvoiSerializer(serializers.Serializer):
+    """POST /sessions/<id>/envois/ : les 4 étapes doivent être remplies, sinon 400 et rien n'est enregistré."""
+
+    elements = serializers.ListField(child=ElementEnvoiSerializer(), min_length=1, max_length=50)
+    destinataires = serializers.ListField(child=DestinataireEnvoiSerializer(), min_length=1, max_length=1000)
+    date = serializers.DateField()
+    heure = serializers.TimeField()
+    mode = serializers.ChoiceField(choices=Envoi.Mode.choices)
+
+
+class EnvoiSerializer(serializers.ModelSerializer):
+    """Un envoi programmé, avec ses éléments et ses destinataires."""
+
+    date = serializers.DateField(source='date_envoi')
+    heure = serializers.TimeField(source='heure_envoi', format='%H:%M')
+    elements = serializers.SerializerMethodField()
+    destinataires = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Envoi
+        fields = ('id', 'date', 'heure', 'mode', 'date_creation', 'elements', 'destinataires')
+
+    def get_elements(self, envoi):
+        return [{'type': e.type, 'reference': e.reference, 'nom': e.nom} for e in envoi.elements.all()]
+
+    def get_destinataires(self, envoi):
+        return [{'categorie': d.categorie, 'id': d.entreprise_id or d.apprenant_id or d.formateur_id, 'nom': d.nom,
+                 'email': d.email} for d in envoi.destinataires.all()]
