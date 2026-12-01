@@ -7,15 +7,21 @@ from quali_formation.models import (
     Envoi,
     EnvoiDestinataire,
     EnvoiElement,
+    ModeleFormation,
+    ModeleGenerique,
     ModeleOrigine,
     TypeFormulaire,
 )
 from quali_formation.services import (
+    CHAMP_ORGANISME,
     ErreurMetier,
     FormulaireIntrouvable,
+    dictionnaire_variables,
     email_entreprise,
+    fichier_word,
     formulaire_service,
     session_service,
+    variables_du_contenu,
 )
 
 Categorie = EnvoiDestinataire.Categorie
@@ -141,6 +147,62 @@ class EnvoiService:
         """GET /sessions/<id>/envois/ : envois de la session, par date et heure. 404 pour une session d'un autre centre."""
         session = session_service._session_du_centre(utilisateur, session_id)
         return list(session.envois.prefetch_related('elements', 'destinataires'))
+
+
+    # ---- Visualiser un document d'un envoi (SCRUM-207) ----
+    @staticmethod
+    def _modele_envoye(utilisateur, session, origine):
+        """RG20 (décision BA : la version qui sera envoyée) : (contenu, importé depuis Word ?) du modèle de la formation,
+        sinon du modèle générique du compte, sinon du modèle d'origine."""
+        sien = ModeleFormation.objects.filter(formation=session.formation, type=origine.type).first()
+        if sien is not None:
+            return sien.contenu, bool(sien.nom_fichier_importe)
+        generique = ModeleGenerique.objects.filter(proprietaire=utilisateur, type=origine.type).first()
+        if generique is not None:
+            return generique.contenu, generique.statut == ModeleGenerique.Statut.IMPORTE
+        return origine.contenu, False
+
+    def _element_de_l_envoi(self, utilisateur, session_id, envoi_id, numero):
+        """(session, élément n° `numero` de l'envoi, à partir de 1) ; 404 SESSION_INTROUVABLE (autre centre),
+        ENVOI_INTROUVABLE, ELEMENT_INTROUVABLE."""
+        session = session_service._session_du_centre(utilisateur, session_id)
+        elements = list(self._envoi_de_la_session(session, envoi_id).elements.all())
+        if not 1 <= numero <= len(elements):
+            raise ErreurMetier('ELEMENT_INTROUVABLE', 'Document introuvable', 404)
+        return session, elements[numero - 1]
+
+    def element(self, utilisateur, session_id, envoi_id, numero):
+        """GET /sessions/<id>/envois/<envoi>/elements/<n°>/ : contenu à afficher en lecture seule. Document type : la
+        version qui sera envoyée, sans personnalisation (variables {{code}} et leurs libellés), `importe` si elle vient
+        d'un fichier Word (l'écran la télécharge alors en Word, décision BA). Questionnaire : sa page en lecture seule.
+        404 ELEMENT_INTROUVABLE si l'élément n'existe plus dans la Bibliothèque."""
+        session, element = self._element_de_l_envoi(utilisateur, session_id, envoi_id, numero)
+        dictionnaire = dictionnaire_variables()
+        if element.type == EnvoiElement.Type.DOCUMENT:
+            origine = ModeleOrigine.objects.filter(type=element.reference).first()
+            if origine is None:
+                raise ErreurMetier('ELEMENT_INTROUVABLE', 'Document introuvable', 404)
+            contenu, importe = self._modele_envoye(utilisateur, session, origine)
+            return {'type': element.type, 'nom': origine.nom, 'contenu': contenu, 'importe': importe,
+                    'variables': [{'code': c, 'libelle': dictionnaire.get(c, c)} for c in variables_du_contenu(contenu)]}
+        try:
+            page = formulaire_service.obtenir(utilisateur, element.reference)
+        except FormulaireIntrouvable:
+            raise ErreurMetier('ELEMENT_INTROUVABLE', 'Document introuvable', 404) from None
+        return {'type': element.type, 'nom': page['nom'], 'contenu': page['contenu'], 'importe': False,
+                'variables': page['variables']}
+
+    def element_word(self, utilisateur, session_id, envoi_id, numero):
+        """GET /sessions/<id>/envois/<envoi>/elements/<n°>/export.docx : le document type en Word (version qui sera
+        envoyée, variables écrites {{code}}) ; 404 ELEMENT_INTROUVABLE pour un questionnaire."""
+        session, element = self._element_de_l_envoi(utilisateur, session_id, envoi_id, numero)
+        origine = ModeleOrigine.objects.filter(type=element.reference).first()             if element.type == EnvoiElement.Type.DOCUMENT else None
+        if origine is None:
+            raise ErreurMetier('ELEMENT_INTROUVABLE', 'Document introuvable', 404)
+        contenu, _ = self._modele_envoye(utilisateur, session, origine)
+        champs_log = {'class': 'EnvoiService', 'method': 'element_word', 'type_modele': origine.type,
+                      CHAMP_ORGANISME: str(utilisateur.organisme_id)}
+        return fichier_word(contenu, origine.nom, champs_log)
 
 
 envoi_service = EnvoiService()

@@ -333,6 +333,26 @@ def envoi_session(request, utilisateur, pk, envoi):
     except ErreurMetier as e:
         return _erreur(e)
 
+@api_view(["GET"])
+@_connexion_requise
+def element_envoi(request, utilisateur, pk, envoi, numero):
+    """SCRUM-207 : GET /sessions/<id>/envois/<envoi>/elements/<n°>/ -> {type, nom, contenu, importe, variables} en
+    lecture seule ; 401, 404 SESSION_INTROUVABLE (autre centre) / ENVOI_INTROUVABLE / ELEMENT_INTROUVABLE."""
+    try:
+        return Response(envoi_service.element(utilisateur, pk, envoi, numero))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def element_envoi_word(request, utilisateur, pk, envoi, numero):
+    """SCRUM-207 : GET /sessions/<id>/envois/<envoi>/elements/<n°>/export.docx -> le document en Word ; 401, 404."""
+    try:
+        return fichier_word_reponse(envoi_service.element_word(utilisateur, pk, envoi, numero))
+    except ErreurMetier as e:
+        return _erreur(e)
+
 
 def _formateurs_affectes(formateurs):
     """SCRUM-180 : réponse de l'onglet Formateurs."""
