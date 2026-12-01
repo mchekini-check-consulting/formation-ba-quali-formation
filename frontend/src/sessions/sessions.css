@@ -321,3 +321,20 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .sr-effacer{min-height:40px;padding:0 14px;font-size:14px}
 .sr-aucune{display:flex;flex-direction:column;align-items:center;gap:4px;padding-bottom:28px}
 @media (max-width:640px){.sr-recherche{max-width:none}.sr-filtre{flex:1 1 100%}.sr-filtre select.app-inp{flex:1;max-width:none}}
+
+/* ---- Onglet Documents (SCRUM-178) : documents à gauche, repères Qualiopi en colonne à droite ---- */
+.od-grille{display:grid;grid-template-columns:1fr;gap:20px;margin-top:20px;align-items:start}
+.od-grille.avec-reperes{grid-template-columns:minmax(0,1fr) 280px}
+.od-carte,.od-reperes{padding:14px 18px}
+.od-reperes h2{margin:0;font-size:15px;line-height:22px;font-weight:700;color:var(--ink)}
+.od-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}
+.od-bouton{min-height:34px;padding:0 14px;border:1px solid #CBD5E1;border-radius:999px;background:var(--surface);font-size:13px;font-weight:600;color:var(--ink)}
+.od-bouton:hover:not(:disabled){background:var(--surface-2)}
+.od-bouton:disabled{opacity:.55;cursor:not-allowed}
+.od-vide{margin:0;padding:28px 16px 18px;text-align:center;font-size:14px;color:var(--fs-secondaire)}
+.od-reperes ul{margin:12px 0 0;padding:0;list-style:none}
+.od-reperes li{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;padding:7px 0;font-size:13px}
+.od-reperes li+li{border-top:1px solid var(--line)}
+.od-nom{font-weight:600;color:var(--ink)}
+.od-ref{color:var(--ink-3);font-size:12px}
+@media (max-width:900px){.od-grille.avec-reperes{grid-template-columns:1fr}}
