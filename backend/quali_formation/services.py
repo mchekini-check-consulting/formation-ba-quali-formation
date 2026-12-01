@@ -1050,33 +1050,56 @@ def _chaine(valeur):
     return valeur.strip() if isinstance(valeur, str) else ''
 
 
+MESSAGE_ILLISIBLE = 'Le formulaire envoyé est illisible.'
+
+
+def _contenu_lisible(contenu):
+    """Forme attendue : {introduction: texte, sections: [au moins une]}, de taille raisonnable."""
+    return (isinstance(contenu, dict) and isinstance(contenu.get('sections'), list) and bool(contenu['sections'])
+            and isinstance(contenu.get('introduction', ''), str)
+            and len(json.dumps(contenu, ensure_ascii=False)) <= TAILLE_MAX_FORMULAIRE)
+
+
+def _section_lisible(section):
+    return (isinstance(section, dict) and isinstance(section.get('titre', ''), str)
+            and isinstance(section.get('questions'), list))
+
+
+def _question_lisible(question):
+    """Une question : type connu (RG49, RG55), texte et réponses en texte."""
+    if not isinstance(question, dict) or question.get('type') not in TYPES_QUESTIONNAIRE + TYPES_QUIZ:
+        return False
+    options = question.get('options', [])
+    return (isinstance(options, list) and all(isinstance(o, str) for o in options)
+            and isinstance(question.get('texte', ''), str))
+
+
+def _controler_question(question, numero):
+    """RG51 pour une question lisible : un texte ; une question à choix propose au moins 2 réponses."""
+    if not _chaine(question.get('texte')):
+        raise FormulaireInvalide(f'La question {numero} n\'a pas de texte.', numero)
+    reponses = [o for o in question.get('options', []) if o.strip()]
+    if question['type'] in TYPES_AVEC_REPONSES and question['type'] != 'vrai_faux_note' and len(reponses) < 2:
+        raise FormulaireInvalide(f'La question {numero} doit proposer au moins 2 réponses.', numero)
+
+
 def controler_formulaire(type_formulaire, nom, contenu):
     """RG51 : contrôles à l'enregistrement, dans l'ordre du prototype ; lève FormulaireInvalide avec le message à
     afficher et le numéro de la question. Le contenu est aussi vérifié dans sa forme (JSON attendu)."""
-    if not isinstance(contenu, dict) or not isinstance(contenu.get('sections'), list) or not contenu['sections'] \
-            or not isinstance(contenu.get('introduction', ''), str) \
-            or len(json.dumps(contenu, ensure_ascii=False)) > TAILLE_MAX_FORMULAIRE:
-        raise FormulaireInvalide('Le formulaire envoyé est illisible.', code='CONTENU_INVALIDE')
-    quiz = type_formulaire == TypeFormulaire.QUIZ
+    if not _contenu_lisible(contenu):
+        raise FormulaireInvalide(MESSAGE_ILLISIBLE, code='CONTENU_INVALIDE')
     if not _chaine(nom) or _chaine(nom) in NOMS_PAR_DEFAUT:
-        raise FormulaireInvalide(f'Donnez un titre à votre {"quiz" if quiz else "questionnaire"} avant d\'enregistrer.')
+        mot = 'quiz' if type_formulaire == TypeFormulaire.QUIZ else 'questionnaire'
+        raise FormulaireInvalide(f'Donnez un titre à votre {mot} avant d\'enregistrer.')
     numero = 0
     for section in contenu['sections']:
-        if not isinstance(section, dict) or not isinstance(section.get('titre', ''), str) \
-                or not isinstance(section.get('questions'), list):
-            raise FormulaireInvalide('Le formulaire envoyé est illisible.', code='CONTENU_INVALIDE')
+        if not _section_lisible(section):
+            raise FormulaireInvalide(MESSAGE_ILLISIBLE, code='CONTENU_INVALIDE')
         for question in section['questions']:
             numero += 1
-            options = question.get('options', []) if isinstance(question, dict) else None
-            if not isinstance(question, dict) or question.get('type') not in TYPES_QUESTIONNAIRE + TYPES_QUIZ \
-                    or not isinstance(options, list) or not all(isinstance(o, str) for o in options) \
-                    or not isinstance(question.get('texte', ''), str):
-                raise FormulaireInvalide('Le formulaire envoyé est illisible.', numero, code='CONTENU_INVALIDE')
-            if not _chaine(question.get('texte')):
-                raise FormulaireInvalide(f'La question {numero} n\'a pas de texte.', numero)
-            if question['type'] in TYPES_AVEC_REPONSES and question['type'] != 'vrai_faux_note' \
-                    and len([o for o in options if o.strip()]) < 2:
-                raise FormulaireInvalide(f'La question {numero} doit proposer au moins 2 réponses.', numero)
+            if not _question_lisible(question):
+                raise FormulaireInvalide(MESSAGE_ILLISIBLE, numero, code='CONTENU_INVALIDE')
+            _controler_question(question, numero)
     if numero == 0:
         raise FormulaireInvalide('Ajoutez au moins une question.')
 
