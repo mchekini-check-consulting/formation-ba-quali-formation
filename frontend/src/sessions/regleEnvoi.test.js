@@ -94,6 +94,13 @@ describe('Frise des envois programmés', () => {
 
 // SCRUM-173 : modifier un envoi
 describe('Modifier un envoi', () => {
+  it('destinataire sans adresse : « enregistrer » au lieu de « programmer » en modification', () => {
+    expect(messageSansEmail(['Thomas Petit'], 'enregistrer')).toBe('1 destinataire n’a pas d’adresse e-mail : Thomas Petit. '
+      + 'Ajoutez son adresse ou décochez-le pour enregistrer l’envoi.')
+    expect(messageSansEmail(['A', 'B'], 'enregistrer')).toContain('décochez-les pour enregistrer l’envoi.')
+    expect(messageSansEmail(['Thomas Petit'])).toContain('décochez-le pour programmer l’envoi.')
+  })
+
   it('message après « Enregistrer », au singulier et au pluriel', () => {
     expect(messageModifie({ elements: [{ nom: 'Convocation' }], date: '2026-12-03', heure: '09:00', mode: 'RAPPEL' }))
       .toBe('"Convocation" modifié, programmé le 03/12/2026 à 09:00 (rappel).')

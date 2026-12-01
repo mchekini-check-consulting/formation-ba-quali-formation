@@ -115,6 +115,15 @@ describe('Modifier ou supprimer un envoi programmé (SCRUM-173)', () => {
     expect(lignes('Avant la formation')[0].querySelector('.fe-quoi').textContent).toBe('Convocation + Satisfaction à chaud')
   })
 
+  it('en modification, le message d’étape incomplète dit « enregistrer »', async () => {
+    const panneau = await ouvrirModification()
+    fireEvent.click(within(panneau).getByRole('button', { name: 'Retirer Convocation' }))
+    fireEvent.click(within(panneau).getByRole('button', { name: 'Retirer Satisfaction à chaud' }))
+    fireEvent.click(within(panneau).getByRole('button', { name: 'Enregistrer' }))
+    expect(within(panneau).getByRole('alert').textContent).toBe('Complétez les 4 étapes avant d’enregistrer l’envoi.')
+    expect(appels('PUT')).toHaveLength(0)
+  })
+
   it('CA4 : corbeille, « Supprimer » -> l’envoi disparaît, le compteur baisse', async () => {
     await ouvrirOnglet()
     fireEvent.click(screen.getByRole('button', { name: 'Supprimer l’envoi du 02/12/2026 à 09:00' }))

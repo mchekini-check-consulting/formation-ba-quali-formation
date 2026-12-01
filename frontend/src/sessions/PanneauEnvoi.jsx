@@ -12,7 +12,8 @@ import {
   apprenantsSession, dateFr, entreprisesSession, formateursSession, modifierEnvoi, programmerEnvoi,
 } from './serviceApi'
 
-const MSG_INCOMPLET = 'Complétez les 4 étapes avant de programmer l’envoi.'
+// Demande de la BA : en modification, « enregistrer » au lieu de « programmer »
+const msgIncomplet = (verbe) => `Complétez les 4 étapes avant ${verbe === 'enregistrer' ? 'd’enregistrer' : 'de programmer'} l’envoi.`
 
 // Étape 1 : recherche d'un document ou questionnaire de la Bibliothèque. Demande de la BA : la liste ne s'affiche qu'à
 // partir d'un caractère tapé (ni à l'ouverture ni au clic dans le champ) et disparaît quand le champ est vidé.
@@ -112,7 +113,8 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
 
   const saisie = { elements, destinataires, date, heure, mode }
   const etapes = etapesVisibles(saisie)
-  const sansEmail = messageSansEmail(destinataires.filter((d) => !d.email).map((d) => d.nom))
+  const verbe = envoi ? 'enregistrer' : 'programmer'
+  const sansEmail = messageSansEmail(destinataires.filter((d) => !d.email).map((d) => d.nom), verbe)
 
   function choisirElement(e) {
     setErreur(null)
@@ -149,7 +151,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
 
   async function programmer() {
     if (!envoiComplet(saisie)) {
-      if (!sansEmail) setErreur(MSG_INCOMPLET)
+      if (!sansEmail) setErreur(msgIncomplet(verbe))
       return // rien n'est enregistré, quel que soit le mode
     }
     setEnvoiEnCours(true)

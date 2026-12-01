@@ -46,14 +46,15 @@ export function filtrerInscrits(personnes, recherche) {
   return r ? personnes.filter((p) => normaliser(p.nom).includes(r)) : personnes
 }
 
-// Message des destinataires sélectionnés sans adresse e-mail (même texte que le backend)
-export function messageSansEmail(noms) {
+// Message des destinataires sélectionnés sans adresse e-mail (même texte que le backend) ; `verbe` : « enregistrer » en
+// modification (demande de la BA), « programmer » en création
+export function messageSansEmail(noms, verbe = 'programmer') {
   if (noms.length === 0) return null
   if (noms.length === 1) {
-    return `1 destinataire n’a pas d’adresse e-mail : ${noms[0]}. Ajoutez son adresse ou décochez-le pour programmer l’envoi.`
+    return `1 destinataire n’a pas d’adresse e-mail : ${noms[0]}. Ajoutez son adresse ou décochez-le pour ${verbe} l’envoi.`
   }
   return `${noms.length} destinataires n’ont pas d’adresse e-mail : ${noms.join(', ')}. `
-    + 'Ajoutez leur adresse ou décochez-les pour programmer l’envoi.'
+    + `Ajoutez leur adresse ou décochez-les pour ${verbe} l’envoi.`
 }
 
 // ---- Étape « Quand ? » : suggestions calculées à partir des dates de la session (« AAAA-MM-JJ ») ----
