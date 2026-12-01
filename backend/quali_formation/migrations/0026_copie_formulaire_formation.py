@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('quali_formation', '0024_questionnaires_origine_donnees'),
+        ('quali_formation', '0025_envois'),
     ]
 
     operations = [
