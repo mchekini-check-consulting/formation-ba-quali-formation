@@ -105,8 +105,13 @@ export const corpsEnvoi = ({ elements, destinataires, date, heure, mode }) => ({
   date, heure, mode,
 })
 
-// Message de confirmation : « L’envoi a été programmé pour le 02/12/2026 à 09:00. »
-export const messageProgramme = (envoi) => `L’envoi a été programmé pour le ${dateFr(envoi.date)} à ${envoi.heure}.`
+// Message de confirmation (demande de la BA) : « "Convocation" programmé le 03/12/2026 à 09:00 (envoi automatique). »,
+// « 2 éléments programmés le 08/12/2026 à 09:00 (rappel). »
+const MODES_CONFIRMATION = { AUTOMATIQUE: 'envoi automatique', RAPPEL: 'rappel' }
+export function messageProgramme({ elements, date, heure, mode }) {
+  const quoi = elements.length === 1 ? `"${elements[0].nom}" programmé` : `${elements.length} éléments programmés`
+  return `${quoi} le ${dateFr(date)} à ${heure} (${MODES_CONFIRMATION[mode]}).`
+}
 
 // En-tête du panneau : « BA - Quali_formation · du 26/11/2026 au 05/12/2026 »
 export const sousTitreEnvoi = (session) =>
