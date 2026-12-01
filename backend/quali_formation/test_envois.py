@@ -193,6 +193,13 @@ class ModifierSupprimerEnvoiTests(EnvoisBase):
         self.assertEqual((str(envoi.date_envoi), envoi.mode, envoi.elements.count(), envoi.destinataires.count()),
                          ('2026-12-02', 'AUTOMATIQUE', 2, 3))
 
+    def test_destinataire_sans_email_message_avec_enregistrer(self):
+        reponse = self.modifier(destinataires=[{'categorie': 'APPRENANT', 'id': self.thomas.pk}])
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (400, 'DESTINATAIRE_SANS_EMAIL'))
+        self.assertEqual(reponse.json()['detail'], "1 destinataire n’a pas d’adresse e-mail : Thomas Petit. "
+                                                   "Ajoutez son adresse ou décochez-le pour enregistrer l’envoi.")
+        self.assertIn('décochez-les pour enregistrer l’envoi.', message_sans_email(['A', 'B'], 'enregistrer'))
+
     def test_ca4_supprimer_l_envoi_et_son_contenu(self):
         reponse = self.client.delete(self.url_envoi())
         self.assertEqual(reponse.status_code, 204)

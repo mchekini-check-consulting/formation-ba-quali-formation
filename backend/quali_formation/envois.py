@@ -27,14 +27,14 @@ from quali_formation.services import (
 Categorie = EnvoiDestinataire.Categorie
 
 
-def message_sans_email(noms):
+def message_sans_email(noms, verbe='programmer'):
     """« 1 destinataire n'a pas d'adresse e-mail : Thomas Petit. Ajoutez son adresse ou décochez-le pour programmer
     l'envoi. » ; au pluriel pour plusieurs destinataires (même texte que l'écran)."""
     if len(noms) == 1:
         return (f'1 destinataire n’a pas d’adresse e-mail : {noms[0]}. '
-                'Ajoutez son adresse ou décochez-le pour programmer l’envoi.')
+                f'Ajoutez son adresse ou décochez-le pour {verbe} l’envoi.')
     return (f'{len(noms)} destinataires n’ont pas d’adresse e-mail : {", ".join(noms)}. '
-            'Ajoutez leur adresse ou décochez-les pour programmer l’envoi.')
+            f'Ajoutez leur adresse ou décochez-les pour {verbe} l’envoi.')
 
 
 def document_introuvable():
@@ -77,7 +77,7 @@ class EnvoiService:
             possibles[(Categorie.FORMATEUR, f.pk)] = (f, f'{f.prenom} {f.nom}', (f.email or '').strip())
         return possibles
 
-    def _controler(self, utilisateur, session, elements, destinataires):
+    def _controler(self, utilisateur, session, elements, destinataires, verbe='programmer'):
         """Éléments et destinataires retenus (doublons ignorés) ; 400 ELEMENT_INTROUVABLE, DESTINATAIRE_INTROUVABLE (pas
         inscrit à la session), DESTINATAIRE_SANS_EMAIL. Rien n'est enregistré ici."""
         choisis = []
@@ -95,7 +95,7 @@ class EnvoiService:
                 retenus.append((cle, *possibles[cle]))
         sans_email = [nom for _, _, nom, email in retenus if not email]
         if sans_email:
-            raise ErreurMetier('DESTINATAIRE_SANS_EMAIL', message_sans_email(sans_email))
+            raise ErreurMetier('DESTINATAIRE_SANS_EMAIL', message_sans_email(sans_email, verbe))
         return choisis, retenus
 
     @staticmethod
@@ -133,7 +133,8 @@ class EnvoiService:
         SESSION_INTROUVABLE (autre centre), ENVOI_INTROUVABLE (pas un envoi de cette session)."""
         session = session_service._session_du_centre(utilisateur, session_id)
         envoi = self._envoi_de_la_session(session, envoi_id)
-        choisis, retenus = self._controler(utilisateur, session, elements, destinataires)
+        # Demande de la BA : en modification, « enregistrer » au lieu de « programmer »
+        choisis, retenus = self._controler(utilisateur, session, elements, destinataires, 'enregistrer')
         with transaction.atomic():
             envoi.date_envoi, envoi.heure_envoi, envoi.mode = date_envoi, heure_envoi, mode
             envoi.save(update_fields=['date_envoi', 'heure_envoi', 'mode'])
