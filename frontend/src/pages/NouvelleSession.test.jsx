@@ -369,7 +369,7 @@ describe('Nouvelle session (SCRUM-25, SCRUM-166)', () => {
     fireEvent.click(bouton('Suivant'))
     fireEvent.click(bouton('Suivant'))
     fireEvent.click(bouton('Créer la session'))
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Certaines informations sont invalides.'))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Une erreur est survenue. Rechargez la page.'))
   })
 
   it('signale si les listes ne se chargent pas', async () => {

@@ -9,6 +9,8 @@ export class ErreurSession extends Error {
   constructor(code, message, champs = {}) { super(message); this.code = code; this.champs = champs }
 }
 
+export const MESSAGE_ERREUR_SERVEUR = 'Une erreur est survenue. Rechargez la page.'
+
 // `methode` : 'DELETE' pour un retrait (sans corps) ; sinon POST si `corps` est donné, GET sinon
 async function appel(chemin, corps, methode) {
   let options = { credentials: 'include' }
@@ -23,6 +25,8 @@ async function appel(chemin, corps, methode) {
   const json = await reponse.json().catch(() => null)
   if (!reponse.ok) {
     if (json?.code) throw new ErreurSession(json.code, json.detail)
+    // Erreur du serveur (500 et plus) : ce n'est pas une saisie invalide
+    if (reponse.status >= 500) throw new ErreurSession('SERVEUR', MESSAGE_ERREUR_SERVEUR)
     throw new ErreurSession('VALIDATION', 'Certaines informations sont invalides.', json || {})
   }
   return json

@@ -249,7 +249,7 @@ describe('Fenêtre « Nouveau formateur » (SCRUM-119)', () => {
     await waitFor(() => expect(document.getElementById('frm-numero_nda-err').textContent).toBe(MSG_NDA))
     reponse = repondre(500, null)
     fireEvent.click(bouton('Enregistrer'))
-    await waitFor(() => expect(within(panneau()).getByRole('alert').textContent).toBe('Certaines informations sont invalides.'))
+    await waitFor(() => expect(within(panneau()).getByRole('alert').textContent).toBe('Une erreur est survenue. Rechargez la page.'))
     expect(documentsEnvoyes(fetch)).toEqual([])
   })
 

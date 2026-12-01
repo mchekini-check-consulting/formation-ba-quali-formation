@@ -58,6 +58,8 @@ async function appel(chemin, { method = 'GET', corps } = {}) {
   if (!reponse.ok) {
     if (reponse.status === 404) throw new ErreurMetier('INTROUVABLE', 'Formation introuvable.')
     if (json?.code) throw new ErreurMetier(json.code, json.detail)
+    // Erreur du serveur (500 et plus) : ce n'est pas une saisie invalide
+    if (reponse.status >= 500) throw new ErreurMetier('SERVEUR', 'Une erreur est survenue. Rechargez la page.')
     throw new ErreurMetier('VALIDATION', `Certaines informations sont invalides (${Object.keys(json || {}).join(', ') || 'réponse du serveur'}).`)
   }
   return json

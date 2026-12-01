@@ -12,3 +12,9 @@ def on_starting(server):
 
     django.setup()
     call_command("migrate", interactive=False, verbosity=1)
+    # Connexion ouverte par les migrations dans le processus principal : la fermer avant de lancer les workers. Sinon
+    # chacun hérite de la même connexion (chiffrée sur la plateforme), qui casse à sa première requête (500 juste
+    # après un déploiement, puis 200).
+    from django.db import connections
+
+    connections.close_all()
