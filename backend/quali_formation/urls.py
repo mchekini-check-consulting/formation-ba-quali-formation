@@ -70,6 +70,12 @@ urlpatterns = [
     # Page d'un questionnaire ou d'un quiz et sa version fournie (SCRUM-236) : <id> = « origine-CODE » ou identifiant
     path('formulaires/<str:identifiant>/', views.formulaire),
     path('formulaires/<str:identifiant>/origine', views.formulaire_origine),
+    # Copies propres à une formation (SCRUM-240) : formations proposées dans « Dupliquer », copies d'une formation,
+    # création (au clic sur « Enregistrer ») et « Rétablir le questionnaire de la Bibliothèque »
+    path('formulaires/<str:identifiant>/formations', views.formulaire_formations),
+    path('formations/<int:pk>/formulaires/', views.formulaires_formation),
+    path('formations/<int:pk>/formulaires/<str:identifiant>/', views.copie_formulaire_formation),
+    path('formations/<int:pk>/formulaires/<str:identifiant>/reinitialiser', views.reinitialiser_copie_formulaire),
     # Modèles d'origine et modèles génériques du compte (SCRUM-211)
     path('modeles/', views.modeles),
     path('modeles/<str:type_modele>', views.modele),

@@ -18,6 +18,9 @@ export const lienModeleFormation = (formation, type) => `${lienDossier(formation
 // SCRUM-236 : page d'un questionnaire ou d'un quiz (`id` : « origine-CODE » ou identifiant)
 export const LIEN_QUESTIONNAIRES = `${LIEN_BIBLIOTHEQUE}/questionnaires`
 export const LIEN_QUIZ = `${LIEN_BIBLIOTHEQUE}/quiz`
+// SCRUM-240 : copie d'un questionnaire ou d'un quiz propre à une formation ; nouvelle copie (créée à « Enregistrer »)
+export const lienCopieFormulaire = (formation, id) => `${lienDossier(formation)}/formulaires/${encodeURIComponent(id)}`
+export const lienNouvelleCopie = (formation, source) => `${lienCopieFormulaire(formation, source)}/nouveau`
 export const lienFormulaire = ({ type, id }) => `${type === 'QUIZ' ? LIEN_QUIZ : LIEN_QUESTIONNAIRES}/${encodeURIComponent(id)}`
 
 // Ancienne adresse du menu « Modèles » -> adresse de la Bibliothèque (favoris, liens déjà partagés)

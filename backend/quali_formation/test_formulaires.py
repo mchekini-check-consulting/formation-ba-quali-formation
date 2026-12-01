@@ -549,3 +549,156 @@ class ParametrerQuizTests(TestCase):
             'type': 'QUESTIONNAIRE', 'nom': 'Accueil', 'contenu': self.contenu(question('Q')), 'parametres': self.parametres}),
             content_type='application/json').json()
         self.assertIsNone(cree['parametres'])
+
+
+class CopieFormationTests(TestCase):
+    """SCRUM-240 « Dupliquer un questionnaire ou un quiz pour une formation » (RG14 à RG17, RG27, RG35, RG59, RG60,
+    RG61) : GET /formulaires/<id>/formations, POST /formations/<id>/formulaires/<id_formulaire>/,
+    GET /formations/<id>/formulaires/, POST …/reinitialiser, GET /bibliotheque/ et message RG59 du PUT."""
+
+    def setUp(self):
+        self.compte = connecter(self.client)
+        self.numero = 0
+        self.ba = self.formation('BA')
+        self.origine = FormulaireOrigine.objects.get(code='SATISFACTION_CHAUD')
+
+    def formation(self, intitule, statut=Formation.Statut.BROUILLON, proprietaire=None):
+        self.numero += 1
+        return Formation.objects.create(reference=f'F-{self.numero}', intitule=intitule, statut=statut,
+                                        proprietaire=proprietaire or self.compte)
+
+    def contenu(self):
+        return json.loads(json.dumps(self.origine.contenu))
+
+    def dupliquer(self, formation=None, identifiant='origine-SATISFACTION_CHAUD', contenu=None, client=None):
+        return (client or self.client).post(f'/formations/{(formation or self.ba).pk}/formulaires/{identifiant}/',
+                                            data=json.dumps({'contenu': contenu or self.contenu()}),
+                                            content_type='application/json')
+
+    def dossier(self, formation=None):
+        return self.client.get(f'/formations/{(formation or self.ba).pk}/formulaires/').json()
+
+    def test_ca1_rg35_copie_creee_a_l_enregistrement_et_tuile_de_la_formation(self):
+        self.assertEqual(self.client.get('/bibliotheque/').json()['formations'], [])
+        reponse = self.dupliquer()
+        self.assertEqual(reponse.status_code, 201)
+        copie = reponse.json()
+        sienne = Formulaire.objects.get(formation=self.ba)
+        self.assertEqual((copie['id'], copie['statut'], copie['nom'], copie['formation'], copie['bibliotheque_id'], copie['different']),
+                         (sienne.pk, 'FORMATION', 'Satisfaction à chaud', {'id': self.ba.pk, 'intitule': 'BA'},
+                          'origine-SATISFACTION_CHAUD', False))
+        self.assertEqual((sienne.origine_id, sienne.source_id, sienne.organisme_id), (self.origine.pk, None, self.compte.organisme_id))
+        self.assertEqual(self.client.get('/bibliotheque/').json()['formations'], [{'id': self.ba.pk, 'intitule': 'BA'}])
+        # La copie n'apparaît pas dans la liste des questionnaires de la Bibliothèque
+        self.assertEqual(len(self.client.get('/formulaires/', {'type': 'QUESTIONNAIRE'}).json()['formulaires']), 8)
+
+    def test_ca2_dossier_de_la_formation_copie_identique(self):
+        self.dupliquer()
+        dossier = self.dossier()
+        self.assertEqual(dossier['formation'], {'id': self.ba.pk, 'intitule': 'BA'})
+        (carte,) = dossier['formulaires']
+        self.assertEqual((carte['nom'], carte['different'], carte['statut']), ('Satisfaction à chaud', False, 'FORMATION'))
+
+    def test_ca3_rg61_copie_modifiee_differente_puis_retablie_sans_etre_supprimee(self):
+        copie = self.dupliquer().json()
+        contenu = self.contenu()
+        contenu['introduction'] = 'Version BA'
+        reponse = self.client.put(f'/formulaires/{copie["id"]}/', data=json.dumps({'contenu': contenu}),
+                                  content_type='application/json')
+        self.assertEqual((reponse.status_code, reponse.json()['different']), (200, True))
+        self.assertNotIn('formations_avec_leur_copie', reponse.json())  # pas de message RG59 pour une copie
+        self.assertTrue(self.dossier()['formulaires'][0]['different'])
+        retablie = self.client.post(f'/formations/{self.ba.pk}/formulaires/origine-SATISFACTION_CHAUD/reinitialiser')
+        self.assertEqual(retablie.status_code, 200)
+        self.assertEqual((retablie.json()['id'], retablie.json()['different'], retablie.json()['contenu']),
+                         (copie['id'], False, self.origine.contenu))
+        self.assertEqual(Formulaire.objects.filter(formation=self.ba).count(), 1)
+
+    def test_rg17_la_copie_devient_independante_de_la_bibliotheque(self):
+        copie = self.dupliquer().json()
+        contenu = self.contenu()
+        contenu['introduction'] = 'Bibliothèque modifiée'
+        self.client.put('/formulaires/origine-SATISFACTION_CHAUD/', data=json.dumps({'contenu': contenu}),
+                        content_type='application/json')
+        rouverte = self.client.get(f'/formulaires/{copie["id"]}/').json()
+        self.assertEqual(rouverte['contenu'], self.origine.contenu)  # la copie ne change pas
+        self.assertTrue(rouverte['different'])  # mais elle n'est plus identique au questionnaire de la Bibliothèque
+        version = Formulaire.objects.get(formation__isnull=True, origine=self.origine)
+        self.assertEqual(rouverte['bibliotheque_id'], version.pk)
+        retablie = self.client.post(f'/formations/{self.ba.pk}/formulaires/{version.pk}/reinitialiser').json()
+        self.assertEqual(retablie['contenu']['introduction'], 'Bibliothèque modifiée')
+
+    def test_ca4_rg16_rg27_formations_proposees_dans_dupliquer(self):
+        self.formation('Excel')
+        self.formation('Ancienne', Formation.Statut.ARCHIVEE)
+        self.formation('Autre organisme', proprietaire=connecter(Client(), 'autre@organisme-b.fr'))
+        avant = self.client.get('/formulaires/origine-SATISFACTION_CHAUD/formations').json()
+        self.assertEqual([f['intitule'] for f in avant['disponibles']], ['BA', 'Excel'])
+        self.dupliquer()
+        apres = self.client.get('/formulaires/origine-SATISFACTION_CHAUD/formations').json()
+        self.assertEqual(([f['intitule'] for f in apres['disponibles']], [f['intitule'] for f in apres['deja_crees']]),
+                         (['Excel'], ['BA']))
+        reponse = self.dupliquer()
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (409, 'COPIE_FORMATION_EXISTANTE'))
+
+    def test_rg27_formation_archivee_refusee(self):
+        archivee = self.formation('Ancienne', Formation.Statut.ARCHIVEE)
+        reponse = self.dupliquer(archivee)
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (400, 'FORMATION_ARCHIVEE'))
+        self.assertFalse(Formulaire.objects.exists())
+
+    def test_ca6_rg59_message_qui_cite_les_formations_qui_gardent_leur_copie(self):
+        self.dupliquer()
+        self.dupliquer(self.formation('Excel'))
+        self.dupliquer(self.formation('Ancienne'))
+        Formation.objects.filter(intitule='Ancienne').update(statut=Formation.Statut.ARCHIVEE)
+        reponse = self.client.put('/formulaires/origine-SATISFACTION_CHAUD/', data=json.dumps({'contenu': self.contenu()}),
+                                  content_type='application/json').json()
+        self.assertEqual(reponse['formations_avec_leur_copie'], ['BA', 'Excel'])
+        autre = self.client.put('/formulaires/origine-AVIS_FORMATEUR/', data=json.dumps({
+            'contenu': FormulaireOrigine.objects.get(code='AVIS_FORMATEUR').contenu}), content_type='application/json').json()
+        self.assertEqual(autre['formations_avec_leur_copie'], [])
+
+    def test_formulaire_cree_duplique_par_sa_source_et_quiz_avec_ses_parametres(self):
+        quiz = Formulaire.objects.create(
+            organisme=self.compte.organisme, type='QUIZ', nom='Quiz Excel', statut='CREE',
+            parametres={'seuil': 80, 'acquis': 70, 'en_cours': 50, 'tentatives': 1, 'melange': True, 'correction': True},
+            contenu={'introduction': '', 'sections': [{'titre': 'A', 'questions': [{
+                'texte': 'Moyenne ?', 'type': 'choix_unique_note', 'options': ['SOMME', 'MOYENNE'], 'obligatoire': True,
+                'bonnes_reponses': [1], 'points': 1, 'objectif': 1}]}]})
+        copie = self.dupliquer(identifiant=quiz.pk, contenu=quiz.contenu).json()
+        enregistree = Formulaire.objects.get(pk=copie['id'])
+        self.assertEqual((enregistree.source_id, enregistree.origine_id, enregistree.parametres['seuil']), (quiz.pk, None, 80))
+        self.assertEqual((copie['type'], copie['bibliotheque_id'], copie['different']), ('QUIZ', quiz.pk, False))
+        self.assertEqual(self.dossier()['formulaires'][0]['type'], 'QUIZ')
+
+    def test_rg14_on_ne_duplique_pas_une_copie(self):
+        copie = self.dupliquer().json()
+        excel = self.formation('Excel')
+        self.assertEqual(self.dupliquer(excel, identifiant=copie['id']).status_code, 404)
+        self.assertEqual(self.client.get(f'/formulaires/{copie["id"]}/formations').status_code, 404)
+
+    def test_rg51_copie_controlee_et_titre_de_la_bibliotheque(self):
+        contenu = self.contenu()
+        contenu['sections'][0]['questions'][0]['texte'] = ''
+        reponse = self.dupliquer(contenu=contenu)
+        self.assertEqual(reponse.json()['detail'], 'La question 1 n\'a pas de texte.')
+        copie = self.dupliquer().json()
+        titre = self.client.put(f'/formulaires/{copie["id"]}/', data=json.dumps({'nom': 'Autre', 'contenu': self.contenu()}),
+                                content_type='application/json')
+        self.assertEqual(titre.json()['code'], 'TITRE_NON_MODIFIABLE')  # RG46 ter
+
+    def test_rgt1_formation_ou_formulaire_d_un_autre_organisme_404_et_401(self):
+        autre_formation = self.formation('Autre', proprietaire=connecter(Client(), 'autre@organisme-b.fr'))
+        self.assertEqual(self.dupliquer(autre_formation).status_code, 404)
+        self.assertEqual(self.client.get(f'/formations/{autre_formation.pk}/formulaires/').status_code, 404)
+        self.assertEqual(self.client.post(f'/formations/{self.ba.pk}/formulaires/origine-SATISFACTION_CHAUD/reinitialiser').status_code, 404)
+        self.assertEqual(self.dupliquer(client=Client()).status_code, 401)
+        self.assertEqual(Client().get(f'/formations/{self.ba.pk}/formulaires/').status_code, 401)
+
+    def test_logs_creation_et_retablissement_sans_contenu(self):
+        with self.assertLogs('quali_formation.metier', level='INFO') as logs:
+            self.dupliquer()
+            self.client.post(f'/formations/{self.ba.pk}/formulaires/origine-SATISFACTION_CHAUD/reinitialiser')
+        self.assertEqual([l.getMessage() for l in logs.records], ['Copie de formation créée', 'Copie de formation rétablie'])
+        self.assertNotIn('Merci', json.dumps([l.__dict__ for l in logs.records], default=str))

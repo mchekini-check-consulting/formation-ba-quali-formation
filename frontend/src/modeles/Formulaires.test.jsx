@@ -57,7 +57,7 @@ describe('Rubrique Questionnaires (SCRUM-235)', () => {
     expect(fetchMock.mock.calls.some(([url]) => url.endsWith('/formulaires/?type=QUESTIONNAIRE'))).toBe(true)
   })
 
-  it('CA3 : une carte : vignette de la page (titre, premières questions), nom avec son repère et « Dupliquer » (inactif)', async () => {
+  it('CA3 : une carte : vignette de la page (titre, premières questions), nom avec son repère et « Dupliquer » (actif depuis SCRUM-240)', async () => {
     simulerBackend()
     afficher('/bibliotheque/questionnaires')
     const satisfaction = await carte('Satisfaction à chaud')
@@ -68,8 +68,7 @@ describe('Rubrique Questionnaires (SCRUM-235)', () => {
     expect(page.textContent).toContain('[Intitulé de la formation]')
     expect(satisfaction.querySelector('.mod-modele-nom').className).toContain('mod-type-questionnaire')
     const dupliquer = within(satisfaction).getByRole('button', { name: 'Dupliquer' })
-    expect(dupliquer.title).toBe('Bientôt disponible')
-    expect(dupliquer.disabled).toBe(true)
+    expect(dupliquer.disabled).toBe(false)
     expect(within(satisfaction).queryByRole('button', { name: 'Rétablir le modèle d’origine' })).toBeNull()
   })
 

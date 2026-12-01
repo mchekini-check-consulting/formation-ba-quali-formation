@@ -16,7 +16,7 @@ import ListePartiesPrenantes from './pages/ListePartiesPrenantes'
 import LandingPage from './landing/LandingPage'
 import {
   AncienneAdresseModeles, Bibliotheque, DossierFormation, ModeleFormationNouveau, ModeleFormationOuvert, ModeleOuvert, ModelesGeneriques,
-  FormulaireOuvert, NouveauFormulaire, RubriqueQuestionnaires, RubriqueQuiz,
+  FormulaireOuvert, NouveauFormulaire, NouvelleCopie, RubriqueQuestionnaires, RubriqueQuiz,
 } from './modeles/Modeles'
 
 // Routes de l'application (utilisées par main.jsx et par les tests)
@@ -59,6 +59,10 @@ export const routes = [
       { path: '/bibliotheque/quiz/:id', element: <FormulaireOuvert /> },
       // SCRUM-219 : dossier d'une formation (tuile de la Bibliothèque), modèle de la formation dans l'éditeur
       { path: '/bibliotheque/formations/:formation', element: <DossierFormation /> },
+      // Copie d'un questionnaire ou d'un quiz propre à une formation (SCRUM-240) : nouvelle (créée à « Enregistrer »)
+      // ou déjà enregistrée
+      { path: '/bibliotheque/formations/:formation/formulaires/:source/nouveau', element: <NouvelleCopie /> },
+      { path: '/bibliotheque/formations/:formation/formulaires/:id', element: <FormulaireOuvert /> },
       { path: '/bibliotheque/formations/:formation/:type', element: <ModeleFormationOuvert /> },
       // SCRUM-218 : nouveau modèle de la formation, créé seulement à « Enregistrer » (RG8)
       { path: '/bibliotheque/formations/:formation/:type/nouveau', element: <ModeleFormationNouveau /> },

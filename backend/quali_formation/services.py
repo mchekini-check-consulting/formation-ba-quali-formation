@@ -928,10 +928,10 @@ class ModeleService:
 
     def bibliotheque(self, utilisateur):
         """SCRUM-234 : tuiles « Formations » de la Bibliothèque : les formations de l'organisme, hors archivées
-        (RG27), qui ont au moins un élément propre (RG60 : un modèle de la formation ; plus tard aussi un
-        questionnaire ou un quiz), par ordre alphabétique sans tenir compte des majuscules ni des accents (RG36)."""
+        (RG27), qui ont au moins un élément propre (RG60 : un modèle de la formation, ou depuis SCRUM-240 une copie de
+        questionnaire ou de quiz), par ordre alphabétique sans tenir compte des majuscules ni des accents (RG36)."""
         formations = (formations_visibles(utilisateur).exclude(statut=Formation.Statut.ARCHIVEE)
-                      .filter(modeles__isnull=False).distinct())
+                      .filter(Q(modeles__isnull=False) | Q(formulaires__isnull=False)).distinct())
         formations = sorted(formations, key=lambda f: (_sans_accents(f.intitule), f.pk))
         return {'formations': [{'id': f.pk, 'intitule': f.intitule} for f in formations]}
 
@@ -1161,6 +1161,13 @@ def controler_formulaire(type_formulaire, nom, contenu, parametres=None):
         controler_parametres(parametres)
 
 
+class CopieFormationExistante(ErreurMetier):
+    """409 : la formation a déjà sa copie de ce questionnaire ou quiz (SCRUM-240, RG16, RG59)."""
+
+    def __init__(self):
+        super().__init__('COPIE_FORMATION_EXISTANTE', 'Cette formation a déjà sa copie de ce formulaire.', 409)
+
+
 class FormulaireService:
     """Questionnaires et quiz de la Bibliothèque (SCRUM-235), par organisme (décision BA du 30/11/2026)."""
 
@@ -1168,6 +1175,8 @@ class FormulaireService:
     def _decrire(formulaire, origine, dictionnaire):
         """Une carte : `id` « origine-CODE » tant que l'organisme n'a pas sa version (décision BA du 30/11/2026), sinon
         l'identifiant de sa version ; statut ORIGINE, PERSONNALISE, IMPORTE ou CREE (RG44) ; libellés des variables."""
+        if formulaire is not None and formulaire.formation_id is not None:
+            return FormulaireService._decrire_copie(formulaire, dictionnaire)
         source = formulaire or origine
         contenu = source.contenu
         return {
@@ -1180,6 +1189,137 @@ class FormulaireService:
             'variables': [{'code': c, 'libelle': dictionnaire.get(c, c)}
                           for c in variables_du_contenu(json.dumps(contenu, ensure_ascii=False))],
         }
+
+    # ---- Copies propres à une formation (SCRUM-240, RG59, RG60, RG61) ----
+
+    @staticmethod
+    def _reference(copie):
+        """Le formulaire de la Bibliothèque dont la copie est issue, tel qu'il est maintenant : (identifiant dans la
+        Bibliothèque, contenu, paramètres). Questionnaire fourni : la version de l'organisme si elle existe, sinon le
+        modèle d'origine ; formulaire créé ou importé : sa source."""
+        if copie.origine_id is not None:
+            version = Formulaire.objects.filter(organisme_id=copie.organisme_id, origine_id=copie.origine_id,
+                                                formation__isnull=True).first()
+            source = version or copie.origine
+            identifiant = version.pk if version is not None else f'origine-{copie.origine.code}'
+            return identifiant, source.contenu, getattr(source, 'parametres', None)
+        if copie.source is None:  # source supprimée (SCRUM-243) : plus de référence
+            return None, None, None
+        return copie.source.pk, copie.source.contenu, copie.source.parametres
+
+    @staticmethod
+    def _decrire_copie(copie, dictionnaire):
+        """Une copie de formation (RG45) : statut « Modèle de la formation », nom de la formation, identifiant du
+        formulaire de la Bibliothèque et `different` (RG61 : son contenu, et pour un quiz ses paramètres, ne sont plus
+        ceux du formulaire de la Bibliothèque actuel ; calculé, pas enregistré)."""
+        identifiant, contenu, parametres = FormulaireService._reference(copie)
+        different = identifiant is None or copie.contenu != contenu or (
+            copie.type == TypeFormulaire.QUIZ and copie.parametres != parametres)
+        return {
+            'id': copie.pk, 'code_origine': None, 'type': copie.type, 'nom': copie.nom, 'statut': 'FORMATION',
+            'formation': {'id': copie.formation_id, 'intitule': copie.formation.intitule},
+            'bibliotheque_id': identifiant, 'different': different,
+            'contenu': copie.contenu, 'date_maj': copie.date_maj, 'nom_fichier_importe': copie.nom_fichier_importe,
+            'variables': [{'code': c, 'libelle': dictionnaire.get(c, c)}
+                          for c in variables_du_contenu(json.dumps(copie.contenu, ensure_ascii=False))],
+        }
+
+    def _formulaire_de_la_bibliotheque(self, utilisateur, identifiant):
+        """(formulaire, origine) d'un formulaire de la Bibliothèque (RG14 : jamais une copie de formation) ; 404 sinon."""
+        formulaire, origine = self._trouver(utilisateur, identifiant)
+        if formulaire is not None and formulaire.formation_id is not None:
+            raise FormulaireIntrouvable()
+        return formulaire, origine
+
+    @staticmethod
+    def _copies_de(utilisateur, formulaire, origine):
+        """Les copies de formation d'un formulaire de la Bibliothèque : par modèle d'origine (questionnaire fourni) ou
+        par source (formulaire créé ou importé)."""
+        copies = Formulaire.objects.filter(organisme_id=utilisateur.organisme_id, formation__isnull=False)
+        return copies.filter(origine=origine) if origine is not None else copies.filter(source=formulaire)
+
+    def formations_avec_leur_copie(self, utilisateur, formulaire, origine):
+        """RG59 (comme RG25) : intitulés des formations, hors archivées, qui gardent leur propre copie, triés."""
+        copies = self._copies_de(utilisateur, formulaire, origine).exclude(formation__statut=Formation.Statut.ARCHIVEE)
+        return sorted((c.formation.intitule for c in copies.select_related('formation')), key=_sans_accents)
+
+    def formations_pour_duplication(self, utilisateur, identifiant):
+        """SCRUM-240 : GET /formulaires/<id>/formations -> fenêtre « Dupliquer » (RG14, RG16, RG27) : {disponibles,
+        deja_crees} (formations hors archivées, sans copie / avec leur copie), par ordre alphabétique."""
+        formulaire, origine = self._formulaire_de_la_bibliotheque(utilisateur, identifiant)
+        avec_copie = set(self._copies_de(utilisateur, formulaire, origine).values_list('formation_id', flat=True))
+        formations = sorted(formations_visibles(utilisateur).exclude(statut=Formation.Statut.ARCHIVEE),
+                            key=lambda f: (_sans_accents(f.intitule), f.pk))
+        resultat = {'disponibles': [], 'deja_crees': []}
+        for f in formations:
+            resultat['deja_crees' if f.pk in avec_copie else 'disponibles'].append({'id': f.pk, 'intitule': f.intitule})
+        return resultat
+
+    @log_metier("service", champs=[CHAMP_ORGANISME, "formation_id", "identifiant", "resultat.id"],
+                message="Copie de formation créée")
+    def creer_copie(self, utilisateur, formation_id, identifiant, contenu, parametres=None):
+        """SCRUM-240 : POST /formations/<id>/formulaires/<id_formulaire>/ « Enregistrer » la copie (RG35 : rien n'est
+        créé avant). Elle part de la version actuelle puis devient indépendante (RG17) : son contenu est celui envoyé,
+        son titre celui du formulaire de la Bibliothèque. 404 : formation ou formulaire d'un autre organisme ; 400 :
+        formation archivée (RG27) ou contrôles RG51 / RG57 ; 409 : la formation a déjà sa copie (RG16)."""
+        formation = formations_visibles(utilisateur).filter(pk=formation_id).first()
+        if formation is None:
+            raise FormationIntrouvable()
+        formulaire, origine = self._formulaire_de_la_bibliotheque(utilisateur, identifiant)
+        if formation.statut == Formation.Statut.ARCHIVEE:
+            raise FormationArchivee()
+        if self._copies_de(utilisateur, formulaire, origine).filter(formation=formation).exists():
+            raise CopieFormationExistante()
+        bibliotheque = formulaire or origine
+        quiz = bibliotheque.type == TypeFormulaire.QUIZ
+        if quiz and parametres is None:
+            parametres = (formulaire.parametres if formulaire is not None else None) or dict(PARAMETRES_QUIZ_DEFAUT)
+        controler_formulaire(bibliotheque.type, bibliotheque.nom, contenu, parametres if quiz else None)
+        try:
+            with transaction.atomic():
+                copie = Formulaire.objects.create(
+                    organisme_id=utilisateur.organisme_id, type=bibliotheque.type, formation=formation, origine=origine,
+                    source=formulaire if origine is None else None, nom=bibliotheque.nom,
+                    statut=Formulaire.Statut.PERSONNALISE, parametres=parametres if quiz else None, maj_par=utilisateur,
+                    contenu={'introduction': contenu.get('introduction', ''), 'sections': contenu['sections']})
+        except IntegrityError as exc:  # deux créations en même temps : la contrainte d'unicité tranche (RG16)
+            raise CopieFormationExistante() from exc
+        return self.obtenir(utilisateur, copie.pk)
+
+    def formulaires_de_la_formation(self, utilisateur, formation_id):
+        """SCRUM-240 : GET /formations/<id>/formulaires/ -> {formation, formulaires} : les questionnaires puis les quiz
+        propres à la formation (RG60), avec `different` (RG61). 404 : formation d'un autre organisme."""
+        formation = formations_visibles(utilisateur).filter(pk=formation_id).first()
+        if formation is None:
+            raise FormationIntrouvable()
+        copies = (Formulaire.objects.filter(organisme_id=utilisateur.organisme_id, formation=formation)
+                  .select_related('formation', 'origine', 'source'))
+        ordre = {TypeFormulaire.QUESTIONNAIRE: 0, TypeFormulaire.QUIZ: 1}
+        dictionnaire = dictionnaire_variables()
+        return {'formation': {'id': formation.pk, 'intitule': formation.intitule},
+                'formulaires': [self._decrire_copie(c, dictionnaire)
+                                for c in sorted(copies, key=lambda c: (ordre.get(c.type, 2), c.pk))]}
+
+    @log_metier("service", champs=[CHAMP_ORGANISME, "formation_id", "identifiant"],
+                message="Copie de formation rétablie")
+    def reinitialiser_copie(self, utilisateur, formation_id, identifiant):
+        """SCRUM-240 : POST /formations/<id>/formulaires/<id_formulaire>/reinitialiser (RG61, comme RG19) : après
+        confirmation, le contenu de la copie (et les paramètres d'un quiz) devient celui du formulaire de la
+        Bibliothèque actuel ; la copie reste dans le dossier de la formation. 404 : pas de copie pour cette formation."""
+        formation = formations_visibles(utilisateur).filter(pk=formation_id).first()
+        if formation is None:
+            raise FormationIntrouvable()
+        formulaire, origine = self._formulaire_de_la_bibliotheque(utilisateur, identifiant)
+        copie = self._copies_de(utilisateur, formulaire, origine).filter(formation=formation).first()
+        if copie is None:
+            raise FormulaireIntrouvable()
+        _, contenu, parametres = self._reference(copie)
+        copie.contenu, copie.nom_fichier_importe, copie.maj_par = contenu, None, utilisateur
+        if copie.type == TypeFormulaire.QUIZ:
+            copie.parametres = parametres or dict(PARAMETRES_QUIZ_DEFAUT)
+        copie.version += 1
+        copie.save()
+        return self.obtenir(utilisateur, copie.pk)
 
     @log_metier("service", champs=[CHAMP_ORGANISME, "type_formulaire", "resultat.id"], message="Formulaire créé")
     def creer(self, utilisateur, type_formulaire, nom, contenu, parametres=None):
@@ -1278,7 +1418,10 @@ class FormulaireService:
         except IntegrityError as exc:  # deux premiers enregistrements en même temps : une seule version par origine
             raise FormulaireInvalide('Ce questionnaire vient d\'être enregistré : rouvrez-le avant de le modifier.',
                                      code='DEJA_ENREGISTRE') from exc
-        return self.obtenir(utilisateur, formulaire.pk)
+        page = self.obtenir(utilisateur, formulaire.pk)
+        if formulaire.formation_id is None:  # SCRUM-240 (RG59) : message qui cite les formations qui gardent leur copie
+            page['formations_avec_leur_copie'] = self.formations_avec_leur_copie(utilisateur, formulaire, origine)
+        return page
 
     def origine(self, utilisateur, identifiant):
         """SCRUM-236 : GET /formulaires/<id>/origine -> la version fournie, en lecture seule (RG45) ; 404 pour un

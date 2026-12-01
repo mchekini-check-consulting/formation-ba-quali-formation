@@ -499,6 +499,53 @@ def formulaire(request, utilisateur, identifiant):
 
 @api_view(["GET"])
 @_connexion_requise
+def formulaire_formations(request, utilisateur, identifiant):
+    """SCRUM-240 : GET /formulaires/<id>/formations -> {disponibles, deja_crees} pour la fenêtre « Dupliquer » ; 401,
+    404. Simple lecture : pas de log métier."""
+    try:
+        return Response(formulaire_service.formations_pour_duplication(utilisateur, identifiant))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def formulaires_formation(request, utilisateur, pk):
+    """SCRUM-240 : GET /formations/<id>/formulaires/ -> {formation, formulaires} (copies propres à la formation, avec
+    `different`) ; 401, 404. Simple lecture : pas de log métier."""
+    try:
+        return Response(formulaire_service.formulaires_de_la_formation(utilisateur, pk))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def copie_formulaire_formation(request, utilisateur, pk, identifiant):
+    """SCRUM-240 : POST /formations/<id>/formulaires/<id_formulaire>/ {contenu, parametres?} -> 201 la copie ; 400
+    FORMATION_ARCHIVEE, FORMULAIRE_INVALIDE, CONTENU_INVALIDE ; 401, 404, 409 COPIE_FORMATION_EXISTANTE.
+    Journalisé par le service."""
+    try:
+        copie = formulaire_service.creer_copie(utilisateur, pk, identifiant, request.data.get('contenu'),
+                                               request.data.get('parametres'))
+        return Response(copie, status=status.HTTP_201_CREATED)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def reinitialiser_copie_formulaire(request, utilisateur, pk, identifiant):
+    """SCRUM-240 : POST /formations/<id>/formulaires/<id_formulaire>/reinitialiser -> la copie, dont le contenu est
+    celui du formulaire de la Bibliothèque actuel (RG61) ; 401, 404. Journalisé par le service."""
+    try:
+        return Response(formulaire_service.reinitialiser_copie(utilisateur, pk, identifiant))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
 def formulaire_origine(request, utilisateur, identifiant):
     """SCRUM-236 : GET /formulaires/<id>/origine -> le questionnaire fourni, en lecture seule ; 401, 404."""
     try:
