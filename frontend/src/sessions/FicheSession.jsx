@@ -80,7 +80,7 @@ function Fiche({ id }) {
         {onglet === 'formateurs' && <OngletFormateurs session={session} onModifie={relire} />}
         {onglet === 'entreprises' && <OngletEntreprises session={session} />}
         {onglet === 'planning' && <OngletPlanning session={session} />}
-        {onglet === 'documents' && <OngletDocuments />}
+        {onglet === 'documents' && <OngletDocuments session={session} />}
         {!['apprenants', 'formateurs', 'entreprises', 'planning', 'documents'].includes(onglet) && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
       </div>
       {/* SCRUM-36 : la fiche renvoyée par l'enregistrement remplace l'ancienne : en-tête, nombre de jours de l'onglet

@@ -14,6 +14,7 @@ from quali_formation.entreprises import (
     SiretInvalide,
     recherche_entreprises,
 )
+from quali_formation.envois import envoi_service
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.logging.middleware import DEJA_ECRIT
 from quali_formation.models import Utilisateur
@@ -25,6 +26,7 @@ from quali_formation.serializers import (
     ApprenantSerializer,
     EntrepriseCreationSerializer,
     EntrepriseSerializer,
+    EnvoiSerializer,
     FormateurAffecteSerializer,
     FormateurCreationSerializer,
     FormateurDocumentSerializer,
@@ -33,6 +35,7 @@ from quali_formation.serializers import (
     FormationSerializer,
     ItemSerializer,
     PersonneCreationSerializer,
+    ProgrammerEnvoiSerializer,
     RechercheSessionsSerializer,
     SessionCreationSerializer,
     SessionModificationSerializer,
@@ -288,6 +291,26 @@ def entreprises_session(request, utilisateur, pk):
     401, 404 SESSION_INTROUVABLE."""
     try:
         return Response({'entreprises': session_service.entreprises_session(utilisateur, pk)})
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET", "POST"])
+@_connexion_requise
+def envois_session(request, utilisateur, pk):
+    """SCRUM-170 : GET /sessions/<id>/envois/ -> {envois} ; POST {elements: [{type, reference}], destinataires:
+    [{categorie, id}], date, heure, mode} -> 201 avec l'envoi enregistré ; 400 si une étape est incomplète ou
+    ELEMENT_INTROUVABLE / DESTINATAIRE_INTROUVABLE / DESTINATAIRE_SANS_EMAIL (rien n'est enregistré), 401,
+    404 SESSION_INTROUVABLE (session d'un autre centre)."""
+    try:
+        if request.method == 'POST':
+            entree = ProgrammerEnvoiSerializer(data=request.data)
+            entree.is_valid(raise_exception=True)
+            d = entree.validated_data
+            envoi = envoi_service.programmer(utilisateur, pk, d['date'], d['heure'], d['mode'], d['elements'],
+                                             d['destinataires'])
+            return Response(EnvoiSerializer(envoi).data, status=status.HTTP_201_CREATED)
+        return Response({'envois': EnvoiSerializer(envoi_service.lister(utilisateur, pk), many=True).data})
     except ErreurMetier as e:
         return _erreur(e)
 

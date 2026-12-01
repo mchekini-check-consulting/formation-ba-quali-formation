@@ -12,8 +12,8 @@ applications:
     # Garder une valeur par ligne, sans commentaire en fin de ligne : Kargo
     # remplace tout jusqu'à la fin de la ligne.
     tag:
-      dev: 0de4dd0
-      qualif: 0de4dd0
+      dev: 7dc1579
+      qualif: 7dc1579
       preprod: ""
       prod: ""
     containerPort: 8000
@@ -64,8 +64,8 @@ applications:
     # Garder une valeur par ligne, sans commentaire en fin de ligne : Kargo
     # remplace tout jusqu'à la fin de la ligne.
     tag:
-      dev: d594c9c
-      qualif: d594c9c
+      dev: 7dc1579
+      qualif: 7dc1579
       preprod: ""
       prod: ""
     containerPort: 8080

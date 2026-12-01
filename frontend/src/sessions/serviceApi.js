@@ -50,6 +50,9 @@ export const retirerFormateurSession = (id, formateur) =>
 export const retirerApprenantSession = (id, apprenant) =>
   appel(`${urlApprenants(id)}${encodeURIComponent(apprenant)}/`, null, 'DELETE')
 
+// SCRUM-170 : programmer un envoi (POST /sessions/<id>/envois/ {elements, destinataires, date, heure, mode}) ;
+// 400 DESTINATAIRE_SANS_EMAIL / ELEMENT_INTROUVABLE / DESTINATAIRE_INTROUVABLE : rien n'est enregistré
+export const programmerEnvoi = (id, corps) => appel(`/sessions/${encodeURIComponent(id)}/envois/`, corps)
 // SCRUM-220 : onglet Documents d'une session. GET -> { session, documents: [{ type, nom, source, generes }] } ;
 // source : FORMATION (modèle de la formation) ou GENERIQUE (modèle générique, ou d'origine) (RG20)
 export const documentsSession = (id) => appel(`/sessions/${encodeURIComponent(id)}/documents/`)

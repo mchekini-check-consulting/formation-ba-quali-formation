@@ -50,6 +50,12 @@ Publication = Formation.Publication
 Action = FormationHistorique.Action
 
 
+def email_entreprise(entreprise):
+    """SCRUM-170 : adresse d'envoi d'une entreprise cliente (décision BA) : celle de l'interlocuteur, à défaut celle de
+    l'entreprise ; '' si aucune."""
+    return (entreprise.interlocuteur_email or entreprise.email or '').strip()
+
+
 class ErreurMetier(APIException):
     """Règle de gestion non respectée ; `code` permet au frontend d'ouvrir la bonne pop-up.
     Erreur « client » (4xx) : les journaux (@log_metier) la classent en avertissement, pas en panne."""
@@ -429,6 +435,7 @@ class SessionService:
                 interlocuteur = {'prenom': e.interlocuteur_prenom, 'nom': e.interlocuteur_nom,
                                  'fonction': e.get_interlocuteur_role_display() if e.interlocuteur_role else ''}
             resultat.append({'id': e.pk, 'raison_sociale': e.raison_sociale, 'interlocuteur': interlocuteur,
+                             'email': email_entreprise(e),  # SCRUM-170 : adresse d'envoi
                              'apprenants': [{'id': a.pk, 'prenom': a.prenom, 'nom': a.nom} for a in salaries]})
         return resultat
 
