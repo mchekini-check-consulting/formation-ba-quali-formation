@@ -544,3 +544,65 @@ class Formulaire(models.Model):
 
     def __str__(self):
         return self.nom
+
+
+class Envoi(models.Model):
+    """SCRUM-170 : envoi programmé depuis l'onglet Documents d'une session : quoi (éléments), à qui (destinataires),
+    quand (date et heure) et comment (mode). Visible seulement par le centre de la session."""
+
+    class Mode(models.TextChoices):
+        AUTOMATIQUE = 'AUTOMATIQUE', 'Automatique'
+        RAPPEL = 'RAPPEL', 'Me le rappeler'
+
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='envois')
+    date_envoi = models.DateField()
+    heure_envoi = models.TimeField()
+    mode = models.CharField(max_length=12, choices=Mode.choices)
+    date_creation = models.DateTimeField(auto_now_add=True)
+    cree_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    class Meta:
+        db_table = 'envoi'
+        ordering = ('date_envoi', 'heure_envoi', 'id')
+
+
+class EnvoiElement(models.Model):
+    """SCRUM-170 : un document type ou un questionnaire de la Bibliothèque d'un envoi. `reference` : type du document
+    (« CONVOCATION ») ou identifiant du questionnaire (« origine-CODE » ou numéro) ; `nom` : nom au moment de la
+    programmation."""
+
+    class Type(models.TextChoices):
+        DOCUMENT = 'DOCUMENT', 'Document'
+        QUESTIONNAIRE = 'QUESTIONNAIRE', 'Questionnaire'
+
+    envoi = models.ForeignKey(Envoi, on_delete=models.CASCADE, related_name='elements')
+    type = models.CharField(max_length=13, choices=Type.choices)
+    reference = models.CharField(max_length=40)
+    nom = models.CharField(max_length=255)
+    ordre = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        db_table = 'envoi_element'
+        ordering = ('ordre', 'id')
+
+
+class EnvoiDestinataire(models.Model):
+    """SCRUM-170 : destinataire d'un envoi (entreprise cliente, apprenant ou formateur de la session), avec son nom et son
+    adresse e-mail au moment de la programmation (données personnelles : jamais dans les logs)."""
+
+    class Categorie(models.TextChoices):
+        ENTREPRISE = 'ENTREPRISE', 'Entreprise'
+        APPRENANT = 'APPRENANT', 'Apprenant'
+        FORMATEUR = 'FORMATEUR', 'Formateur'
+
+    envoi = models.ForeignKey(Envoi, on_delete=models.CASCADE, related_name='destinataires')
+    categorie = models.CharField(max_length=10, choices=Categorie.choices)
+    entreprise = models.ForeignKey(Entreprise, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    apprenant = models.ForeignKey(Apprenant, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    formateur = models.ForeignKey(Formateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    nom = models.CharField(max_length=255)
+    email = models.EmailField(max_length=254)
+
+    class Meta:
+        db_table = 'envoi_destinataire'
+        ordering = ('id',)

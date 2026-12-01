@@ -69,12 +69,8 @@ describe('Onglet Documents de la fiche session (SCRUM-178)', () => {
     expect(boutonReperes('Voir les repères Qualiopi')).toBeTruthy()
   })
 
-  it('CA4 : « + Ajouter un document » est désactivé et sans effet au clic', async () => {
-    const panneau = await ouvrirOngletDocuments()
-    const avant = panneau.innerHTML
-    const ajouter = screen.getByRole('button', { name: '+ Ajouter un document' })
-    expect(ajouter.disabled).toBe(true)
-    fireEvent.click(ajouter)
-    expect(screen.getByRole('tabpanel').innerHTML).toBe(avant)
+  it('SCRUM-170 : « + Ajouter un document » n’est plus désactivé (il ouvre le panneau « Ajouter un envoi »)', async () => {
+    await ouvrirOngletDocuments()
+    expect(screen.getByRole('button', { name: '+ Ajouter un document' }).disabled).toBe(false)
   })
 })

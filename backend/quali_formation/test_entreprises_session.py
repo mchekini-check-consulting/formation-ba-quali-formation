@@ -37,10 +37,10 @@ class EntreprisesSessionTests(TestCase):
         reponse = self.lire()
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(reponse.json()['entreprises'], [
-            {'id': self.leroy.pk, 'raison_sociale': 'Atelier Leroy', 'interlocuteur': None,
+            {'id': self.leroy.pk, 'raison_sociale': 'Atelier Leroy', 'interlocuteur': None, 'email': '',  # SCRUM-170
              'apprenants': [{'id': self.sophie.pk, 'prenom': 'Sophie', 'nom': 'Leroy'}]},
             {'id': self.durand.pk, 'raison_sociale': 'Société Durand',
-             'interlocuteur': {'prenom': 'Julie', 'nom': 'Bernard', 'fonction': 'Ressources humaines'},
+             'interlocuteur': {'prenom': 'Julie', 'nom': 'Bernard', 'fonction': 'Ressources humaines'}, 'email': '',
              'apprenants': [{'id': self.camille.pk, 'prenom': 'Camille', 'nom': 'Martin'},
                             {'id': self.hugo.pk, 'prenom': 'Hugo', 'nom': 'Weber'}]},
         ])
