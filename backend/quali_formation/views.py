@@ -314,6 +314,45 @@ def envois_session(request, utilisateur, pk):
     except ErreurMetier as e:
         return _erreur(e)
 
+@api_view(["PUT", "DELETE"])
+@_connexion_requise
+def envoi_session(request, utilisateur, pk, envoi):
+    """SCRUM-173 : PUT /sessions/<id>/envois/<envoi>/ (même corps que POST) -> l'envoi modifié ; DELETE -> 204. 400 si
+    une étape est incomplète ou ELEMENT_INTROUVABLE / DESTINATAIRE_INTROUVABLE / DESTINATAIRE_SANS_EMAIL (rien n'est
+    modifié), 401, 404 SESSION_INTROUVABLE (autre centre) / ENVOI_INTROUVABLE."""
+    try:
+        if request.method == 'DELETE':
+            envoi_service.supprimer(utilisateur, pk, envoi)
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        entree = ProgrammerEnvoiSerializer(data=request.data)
+        entree.is_valid(raise_exception=True)
+        d = entree.validated_data
+        modifie = envoi_service.modifier(utilisateur, pk, envoi, d['date'], d['heure'], d['mode'], d['elements'],
+                                         d['destinataires'])
+        return Response(EnvoiSerializer(modifie).data)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+@api_view(["GET"])
+@_connexion_requise
+def element_envoi(request, utilisateur, pk, envoi, numero):
+    """SCRUM-207 : GET /sessions/<id>/envois/<envoi>/elements/<n°>/ -> {type, nom, contenu, importe, variables} en
+    lecture seule ; 401, 404 SESSION_INTROUVABLE (autre centre) / ENVOI_INTROUVABLE / ELEMENT_INTROUVABLE."""
+    try:
+        return Response(envoi_service.element(utilisateur, pk, envoi, numero))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def element_envoi_word(request, utilisateur, pk, envoi, numero):
+    """SCRUM-207 : GET /sessions/<id>/envois/<envoi>/elements/<n°>/export.docx -> le document en Word ; 401, 404."""
+    try:
+        return fichier_word_reponse(envoi_service.element_word(utilisateur, pk, envoi, numero))
+    except ErreurMetier as e:
+        return _erreur(e)
+
 
 def _formateurs_affectes(formateurs):
     """SCRUM-180 : réponse de l'onglet Formateurs."""

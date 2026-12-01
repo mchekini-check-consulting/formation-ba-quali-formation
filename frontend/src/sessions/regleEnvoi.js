@@ -46,14 +46,15 @@ export function filtrerInscrits(personnes, recherche) {
   return r ? personnes.filter((p) => normaliser(p.nom).includes(r)) : personnes
 }
 
-// Message des destinataires sélectionnés sans adresse e-mail (même texte que le backend)
-export function messageSansEmail(noms) {
+// Message des destinataires sélectionnés sans adresse e-mail (même texte que le backend) ; `verbe` : « enregistrer » en
+// modification (demande de la BA), « programmer » en création
+export function messageSansEmail(noms, verbe = 'programmer') {
   if (noms.length === 0) return null
   if (noms.length === 1) {
-    return `1 destinataire n’a pas d’adresse e-mail : ${noms[0]}. Ajoutez son adresse ou décochez-le pour programmer l’envoi.`
+    return `1 destinataire n’a pas d’adresse e-mail : ${noms[0]}. Ajoutez son adresse ou décochez-le pour ${verbe} l’envoi.`
   }
   return `${noms.length} destinataires n’ont pas d’adresse e-mail : ${noms.join(', ')}. `
-    + 'Ajoutez leur adresse ou décochez-les pour programmer l’envoi.'
+    + `Ajoutez leur adresse ou décochez-les pour ${verbe} l’envoi.`
 }
 
 // ---- Étape « Quand ? » : suggestions calculées à partir des dates de la session (« AAAA-MM-JJ ») ----
@@ -105,9 +106,81 @@ export const corpsEnvoi = ({ elements, destinataires, date, heure, mode }) => ({
   date, heure, mode,
 })
 
-// Message de confirmation : « L’envoi a été programmé pour le 02/12/2026 à 09:00. »
-export const messageProgramme = (envoi) => `L’envoi a été programmé pour le ${dateFr(envoi.date)} à ${envoi.heure}.`
+// Message de confirmation (demande de la BA) : « "Convocation" programmé le 03/12/2026 à 09:00 (envoi automatique). »,
+// « 2 éléments programmés le 08/12/2026 à 09:00 (rappel). »
+const MODES_CONFIRMATION = { AUTOMATIQUE: 'envoi automatique', RAPPEL: 'rappel' }
+export function messageProgramme({ elements, date, heure, mode }) {
+  const quoi = elements.length === 1 ? `"${elements[0].nom}" programmé` : `${elements.length} éléments programmés`
+  return `${quoi} le ${dateFr(date)} à ${heure} (${MODES_CONFIRMATION[mode]}).`
+}
 
 // En-tête du panneau : « BA - Quali_formation · du 26/11/2026 au 05/12/2026 »
 export const sousTitreEnvoi = (session) =>
   `${session.formation_intitule} · du ${dateFr(session.date_debut)} au ${dateFr(session.date_fin)}`
+
+// ---- Frise des envois programmés (SCRUM-177) ----
+const ecartJours = (de, a) => Math.round((enDate(a) - enDate(de)) / 86400000)
+const jourMois = (iso) => dateFr(iso).slice(0, 5)
+
+// « 1 envoi », « 3 envois »
+export const nombreEnvois = (n) => `${n} ${n > 1 ? 'envois' : 'envoi'}`
+
+// Délai par rapport à la session : « J-30 », « J-1 » (avant le 1er jour), « 1er jour », « Jour 2 » (décision BA),
+// « Dernier jour », « J+2 » (après le dernier jour)
+export function delaiEnvoi(date, { date_debut: debut, date_fin: fin }) {
+  if (date < debut) return `J-${ecartJours(date, debut)}`
+  if (date > fin) return `J+${ecartJours(fin, date)}`
+  if (date === debut) return '1er jour'
+  if (date === fin) return 'Dernier jour'
+  return `Jour ${ecartJours(debut, date) + 1}`
+}
+
+// Trois parties de la frise, toujours affichées, envois triés par date puis heure
+export function partiesFrise(envois, session) {
+  const { date_debut: debut, date_fin: fin } = session
+  const tries = [...envois].sort((a, b) => `${a.date} ${a.heure}`.localeCompare(`${b.date} ${b.heure}`) || a.id - b.id)
+  const periode = debut === fin ? `le ${jourMois(debut)}` : `du ${jourMois(debut)} au ${jourMois(fin)}`
+  return [
+    { cle: 'avant', titre: 'Avant la formation', envois: tries.filter((e) => e.date < debut) },
+    { cle: 'pendant', titre: `Pendant la formation · ${periode}`, envois: tries.filter((e) => e.date >= debut && e.date <= fin) },
+    { cle: 'apres', titre: 'Après la formation', envois: tries.filter((e) => e.date > fin) },
+  ]
+}
+
+// « Convocation + Règlement intérieur »
+export const libelleElements = (elements) => elements.map((e) => e.nom).join(' + ')
+
+// « Entreprises (1) · Apprenants (3) · Formateurs (1) », dans l'ordre de l'étape « À qui ? »
+export function resumeDestinataires(destinataires) {
+  return CATEGORIES
+    .map((c) => [c.libelle, destinataires.filter((d) => d.categorie === c.valeur).length])
+    .filter(([, n]) => n > 0)
+    .map(([libelle, n]) => `${libelle} (${n})`)
+    .join(' · ')
+}
+
+export const libelleMode = (mode) => MODES_ENVOI.find((m) => m.valeur === mode)?.libelle || mode
+
+// ---- Modifier ou supprimer un envoi (SCRUM-173) ----
+// Après « Enregistrer » : « "Convocation" modifié, programmé le 03/12/2026 à 09:00 (rappel). » ;
+// « 2 éléments modifiés, programmés le 08/12/2026 à 09:00 (rappel). » (décision BA : comme à la création)
+export function messageModifie({ elements, date, heure, mode }) {
+  const quoi = elements.length === 1 ? `"${elements[0].nom}" modifié, programmé` : `${elements.length} éléments modifiés, programmés`
+  return `${quoi} le ${dateFr(date)} à ${heure} (${MODES_CONFIRMATION[mode]}).`
+}
+export const MESSAGE_SUPPRIME = 'Envoi supprimé.'
+
+// Saisie du panneau à partir d'un envoi enregistré (stylo) : 4 étapes déjà remplies
+export function saisieDepuisEnvoi(envoi) {
+  return {
+    elements: envoi.elements.map(({ type, reference, nom }) => ({ type, reference, nom })),
+    destinataires: envoi.destinataires.map(({ categorie, id, nom, email }) => ({ categorie, id, nom, email })),
+    categories: CATEGORIES.map((c) => c.valeur).filter((v) => envoi.destinataires.some((d) => d.categorie === v)),
+    date: envoi.date, heure: envoi.heure, mode: envoi.mode,
+  }
+}
+
+// Destinataires repris avec les informations actuelles des inscrits (adresse e-mail à jour) ; un destinataire qui n'est
+// plus inscrit garde celles de l'envoi (le backend le refusera à l'enregistrement)
+export const destinatairesActuels = (destinataires, inscrits) => destinataires.map(
+  (d) => inscrits[d.categorie]?.find((p) => p.id === d.id) || d)

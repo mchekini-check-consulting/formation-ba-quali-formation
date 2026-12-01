@@ -1,0 +1,60 @@
+import Icone from '../components/Icone'
+import {
+  delaiEnvoi, libelleMode, nombreEnvois, partiesFrise, resumeDestinataires,
+} from './regleEnvoi'
+import { dateFr } from './serviceApi'
+
+// SCRUM-177 : carte « Envois programmés · N envois », frise verticale (choix de la BA) en trois parties toujours affichées
+// (avant, pendant, après la formation), envois triés par date puis heure. Une ligne par envoi : date et heure, délai,
+// documents, destinataires et mode. SCRUM-173 : stylo (`onModifier`) et corbeille (`onSupprimer`) sur chaque envoi.
+// SCRUM-207 : le nom de chaque document est cliquable (`onOuvrir(envoi, numero)`, numéro à partir de 1).
+export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir }) {
+  return (
+    <section className="fe-carte" aria-labelledby="fe-titre">
+      <h2 id="fe-titre">Envois programmés <span className="fe-nombre">· {nombreEnvois(envois.length)}</span></h2>
+      <ol className="fe-frise">
+        {partiesFrise(envois, session).map((partie) => (
+          <li key={partie.cle} className="fe-partie">
+            <h3 id={`fe-${partie.cle}`}>{partie.titre}</h3>
+            {partie.envois.length === 0
+              ? <p className="fe-aucun">Aucun envoi prévu.</p>
+              : (
+                <ul className="fe-envois" aria-labelledby={`fe-${partie.cle}`}>
+                  {partie.envois.map((e) => (
+                    <li key={e.id} className="fe-envoi">
+                      <div className="fe-ligne">
+                        <span className="fe-quand">{dateFr(e.date)} · {e.heure}</span>
+                        <span className="fe-delai">{delaiEnvoi(e.date, session)}</span>
+                        <span className="fe-actions">
+                          <button type="button" className="fe-icone" aria-label={`Modifier l’envoi du ${dateFr(e.date)} à ${e.heure}`}
+                                  title="Modifier" onClick={() => onModifier(e)}>
+                            <Icone nom="pen" taille={15} />
+                          </button>
+                          <button type="button" className="fe-icone fe-supprimer" aria-label={`Supprimer l’envoi du ${dateFr(e.date)} à ${e.heure}`}
+                                  title="Supprimer" onClick={() => onSupprimer(e)}>
+                            <Icone nom="trash" taille={15} />
+                          </button>
+                        </span>
+                      </div>
+                      <p className="fe-quoi">
+                        {e.elements.map((el, i) => (
+                          <span key={`${el.type}-${el.reference}`}>
+                            {i > 0 && ' + '}
+                            <button type="button" className="fe-document" onClick={() => onOuvrir(e, i + 1)}>{el.nom}</button>
+                          </span>
+                        ))}
+                      </p>
+                      <div className="fe-ligne fe-detail">
+                        <span>{resumeDestinataires(e.destinataires)}</span>
+                        <span className={`fe-mode fe-mode-${e.mode.toLowerCase()}`}>{libelleMode(e.mode)}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}

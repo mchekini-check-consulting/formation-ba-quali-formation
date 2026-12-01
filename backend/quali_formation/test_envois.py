@@ -13,12 +13,16 @@ from quali_formation.models import (
     Formation,
     Formulaire,
     FormulaireOrigine,
+    ModeleFormation,
+    ModeleGenerique,
     Session,
 )
 from quali_formation.tests import connecter
 
 
-class EnvoisSessionTests(TestCase):
+class EnvoisBase(TestCase):
+    """Session du centre avec apprenants, formateur et entreprises (préparation commune)."""
+
     def setUp(self):
         self.compte = connecter(self.client)
         org = self.compte.organisme
@@ -53,6 +57,10 @@ class EnvoisSessionTests(TestCase):
         }
         donnees.update(changements)
         return self.client.post(self.url(), donnees, content_type='application/json')
+
+
+class EnvoisSessionTests(EnvoisBase):
+    """SCRUM-170 : programmer un envoi, liste des envois."""
 
     def test_ca6_programmer_enregistre_l_envoi_avec_tous_ses_elements(self):
         reponse = self.envoi()
@@ -145,3 +153,122 @@ class EnvoisSessionTests(TestCase):
         entreprises = self.client.get(f'/sessions/{self.session.pk}/entreprises/').json()['entreprises']
         self.assertEqual({e['raison_sociale']: e['email'] for e in entreprises},
                          {'Atelier Leroy': 'rh@leroy.fr', 'Société Durand': ''})
+
+
+class ModifierSupprimerEnvoiTests(EnvoisBase):
+    """SCRUM-173 « Modifier ou supprimer un envoi programmé » : PUT / DELETE /sessions/<id>/envois/<envoi>/."""
+
+    def setUp(self):
+        super().setUp()
+        self.id_envoi = self.envoi().json()['id']
+
+    def url_envoi(self, envoi=None, session=None):
+        return f'{self.url(session)}{envoi or self.id_envoi}/'
+
+    def modifier(self, url=None, **changements):
+        donnees = {'elements': [{'type': 'DOCUMENT', 'reference': 'PROGRAMME'}],
+                   'destinataires': [{'categorie': 'APPRENANT', 'id': self.paul.pk}],
+                   'date': '2026-12-07', 'heure': '14:30', 'mode': 'RAPPEL'}
+        donnees.update(changements)
+        return self.client.put(url or self.url_envoi(), donnees, content_type='application/json')
+
+    def test_ca2_enregistrer_remplace_tout_l_envoi(self):
+        reponse = self.modifier()
+        self.assertEqual(reponse.status_code, 200)
+        corps = reponse.json()
+        self.assertEqual((corps['id'], corps['date'], corps['heure'], corps['mode']),
+                         (self.id_envoi, '2026-12-07', '14:30', 'RAPPEL'))
+        self.assertEqual([e['nom'] for e in corps['elements']], ['Programme de la formation'])
+        self.assertEqual([(d['categorie'], d['nom']) for d in corps['destinataires']], [('APPRENANT', 'Paul Durand')])
+        envoi = Envoi.objects.get()
+        self.assertEqual((envoi.elements.count(), envoi.destinataires.count(), str(envoi.date_envoi)),
+                         (1, 1, '2026-12-07'))
+
+    def test_modification_invalide_rien_ne_change(self):
+        for changement, statut in (({'elements': []}, 400), ({'mode': ''}, 400),
+                                   ({'destinataires': [{'categorie': 'APPRENANT', 'id': self.thomas.pk}]}, 400),
+                                   ({'elements': [{'type': 'DOCUMENT', 'reference': 'INCONNU'}]}, 400)):
+            self.assertEqual(self.modifier(**changement).status_code, statut, changement)
+        envoi = Envoi.objects.get()
+        self.assertEqual((str(envoi.date_envoi), envoi.mode, envoi.elements.count(), envoi.destinataires.count()),
+                         ('2026-12-02', 'AUTOMATIQUE', 2, 3))
+
+    def test_destinataire_sans_email_message_avec_enregistrer(self):
+        reponse = self.modifier(destinataires=[{'categorie': 'APPRENANT', 'id': self.thomas.pk}])
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (400, 'DESTINATAIRE_SANS_EMAIL'))
+        self.assertEqual(reponse.json()['detail'], "1 destinataire n’a pas d’adresse e-mail : Thomas Petit. "
+                                                   "Ajoutez son adresse ou décochez-le pour enregistrer l’envoi.")
+        self.assertIn('décochez-les pour enregistrer l’envoi.', message_sans_email(['A', 'B'], 'enregistrer'))
+
+    def test_ca4_supprimer_l_envoi_et_son_contenu(self):
+        reponse = self.client.delete(self.url_envoi())
+        self.assertEqual(reponse.status_code, 204)
+        self.assertFalse(Envoi.objects.exists())
+        self.assertEqual(self.client.get(self.url()).json()['envois'], [])
+        self.assertEqual(self.client.delete(self.url_envoi()).json()['code'], 'ENVOI_INTROUVABLE')
+
+    def test_envoi_d_une_autre_session_introuvable(self):
+        autre = Session.objects.create(formation=self.session.formation, date_debut=date(2026, 12, 10),
+                                       date_fin=date(2026, 12, 10))
+        for reponse in (self.client.delete(self.url_envoi(session=autre)),
+                        self.modifier(url=self.url_envoi(session=autre))):
+            self.assertEqual((reponse.status_code, reponse.json()['code']), (404, 'ENVOI_INTROUVABLE'))
+        self.assertEqual(Envoi.objects.count(), 1)
+
+    def test_ca6_envoi_d_un_autre_centre_ni_modifiable_ni_supprimable(self):
+        connecter(self.client, 'autre@organisme.fr')
+        for reponse in (self.modifier(), self.client.delete(self.url_envoi())):
+            self.assertEqual((reponse.status_code, reponse.json()['code']), (404, 'SESSION_INTROUVABLE'))
+        envoi = Envoi.objects.get()
+        self.assertEqual((envoi.mode, envoi.elements.count()), ('AUTOMATIQUE', 2))
+
+
+class VisualiserDocumentEnvoiTests(EnvoisBase):
+    """SCRUM-207 « Visualiser un document d'un envoi programmé » : GET /sessions/<id>/envois/<envoi>/elements/<n°>/."""
+
+    def setUp(self):
+        super().setUp()
+        self.id_envoi = self.envoi().json()['id']  # 1 : Convocation, 2 : questionnaire d'origine
+
+    def lire(self, numero, suffixe=''):
+        return self.client.get(f'{self.url()}{self.id_envoi}/elements/{numero}/{suffixe}')
+
+    def test_ca1_document_type_sans_personnalisation(self):
+        reponse = self.lire(1)
+        self.assertEqual(reponse.status_code, 200)
+        corps = reponse.json()
+        self.assertEqual((corps['type'], corps['nom'], corps['importe']), ('DOCUMENT', 'Convocation', False))
+        self.assertIn('{{', corps['contenu'])  # variables non remplacées
+        self.assertTrue(corps['variables'])
+        self.assertTrue(all({'code', 'libelle'} <= set(v) for v in corps['variables']))
+
+    def test_ca2_second_element_questionnaire_en_lecture(self):
+        corps = self.lire(2).json()
+        self.assertEqual((corps['type'], corps['nom']), ('QUESTIONNAIRE', self.questionnaire.nom))
+        self.assertIn('sections', corps['contenu'])
+
+    def test_version_qui_sera_envoyee_formation_puis_generique(self):
+        ModeleGenerique.objects.create(proprietaire=self.compte, type='CONVOCATION', contenu='<p>Générique</p>',
+                                       statut='IMPORTE', nom_fichier_importe='convoc.docx')
+        corps = self.lire(1).json()
+        self.assertEqual((corps['contenu'], corps['importe']), ('<p>Générique</p>', True))
+        ModeleFormation.objects.create(formation=self.session.formation, type='CONVOCATION', contenu='<p>Formation</p>')
+        corps = self.lire(1).json()
+        self.assertEqual((corps['contenu'], corps['importe']), ('<p>Formation</p>', False))
+
+    def test_document_en_word(self):
+        reponse = self.lire(1, 'export.docx')
+        self.assertEqual(reponse.status_code, 200)
+        self.assertTrue(reponse['Content-Type'].startswith('application/vnd.openxmlformats-officedocument'))
+        self.assertIn('attachment', reponse['Content-Disposition'])
+        self.assertEqual((self.lire(2, 'export.docx').status_code), 404)  # questionnaire : pas de Word
+
+    def test_element_inexistant_404(self):
+        for numero in (0, 3):
+            reponse = self.lire(numero)
+            self.assertEqual((reponse.status_code, reponse.json()['code']), (404, 'ELEMENT_INTROUVABLE'))
+
+    def test_ca4_document_d_un_autre_centre_inaccessible(self):
+        connecter(self.client, 'autre@organisme.fr')
+        for reponse in (self.lire(1), self.lire(1, 'export.docx')):
+            self.assertEqual((reponse.status_code, reponse.json()['code']), (404, 'SESSION_INTROUVABLE'))
