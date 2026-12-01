@@ -158,3 +158,19 @@ export function intervenantsDuJour(session) {
   const n = session.nombre_apprenants
   return `${noms} · ${n} ${n > 1 ? 'apprenants' : 'apprenant'}`
 }
+
+// ---- Onglet Documents (SCRUM-178) ----
+// Repères Qualiopi, dans l'ordre de l'US : nom du repère et sa référence (affichée en gris plus clair)
+export const REPERES_QUALIOPI = [
+  { nom: 'Analyse du besoin', reference: 'indicateur 4' },
+  { nom: 'Devis', reference: 'financeur' },
+  { nom: 'Programme', reference: 'Code du travail' },
+  { nom: 'Convention ou contrat', reference: 'Code du travail' },
+  { nom: 'Règlement intérieur', reference: 'Code du travail' },
+  { nom: 'Convocation', reference: 'indicateur 9' },
+  { nom: 'Test de positionnement', reference: 'indicateur 8' },
+  { nom: 'Évaluation des acquis', reference: 'indicateur 11' },
+  { nom: 'Satisfaction à chaud', reference: 'indicateur 30' },
+  { nom: 'Attestation de fin de formation', reference: 'Code du travail' },
+  { nom: 'Satisfaction à froid', reference: 'indicateur 30' },
+]
