@@ -75,9 +75,10 @@ describe('Dupliquer un questionnaire pour une formation (SCRUM-240)', () => {
     expect(fenetre.textContent).toContain('Créer une version propre à une formation, à partir de ce questionnaire. L’original ne change pas.')
     expect([...within(fenetre).getByRole('combobox', { name: 'Formation' }).options].map((o) => o.text)).toEqual(['BA', 'Excel'])
     fireEvent.click(within(fenetre).getByRole('button', { name: 'Créer le modèle de la formation' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque/formations/5/formulaires/origine-SATISFACTION_CHAUD/nouveau'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque/formations/5/formulaires/origine-SATISFACTION_CHAUD/nouveau'), { timeout: 5000 })
     // CA5 : même présentation qu'un questionnaire de la Bibliothèque, avec le nom de la formation à côté du titre
-    await screen.findByRole('article', { name: 'Satisfaction à chaud' })
+    // Pages ouvertes après une navigation : plus que la seconde par défaut quand toutes les suites tournent
+    await screen.findByRole('article', { name: 'Satisfaction à chaud' }, { timeout: 5000 })
     expect(boutonsEnHaut()).toEqual(['Voir le questionnaire de la Bibliothèque', 'Créer un questionnaire', 'Enregistrer'])
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Satisfaction à chaudBA')
     expect(document.querySelector('.frm-meta').textContent).toBe('Modèle de la formation1 question')
@@ -85,9 +86,9 @@ describe('Dupliquer un questionnaire pour une formation (SCRUM-240)', () => {
     expect(screen.getByRole('textbox', { name: 'Titre' }).disabled).toBe(true)
     expect(appels(fetchMock, 'POST')).toHaveLength(0) // RG35 : rien n'est créé avant « Enregistrer »
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    expect(await screen.findByText('Modèle de la formation « BA » créé.')).toBeTruthy()
-    await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque'))
-    expect(await screen.findByRole('link', { name: 'Ouvrir le dossier BA' })).toBeTruthy()
+    expect(await screen.findByText('Modèle de la formation « BA » créé.', {}, { timeout: 5000 })).toBeTruthy()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque'), { timeout: 5000 })
+    expect(await screen.findByRole('link', { name: 'Ouvrir le dossier BA' }, { timeout: 5000 })).toBeTruthy()
     const [[adresse]] = appels(fetchMock, 'POST')
     expect(adresse).toMatch(/\/formations\/5\/formulaires\/origine-SATISFACTION_CHAUD\/$/)
   }, 15000) // tout le parcours (fenêtre, page, enregistrement, Bibliothèque) : plus long sous couverture
