@@ -52,6 +52,8 @@ urlpatterns = [
     # entreprise cliente), téléchargement du PDF figé (organisme connecté seulement)
     # Envois d'une session (SCRUM-170) : programmer un envoi depuis l'onglet Documents, liste des envois
     path('sessions/<int:pk>/envois/', views.envois_session),
+    # Modifier ou supprimer un envoi programmé (SCRUM-173) : PUT / DELETE
+    path('sessions/<int:pk>/envois/<int:envoi>/', views.envoi_session),
     path('sessions/<int:pk>/documents/', views.documents_session),
     path('sessions/<int:pk>/documents/<str:type_modele>/generer', views.generer_documents_session),
     path('sessions/<int:pk>/documents/<int:document>/pdf', views.pdf_document_session),

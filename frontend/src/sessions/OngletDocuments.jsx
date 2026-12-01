@@ -1,25 +1,41 @@
 import { useEffect, useState } from 'react'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
+import { ConfirmDialog } from '../components/Modal'
 import { FriseEnvois } from './FriseEnvois'
 import { PanneauEnvoi } from './PanneauEnvoi'
-import { messageProgramme } from './regleEnvoi'
+import { libelleElements, MESSAGE_SUPPRIME, messageModifie, messageProgramme } from './regleEnvoi'
 import { REPERES_QUALIOPI } from './regleFiche'
-import { envoisSession } from './serviceApi'
+import { dateFr, envoisSession, supprimerEnvoi } from './serviceApi'
 
 // SCRUM-178 : onglet Documents de la fiche session. Message « aucun document » et « Voir les repères Qualiopi », qui
 // affiche à droite la colonne des 11 repères (choix de la BA : colonne dans l'onglet, pas de maquette). Colonne masquée
 // par défaut. SCRUM-170 : « + Ajouter un document » ouvre le panneau « Ajouter un envoi » ; après « Programmer », message
 // de confirmation. SCRUM-177 : dès qu'un envoi existe (GET /sessions/<id>/envois/, seulement ceux du centre), la frise
 // « Envois programmés » remplace le message ; l'envoi programmé y est ajouté aussitôt, sans recharger la page.
+// SCRUM-173 : stylo -> panneau « Modifier l'envoi » ; corbeille -> « Supprimer cet envoi ? ». Frise mise à jour aussitôt.
 export function OngletDocuments({ session }) {
   const [reperes, setReperes] = useState(false)
   const [panneau, setPanneau] = useState(false)
   const [confirmation, setConfirmation] = useState(null)
   const [envois, setEnvois] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
+  const [enModification, setEnModification] = useState(null)
+  const [aSupprimer, setASupprimer] = useState(null)
 
   useEffect(() => { envoisSession(session.id).then((r) => setEnvois(r.envois)).catch(setErreurChargement) }, [session.id])
+
+  async function supprimer() {
+    const envoi = aSupprimer
+    setASupprimer(null)
+    try {
+      await supprimerEnvoi(session.id, envoi.id)
+      setEnvois((liste) => liste.filter((e) => e.id !== envoi.id))
+      setConfirmation(MESSAGE_SUPPRIME)
+    } catch (e) {
+      setConfirmation(e.message)
+    }
+  }
 
   let contenu
   if (envois === null) {
@@ -27,7 +43,11 @@ export function OngletDocuments({ session }) {
   } else if (envois.length === 0) {
     contenu = <p className="od-vide">Aucun document envoyé ni programmé pour cette session.</p>
   } else {
-    contenu = <FriseEnvois envois={envois} session={session} />
+    contenu = (
+      <FriseEnvois envois={envois} session={session}
+                   onModifier={(e) => { setConfirmation(null); setEnModification(e) }}
+                   onSupprimer={(e) => { setConfirmation(null); setASupprimer(e) }} />
+    )
   }
   return (
     <div className={`od-grille${reperes ? ' avec-reperes' : ''}`}>
@@ -68,6 +88,20 @@ export function OngletDocuments({ session }) {
                         setConfirmation(messageProgramme(envoi))
                         setEnvois((liste) => [...(liste || []), envoi])
                       }} />
+      )}
+      {enModification && (
+        <PanneauEnvoi session={session} envoi={enModification} onFermer={() => setEnModification(null)}
+                      onProgramme={(modifie) => {
+                        setEnModification(null)
+                        setConfirmation(messageModifie(modifie))
+                        setEnvois((liste) => liste.map((e) => (e.id === modifie.id ? modifie : e)))
+                      }} />
+      )}
+      {aSupprimer && (
+        <ConfirmDialog titre="Supprimer cet envoi ?" action="Supprimer" danger icone="trash"
+          fondIcone="var(--danger-soft)" couleurIcone="var(--danger)"
+          texte={`${libelleElements(aSupprimer.elements)} · ${dateFr(aSupprimer.date)} à ${aSupprimer.heure}`}
+          onAnnuler={() => setASupprimer(null)} onOk={supprimer} />
       )}
     </div>
   )

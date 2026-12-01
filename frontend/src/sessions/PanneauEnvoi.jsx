@@ -4,11 +4,13 @@ import Icone from '../components/Icone'
 import Modal from '../components/Modal'
 import { listerFormulaires, listerModeles } from '../modeles/serviceApi'
 import {
-  CATEGORIES, cleDestinataire, cleElement, corpsEnvoi, elementsBibliotheque, envoiComplet, etapesVisibles,
+  CATEGORIES, cleDestinataire, cleElement, corpsEnvoi, destinatairesActuels, elementsBibliotheque, envoiComplet, etapesVisibles,
   filtrerElements, filtrerInscrits, HEURE_PAR_DEFAUT, inscritsParCategorie, messageSansEmail, MODES_ENVOI,
-  sousTitreEnvoi, suggestionsDates, TYPES_ELEMENT,
+  saisieDepuisEnvoi, sousTitreEnvoi, suggestionsDates, TYPES_ELEMENT,
 } from './regleEnvoi'
-import { apprenantsSession, dateFr, entreprisesSession, formateursSession, programmerEnvoi } from './serviceApi'
+import {
+  apprenantsSession, dateFr, entreprisesSession, formateursSession, modifierEnvoi, programmerEnvoi,
+} from './serviceApi'
 
 const MSG_INCOMPLET = 'Complétez les 4 étapes avant de programmer l’envoi.'
 
@@ -81,26 +83,30 @@ function ListeInscrits({ categorie, personnes, choisis, onBasculer, onToutSelect
 // session), quand (suggestions, date, heure 09:00), comment (Automatique / Me le rappeler). Chaque étape s'affiche quand
 // la précédente est remplie. « Programmer » n'enregistre rien tant qu'une étape manque ou qu'un destinataire sélectionné
 // n'a pas d'adresse e-mail. `onProgramme(envoi)` : après l'enregistrement.
-export function PanneauEnvoi({ session, onFermer, onProgramme }) {
+// SCRUM-173 : avec `envoi` (stylo de la frise), le panneau « Modifier l'envoi » s'ouvre avec les 4 étapes déjà remplies et
+// « Enregistrer » remplace l'envoi (PUT) ; « Annuler » le laisse inchangé.
+export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
+  const [initiale] = useState(() => (envoi ? saisieDepuisEnvoi(envoi) : null))
   const [donnees, setDonnees] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
-  const [elements, setElements] = useState([])
-  const [ajoutElement, setAjoutElement] = useState(true)
-  const [categories, setCategories] = useState([])
-  const [destinataires, setDestinataires] = useState([])
-  const [date, setDate] = useState('')
-  const [heure, setHeure] = useState(HEURE_PAR_DEFAUT)
-  const [mode, setMode] = useState('')
+  const [elements, setElements] = useState(initiale?.elements || [])
+  const [ajoutElement, setAjoutElement] = useState(!initiale)
+  const [categories, setCategories] = useState(initiale?.categories || [])
+  const [destinataires, setDestinataires] = useState(initiale?.destinataires || [])
+  const [date, setDate] = useState(initiale?.date || '')
+  const [heure, setHeure] = useState(initiale?.heure || HEURE_PAR_DEFAUT)
+  const [mode, setMode] = useState(initiale?.mode || '')
   const [erreur, setErreur] = useState(null)
   const [envoiEnCours, setEnvoiEnCours] = useState(false)
 
   useEffect(() => {
     Promise.all([listerModeles(), listerFormulaires('QUESTIONNAIRE'), entreprisesSession(session.id),
       apprenantsSession(session.id), formateursSession(session.id)])
-      .then(([m, q, e, a, f]) => setDonnees({
-        bibliotheque: elementsBibliotheque(m.modeles, q.formulaires),
-        inscrits: inscritsParCategorie({ entreprises: e.entreprises, apprenants: a.apprenants, formateurs: f.formateurs }),
-      }))
+      .then(([m, q, e, a, f]) => {
+        const inscrits = inscritsParCategorie({ entreprises: e.entreprises, apprenants: a.apprenants, formateurs: f.formateurs })
+        setDonnees({ bibliotheque: elementsBibliotheque(m.modeles, q.formulaires), inscrits })
+        setDestinataires((d) => destinatairesActuels(d, inscrits)) // envoi modifié : adresses e-mail à jour
+      })
       .catch(setErreurChargement)
   }, [session.id])
 
@@ -149,7 +155,8 @@ export function PanneauEnvoi({ session, onFermer, onProgramme }) {
     setEnvoiEnCours(true)
     setErreur(null)
     try {
-      onProgramme(await programmerEnvoi(session.id, corpsEnvoi(saisie)))
+      const corps = corpsEnvoi(saisie)
+      onProgramme(await (envoi ? modifierEnvoi(session.id, envoi.id, corps) : programmerEnvoi(session.id, corps)))
     } catch (e) {
       setErreur(e.message)
       setEnvoiEnCours(false)
@@ -161,7 +168,7 @@ export function PanneauEnvoi({ session, onFermer, onProgramme }) {
       <dialog open className="pa pe-panneau" aria-modal="true" aria-labelledby="pe-titre">
         <div className="pa-tete">
           <div>
-            <h2 id="pe-titre">Ajouter un envoi</h2>
+            <h2 id="pe-titre">{envoi ? 'Modifier l’envoi' : 'Ajouter un envoi'}</h2>
             <p className="sub">{sousTitreEnvoi(session)}</p>
           </div>
           <button type="button" className="pa-croix ns-croix" aria-label="Fermer" onClick={onFermer}><Icone nom="x" taille={18} /></button>
@@ -255,7 +262,9 @@ export function PanneauEnvoi({ session, onFermer, onProgramme }) {
         </div>
         <div className="pa-pied">
           <button type="button" className="btn btn-line" onClick={onFermer}>Annuler</button>
-          <button type="button" className="btn btn-primary" disabled={envoiEnCours || !donnees} onClick={programmer}>Programmer</button>
+          <button type="button" className="btn btn-primary" disabled={envoiEnCours || !donnees} onClick={programmer}>
+            {envoi ? 'Enregistrer' : 'Programmer'}
+          </button>
         </div>
       </dialog>
     </Modal>

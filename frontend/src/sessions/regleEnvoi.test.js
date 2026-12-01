@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  delaiEnvoi, envoiComplet, etapesVisibles, filtrerElements, libelleMode, messageProgramme, messageSansEmail, nombreEnvois,
-  partiesFrise, resumeDestinataires, suggestionsDates,
+  delaiEnvoi, destinatairesActuels, envoiComplet, etapesVisibles, filtrerElements, libelleMode, messageModifie, messageProgramme, messageSansEmail, nombreEnvois,
+  partiesFrise, resumeDestinataires, saisieDepuisEnvoi, suggestionsDates,
 } from './regleEnvoi'
 
 // SCRUM-170 : règles du panneau « Ajouter un envoi »
@@ -89,5 +89,25 @@ describe('Frise des envois programmés', () => {
       .toBe('Entreprises (1) · Apprenants (2) · Formateurs (1)')
     expect([nombreEnvois(1), nombreEnvois(3)]).toEqual(['1 envoi', '3 envois'])
     expect([libelleMode('AUTOMATIQUE'), libelleMode('RAPPEL'), libelleMode('AUTRE')]).toEqual(['Automatique', 'Me le rappeler', 'AUTRE'])
+  })
+})
+
+// SCRUM-173 : modifier un envoi
+describe('Modifier un envoi', () => {
+  it('message après « Enregistrer », au singulier et au pluriel', () => {
+    expect(messageModifie({ elements: [{ nom: 'Convocation' }], date: '2026-12-03', heure: '09:00', mode: 'RAPPEL' }))
+      .toBe('"Convocation" modifié, programmé le 03/12/2026 à 09:00 (rappel).')
+    expect(messageModifie({ elements: [{}, {}], date: '2026-12-08', heure: '09:00', mode: 'AUTOMATIQUE' }))
+      .toBe('2 éléments modifiés, programmés le 08/12/2026 à 09:00 (envoi automatique).')
+  })
+
+  it('saisie reprise de l’envoi, adresses mises à jour avec les inscrits actuels', () => {
+    const envoi = { id: 1, date: '2026-12-02', heure: '09:00', mode: 'RAPPEL', elements: [{ type: 'DOCUMENT', reference: 'P', nom: 'P', ordre: 0 }],
+      destinataires: [{ categorie: 'FORMATEUR', id: 1, nom: 'N', email: '' }, { categorie: 'APPRENANT', id: 2, nom: 'A', email: 'a@b.fr' }] }
+    const saisie = saisieDepuisEnvoi(envoi)
+    expect(saisie.categories).toEqual(['APPRENANT', 'FORMATEUR'])
+    expect(saisie.elements).toEqual([{ type: 'DOCUMENT', reference: 'P', nom: 'P' }])
+    const inscrits = { FORMATEUR: [{ categorie: 'FORMATEUR', id: 1, nom: 'N', email: 'n@b.fr' }], APPRENANT: [] }
+    expect(destinatairesActuels(saisie.destinataires, inscrits).map((d) => d.email)).toEqual(['n@b.fr', 'a@b.fr'])
   })
 })
