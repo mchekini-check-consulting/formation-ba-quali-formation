@@ -13,7 +13,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: 98a2efc
-      qualif: 247184d
+      qualif: 98a2efc
       preprod: ""
       prod: ""
     containerPort: 8000
@@ -65,7 +65,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: 98a2efc
-      qualif: 247184d
+      qualif: 98a2efc
       preprod: ""
       prod: ""
     containerPort: 8080
