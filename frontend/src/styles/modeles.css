@@ -309,3 +309,6 @@
 .frm-depot-fenetre small{color:var(--ink-3);font-size:12.5px}
 .frm-depot-fenetre.frm-depot-choisi,.frm-depot-fenetre.frm-depot-survol{border-style:solid;background:var(--brand-soft)}
 .frm-facultatif{color:var(--ink-3);font-weight:400}
+
+/* SCRUM-243 : lien « Supprimer » en rouge sur la carte d'un formulaire créé ou importé (prototype .lnk-del) */
+.mod-retablir.mod-supprimer{color:#B42318}

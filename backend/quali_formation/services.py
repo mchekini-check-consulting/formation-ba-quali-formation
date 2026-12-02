@@ -31,6 +31,7 @@ from quali_formation.logging.loggable import error_fields
 from quali_formation.models import (
     Apprenant,
     Entreprise,
+    EnvoiElement,
     Formateur,
     FormateurDocument,
     Formation,
@@ -1222,6 +1223,28 @@ def _nom_fichier_importe(nom_fichier_importe):
     return nom_fichier_importe.strip()[:255] or None
 
 
+# SCRUM-243 « Supprimer un questionnaire ou un quiz créé ou importé » (RG77)
+def _pluriel(nombre, mot):
+    return f'{nombre} {mot}{"s" if nombre > 1 else ""}'
+
+
+def nombre_formations_avec_copie(formulaire):
+    """SCRUM-243 : formations qui ont dupliqué ce formulaire (SCRUM-240) ; une formation garde définitivement sa copie."""
+    return (Formulaire.objects.filter(source=formulaire, formation__isnull=False)
+            .values('formation_id').distinct().count())
+
+
+def nombre_sessions_utilisant(formulaire):
+    """SCRUM-243 : sessions où ce questionnaire est programmé dans un envoi (SCRUM-170 : `reference` = son identifiant).
+    Les quiz ne sont pas proposés dans les envois : toujours 0 pour eux."""
+    return (EnvoiElement.objects.filter(type=EnvoiElement.Type.QUESTIONNAIRE, reference=str(formulaire.pk))
+            .values('envoi__session_id').distinct().count())
+
+
+class SuppressionFormulaireRefusee(ErreurMetier):
+    """SCRUM-243 (RG77) : 403 FORMULAIRE_FOURNI ; 409 FORMULAIRE_DUPLIQUE ou FORMULAIRE_UTILISE (avec `nombre`)."""
+
+
 # SCRUM-241 (RG62) : un questionnaire rétabli (statut ORIGINE) puis modifié et enregistré redevient « Personnalisé »
 STATUT_APRES_MODIFICATION = {Formulaire.Statut.ORIGINE: Formulaire.Statut.PERSONNALISE}
 
@@ -1415,7 +1438,12 @@ class FormulaireService:
         dictionnaire = dictionnaire_variables()
         cartes = [self._decrire(versions.get(o.pk), o, dictionnaire)
                   for o in FormulaireOrigine.objects.filter(type=type_formulaire)]
-        cartes += [self._decrire(f, None, dictionnaire) for f in siens if f.origine_id is None]
+        # SCRUM-243 (RG77) : formulaire créé ou importé : nombre de formations qui l'ont dupliqué (refus dès le clic)
+        copies = dict(Formulaire.objects.filter(organisme_id=utilisateur.organisme_id, formation__isnull=False,
+                                                source__isnull=False)
+                      .values_list('source_id').annotate(n=Count('formation_id', distinct=True)))
+        cartes += [{**self._decrire(f, None, dictionnaire), 'nb_formations_copie': copies.get(f.pk, 0)}
+                   for f in siens if f.origine_id is None]
         return {'formulaires': cartes}
 
     @staticmethod
@@ -1534,6 +1562,28 @@ class FormulaireService:
             raise TypeFormulaireInvalide()
         nom = MODELES_IMPORT[type_formulaire]
         return DOSSIER_DONNEES / nom, nom
+
+    @log_metier("service", champs=[CHAMP_ORGANISME, "identifiant"], message="Formulaire supprimé")
+    def supprimer(self, utilisateur, identifiant):
+        """SCRUM-243 : DELETE /formulaires/<id>/ (RG77) : suppression définitive d'un formulaire « Créé par vous » ou
+        « Mon questionnaire / Mon quiz » sans modèle d'origine. 404 : autre organisme ou copie de formation ; 403 : un
+        des questionnaires fournis (on peut seulement le rétablir, RG62) ; 409 : dupliqué pour une formation, ou utilisé
+        dans une session (vrai nombre dans le message)."""
+        formulaire, origine = self._formulaire_de_la_bibliotheque(utilisateur, identifiant)
+        if origine is not None:
+            raise SuppressionFormulaireRefusee(
+                'FORMULAIRE_FOURNI', 'Les questionnaires fournis par l\'application ne se suppriment pas.', 403)
+        formations = nombre_formations_avec_copie(formulaire)
+        if formations:
+            raise SuppressionFormulaireRefusee(
+                'FORMULAIRE_DUPLIQUE', f'« {formulaire.nom} » a été dupliqué pour {_pluriel(formations, "formation")} : '
+                'il ne peut pas être supprimé.', 409, nombre=formations)
+        sessions = nombre_sessions_utilisant(formulaire)
+        if sessions:
+            raise SuppressionFormulaireRefusee(
+                'FORMULAIRE_UTILISE', f'« {formulaire.nom} » est utilisé dans {_pluriel(sessions, "session")} : '
+                'il ne peut pas être supprimé.', 409, nombre=sessions)
+        formulaire.delete()
 
     @log_metier("service", champs=[CHAMP_ORGANISME, "identifiant"], message="Questionnaire rétabli")
     def reinitialiser(self, utilisateur, identifiant):
