@@ -632,6 +632,17 @@ def reinitialiser_copie_formulaire(request, utilisateur, pk, identifiant):
         return _erreur(e)
 
 
+@api_view(["POST"])
+@_connexion_requise
+def reinitialiser_formulaire(request, utilisateur, identifiant):
+    """SCRUM-241 : POST /formulaires/<id>/reinitialiser -> la page du questionnaire redevenu le modèle d'origine
+    (RG62) ; 401, 404. Journalisé par le service."""
+    try:
+        return Response(formulaire_service.reinitialiser(utilisateur, identifiant))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
 @api_view(["GET"])
 @_connexion_requise
 def formulaire_origine(request, utilisateur, identifiant):

@@ -1176,6 +1176,10 @@ class CopieFormationExistante(ErreurMetier):
         super().__init__('COPIE_FORMATION_EXISTANTE', 'Cette formation a déjà sa copie de ce formulaire.', 409)
 
 
+# SCRUM-241 (RG62) : un questionnaire rétabli (statut ORIGINE) puis modifié et enregistré redevient « Personnalisé »
+STATUT_APRES_MODIFICATION = {Formulaire.Statut.ORIGINE: Formulaire.Statut.PERSONNALISE}
+
+
 class FormulaireService:
     """Questionnaires et quiz de la Bibliothèque (SCRUM-235), par organisme (décision BA du 30/11/2026)."""
 
@@ -1428,6 +1432,7 @@ class FormulaireService:
                 else:
                     formulaire.nom, formulaire.contenu, formulaire.maj_par = nom, contenu, utilisateur
                     formulaire.parametres = parametres
+                    formulaire.statut = STATUT_APRES_MODIFICATION.get(formulaire.statut, formulaire.statut)
                     formulaire.version += 1
                     formulaire.save()
         except IntegrityError as exc:  # deux premiers enregistrements en même temps : une seule version par origine
@@ -1437,6 +1442,23 @@ class FormulaireService:
         if formulaire.formation_id is None:  # SCRUM-240 (RG59) : message qui cite les formations qui gardent leur copie
             page['formations_avec_leur_copie'] = self.formations_avec_leur_copie(utilisateur, formulaire, origine)
         return page
+
+    @log_metier("service", champs=[CHAMP_ORGANISME, "identifiant"], message="Questionnaire rétabli")
+    def reinitialiser(self, utilisateur, identifiant):
+        """SCRUM-241 : POST /formulaires/<id>/reinitialiser « Rétablir le modèle d'origine » (RG62), après
+        confirmation, sans passer par « Enregistrer ». La version de l'organisme est gardée (même adresse : on reste sur
+        la page, RG45) et reprend le titre et le contenu du questionnaire fourni, statut ORIGINE, sans fichier importé,
+        `version` +1. Les copies de formation (SCRUM-240) ne changent pas. 404 : pas de modèle d'origine (« Créé par
+        vous », import seul), copie de formation ou quiz."""
+        formulaire, origine = self._formulaire_de_la_bibliotheque(utilisateur, identifiant)
+        if origine is None or origine.type != TypeFormulaire.QUESTIONNAIRE:
+            raise FormulaireIntrouvable()
+        if formulaire is not None:  # jamais enregistré par l'organisme : déjà le modèle d'origine
+            formulaire.nom, formulaire.contenu, formulaire.statut = origine.nom, origine.contenu, Formulaire.Statut.ORIGINE
+            formulaire.nom_fichier_importe, formulaire.maj_par = None, utilisateur
+            formulaire.version += 1
+            formulaire.save()
+        return self.obtenir(utilisateur, identifiant)
 
     def origine(self, utilisateur, identifiant):
         """SCRUM-236 : GET /formulaires/<id>/origine -> la version fournie, en lecture seule (RG45) ; 404 pour un

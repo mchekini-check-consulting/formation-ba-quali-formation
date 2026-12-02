@@ -29,7 +29,7 @@ import {
   adresseExportWord, adresseExportWordFormation, creerModeleFormation, dossierFormation, enregistrerModele,
   enregistrerModeleFormation, formationsPourDuplication, importerWord, listerBibliotheque, listerModeles,
   creerCopie, creerFormulaire, enregistrerFormulaire, formationsPourDuplicationFormulaire, formulairesDeLaFormation,
-  listerFormulaires, messageCopieRetablie, messageEnregistrementFormulaire, reinitialiserCopie, listerVariables, messageCreationFormation, obtenirFormulaire, messageGeneriqueRetabli, messageEnregistrementFormation, messageEnregistrement,
+  listerFormulaires, MESSAGE_ORIGINE_RETABLIE, messageCopieRetablie, peutRetablirOrigine, reinitialiserFormulaire, messageEnregistrementFormulaire, reinitialiserCopie, listerVariables, messageCreationFormation, obtenirFormulaire, messageGeneriqueRetabli, messageEnregistrementFormation, messageEnregistrement,
   nomFichierWord, obtenirModele, obtenirModeleFormation, retablirGenerique, STATUTS, statutFormulaire, telechargerWord,
 } from './serviceApi'
 import '../styles/modeles.css'
@@ -192,20 +192,29 @@ const BIENTOT = 'Bientôt disponible'
 // « Rétablir le modèle d'origine » si un questionnaire fourni a été modifié ou importé, « Dupliquer ».
 // SCRUM-236 (RG45) : un clic sur la vignette ou le nom ouvre la page du formulaire
 // SCRUM-240 (RG14, RG59) : « Dupliquer » ouvre la fenêtre de choix de la formation (comme les documents types)
-function CarteFormulaire({ formulaire }) {
-  const modifie = formulaire.code_origine && ['PERSONNALISE', 'IMPORTE'].includes(formulaire.statut)
+// SCRUM-241 (RG62) : « Rétablir le modèle d'origine » -> confirmation ; rétabli : la carte perd son étiquette et le lien
+function CarteFormulaire({ formulaire: initial }) {
+  const toast = useToast()
+  const [formulaire, setFormulaire] = useState(initial)
   const [dupliquer, setDupliquer] = useState(false)
+  const [retablir, setRetablir] = useState(false)
   const charger = useCallback(() => formationsPourDuplicationFormulaire(formulaire.id), [formulaire.id])
   return (
     <CarteDocument modele={formulaire} etiquette={statutFormulaire(formulaire)} lien={lienFormulaire(formulaire)}
       miniature={<PageFormulaire contenu={formulaire.contenu} nom={formulaire.nom} variables={formulaire.variables} />}>
       <div className="mod-modele-actions">
-        {modifie && <button type="button" className="mod-retablir" disabled title={BIENTOT}>Rétablir le modèle d’origine</button>}
+        {peutRetablirOrigine(formulaire) && (
+          <button type="button" className="mod-retablir" onClick={() => setRetablir(true)}>Rétablir le modèle d’origine</button>
+        )}
         <button type="button" className="btn btn-line btn-sm" onClick={() => setDupliquer(true)}>Dupliquer</button>
       </div>
       {dupliquer && (
         <FenetreDupliquer modele={formulaire} mot={formulaire.type === 'QUIZ' ? 'quiz' : 'questionnaire'} charger={charger}
           lienCreation={(formation) => lienNouvelleCopie(formation, formulaire.id)} onFermer={() => setDupliquer(false)} />
+      )}
+      {retablir && (
+        <ConfirmerRetablirOrigine formulaire={formulaire} onAnnuler={() => setRetablir(false)}
+          onRetabli={(retabli) => { setRetablir(false); setFormulaire(retabli); toast(MESSAGE_ORIGINE_RETABLIE) }} />
       )}
     </CarteDocument>
   )
@@ -373,16 +382,19 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
   const copieDifferente = copie && !nouvelleCopie && (modifie || formulaire.different)
 
   // RG61 (comme RG19) : après confirmation, la copie reprend le contenu de la Bibliothèque ; on reste sur la page,
-  // sans modification en attente
-  function retablie(resultat) {
+  // sans modification en attente. SCRUM-241 (RG45, RG62) : idem pour « Rétablir le modèle d'origine » ; le contenu
+  // rétabli devient la dernière version enregistrée (« ← Retour » quitte sans fenêtre)
+  function retablie(resultat, message) {
     setFormulaire(resultat)
     setContenu(resultat.contenu)
+    setNom(resultat.nom)
     setParametres(resultat.parametres)
     setModifie(false)
     setAfficherErreurs(false)
     setErreur(null)
     setConfirmerRetablir(false)
-    toast(messageCopieRetablie(formulaire.type, formulaire.formation.intitule))
+    setFenetreOrigine(false)
+    toast(message)
   }
 
   function changer(nouveau) {
@@ -523,14 +535,17 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
             onInserer={insererUneVariable} onParametre={(cle, valeur) => { setParametres((p) => ({ ...p, [cle]: valeur })); setModifie(true) }} />
         )}
       </div>
-      {fenetreOrigine && <FenetreOrigineFormulaire formulaire={formulaire} onFermer={() => setFenetreOrigine(false)} />}
+      {fenetreOrigine && (
+        <OrigineFormulaire formulaire={formulaire} onFermer={() => setFenetreOrigine(false)}
+          onRetabli={(resultat) => retablie(resultat, MESSAGE_ORIGINE_RETABLIE)} />
+      )}
       {fenetreBibliotheque && (
         <FenetreBibliothequeFormulaire formulaire={formulaire} onFermer={() => setFenetreBibliotheque(false)}
           onRetablir={copieDifferente ? () => { setFenetreBibliotheque(false); setConfirmerRetablir(true) } : null} />
       )}
       {confirmerRetablir && (
         <ConfirmerRetablirCopie formation={formulaire.formation} copie={formulaire} onAnnuler={() => setConfirmerRetablir(false)}
-          onRetabli={retablie} />
+          onRetabli={(resultat) => retablie(resultat, messageCopieRetablie(formulaire.type, formulaire.formation.intitule))} />
       )}
       {bloqueur.state === 'blocked' && (
         <ConfirmerQuitter texte={texteQuitter} onContinuer={() => bloqueur.reset()}
@@ -848,6 +863,45 @@ export function ModeleFormationNouveau() {
 
 // SCRUM-240 (prototype unadapt, RG61) : « Rétablir le questionnaire de la Bibliothèque ? » ; « Annuler » ne change
 // rien ; sinon la copie reprend le contenu de la Bibliothèque et reste dans le dossier de la formation
+// SCRUM-241 (RG45) : « Voir le modèle d'origine » d'une page, puis sa confirmation « Rétablir le modèle d'origine ? »
+function OrigineFormulaire({ formulaire, onFermer, onRetabli }) {
+  const [confirmer, setConfirmer] = useState(false)
+  if (confirmer) return <ConfirmerRetablirOrigine formulaire={formulaire} onAnnuler={onFermer} onRetabli={onRetabli} />
+  return <FenetreOrigineFormulaire formulaire={formulaire} onFermer={onFermer} onRetablir={() => setConfirmer(true)} />
+}
+
+// SCRUM-241 (maquette SCRUM-241-2, prototype resetform, RG62) : « Rétablir le modèle d'origine ? » ; « Annuler » ne
+// change rien ; les copies de formation ne changent pas
+function ConfirmerRetablirOrigine({ formulaire, onAnnuler, onRetabli }) {
+  const [envoi, setEnvoi] = useState(false)
+  const [erreur, setErreur] = useState(null)
+  async function retablir() {
+    setEnvoi(true)
+    setErreur(null)
+    try {
+      onRetabli(await reinitialiserFormulaire(formulaire.id))
+    } catch (e) {
+      setErreur(e.message)
+      setEnvoi(false)
+    }
+  }
+  return (
+    <Modal onFermer={onAnnuler}>
+      <dialog open className="mod-fenetre mod-dup" aria-modal="true" aria-labelledby="frm-ro-titre">
+        <div className="mod-dup-corps">
+          <h2 id="frm-ro-titre">Rétablir le modèle d’origine ?</h2>
+          <p>Vos modifications du questionnaire « {formulaire.nom} » seront remplacées par la version fournie par l’application. Les questionnaires déjà dupliqués pour une formation ne changent pas.</p>
+          {erreur && <p className="mod-erreur" role="alert">{erreur}</p>}
+        </div>
+        <footer className="mod-fenetre-pied">
+          <button type="button" className="btn btn-line btn-sm" onClick={onAnnuler}>Annuler</button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={retablir} disabled={envoi}>Rétablir le modèle d’origine</button>
+        </footer>
+      </dialog>
+    </Modal>
+  )
+}
+
 function ConfirmerRetablirCopie({ formation, copie, onAnnuler, onRetabli }) {
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState(null)

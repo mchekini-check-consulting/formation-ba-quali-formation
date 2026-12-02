@@ -13,6 +13,12 @@ export const listerFormulaires = (type) => lire(`/formulaires/?type=${encodeURIC
 // GET /formulaires/<id>/origine -> la version fournie (404 si le formulaire n'en a pas)
 export const obtenirFormulaire = (id) => lire(`/formulaires/${encodeURIComponent(id)}/`)
 export const obtenirOrigineFormulaire = (id) => lire(`/formulaires/${encodeURIComponent(id)}/origine`)
+// SCRUM-241 (RG62) : « Rétablir le modèle d'origine » d'un questionnaire fourni, après confirmation
+export const reinitialiserFormulaire = (id) => lire(`/formulaires/${encodeURIComponent(id)}/reinitialiser`, { method: 'POST' })
+export const MESSAGE_ORIGINE_RETABLIE = 'Modèle d’origine rétabli.'
+// SCRUM-241 (RG62) : le lien n'existe que pour un questionnaire fourni devenu « Personnalisé » ou « Mon questionnaire »
+export const peutRetablirOrigine = (f) => Boolean(f.code_origine) && f.type === 'QUESTIONNAIRE'
+  && ['PERSONNALISE', 'IMPORTE'].includes(f.statut)
 // SCRUM-237 : PUT /formulaires/<id>/ { nom, contenu } -> la page enregistrée (au premier enregistrement d'un
 // questionnaire fourni : la version de l'organisme, statut PERSONNALISE) ; 400 avec le message RG51
 // SCRUM-238 : POST /formulaires/ { type, nom, contenu } -> 201 la page du formulaire créé (« Créé par vous »)
