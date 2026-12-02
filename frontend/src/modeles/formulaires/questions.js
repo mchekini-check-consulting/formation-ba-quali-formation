@@ -101,6 +101,14 @@ export function basculerBonneReponse(contenu, { s, q }, r) {
   const bonnes = question.bonnes_reponses || []
   if (TYPES_UNE_BONNE_REPONSE.has(question.type)) question.bonnes_reponses = [r]
   else question.bonnes_reponses = bonnes.includes(r) ? bonnes.filter((b) => b !== r) : [...bonnes, r].sort((a, b) => a - b)
+  delete question.a_verifier // SCRUM-242 : la bonne réponse est indiquée (prototype « cor »)
+  return nouveau
+}
+
+// SCRUM-242 (RG46 bis) : « C'est vérifié » : la question importée n'est plus encadrée en orange
+export function verifierQuestion(contenu, { s, q }) {
+  const nouveau = copie(contenu)
+  delete nouveau.sections[s].questions[q].a_verifier
   return nouveau
 }
 

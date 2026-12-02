@@ -165,10 +165,10 @@ describe('Modifier un questionnaire sur la page (SCRUM-237)', () => {
     expect(await screen.findByText('Cliquez d’abord dans un texte.')).toBeTruthy()
   })
 
-  it('panneau : import et modèle Excel affichés, inactifs jusqu’à SCRUM-242', async () => {
+  it('panneau : import et modèle Excel affichés et actifs (SCRUM-242)', async () => {
     await ouvrir()
-    expect(screen.getByRole('button', { name: /Importer mon questionnaire \(Word ou Excel\)/ }).disabled).toBe(true)
-    expect(screen.getByRole('button', { name: 'Télécharger le modèle Excel' }).disabled).toBe(true)
+    expect(screen.getByRole('button', { name: /Importer mon questionnaire \(Word ou Excel\)/ }).disabled).toBe(false)
+    expect(screen.getByRole('button', { name: 'Télécharger le modèle Excel' }).disabled).toBe(false)
   })
 
   it('CA6 : enregistrer un modèle d’origine modifié : PUT, message, statut « Personnalisé », plus de modification en attente', async () => {

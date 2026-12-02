@@ -3,7 +3,7 @@ import Icone from '../../components/Icone'
 import {
   AVEC_OPTIONS, ajouterQuestion, ajouterReponse, basculerBonneReponse, changerType, deplacerPartie, deplacerQuestion,
   dupliquerQuestion, erreurQuestion, modifier, supprimerPartie, supprimerQuestion, supprimerReponse,
-  TYPES_BONNE_REPONSE, TYPES_NOTES, TYPES_QUESTIONNAIRE, TYPES_QUIZ,
+  TYPES_BONNE_REPONSE, TYPES_NOTES, TYPES_QUESTIONNAIRE, TYPES_QUIZ, verifierQuestion,
 } from './questions'
 import { Reponse } from './Reponse'
 
@@ -15,6 +15,7 @@ import { Reponse } from './Reponse'
 // `onContenu(contenu)` / `onNom(nom)` : chaque modification ; `onPosition({ s, q })` : question où se trouve le curseur
 // (« Ajouter une question » du panneau) ; `onChamp(chemin, champ)` : dernier texte cliqué (insertion d'une variable).
 // `afficherErreurs` : encadrés rouges, seulement après un « Enregistrer » refusé (RG46 bis).
+// SCRUM-242 (RG46 bis, RG72) : question importée à vérifier (`a_verifier`) encadrée en orange avec « C'est vérifié ».
 // `selectionnerTitre` (SCRUM-238, RG53) : titre « Nouveau … » sélectionné à l'ouverture, pour être remplacé.
 // `quiz` (SCRUM-239, RG55, RG56) : types des quiz ; question notée : « Points » et « Objectif » dans la barre, rond devant
 // chaque réponse pour la bonne réponse (surlignée en vert, « Bonne réponse »), réponses numérotées pour « Remettre
@@ -80,6 +81,10 @@ export function PageModifiable({ contenu, nom, organisme, titreModifiable = fals
             const n = debuts[s] + q
             const position = { s, q }
             const erreur = afficherErreurs ? erreurQuestion(question) : null
+            const aVerifier = !erreur && question.a_verifier
+            let encadre = ''
+            if (erreur) encadre = ' pm-erreur'
+            else if (aVerifier) encadre = ' pm-a-verifier'
             const premiere = s === 0 && q === 0
             const derniere = s === sections.length - 1 && q === section.questions.length - 1
             const deplacer = (sens) => {
@@ -88,7 +93,7 @@ export function PageModifiable({ contenu, nom, organisme, titreModifiable = fals
               onPosition(arrivee)
             }
             return (
-              <div key={q} className={`pm-question${erreur ? ' pm-erreur' : ''}`} onFocus={() => onPosition(position)}>
+              <div key={q} className={`pm-question${encadre}`} onFocus={() => onPosition(position)}>
                 <div className="pm-barre">
                   <select aria-label={`Type de réponse de la question ${n}`} value={question.type}
                     onChange={(e) => onContenu(changerType(contenu, position, e.target.value))}>
@@ -169,6 +174,14 @@ export function PageModifiable({ contenu, nom, organisme, titreModifiable = fals
                   )
                   : <div className="pm-reponse"><Reponse question={question} /></div>}
                 {erreur && <p className="pm-raison" role="alert">{erreur}</p>}
+                {aVerifier && (
+                  <p className="pm-a-verifier-texte">
+                    Question importée : vérifiez le type et les réponses.{' '}
+                    <button type="button" className="pm-lien" onClick={() => onContenu(verifierQuestion(contenu, position))}>
+                      C’est vérifié
+                    </button>
+                  </p>
+                )}
               </div>
             )
           })}
