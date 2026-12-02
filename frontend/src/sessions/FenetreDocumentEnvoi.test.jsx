@@ -87,6 +87,16 @@ describe('Visualiser un document d’un envoi programmé (SCRUM-207)', () => {
     expect(screen.getByRole('heading', { name: 'Envois programmés · 1 envoi' })).toBeTruthy()
   })
 
+  it('Échap ferme la fenêtre de lecture, comme la croix ; frise inchangée', async () => {
+    await ouvrirOnglet()
+    const frise = document.querySelector('.fe-frise').textContent
+    fireEvent.click(screen.getByRole('button', { name: 'Convocation' }))
+    await within(await fenetre('Convocation')).findByText(/vous êtes convoqué/)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Convocation' })).toBeNull()
+    expect(document.querySelector('.fe-frise').textContent).toBe(frise)
+  })
+
   it('document importé depuis Word -> téléchargé en Word au lieu d’être affiché', async () => {
     await ouvrirOnglet()
     fireEvent.click(screen.getByRole('button', { name: 'Programme de la formation' }))

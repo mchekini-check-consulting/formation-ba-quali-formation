@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
 
 // SCRUM-177 « Afficher les envois programmés d'une session » : GET /sessions/<id>/envois/ simulé (le backend ne renvoie
@@ -23,7 +23,9 @@ const SURLENDEMAIN = { ...PREMIER_JOUR, id: 3, date: '2026-12-07', heure: '10:00
   elements: [{ type: 'QUESTIONNAIRE', reference: '8', nom: 'Satisfaction à chaud' }] }
 const ok = (json, status = 200) => ({ ok: status < 400, status, json: async () => json })
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+// « Aujourd'hui » fixé au 20/11/2026 à Paris : les envois de décembre 2026 sont à venir
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T10:00:00+01:00') }) })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
 async function ouvrirOnglet(envois) {
   vi.stubGlobal('fetch', vi.fn(async (url, options = {}) => {

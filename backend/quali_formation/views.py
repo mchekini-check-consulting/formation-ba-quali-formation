@@ -353,6 +353,32 @@ def element_envoi_word(request, utilisateur, pk, envoi, numero):
     except ErreurMetier as e:
         return _erreur(e)
 
+@api_view(["POST"])
+@_connexion_requise
+def fichiers_envoi(request, utilisateur, pk):
+    """SCRUM-205 : POST /sessions/<id>/envois/fichiers/ (multipart, champ « fichier ») -> 201 {id, nom, format, taille} ;
+    400 FORMAT_INVALIDE / FICHIER_TROP_VOLUMINEUX / FICHIER_REQUIS, 401, 404 SESSION_INTROUVABLE (autre centre)."""
+    try:
+        f = envoi_service.importer_fichier(utilisateur, pk, request.FILES.get('fichier'))
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response({'id': f.pk, 'nom': f.nom, 'format': f.format, 'taille': f.taille}, status=status.HTTP_201_CREATED)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def element_envoi_fichier(request, utilisateur, pk, envoi, numero):
+    """SCRUM-205 : GET /sessions/<id>/envois/<envoi>/elements/<n°>/fichier -> le fichier importé tel quel (affiché pour
+    un PDF ou une image, téléchargé pour un Word) ; 401, 404."""
+    try:
+        contenu, type_mime, nom = envoi_service.element_fichier(utilisateur, pk, envoi, numero)
+    except ErreurMetier as e:
+        return _erreur(e)
+    reponse = HttpResponse(contenu, content_type=type_mime)
+    a_telecharger = not type_mime.startswith(('application/pdf', 'image/'))
+    reponse['Content-Disposition'] = content_disposition_header(a_telecharger, nom)
+    return reponse
+
 
 def _formateurs_affectes(formateurs):
     """SCRUM-180 : réponse de l'onglet Formateurs."""

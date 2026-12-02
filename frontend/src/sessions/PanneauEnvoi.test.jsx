@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
 
 // SCRUM-170 « Programmer un envoi depuis l'onglet Documents » : backend simulé
@@ -11,7 +11,9 @@ const EXCEL = {
 }
 const ok = (json, status = 200) => ({ ok: status < 400, status, json: async () => json })
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+// « Aujourd'hui » fixé au 20/11/2026 à Paris : les envois de décembre 2026 sont à venir
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T10:00:00+01:00') }) })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
 function simulerBackend() {
   const fetchMock = vi.fn(async (url, options = {}) => {
@@ -79,8 +81,8 @@ describe('Panneau « Ajouter un envoi » (SCRUM-170)', () => {
     const panneau = await ouvrirPanneau()
     expect(within(panneau).getByText('Excel avancé · du 03/12/2026 au 05/12/2026')).toBeTruthy() // nom et dates de la session
     expect(etapes(panneau)).toEqual(['1Quoi ?'])
-    expect(within(panneau).getByRole('button', { name: 'Choisir dans mes modèles' }).disabled).toBe(true)
-    expect(within(panneau).getByRole('button', { name: 'Importer un document' }).disabled).toBe(true)
+    expect(within(panneau).getByRole('button', { name: 'Choisir dans mes modèles' }).disabled).toBe(false) // actif depuis SCRUM-171
+    expect(within(panneau).getByRole('button', { name: 'Importer un document' }).disabled).toBe(false) // actif depuis SCRUM-205
     expect(within(panneau).getByText('La recherche s’effectue dans votre Bibliothèque.')).toBeTruthy()
   })
 
@@ -226,5 +228,25 @@ describe('Panneau « Ajouter un envoi » (SCRUM-170)', () => {
     fireEvent.click(within(panneau).getByRole('radio', { name: 'Automatique' }))
     fireEvent.click(within(panneau).getByRole('button', { name: 'Programmer' }))
     expect(await within(panneau).findByText('Un destinataire choisi n’est pas inscrit à cette session.')).toBeTruthy()
+  })
+
+  it('date et heure passées : suggestion passée désactivée, message sous les champs, rien n’est enregistré (tous modes)', async () => {
+    vi.setSystemTime(new Date('2026-12-02T11:00:00+01:00')) // veille de la session, 11:00 à Paris
+    const panneau = await ouvrirPanneau()
+    await remplirJusquaQuand(panneau)
+    expect(within(panneau).getByRole('button', { name: '1 mois avant' }).disabled).toBe(true)
+    expect(within(panneau).getByRole('button', { name: '1 semaine avant' }).disabled).toBe(true)
+    expect(within(panneau).getByRole('button', { name: 'Veille' }).disabled).toBe(false) // le jour même n'est pas passé
+    choisir(panneau, '^Veille') // 02/12 à 09:00 : déjà passé
+    expect(within(panneau).getByText('La date et l’heure de l’envoi doivent être à venir.')).toBeTruthy()
+    for (const mode of ['Automatique', 'Me le rappeler']) {
+      fireEvent.click(within(panneau).getByRole('radio', { name: mode }))
+      fireEvent.click(within(panneau).getByRole('button', { name: 'Programmer' }))
+    }
+    expect(envois()).toHaveLength(0)
+    fireEvent.change(within(panneau).getByLabelText('Heure'), { target: { value: '11:30' } })
+    expect(within(panneau).queryByText('La date et l’heure de l’envoi doivent être à venir.')).toBeNull()
+    fireEvent.click(within(panneau).getByRole('button', { name: 'Programmer' }))
+    await waitFor(() => expect(envois()).toHaveLength(1))
   })
 })

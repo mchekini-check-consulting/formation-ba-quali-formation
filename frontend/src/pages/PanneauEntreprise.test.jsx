@@ -179,7 +179,7 @@ describe('Panneau « Nouvelle entreprise cliente » (SCRUM-113)', () => {
     await waitFor(() => expect(erreur('code_postal')).toBe('Champ obligatoire'))
     reponse = repondre(500, null)
     fireEvent.click(bouton('Enregistrer'))
-    await waitFor(() => expect(within(panneau()).getByRole('alert').textContent).toBe('Certaines informations sont invalides.'))
+    await waitFor(() => expect(within(panneau()).getByRole('alert').textContent).toBe('Une erreur est survenue. Rechargez la page.'))
   })
 
   it('« Annuler » ferme le panneau sans rien créer', async () => {

@@ -49,7 +49,8 @@ describe('service Sessions', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('réseau') }))
     await expect(api.listerSessions()).rejects.toMatchObject({ code: 'RESEAU' })
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, json: async () => { throw new Error('pas du JSON') } })))
-    await expect(api.listerSessions()).rejects.toMatchObject({ code: 'VALIDATION', champs: {} })
+    // Erreur du serveur (500) : « Une erreur est survenue. Rechargez la page. », pas « informations invalides »
+    await expect(api.listerSessions()).rejects.toMatchObject({ code: 'SERVEUR', message: 'Une erreur est survenue. Rechargez la page.' })
   })
 
   it('met en forme les dates et les heures', () => {

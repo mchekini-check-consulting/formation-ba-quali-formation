@@ -140,7 +140,7 @@ describe.each([
     await waitFor(() => expect(document.getElementById(`${id}-email-err`).textContent).toBe("Format d'e-mail invalide"))
     reponse = repondre(500, null)
     fireEvent.click(bouton('Enregistrer'))
-    await waitFor(() => expect(within(panneau()).getByRole('alert').textContent).toBe('Certaines informations sont invalides.'))
+    await waitFor(() => expect(within(panneau()).getByRole('alert').textContent).toBe('Une erreur est survenue. Rechargez la page.'))
     expect(panneau()).toBeTruthy()
   })
 })

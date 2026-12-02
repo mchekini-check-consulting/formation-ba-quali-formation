@@ -1,4 +1,5 @@
 // SCRUM-170 : règles du panneau « Ajouter un envoi » (onglet Documents de la fiche session)
+import { STATUTS, statutFormulaire } from '../modeles/serviceApi'
 import { normaliser } from './regles'
 import { dateFr } from './serviceApi'
 
@@ -9,7 +10,8 @@ export const CATEGORIES = [
   { valeur: 'APPRENANT', libelle: 'Apprenants' },
   { valeur: 'FORMATEUR', libelle: 'Formateurs' },
 ]
-export const TYPES_ELEMENT = { DOCUMENT: 'Document', QUESTIONNAIRE: 'Questionnaire' }
+// FICHIER (SCRUM-205) : fichier importé de l'ordinateur, affiché « envoyé tel quel »
+export const TYPES_ELEMENT = { DOCUMENT: 'Document', QUESTIONNAIRE: 'Questionnaire', FICHIER: 'envoyé tel quel' }
 
 // Clé unique d'un élément ou d'un destinataire (ex. « DOCUMENT-CONVOCATION », « APPRENANT-12 »)
 export const cleElement = (e) => `${e.type}-${e.reference}`
@@ -17,10 +19,15 @@ export const cleDestinataire = (d) => `${d.categorie}-${d.id}`
 
 // Éléments de la Bibliothèque proposés à l'étape « Quoi ? » : documents types puis questionnaires (pas de quiz,
 // décision BA) ; `modeles` : réponse de GET /modeles/, `formulaires` : réponse de GET /formulaires/?type=QUESTIONNAIRE
+// SCRUM-171 : chaque élément garde aussi son statut (libellé affiché dans « Choisir dans mes modèles ») et, pour un
+// questionnaire, s'il est fourni par l'application (`fourni`)
 export function elementsBibliotheque(modeles, formulaires) {
   return [
-    ...modeles.map((m) => ({ type: 'DOCUMENT', reference: m.type, nom: m.nom })),
-    ...formulaires.map((f) => ({ type: 'QUESTIONNAIRE', reference: String(f.id), nom: f.nom })),
+    ...modeles.map((m) => ({ type: 'DOCUMENT', reference: m.type, nom: m.nom, statut: STATUTS[m.statut] || '' })),
+    ...formulaires.map((f) => ({
+      type: 'QUESTIONNAIRE', reference: String(f.id), nom: f.nom, fourni: Boolean(f.code_origine),
+      statut: statutFormulaire({ type: 'QUESTIONNAIRE', statut: f.statut }) || STATUTS.ORIGINE,
+    })),
   ]
 }
 
@@ -184,3 +191,50 @@ export function saisieDepuisEnvoi(envoi) {
 // plus inscrit garde celles de l'envoi (le backend le refusera à l'enregistrement)
 export const destinatairesActuels = (destinataires, inscrits) => destinataires.map(
   (d) => inscrits[d.categorie]?.find((p) => p.id === d.id) || d)
+
+// ---- Fenêtre « Choisir dans mes modèles » (SCRUM-171) ----
+export const ONGLETS_CHOIX = [{ type: 'DOCUMENT', titre: 'Documents' }, { type: 'QUESTIONNAIRE', titre: 'Questionnaires' }]
+
+// Groupes d'un onglet (décision BA) : documents, un groupe par type ; questionnaires, « Questionnaires fournis » puis
+// « Mes questionnaires ». Filtre par nom sans accents ni majuscules ; un groupe vide n'est pas affiché.
+export function groupesChoix(elements, type, filtre) {
+  const r = normaliser(filtre.trim())
+  const retenus = elements.filter((e) => e.type === type && (!r || normaliser(e.nom).includes(r)))
+  if (type === 'DOCUMENT') return retenus.map((e) => ({ titre: e.nom, elements: [e] }))
+  return [
+    { titre: 'Questionnaires fournis', elements: retenus.filter((e) => e.fourni) },
+    { titre: 'Mes questionnaires', elements: retenus.filter((e) => !e.fourni) },
+  ].filter((g) => g.elements.length > 0)
+}
+
+// ---- Date et heure à venir (demande de la BA, création et modification) ----
+export const MESSAGE_DATE_PASSEE = 'La date et l’heure de l’envoi doivent être à venir.'
+
+// « AAAA-MM-JJTHH:MM » actuel à Paris (heure de référence des envois)
+export const maintenantParis = (maintenant = new Date()) => new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+}).format(maintenant).replace(' ', 'T')
+
+// Date et heure saisies déjà passées (à la minute près, comme le serveur)
+export const dateHeurePassee = (date, heure, maintenant) => Boolean(date && heure) && `${date}T${heure}` <= maintenant
+
+// Suggestion de l'étape « Quand ? » dont la date est déjà passée : affichée désactivée
+export const suggestionPassee = (date, maintenant) => date < maintenant.slice(0, 10)
+
+// ---- Importer un document (SCRUM-205) : PDF, Word, JPG, PNG, 10 Mo au plus par fichier ----
+export const FORMATS_IMPORT = ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png']
+export const ACCEPT_IMPORT = FORMATS_IMPORT.map((f) => `.${f}`).join(',')
+export const TAILLE_MAX_IMPORT = 10 * 1024 * 1024
+export const MESSAGE_FICHIER_TROP_GROS = 'Ce fichier dépasse 10 Mo.'
+export const MESSAGE_FORMAT_REFUSE = 'Format non accepté. Utilisez un PDF, un Word ou une image.'
+
+// Motif de refus d'un fichier (format, puis taille), ou null s'il est accepté
+export function refusFichier({ name, size }) {
+  const extension = String(name).toLowerCase().split('.').pop()
+  if (!String(name).includes('.') || !FORMATS_IMPORT.includes(extension)) return MESSAGE_FORMAT_REFUSE
+  if (size > TAILLE_MAX_IMPORT) return MESSAGE_FICHIER_TROP_GROS
+  return null
+}
+
+// Message d'un fichier refusé, qui le nomme (décision BA : les autres fichiers du lot sont importés)
+export const messageRefus = (nom, motif) => `"${nom}" : ${motif}`

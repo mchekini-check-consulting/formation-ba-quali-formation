@@ -53,10 +53,13 @@ urlpatterns = [
     # Envois d'une session (SCRUM-170) : programmer un envoi depuis l'onglet Documents, liste des envois
     path('sessions/<int:pk>/envois/', views.envois_session),
     # Modifier ou supprimer un envoi programmé (SCRUM-173) : PUT / DELETE
+    # Importer un document pour un envoi (SCRUM-205) : fichier envoyé dès son choix, rattaché à l'envoi ensuite
+    path('sessions/<int:pk>/envois/fichiers/', views.fichiers_envoi),
     path('sessions/<int:pk>/envois/<int:envoi>/', views.envoi_session),
     # Visualiser un document d'un envoi (SCRUM-207) : lecture seule, ou en Word pour un document importé
     path('sessions/<int:pk>/envois/<int:envoi>/elements/<int:numero>/', views.element_envoi),
     path('sessions/<int:pk>/envois/<int:envoi>/elements/<int:numero>/export.docx', views.element_envoi_word),
+    path('sessions/<int:pk>/envois/<int:envoi>/elements/<int:numero>/fichier', views.element_envoi_fichier),
     path('sessions/<int:pk>/documents/', views.documents_session),
     path('sessions/<int:pk>/documents/<str:type_modele>/generer', views.generer_documents_session),
     path('sessions/<int:pk>/documents/<int:document>/pdf', views.pdf_document_session),

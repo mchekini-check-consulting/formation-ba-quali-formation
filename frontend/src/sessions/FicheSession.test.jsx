@@ -132,6 +132,8 @@ describe('Fiche d’une session (SCRUM-168)', () => {
     await waitFor(() => expect(screen.queryByText('Chargement de la session…')).toBeNull())
     expect(screen.queryByText('Session introuvable')).toBeNull()
     expect(screen.getByRole('link', { name: '‹ Sessions' })).toBeTruthy()
+    // Erreur du serveur (500) : message juste, pas « Certaines informations sont invalides. »
+    expect(screen.getByRole('alert').textContent).toBe('Une erreur est survenue. Rechargez la page.')
   })
 })
 

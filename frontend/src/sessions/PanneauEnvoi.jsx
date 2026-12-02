@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import Modal from '../components/Modal'
 import { listerFormulaires, listerModeles } from '../modeles/serviceApi'
 import {
-  CATEGORIES, cleDestinataire, cleElement, corpsEnvoi, destinatairesActuels, elementsBibliotheque, envoiComplet, etapesVisibles,
+  ACCEPT_IMPORT, CATEGORIES, cleDestinataire, cleElement, corpsEnvoi, destinatairesActuels, elementsBibliotheque, envoiComplet, etapesVisibles,
   filtrerElements, filtrerInscrits, HEURE_PAR_DEFAUT, inscritsParCategorie, messageSansEmail, MODES_ENVOI,
-  saisieDepuisEnvoi, sousTitreEnvoi, suggestionsDates, TYPES_ELEMENT,
+  dateHeurePassee, maintenantParis, MESSAGE_DATE_PASSEE, saisieDepuisEnvoi, sousTitreEnvoi, suggestionPassee, suggestionsDates,
+  messageRefus, refusFichier, TYPES_ELEMENT,
 } from './regleEnvoi'
+import { FenetreChoixModeles } from './FenetreChoixModeles'
 import {
-  apprenantsSession, dateFr, entreprisesSession, formateursSession, modifierEnvoi, programmerEnvoi,
+  apprenantsSession, dateFr, entreprisesSession, formateursSession, importerFichierEnvoi, modifierEnvoi, programmerEnvoi,
 } from './serviceApi'
 
 // Demande de la BA : en modification, « enregistrer » au lieu de « programmer »
@@ -99,6 +101,11 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
   const [mode, setMode] = useState(initiale?.mode || '')
   const [erreur, setErreur] = useState(null)
   const [envoiEnCours, setEnvoiEnCours] = useState(false)
+  const [choixModeles, setChoixModeles] = useState(false) // SCRUM-171
+  // SCRUM-205 : fichiers de l'ordinateur importés pour cet envoi
+  const selecteur = useRef(null)
+  const [importEnCours, setImportEnCours] = useState(false)
+  const [refus, setRefus] = useState([])
 
   useEffect(() => {
     Promise.all([listerModeles(), listerFormulaires('QUESTIONNAIRE'), entreprisesSession(session.id),
@@ -114,12 +121,44 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
   const saisie = { elements, destinataires, date, heure, mode }
   const etapes = etapesVisibles(saisie)
   const verbe = envoi ? 'enregistrer' : 'programmer'
+  // Date et heure à venir (heure de Paris), en création comme en modification, quel que soit le mode
+  const maintenant = maintenantParis()
+  const passee = dateHeurePassee(date, heure, maintenant)
   const sansEmail = messageSansEmail(destinataires.filter((d) => !d.email).map((d) => d.nom), verbe)
 
   function choisirElement(e) {
     setErreur(null)
     setElements((liste) => [...liste, e])
     setAjoutElement(false)
+  }
+  // SCRUM-171 : éléments cochés dans « Choisir dans mes modèles », ajoutés à la suite (sans doublon)
+  // SCRUM-205 : chaque fichier choisi est contrôlé (format, 10 Mo), puis envoyé au serveur ; les fichiers refusés sont
+  // nommés dans le message, les autres sont importés (décision BA) et s'ajoutent à l'étape 1, « envoyé tel quel »
+  async function importer(fichiers) {
+    setErreur(null)
+    setImportEnCours(true)
+    const messages = []
+    const importes = []
+    for (const f of fichiers) {
+      const motif = refusFichier(f)
+      if (motif) { messages.push(messageRefus(f.name, motif)); continue }
+      try {
+        const cree = await importerFichierEnvoi(session.id, f)
+        importes.push({ type: 'FICHIER', reference: String(cree.id), nom: cree.nom })
+      } catch (e) {
+        messages.push(messageRefus(f.name, e.message))
+      }
+    }
+    setRefus(messages)
+    if (importes.length) ajouterElements(importes)
+    setImportEnCours(false)
+  }
+
+  function ajouterElements(nouveaux) {
+    setErreur(null)
+    setElements((liste) => [...liste, ...nouveaux.filter((n) => !liste.some((e) => cleElement(e) === cleElement(n)))])
+    setAjoutElement(false)
+    setChoixModeles(false)
   }
   function retirerElement(e) {
     const restants = elements.filter((x) => cleElement(x) !== cleElement(e))
@@ -150,6 +189,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
   }
 
   async function programmer() {
+    if (passee) return // le message est déjà affiché sous les champs : rien n'est enregistré
     if (!envoiComplet(saisie)) {
       if (!sansEmail) setErreur(msgIncomplet(verbe))
       return // rien n'est enregistré, quel que soit le mode
@@ -202,9 +242,16 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
                       </button>
                     )}
                   <div className="pe-autres">
-                    <button type="button" className="btn od-bouton" disabled>Choisir dans mes modèles</button>
-                    <button type="button" className="btn od-bouton" disabled>Importer un document</button>
+                    <button type="button" className="btn od-bouton" onClick={() => setChoixModeles(true)}>Choisir dans mes modèles</button>
+                    <button type="button" className="btn od-bouton" disabled={importEnCours} onClick={() => selecteur.current?.click()}>
+                      {importEnCours ? 'Import en cours…' : 'Importer un document'}
+                    </button>
+                    <input ref={selecteur} type="file" multiple accept={ACCEPT_IMPORT} hidden data-testid="pe-fichiers"
+                           onChange={(e) => { const liste = [...e.target.files]; e.target.value = ''; if (liste.length) importer(liste) }} />
                   </div>
+                  {refus.length > 0 && (
+                    <div className="errtxt ns-erreur pe-refus" role="alert">{refus.map((m) => <p key={m}>{m}</p>)}</div>
+                  )}
                 </section>
 
                 {etapes.deux && (
@@ -234,7 +281,8 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
                     <div className="pe-suggestions">
                       {suggestionsDates(session).map((s) => (
                         <button type="button" key={s.libelle} className={`pe-suggestion${date === s.date ? ' on' : ''}`}
-                                title={dateFr(s.date)} onClick={() => { setErreur(null); setDate(s.date) }}>
+                                title={dateFr(s.date)} disabled={suggestionPassee(s.date, maintenant)}
+                                onClick={() => { setErreur(null); setDate(s.date) }}>
                           {s.libelle}
                         </button>
                       ))}
@@ -243,6 +291,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
                       <label>Date<input type="date" className="inp" required value={date} onChange={(e) => setDate(e.target.value)} /></label>
                       <label>Heure<input type="time" className="inp" required value={heure} onChange={(e) => setHeure(e.target.value)} /></label>
                     </div>
+                    {passee && <p className="errtxt ns-erreur" role="alert">{MESSAGE_DATE_PASSEE}</p>}
                   </section>
                 )}
 
@@ -269,6 +318,10 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
           </button>
         </div>
       </dialog>
+      {choixModeles && donnees && (
+        <FenetreChoixModeles bibliotheque={donnees.bibliotheque} choisis={elements} onAjouter={ajouterElements}
+                             onFermer={() => setChoixModeles(false)} />
+      )}
     </Modal>
   )
 }
