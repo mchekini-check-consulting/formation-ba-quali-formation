@@ -1391,6 +1391,16 @@ class FormulaireService:
         return {**page, 'nombre_questions': nombre_de_questions(page['contenu']),
                 'parametres': formulaire.parametres if formulaire is not None else None}
 
+    @staticmethod
+    def _parametres_a_enregistrer(type_formulaire, formulaire, parametres):
+        """SCRUM-239 (RG57) : quiz : paramètres reçus, sinon ceux déjà enregistrés, sinon ceux par défaut ;
+        questionnaire : aucun."""
+        if type_formulaire != TypeFormulaire.QUIZ:
+            return None
+        if parametres is not None:
+            return parametres
+        return (formulaire.parametres if formulaire is not None else None) or dict(PARAMETRES_QUIZ_DEFAUT)
+
     @log_metier("service", champs=[CHAMP_ORGANISME, "identifiant"], message="Formulaire enregistré")
     def enregistrer(self, utilisateur, identifiant, nom, contenu, parametres=None):
         """SCRUM-237 : PUT /formulaires/<id>/ « Enregistrer » (RG47 : rien n'est enregistré avant). Au premier
@@ -1406,10 +1416,7 @@ class FormulaireService:
         if nom != actuel and not titre_modifiable:
             raise FormulaireInvalide('Le titre de ce questionnaire ne se modifie pas.', code='TITRE_NON_MODIFIABLE')
         type_formulaire = formulaire.type if formulaire is not None else origine.type
-        if type_formulaire == TypeFormulaire.QUIZ and parametres is None:
-            parametres = (formulaire.parametres if formulaire is not None else None) or dict(PARAMETRES_QUIZ_DEFAUT)
-        elif type_formulaire != TypeFormulaire.QUIZ:
-            parametres = None
+        parametres = self._parametres_a_enregistrer(type_formulaire, formulaire, parametres)
         controler_formulaire(type_formulaire, nom, contenu, parametres)
         contenu = {'introduction': contenu.get('introduction', ''), 'sections': contenu['sections']}
         try:
