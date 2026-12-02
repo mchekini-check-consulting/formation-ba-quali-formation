@@ -407,26 +407,48 @@ def _question_excel(cellule, quiz):
     return terminer_question(question, quiz, type_question)
 
 
+def _position_entete(lignes):
+    """Numéro de la ligne d'en-tête (celle qui contient « Question »), parmi les 10 premières ; None sinon."""
+    return next((i for i, ligne in enumerate(lignes[:10]) if any(normaliser(c) == 'question' for c in ligne)), None)
+
+
+def _titre_excel(lignes):
+    """Le titre donné par une ligne « Titre | … » au-dessus du tableau."""
+    titre = ''
+    for ligne in lignes:
+        valeurs = [c for c in ligne if c]
+        if len(valeurs) == 2 and normaliser(valeurs[0]).startswith('titre'):
+            titre = valeurs[1][:200]
+    return titre
+
+
+def _lecteur_de_cellules(ligne, colonnes):
+    """cellule('question') -> la valeur de cette colonne dans la ligne ('' si la colonne manque)."""
+    def cellule(cle):
+        i = colonnes[cle]
+        return ligne[i] if i is not None and i < len(ligne) else ''
+    return cellule
+
+
+def _ajouter_question_excel(sections, cellule, quiz):
+    """La question de la ligne, dans sa partie (une nouvelle partie quand le nom change ; « Partie 1 » par défaut)."""
+    partie = cellule('partie') or (sections[-1]['titre'] if sections else 'Partie 1')
+    if not sections or sections[-1]['titre'] != partie:
+        sections.append({'titre': partie, 'questions': []})
+    sections[-1]['questions'].append(_question_excel(cellule, quiz))
+
+
 def detecter_excel(lignes, quiz):
     """RG71 : le formulaire détecté dans les lignes de la première feuille (valeurs des cellules)."""
     lignes = [['' if c is None else str(c).strip() for c in ligne] for ligne in lignes[:MAX_LIGNES_EXCEL]]
     resultat = {'titre': '', 'introduction': '', 'sections': []}
-    position = next((i for i, ligne in enumerate(lignes[:10]) if any(normaliser(c) == 'question' for c in ligne)), None)
+    position = _position_entete(lignes)
     if position is None:
         return resultat
-    for ligne in lignes[:position]:
-        valeurs = [c for c in ligne if c]
-        if len(valeurs) == 2 and normaliser(valeurs[0]).startswith('titre'):
-            resultat['titre'] = valeurs[1][:200]
+    resultat['titre'] = _titre_excel(lignes[:position])
     colonnes = _colonnes(lignes[position])
     for ligne in lignes[position + 1:]:
-        def cellule(cle, ligne=ligne):
-            i = colonnes[cle]
-            return ligne[i] if i is not None and i < len(ligne) else ''
-        if not cellule('question'):
-            continue
-        partie = cellule('partie') or (resultat['sections'][-1]['titre'] if resultat['sections'] else 'Partie 1')
-        if not resultat['sections'] or resultat['sections'][-1]['titre'] != partie:
-            resultat['sections'].append({'titre': partie, 'questions': []})
-        resultat['sections'][-1]['questions'].append(_question_excel(cellule, quiz))
+        cellule = _lecteur_de_cellules(ligne, colonnes)
+        if cellule('question'):
+            _ajouter_question_excel(resultat['sections'], cellule, quiz)
     return resultat
