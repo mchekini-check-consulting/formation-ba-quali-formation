@@ -16,8 +16,14 @@ from pathlib import Path
 
 import dj_database_url
 
+from config import env_local
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# SCRUM-248 : en local, variables de backend/.env (ignoré par Git), ex. YOUSIGN_API_KEY ; sur la plateforme, le
+# fichier n'existe pas et les variables injectées l'emportent
+env_local.charger(BASE_DIR / '.env')
 
 
 # Quick-start development settings - unsuitable for production

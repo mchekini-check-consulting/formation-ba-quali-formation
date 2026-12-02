@@ -61,7 +61,7 @@ function BarreHaut({ compte }) {
             <div className="bh-panneau bh-menu" role="menu" aria-label="Profil">
               <p className="bh-compte">{compte.email}</p>
               {PAGES_PROFIL.map((p) => (
-                <Link key={p.code} role="menuitem" to={lienBientot(p.code)} onClick={() => setOuvert(null)}>{p.titre}</Link>
+                <Link key={p.code} role="menuitem" to={p.lien || lienBientot(p.code)} onClick={() => setOuvert(null)}>{p.titre}</Link>
               ))}
               <button type="button" role="menuitem" className="bh-deconnexion" onClick={deconnecter}>Se déconnecter</button>
               {erreur && <p className="bh-erreur" role="alert">{erreur}</p>}

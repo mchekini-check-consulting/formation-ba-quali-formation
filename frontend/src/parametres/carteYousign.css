@@ -1,0 +1,15 @@
+/* SCRUM-248 : page Paramètres, carte « Signature électronique (Yousign) » (maquette : .ysg) */
+.par-carte{display:flex;flex-direction:column;gap:16px;padding:22px 24px}
+.par-carte h2{font-size:18px;font-weight:700}
+.par-ysg{display:grid;grid-template-columns:190px 1fr;gap:10px 16px;font-size:14px;align-items:start;margin:0}
+.par-ysg dt{color:var(--ink-3)}
+.par-ysg dd{margin:0;overflow-wrap:anywhere}
+.par-ysg code{font-size:13px;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.par-hint{color:var(--ink-3);font-size:13px}
+.par-ok{background:var(--ok-soft);color:var(--ok)}
+.par-ko{background:#FFF7ED;color:#9A3412}
+.par-erreur{color:#BE123C;font-weight:600}
+@media (max-width:640px){
+  .par-ysg{grid-template-columns:1fr;gap:4px}
+  .par-ysg dd{margin-bottom:10px}
+}

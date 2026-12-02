@@ -44,6 +44,14 @@ applications:
           qualif: gateway.formation-ba-quali-formation.qualif.check-consulting.net
           preprod: gateway.formation-ba-quali-formation.preprod.check-consulting.net
           prod: gateway.formation-ba-quali-formation.prod.check-consulting.net
+      # SCRUM-248 : adresse de l'API Yousign (sandbox), pas un secret
+      - key: YOUSIGN_BASE_URL
+        value: "https://api-sandbox.yousign.app/v3"
+    # SCRUM-248 : clé Yousign (YOUSIGN_API_KEY) lue dans le Secret « yousign », créé par la plateforme, jamais dans Git ;
+    # optional : le pod démarre même si le Secret est absent (l'application journalise alors la variable manquante)
+    envFrom:
+      - secret: yousign
+        optional: true
   - name: gateway
     type: gateway
     # Pas d'image/tag : fourni par la plateforme (petit Traefik autonome),

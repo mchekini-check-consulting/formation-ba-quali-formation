@@ -114,4 +114,7 @@ urlpatterns = [
     path('formations/<int:pk>/modeles/<str:type_modele>/export.docx', views.exporter_modele_formation),
     # Variables du panneau de l'éditeur (SCRUM-214) : GET /variables/
     path('variables/', views.variables),
+    # SCRUM-248 : Yousign (sandbox) : état de la connexion, « Tester la connexion »
+    path('yousign/', views.yousign),
+    path('yousign/test', views.tester_yousign),
 ]

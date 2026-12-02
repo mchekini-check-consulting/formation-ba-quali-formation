@@ -30,10 +30,10 @@ export const SECTIONS_MENU = [
 // Toutes les entrées du menu, sans les sections
 export const FONCTIONNALITES = SECTIONS_MENU.flatMap((s) => s.entrees)
 
-// Pages pas encore développées du bas du menu et du menu du profil (SCRUM-19)
+// Pages du bas du menu et du menu du profil (SCRUM-19) ; `lien` : page disponible, sinon « Bientôt disponible »
 export const PAGES_PROFIL = [
   { code: 'mon-profil', titre: 'Mon profil' },
-  { code: 'parametres', icone: 'parametres', titre: 'Paramètres' },
+  { code: 'parametres', icone: 'parametres', titre: 'Paramètres', lien: '/parametres' }, // SCRUM-248
 ]
 
 export const lienBientot = (code) => `/bientot-disponible/${code}`
