@@ -31,6 +31,7 @@ export function statutFormulaire({ type, statut }) {
   if (statut === 'IMPORTE') return type === 'QUIZ' ? 'Mon quiz' : 'Mon questionnaire'
   if (statut === 'CREE') return 'Créé par vous'
   if (statut === 'NOUVEAU') return 'Nouveau' // SCRUM-238 : pas encore enregistré
+  if (statut === 'FORMATION') return STATUTS.FORMATION // SCRUM-240 : copie propre à une formation (page seulement)
   return null
 }
 
@@ -96,6 +97,31 @@ export const creerModeleFormation = (formation, type, contenu, nomFichierImporte
     body: JSON.stringify(nomFichierImporte ? { contenu, nom_fichier_importe: nomFichierImporte } : { contenu }),
   })
 export const messageCreationFormation = (intitule) => `Modèle de la formation « ${intitule} » créé.`
+
+// SCRUM-240 : copies d'un questionnaire ou d'un quiz propres à une formation (RG59 à RG61)
+// GET /formulaires/<id>/formations -> { disponibles, deja_crees } (fenêtre « Dupliquer »)
+export const formationsPourDuplicationFormulaire = (id) => lire(`/formulaires/${encodeURIComponent(id)}/formations`)
+// POST /formations/<id>/formulaires/<id_formulaire>/ { contenu, parametres? } -> 201 la copie ; 409 si elle existe déjà
+export const creerCopie = (formation, source, { contenu, parametres = null }) => lire(
+  `/formations/${encodeURIComponent(formation)}/formulaires/${encodeURIComponent(source)}/`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(parametres ? { contenu, parametres } : { contenu }),
+  })
+// GET /formations/<id>/formulaires/ -> { formation, formulaires (copies, avec `different`) }
+export const formulairesDeLaFormation = (formation) => lire(`/formations/${encodeURIComponent(formation)}/formulaires/`)
+// POST /formations/<id>/formulaires/<id_formulaire>/reinitialiser -> la copie, avec le contenu de la Bibliothèque
+export const reinitialiserCopie = (formation, source) => lire(
+  `/formations/${encodeURIComponent(formation)}/formulaires/${encodeURIComponent(source)}/reinitialiser`, { method: 'POST' })
+const termeBibliotheque = (type) => (type === 'QUIZ' ? 'quiz de la Bibliothèque' : 'questionnaire de la Bibliothèque')
+export const messageCopieRetablie = (type, intitule) => `Contenu du ${termeBibliotheque(type)} rétabli pour la formation « ${intitule} ».`
+// RG59 (comme RG25) : message après « Enregistrer » d'un formulaire de la Bibliothèque qui a des copies
+export function messageEnregistrementFormulaire({ type, formations_avec_leur_copie: formations = [] }) {
+  const debut = type === 'QUIZ' ? 'Quiz enregistré.' : 'Questionnaire enregistré.'
+  const noms = formations.map((f) => `« ${f} »`).join(', ')
+  if (formations.length === 0) return debut
+  if (formations.length === 1) return `${debut} La formation ${noms} garde son propre modèle.`
+  return `${debut} Les formations ${noms} gardent leur propre modèle.`
+}
 
 // SCRUM-219, SCRUM-247 : GET /formations/<id>/modeles/ -> { formation, modeles (statut FORMATION) }
 export const dossierFormation = (formation) => lire(`/formations/${encodeURIComponent(formation)}/modeles/`)

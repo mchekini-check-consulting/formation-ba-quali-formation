@@ -18,6 +18,7 @@ const ok = (json, status = 200) => ({ ok: status < 400, status, json: async () =
 
 function simulerBackend({ modele = CONVOCATION, formations = { disponibles: [MANAGEMENT, EXCEL], deja_crees: [] }, creer } = {}) {
   const fetchMock = vi.fn(async (url, options = {}) => {
+    if (/\/formations\/\d+\/formulaires\/$/.test(url)) return ok({ formulaires: [] }) // SCRUM-240 : aucune copie
     if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
     if (url.endsWith('/variables/')) return ok(CATALOGUE)
     if (url.endsWith('/modeles/CONVOCATION/formations') || url.endsWith('/modeles/convocation/formations')) return ok(formations)
@@ -108,6 +109,7 @@ describe('Dupliquer un modèle générique pour une formation (SCRUM-218)', () =
   it('liste des formations indisponible : message dans la fenêtre', async () => {
     simulerBackend()
     vi.stubGlobal('fetch', vi.fn(async (url) => {
+      if (/\/formations\/\d+\/formulaires\/$/.test(url)) return ok({ formulaires: [] }) // SCRUM-240 : aucune copie
       if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
       if (url.endsWith('/formations')) return ok({ code: 'ERREUR', detail: 'Les formations n’ont pas pu être chargées.' }, 500)
       if (url.endsWith('/modeles/')) return ok({ modeles: [CONVOCATION] })
@@ -168,7 +170,8 @@ describe('Dupliquer un modèle générique pour une formation (SCRUM-218)', () =
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     expect(await screen.findByText(MESSAGE)).toBeTruthy()
     await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque'))
-    expect(await screen.findByRole('link', { name: 'Ouvrir le dossier Management d’équipe' })).toBeTruthy()
+    // Page Bibliothèque chargée après la navigation : plus que la seconde par défaut quand toutes les suites tournent
+    expect(await screen.findByRole('link', { name: 'Ouvrir le dossier Management d’équipe' }, { timeout: 5000 })).toBeTruthy()
     const [[adresse, options]] = creations(fetchMock)
     expect(adresse).toMatch(/\/formations\/7\/modeles\/CONVOCATION\/$/)
     const corps = JSON.parse(options.body)

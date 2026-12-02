@@ -540,6 +540,14 @@ class Formulaire(models.Model):
             # Une seule version de l'organisme par questionnaire fourni (hors copies de formation)
             models.UniqueConstraint(fields=('organisme', 'origine'), condition=models.Q(formation__isnull=True),
                                     name='formulaire_une_version_par_origine'),
+            # SCRUM-240 (RG16, RG59) : une formation a au maximum une copie de chaque formulaire de la Bibliothèque :
+            # d'un questionnaire fourni (par son modèle d'origine) ou d'un formulaire créé ou importé (par sa source)
+            models.UniqueConstraint(fields=('formation', 'origine'),
+                                    condition=models.Q(formation__isnull=False, origine__isnull=False),
+                                    name='formulaire_une_copie_par_origine'),
+            models.UniqueConstraint(fields=('formation', 'source'),
+                                    condition=models.Q(formation__isnull=False, source__isnull=False),
+                                    name='formulaire_une_copie_par_source'),
         )
 
     def __str__(self):

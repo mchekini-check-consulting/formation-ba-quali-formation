@@ -8,12 +8,14 @@ import Icone from '../components/Icone'
 import { useToast } from '../components/toastContext'
 import {
   adresseBibliotheque, couleurTuile, filtrerFormations, initiales, LIEN_BIBLIOTHEQUE, LIEN_DOCUMENTS_TYPES, lienDocumentType,
-  LIEN_QUESTIONNAIRES, LIEN_QUIZ, lienDossier, lienFormulaire, lienModeleFormation, SEUIL_RECHERCHE,
+  LIEN_QUESTIONNAIRES, LIEN_QUIZ, lienCopieFormulaire, lienDossier, lienFormulaire, lienModeleFormation, lienNouvelleCopie,
+  SEUIL_RECHERCHE,
 } from './bibliotheque'
 import { DocumentModele } from './DocumentModele'
 import { FenetreDupliquer } from './FenetreDupliquer'
 import { FenetreGenerique } from './FenetreGenerique'
 import { FenetreOrigine } from './FenetreOrigine'
+import { FenetreBibliothequeFormulaire } from './formulaires/FenetreBibliothequeFormulaire'
 import { FenetreOrigineFormulaire } from './formulaires/FenetreOrigineFormulaire'
 import { PageFormulaire } from './formulaires/PageFormulaire'
 import {
@@ -26,7 +28,8 @@ import { BoutonImportWord } from './editeur/BoutonImportWord'
 import {
   adresseExportWord, adresseExportWordFormation, creerModeleFormation, dossierFormation, enregistrerModele,
   enregistrerModeleFormation, formationsPourDuplication, importerWord, listerBibliotheque, listerModeles,
-  creerFormulaire, enregistrerFormulaire, listerFormulaires, listerVariables, messageCreationFormation, obtenirFormulaire, messageGeneriqueRetabli, messageEnregistrementFormation, messageEnregistrement,
+  creerCopie, creerFormulaire, enregistrerFormulaire, formationsPourDuplicationFormulaire, formulairesDeLaFormation,
+  listerFormulaires, messageCopieRetablie, messageEnregistrementFormulaire, reinitialiserCopie, listerVariables, messageCreationFormation, obtenirFormulaire, messageGeneriqueRetabli, messageEnregistrementFormation, messageEnregistrement,
   nomFichierWord, obtenirModele, obtenirModeleFormation, retablirGenerique, STATUTS, statutFormulaire, telechargerWord,
 } from './serviceApi'
 import '../styles/modeles.css'
@@ -188,15 +191,22 @@ const BIENTOT = 'Bientôt disponible'
 // types : vignette de la page, nom, étiquette seulement si le formulaire a changé (pas de « Modèle d'origine »),
 // « Rétablir le modèle d'origine » si un questionnaire fourni a été modifié ou importé, « Dupliquer ».
 // SCRUM-236 (RG45) : un clic sur la vignette ou le nom ouvre la page du formulaire
+// SCRUM-240 (RG14, RG59) : « Dupliquer » ouvre la fenêtre de choix de la formation (comme les documents types)
 function CarteFormulaire({ formulaire }) {
   const modifie = formulaire.code_origine && ['PERSONNALISE', 'IMPORTE'].includes(formulaire.statut)
+  const [dupliquer, setDupliquer] = useState(false)
+  const charger = useCallback(() => formationsPourDuplicationFormulaire(formulaire.id), [formulaire.id])
   return (
     <CarteDocument modele={formulaire} etiquette={statutFormulaire(formulaire)} lien={lienFormulaire(formulaire)}
       miniature={<PageFormulaire contenu={formulaire.contenu} nom={formulaire.nom} variables={formulaire.variables} />}>
       <div className="mod-modele-actions">
         {modifie && <button type="button" className="mod-retablir" disabled title={BIENTOT}>Rétablir le modèle d’origine</button>}
-        <button type="button" className="btn btn-line btn-sm" disabled title={BIENTOT}>Dupliquer</button>
+        <button type="button" className="btn btn-line btn-sm" onClick={() => setDupliquer(true)}>Dupliquer</button>
       </div>
+      {dupliquer && (
+        <FenetreDupliquer modele={formulaire} mot={formulaire.type === 'QUIZ' ? 'quiz' : 'questionnaire'} charger={charger}
+          lienCreation={(formation) => lienNouvelleCopie(formation, formulaire.id)} onFermer={() => setDupliquer(false)} />
+      )}
     </CarteDocument>
   )
 }
@@ -339,7 +349,14 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
   const dernierChamp = useRef(null)
   const quiz = formulaire.type === 'QUIZ'
   const mot = quiz ? 'quiz' : 'questionnaire'
-  const rubrique = quiz ? { libelle: 'Quiz', lien: LIEN_QUIZ } : { libelle: 'Questionnaires', lien: LIEN_QUESTIONNAIRES }
+  // SCRUM-240 (RG45) : copie propre à une formation, même présentation, avec le nom de la formation à côté du titre ;
+  // `nouvelleCopie` : pas encore enregistrée (créée à « Enregistrer », RG35)
+  const copie = Boolean(formulaire.formation)
+  const nouvelleCopie = copie && formulaire.id === null
+  const [fenetreBibliotheque, setFenetreBibliotheque] = useState(false)
+  const [confirmerRetablir, setConfirmerRetablir] = useState(false)
+  let rubrique = quiz ? { libelle: 'Quiz', lien: LIEN_QUIZ } : { libelle: 'Questionnaires', lien: LIEN_QUESTIONNAIRES }
+  if (copie) rubrique = { libelle: formulaire.formation.intitule, lien: lienDossier(formulaire.formation.id) }
   const lienNouveau = quiz ? LIEN_NOUVEAU_QUIZ : LIEN_NOUVEAU_QUESTIONNAIRE
   // SCRUM-238 : formulaire pas encore enregistré (gardé dans le navigateur jusqu'à « Enregistrer », RG47)
   const nouveau = formulaire.statut === 'NOUVEAU'
@@ -351,6 +368,22 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
   let texteQuitter = 'Vos modifications seront perdues.'
   if (versNouveau) texteQuitter = `Vos modifications seront perdues. Un nouveau ${mot} vide va s’ouvrir.`
   else if (nouveau) texteQuitter = `Le ${mot} ne sera pas créé.`
+  else if (nouvelleCopie) texteQuitter = 'Le modèle de la formation ne sera pas créé.'
+  // RG61 : « Rétablir le questionnaire de la Bibliothèque » seulement pour une copie enregistrée et différente
+  const copieDifferente = copie && !nouvelleCopie && (modifie || formulaire.different)
+
+  // RG61 (comme RG19) : après confirmation, la copie reprend le contenu de la Bibliothèque ; on reste sur la page,
+  // sans modification en attente
+  function retablie(resultat) {
+    setFormulaire(resultat)
+    setContenu(resultat.contenu)
+    setParametres(resultat.parametres)
+    setModifie(false)
+    setAfficherErreurs(false)
+    setErreur(null)
+    setConfirmerRetablir(false)
+    toast(messageCopieRetablie(formulaire.type, formulaire.formation.intitule))
+  }
 
   function changer(nouveau) {
     setContenu(nouveau)
@@ -405,6 +438,14 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
         navigate(rubrique.lien)
         return
       }
+      if (nouvelleCopie) {
+        // SCRUM-240 (RG35) : la copie est créée ; retour sur la Bibliothèque, où la tuile de la formation apparaît
+        await creerCopie(formulaire.formation.id, formulaire.bibliotheque_id, { contenu, parametres })
+        toast(messageCreationFormation(formulaire.formation.intitule))
+        autoriser()
+        navigate(LIEN_BIBLIOTHEQUE)
+        return
+      }
       const enregistre = await enregistrerFormulaire(formulaire.id, { nom, contenu, parametres })
       setFormulaire(enregistre)
       setContenu(enregistre.contenu)
@@ -412,7 +453,8 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
       setParametres(enregistre.parametres)
       setModifie(false)
       setAfficherErreurs(false)
-      toast(quiz ? 'Quiz enregistré.' : 'Questionnaire enregistré.')
+      // SCRUM-240 (RG59) : le message cite les formations qui gardent leur propre copie
+      toast(messageEnregistrementFormulaire(enregistre))
     } catch (e) {
       setAfficherErreurs(true)
       setErreur(e.message)
@@ -426,7 +468,7 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
       <FilAriane retour={rubrique.lien} etapes={[BIBLIOTHEQUE, rubrique, { libelle: formulaire.nom }]} />
       <div className="mod-entete">
         <div className="frm-titre">
-          <h1>{nom || formulaire.nom}</h1>
+          <h1>{nom || formulaire.nom}{copie && <span className="mod-formation-pastille">{formulaire.formation.intitule}</span>}</h1>
           <p className="frm-meta">
             <span className={`mod-statut-pastille mod-statut-${formulaire.statut.toLowerCase()}`}>
               {statutFormulaire(formulaire) || STATUTS.ORIGINE}
@@ -438,6 +480,11 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
         <div className="mod-actions">
           {formulaire.code_origine
             && <button type="button" className="btn btn-line" onClick={() => setFenetreOrigine(true)}>Voir le modèle d’origine</button>}
+          {copie && (
+            <button type="button" className="btn btn-line" onClick={() => setFenetreBibliotheque(true)}>
+              Voir le {quiz ? 'quiz' : 'questionnaire'} de la Bibliothèque
+            </button>
+          )}
           {!nouveau && (
             <button type="button" className="btn btn-line" onClick={() => navigate(lienNouveau)}>
               <Icone nom="plus" taille={14} /> Créer un {mot}
@@ -477,12 +524,42 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
         )}
       </div>
       {fenetreOrigine && <FenetreOrigineFormulaire formulaire={formulaire} onFermer={() => setFenetreOrigine(false)} />}
+      {fenetreBibliotheque && (
+        <FenetreBibliothequeFormulaire formulaire={formulaire} onFermer={() => setFenetreBibliotheque(false)}
+          onRetablir={copieDifferente ? () => { setFenetreBibliotheque(false); setConfirmerRetablir(true) } : null} />
+      )}
+      {confirmerRetablir && (
+        <ConfirmerRetablirCopie formation={formulaire.formation} copie={formulaire} onAnnuler={() => setConfirmerRetablir(false)}
+          onRetabli={retablie} />
+      )}
       {bloqueur.state === 'blocked' && (
         <ConfirmerQuitter texte={texteQuitter} onContinuer={() => bloqueur.reset()}
           onQuitter={() => bloqueur.proceed()} />
       )}
     </div>
   )
+}
+
+// SCRUM-240 (RG35, RG59) : page d'une nouvelle copie propre à une formation, gardée dans le navigateur jusqu'à
+// « Enregistrer » : le formulaire de la Bibliothèque tel qu'il est maintenant (RG17) ; la formation doit être encore
+// sans copie de ce formulaire (RG16)
+export function NouvelleCopie() {
+  const { formation: idFormation, source } = useParams()
+  const charger = useCallback(() => Promise.all([obtenirFormulaire(source), listerVariables(),
+    formationsPourDuplicationFormulaire(source)]), [source])
+  const { donnee, erreur } = useChargement(charger)
+  if (!donnee) return <PageEnChargement erreur={erreur} texte="Chargement…" />
+  const [bibliotheque, catalogue, { disponibles, deja_crees: dejaCrees }] = donnee
+  const formation = disponibles.find((f) => String(f.id) === idFormation)
+  if (!formation) {
+    const message = dejaCrees.some((f) => String(f.id) === idFormation)
+      ? 'Cette formation a déjà sa copie de ce formulaire.'
+      : 'Formation introuvable.'
+    return <PageEnChargement erreur={new Error(message)} texte="" />
+  }
+  const brouillon = { ...bibliotheque, id: null, code_origine: null, statut: 'FORMATION', formation,
+    bibliotheque_id: bibliotheque.id, different: false }
+  return <PageDuFormulaire key={`copie-${formation.id}-${source}`} formulaire={brouillon} catalogue={catalogue} />
 }
 
 // SCRUM-238 : page d'un nouveau questionnaire ou quiz (rien n'est créé avant « Enregistrer ») et les exemples de l'aperçu
@@ -769,6 +846,39 @@ export function ModeleFormationNouveau() {
   return <EditeurModeleGenerique key={`${modele.type}-${formation.id}`} modele={modele} catalogue={catalogue} formation={formation} nouveau />
 }
 
+// SCRUM-240 (prototype unadapt, RG61) : « Rétablir le questionnaire de la Bibliothèque ? » ; « Annuler » ne change
+// rien ; sinon la copie reprend le contenu de la Bibliothèque et reste dans le dossier de la formation
+function ConfirmerRetablirCopie({ formation, copie, onAnnuler, onRetabli }) {
+  const [envoi, setEnvoi] = useState(false)
+  const [erreur, setErreur] = useState(null)
+  const terme = copie.type === 'QUIZ' ? 'quiz de la Bibliothèque' : 'questionnaire de la Bibliothèque'
+  async function retablir() {
+    setEnvoi(true)
+    setErreur(null)
+    try {
+      onRetabli(await reinitialiserCopie(formation.id, copie.bibliotheque_id))
+    } catch (e) {
+      setErreur(e.message)
+      setEnvoi(false)
+    }
+  }
+  return (
+    <Modal onFermer={onAnnuler}>
+      <dialog open className="mod-fenetre mod-dup" aria-modal="true" aria-labelledby="frm-rc-titre">
+        <div className="mod-dup-corps">
+          <h2 id="frm-rc-titre">Rétablir le {terme} ?</h2>
+          <p>Le modèle de la formation « {formation.intitule} » ({copie.nom.toLowerCase()}) sera remplacé par le {terme} actuel. Le modèle reste dans le dossier de la formation. Les documents déjà générés ne sont pas modifiés.</p>
+          {erreur && <p className="mod-erreur" role="alert">{erreur}</p>}
+        </div>
+        <footer className="mod-fenetre-pied">
+          <button type="button" className="btn btn-line btn-sm" onClick={onAnnuler}>Annuler</button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={retablir} disabled={envoi}>Rétablir le {terme}</button>
+        </footer>
+      </dialog>
+    </Modal>
+  )
+}
+
 // SCRUM-219 (maquette SCRUM-219-3) : « Rétablir le document type ? » ; « Annuler » ne change rien. RG19 (décision BA
 // du 2026-11-27) : le contenu est remplacé par le document type actuel, le modèle reste dans le dossier
 function ConfirmerRetablirGenerique({ formation, modele, onAnnuler, onRetabli }) {
@@ -808,15 +918,20 @@ function ConfirmerRetablirGenerique({ formation, modele, onAnnuler, onRetabli })
 export function DossierFormation() {
   const { formation: id } = useParams()
   const toast = useToast()
-  const charger = useCallback(() => dossierFormation(id), [id])
+  // SCRUM-240 (RG60) : le dossier regroupe documents, questionnaires et quiz propres à la formation
+  const charger = useCallback(() => Promise.all([dossierFormation(id), formulairesDeLaFormation(id)]), [id])
   const { donnee, erreur } = useChargement(charger)
   const [aRetablir, setARetablir] = useState(null)
+  const [copieARetablir, setCopieARetablir] = useState(null)
   // Modèles rétablis depuis l'ouverture du dossier (par type) : la carte reste, avec le contenu du document type
   const [retablis, setRetablis] = useState({})
+  // SCRUM-240 : copies rétablies depuis l'ouverture du dossier (par identifiant)
+  const [copiesRetablies, setCopiesRetablies] = useState({})
   if (!donnee) return <PageEnChargement erreur={erreur} texte="Chargement du dossier…" />
-  const { formation } = donnee
-  if (donnee.modeles.length === 0) return <Navigate to={LIEN_BIBLIOTHEQUE} replace />
-  const modeles = donnee.modeles.map((m) => retablis[m.type] || m)
+  const [{ formation, modeles: documents }, { formulaires: copies }] = donnee
+  if (documents.length === 0 && copies.length === 0) return <Navigate to={LIEN_BIBLIOTHEQUE} replace />
+  const modeles = documents.map((m) => retablis[m.type] || m)
+  const formulaires = copies.map((f) => copiesRetablies[f.id] || f)
   return (
     <div className="wrap modeles">
       <div className="page-head"><h1>Bibliothèque</h1></div>
@@ -831,7 +946,27 @@ export function DossierFormation() {
             )}
           </CarteDocument>
         ))}
+        {formulaires.map((f) => (
+          <CarteDocument key={`formulaire-${f.id}`} modele={f} lien={lienCopieFormulaire(formation.id, f.id)} etiquette={false}
+            miniature={<PageFormulaire contenu={f.contenu} nom={f.nom} variables={f.variables} />}>
+            {f.different && (
+              <div className="mod-modele-actions">
+                <button type="button" className="mod-retablir" onClick={() => setCopieARetablir(f)}>
+                  Rétablir le {f.type === 'QUIZ' ? 'quiz' : 'questionnaire'} de la Bibliothèque
+                </button>
+              </div>
+            )}
+          </CarteDocument>
+        ))}
       </div>
+      {copieARetablir && (
+        <ConfirmerRetablirCopie formation={formation} copie={copieARetablir} onAnnuler={() => setCopieARetablir(null)}
+          onRetabli={(retablie) => {
+            setCopiesRetablies((r) => ({ ...r, [retablie.id]: retablie }))
+            setCopieARetablir(null)
+            toast(messageCopieRetablie(retablie.type, formation.intitule))
+          }} />
+      )}
       {aRetablir && (
         <ConfirmerRetablirGenerique formation={formation} modele={aRetablir} onAnnuler={() => setARetablir(null)}
           onRetabli={(retabli) => {

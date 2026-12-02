@@ -22,6 +22,7 @@ const RETABLI = { ...CONVOCATION, contenu: '<h1>CONVOCATION GÉNÉRIQUE</h1>', v
 
 function simulerBackend({ modele = CONVOCATION, retablir = () => ok(RETABLI), enregistrer } = {}) {
   const fetchMock = vi.fn(async (url, options = {}) => {
+    if (/\/formations\/\d+\/formulaires\/$/.test(url)) return ok({ formulaires: [] }) // SCRUM-240 : aucune copie
     if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
     if (url.endsWith('/variables/')) return ok(CATALOGUE)
     if (url.endsWith('/formations/7/modeles/')) return ok({ formation: EXCEL, modeles: [modele] })
@@ -142,6 +143,7 @@ describe('Dossier d’une formation (SCRUM-219)', () => {
     const fetchMock = simulerBackend()
     const contrat = { ...CONVOCATION, id: 2, type: 'CONTRAT', nom: 'Contrat de formation', contenu: '<h1>CONTRAT EXCEL</h1>' }
     fetchMock.mockImplementation(async (url, options = {}) => {
+      if (/\/formations\/\d+\/formulaires\/$/.test(url)) return ok({ formulaires: [] }) // SCRUM-240 : aucune copie
       if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
       if (url.endsWith('/formations/7/modeles/')) {
         return ok({ formation: EXCEL, modeles: [contrat, CONVOCATION] })
@@ -299,6 +301,7 @@ describe('Éditeur d’un modèle de la formation (SCRUM-219)', () => {
   it('« Télécharger en Word » : le modèle de la formation enregistré', async () => {
     const fetchMock = simulerBackend()
     fetchMock.mockImplementation(async (url) => {
+      if (/\/formations\/\d+\/formulaires\/$/.test(url)) return ok({ formulaires: [] }) // SCRUM-240 : aucune copie
       if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
       if (url.endsWith('/variables/')) return ok(CATALOGUE)
       if (url.endsWith('/export.docx')) return { ok: true, status: 200, blob: async () => new Blob(['PK']) }

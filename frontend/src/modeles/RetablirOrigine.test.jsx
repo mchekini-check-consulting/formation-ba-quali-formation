@@ -19,6 +19,7 @@ const ok = (json) => ({ ok: true, status: 200, json: async () => json })
 
 function simulerBackend({ actuel = modele('PERSONNALISE'), retablir = () => ok(ORIGINE) } = {}) {
   const fetchMock = vi.fn(async (url, options = {}) => {
+    if (/\/formations\/\d+\/formulaires\/$/.test(url)) return ok({ formulaires: [] }) // SCRUM-240 : aucune copie
     if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
     if (url.endsWith('/variables/')) return ok(CATALOGUE)
     if (url.endsWith('/modeles/CONVENTION/origine')) return ok(ORIGINE)
@@ -185,6 +186,7 @@ describe('Rétablir le modèle d’origine (SCRUM-217)', () => {
 
   it('modèle d’origine indisponible : message dans la fenêtre', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url) => {
+      if (/\/formations\/\d+\/formulaires\/$/.test(url)) return ok({ formulaires: [] }) // SCRUM-240 : aucune copie
       if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
       if (url.endsWith('/origine')) return { ok: false, status: 404, json: async () => ({ code: 'MODELE_INTROUVABLE', detail: 'Modèle introuvable.' }) }
       if (url.endsWith('/modeles/')) return ok({ modeles: [modele('PERSONNALISE')] })
@@ -215,6 +217,7 @@ describe('Rétablir le modèle d’origine (SCRUM-217)', () => {
     cleanup()
     const SIENNE = { ...modele('PERSONNALISE', '<h1>CONVENTION DE LA FORMATION</h1>'), statut: 'FORMATION', formation: { id: 3, intitule: 'Excel' } }
     vi.stubGlobal('fetch', vi.fn(async (url) => {
+      if (/\/formations\/\d+\/formulaires\/$/.test(url)) return ok({ formulaires: [] }) // SCRUM-240 : aucune copie
       if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
       if (url.endsWith('/formations/3/modeles/')) return ok({ formation: SIENNE.formation, modeles: [SIENNE] })
       return ok([])
