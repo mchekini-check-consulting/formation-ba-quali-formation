@@ -81,10 +81,10 @@ describe('Menu latéral (SCRUM-209)', () => {
     expect(screen.getByRole('link', { name: 'Formations' }).getAttribute('aria-current')).toBe('page')
   })
 
-  it('Paramètres ouvre la page « Bientôt disponible »', async () => {
+  it('Paramètres ouvre sa page (SCRUM-248, plus « Bientôt disponible »)', async () => {
     const router = afficher()
     fireEvent.click(within(document.querySelector('.nav-bas')).getByRole('link', { name: 'Paramètres' }))
-    expect(router.state.location.pathname).toBe('/bientot-disponible/parametres')
+    expect(router.state.location.pathname).toBe('/parametres')
     expect(await screen.findByRole('heading', { level: 1, name: 'Paramètres' })).toBeTruthy()
   })
 

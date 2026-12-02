@@ -57,6 +57,8 @@ from quali_formation.services import (
     variable_service,
 )
 from quali_formation.word_export import DOCX_MIME
+from quali_formation.yousign import client_yousign
+from quali_formation.yousign import etat as yousign_etat
 
 # SCRUM-242 : modèle Excel à télécharger
 XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -979,3 +981,23 @@ def deconnexion(request):
     204, que quelqu'un soit connecté ou non ; ensuite les pages protégées répondent 401 NON_CONNECTE."""
     request.session.flush()
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ---- Signature électronique : connexion à Yousign (SCRUM-248) ----
+
+@api_view(["GET"])
+@_connexion_requise
+def yousign(request, utilisateur):
+    """GET /yousign/ : carte « Signature électronique (Yousign) » des Paramètres ({connecte, environnement,
+    adresse_api}), jamais la clé. 401 NON_CONNECTE."""
+    return Response(yousign_etat())
+
+
+@api_view(["POST"])
+@_connexion_requise
+def tester_yousign(request, utilisateur):
+    """POST /yousign/test : « Tester la connexion », appel authentifié à l'API Yousign. 200 {statut: REUSSI | ECHEC,
+    motif, date} (un échec est un résultat affiché, pas une erreur) ; 401 NON_CONNECTE. Log métier écrit par le
+    service."""
+    return Response(client_yousign.tester(utilisateur))
+

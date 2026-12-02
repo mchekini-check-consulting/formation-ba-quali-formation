@@ -13,6 +13,7 @@ import NouvelleSession from './pages/NouvelleSession'
 import SessionsPlanning from './pages/SessionsPlanning'
 import { FicheSession } from './sessions/FicheSession'
 import ListePartiesPrenantes from './pages/ListePartiesPrenantes'
+import Parametres from './parametres/Parametres'
 import LandingPage from './landing/LandingPage'
 import {
   AncienneAdresseModeles, Bibliotheque, DossierFormation, ModeleFormationNouveau, ModeleFormationOuvert, ModeleOuvert, ModelesGeneriques,
@@ -69,6 +70,7 @@ export const routes = [
       // Anciennes adresses /modeles/... : renvoi vers la même page de la Bibliothèque
       { path: '/modeles/*', element: <AncienneAdresseModeles /> },
       // Fonctionnalités du menu ou du profil pas encore développées (SCRUM-19)
+      { path: '/parametres', element: <Parametres /> }, // SCRUM-248 : connexion à Yousign
       { path: '/bientot-disponible/:code', element: <BientotDisponible /> },
       // Écran d'exemple de l'équipe (GET / POST /items)
       { path: '/items', element: <Items /> },

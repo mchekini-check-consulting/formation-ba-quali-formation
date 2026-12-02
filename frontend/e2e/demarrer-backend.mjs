@@ -21,6 +21,10 @@ const env = {
   // Recherche d'entreprises par SIRET (SCRUM-221) : jamais l'API de l'État pendant les tests ; cette adresse fermée
   // donne « Aucune information trouvée ». Les scénarios « SIRET connu » simulent la réponse dans le navigateur.
   RECHERCHE_ENTREPRISES_URL: 'http://127.0.0.1:9/search',
+  // SCRUM-248 : jamais Yousign pendant les tests (ni la clé de backend/.env) : valeurs fictives, adresse fermée
+  // (« Tester la connexion » donne « Yousign est injoignable. »)
+  YOUSIGN_API_KEY: 'cle-fictive-e2e',
+  YOUSIGN_BASE_URL: 'http://127.0.0.1:9/sandbox/v3', // « sandbox » dans l'adresse : environnement Sandbox
 }
 
 // Base vide à chaque lancement, puis création des tables (migrations)

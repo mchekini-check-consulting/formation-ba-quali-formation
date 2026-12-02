@@ -72,16 +72,19 @@ describe('Haut de page : cloche et profil', () => {
     expect(screen.getByText('Aucune notification')).toBeTruthy()
   })
 
-  it('« Mon profil » et « Paramètres » ouvrent la page « Bientôt disponible »', async () => {
+  it('« Mon profil » ouvre la page « Bientôt disponible » ; « Paramètres », sa page (SCRUM-248)', async () => {
     const router = await afficher()
-    for (const [entree, chemin] of [['Mon profil', '/bientot-disponible/mon-profil'], ['Paramètres', '/bientot-disponible/parametres']]) {
-      fireEvent.click(profil())
-      fireEvent.click(screen.getByRole('menuitem', { name: entree }))
-      expect(router.state.location.pathname).toBe(chemin)
-      expect(await screen.findByRole('heading', { level: 1, name: entree })).toBeTruthy()
-      expect(screen.getByRole('heading', { level: 2, name: 'Bientôt disponible' })).toBeTruthy()
-      expect(screen.queryByRole('menu')).toBeNull()
-    }
+    fireEvent.click(profil())
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mon profil' }))
+    expect(router.state.location.pathname).toBe('/bientot-disponible/mon-profil')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mon profil' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'Bientôt disponible' })).toBeTruthy()
+    expect(screen.queryByRole('menu')).toBeNull()
+    fireEvent.click(profil())
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Paramètres' }))
+    expect(router.state.location.pathname).toBe('/parametres')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Paramètres' })).toBeTruthy()
+    expect(screen.queryByRole('menu')).toBeNull()
   })
 
   it('« Se déconnecter » ferme la connexion et ramène à la page de connexion avec un message', async () => {

@@ -5,7 +5,7 @@ import { compteConnecte } from '../compte/serviceCompte'
 import BarreHaut from './BarreHaut'
 import Icone from './Icone'
 import { ToastProvider } from './Toast'
-import { lienBientot, SECTIONS_MENU } from '../pages/fonctionnalites'
+import { SECTIONS_MENU } from '../pages/fonctionnalites'
 
 // Entrée du menu : lien vers sa page, mis en évidence sur la page en cours (CA3) ;
 // « Bientôt » : grisée, non cliquable (CA2)
@@ -76,7 +76,7 @@ function Layout() {
           {/* En bas : Paramètres, puis le compte connecté (SCRUM-221, critère 6) : bulle avec les initiales de l'utilisateur
               et la raison sociale du centre, coupée avec « … » si elle est trop longue ; l'e-mail reste dans le profil (SCRUM-19) */}
           <div className="nav nav-bas">
-            <NavLink to={lienBientot('parametres')} onClick={fermerMenu}><Icone nom="parametres" taille={18} />Paramètres</NavLink>
+            <NavLink to="/parametres" onClick={fermerMenu}><Icone nom="parametres" taille={18} />Paramètres</NavLink>
             {compte?.organisme && (
               <div className="nav-compte">
                 <span className="avatar" aria-hidden="true">{initialesCompte(compte)}</span>
