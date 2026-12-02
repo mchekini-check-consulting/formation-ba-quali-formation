@@ -23,14 +23,30 @@ export const peutRetablirOrigine = (f) => Boolean(f.code_origine) && f.type === 
 // questionnaire fourni : la version de l'organisme, statut PERSONNALISE) ; 400 avec le message RG51
 // SCRUM-238 : POST /formulaires/ { type, nom, contenu } -> 201 la page du formulaire créé (« Créé par vous »)
 // SCRUM-239 : + parametres d'un quiz (RG57)
-export const creerFormulaire = (type, { nom, contenu, parametres = null }) => lire('/formulaires/', {
+// SCRUM-242 (RG72) : + nom_fichier_importe après un import -> statut IMPORTE « Mon questionnaire / Mon quiz »
+const corpsFormulaire = (donnees, parametres, nomFichierImporte) => JSON.stringify({
+  ...donnees, ...(parametres ? { parametres } : {}), ...(nomFichierImporte ? { nom_fichier_importe: nomFichierImporte } : {}),
+})
+export const creerFormulaire = (type, { nom, contenu, parametres = null, nomFichierImporte = null }) => lire('/formulaires/', {
   method: 'POST', headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify(parametres ? { type, nom, contenu, parametres } : { type, nom, contenu }),
+  body: corpsFormulaire({ type, nom, contenu }, parametres, nomFichierImporte),
 })
-export const enregistrerFormulaire = (id, { nom, contenu, parametres = null }) => lire(`/formulaires/${encodeURIComponent(id)}/`, {
+export const enregistrerFormulaire = (id, { nom, contenu, parametres = null, nomFichierImporte = null }) => lire(`/formulaires/${encodeURIComponent(id)}/`, {
   method: 'PUT', headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify(parametres ? { nom, contenu, parametres } : { nom, contenu }),
+  body: corpsFormulaire({ nom, contenu }, parametres, nomFichierImporte),
 })
+
+// SCRUM-242 : POST /formulaires/import (multipart : fichier, type) -> { titre, introduction, sections, nombre_questions,
+// nom_fichier } : le formulaire détecté dans un fichier Word ou Excel, rien n'est enregistré (RG72)
+export function importerFormulaire(type, fichier) {
+  const formulaire = new FormData()
+  formulaire.append('fichier', fichier)
+  formulaire.append('type', type)
+  return lire('/formulaires/import', { method: 'POST', body: formulaire })
+}
+// SCRUM-242 (RG71) : GET /formulaires/modele-import?type=… -> le modèle Excel à remplir
+export const telechargerModeleImport = (type) => telechargerWord(`/formulaires/modele-import?type=${encodeURIComponent(type)}`,
+  `Modele-import-${type === 'QUIZ' ? 'quiz' : 'questionnaire'}.xlsx`, 'Le modèle Excel n’a pas pu être téléchargé. Réessayez.')
 // RG44 / RG50 : étiquette d'une carte, seulement si le formulaire a changé (rien pour un modèle d'origine)
 export function statutFormulaire({ type, statut }) {
   if (statut === 'PERSONNALISE') return 'Personnalisé'

@@ -110,7 +110,7 @@ describe('Rubrique Quiz (SCRUM-235)', () => {
     afficher('/bibliotheque/quiz')
     const creer = await screen.findByRole('button', { name: /^Créer un quiz\s*À partir de zéro$/ })
     const importer = screen.getByRole('button', { name: /^Importer mon quiz\s*Word ou Excel$/ })
-    expect([creer.disabled, importer.disabled]).toEqual([false, true]) // « Créer » : SCRUM-238 ; « Importer » : SCRUM-242
+    expect([creer.disabled, importer.disabled]).toEqual([false, false]) // « Créer » : SCRUM-238 ; « Importer » : SCRUM-242
     expect(document.querySelectorAll('.frm-depart-carte')).toHaveLength(2)
     expect(document.querySelector('.mod-grille')).toBeNull()
     expect(document.querySelector('.frm-barre-actions')).toBeNull()
@@ -125,7 +125,7 @@ describe('Rubrique Quiz (SCRUM-235)', () => {
     expect(within(carteQuiz).getByText('Mon quiz')).toBeTruthy()
     expect(within(carteQuiz).queryByRole('button', { name: 'Rétablir le modèle d’origine' })).toBeNull() // pas d'origine
     const actions = document.querySelector('.frm-barre-actions')
-    expect(within(actions).getAllByRole('button').map((b) => b.textContent)).toEqual(['Importer mon quiz', 'Créer un quiz'])
+    expect(within(actions).getAllByRole('button').map((b) => b.textContent.trim())).toEqual(['Importer mon quiz', 'Créer un quiz'])
     expect(document.querySelector('.frm-depart')).toBeNull()
   })
 })

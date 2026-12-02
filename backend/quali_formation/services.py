@@ -9,6 +9,7 @@ from pathlib import Path
 
 import mammoth
 import nh3
+import openpyxl
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -20,6 +21,11 @@ from rest_framework.exceptions import APIException
 
 from quali_formation.blocs import blocs_manquants
 from quali_formation.comparaison import meme_document
+from quali_formation.formulaire_import import (
+    MAX_LIGNES_EXCEL,
+    detecter_excel,
+    detecter_word,
+)
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.logging.loggable import error_fields
 from quali_formation.models import (
@@ -1176,6 +1182,46 @@ class CopieFormationExistante(ErreurMetier):
         super().__init__('COPIE_FORMATION_EXISTANTE', 'Cette formation a déjà sa copie de ce formulaire.', 409)
 
 
+# SCRUM-242 « Importer son propre questionnaire ou quiz » (RG69 à RG73) : Word (.docx) ou Excel (.xlsx), 10 Mo au plus
+FORMAT_EXCEL = '.xlsx'
+FORMATS_FORMULAIRE = (FORMAT_WORD, FORMAT_EXCEL)
+MESSAGE_FORMAT_FORMULAIRE = 'Format non accepté. Importez un fichier Word (.docx) ou Excel (.xlsx).'
+MESSAGE_AUCUNE_QUESTION = ("Aucune question n'a été trouvée dans ce fichier. Vérifiez que chaque question finit par "
+                           "« ? » ou est numérotée, ou utilisez le modèle Excel.")
+MESSAGE_FICHIER_ILLISIBLE = ("Ce fichier n'a pas pu être lu. Vérifiez qu'il s'agit bien d'un fichier Word (.docx) ou "
+                             "Excel (.xlsx).")
+# SCRUM-242 (RG71) : modèles Excel à télécharger (« Télécharger le modèle Excel »)
+DOSSIER_DONNEES = Path(__file__).resolve().parent / 'donnees_modeles'
+MODELES_IMPORT = {TypeFormulaire.QUESTIONNAIRE: 'Modele-import-questionnaire.xlsx',
+                  TypeFormulaire.QUIZ: 'Modele-import-quiz.xlsx'}
+
+
+def lignes_excel(fichier):
+    """SCRUM-242 : les valeurs des cellules de la première feuille (openpyxl, lecture seule) ; 400 si illisible."""
+    try:
+        classeur = openpyxl.load_workbook(fichier, read_only=True, data_only=True)
+    except Exception as exc:  # pas un vrai .xlsx (archive ou XML illisible)
+        raise ImportWordRefuse('FICHIER_ILLISIBLE', MESSAGE_FICHIER_ILLISIBLE) from exc
+    try:
+        lignes = []
+        for ligne in classeur.worksheets[0].iter_rows(values_only=True):
+            if len(lignes) >= MAX_LIGNES_EXCEL:
+                break
+            lignes.append(list(ligne))
+        return lignes
+    finally:
+        classeur.close()
+
+
+def _nom_fichier_importe(nom_fichier_importe):
+    """SCRUM-242 : nom du fichier importé envoyé à « Enregistrer » (texte, 255 caractères au plus), ou None."""
+    if nom_fichier_importe is None:
+        return None
+    if not isinstance(nom_fichier_importe, str):
+        raise FormulaireInvalide(MESSAGE_ILLISIBLE, code='CONTENU_INVALIDE')
+    return nom_fichier_importe.strip()[:255] or None
+
+
 # SCRUM-241 (RG62) : un questionnaire rétabli (statut ORIGINE) puis modifié et enregistré redevient « Personnalisé »
 STATUT_APRES_MODIFICATION = {Formulaire.Statut.ORIGINE: Formulaire.Statut.PERSONNALISE}
 
@@ -1334,19 +1380,22 @@ class FormulaireService:
         return self.obtenir(utilisateur, copie.pk)
 
     @log_metier("service", champs=[CHAMP_ORGANISME, "type_formulaire", "resultat.id"], message="Formulaire créé")
-    def creer(self, utilisateur, type_formulaire, nom, contenu, parametres=None):
+    def creer(self, utilisateur, type_formulaire, nom, contenu, parametres=None, nom_fichier_importe=None):
         """SCRUM-238 : POST /formulaires/ « Enregistrer » un nouveau questionnaire ou quiz (RG47 : rien n'est créé
         avant). Statut CREE (RG54), sans modèle d'origine ni formation : toujours dans la Bibliothèque, même créé
         depuis une copie de formation (RG53 ter). RG51 : mêmes contrôles qu'à la modification. Quiz : paramètres par
-        défaut (RG57) s'ils ne sont pas envoyés, sinon ceux de « Paramètres du quiz » (SCRUM-239)."""
+        défaut (RG57) s'ils ne sont pas envoyés, sinon ceux de « Paramètres du quiz » (SCRUM-239). SCRUM-242 (RG72) :
+        après un import, statut IMPORTE (« Mon questionnaire / Mon quiz ») avec le nom du fichier."""
         if type_formulaire not in TypeFormulaire.values:
             raise TypeFormulaireInvalide()
+        nom_fichier = _nom_fichier_importe(nom_fichier_importe)
         nom = _chaine(nom)
         quiz = type_formulaire == TypeFormulaire.QUIZ
         parametres = (parametres if parametres is not None else dict(PARAMETRES_QUIZ_DEFAUT)) if quiz else None
         controler_formulaire(type_formulaire, nom, contenu, parametres)
         formulaire = Formulaire.objects.create(
-            organisme_id=utilisateur.organisme_id, type=type_formulaire, nom=nom, statut=Formulaire.Statut.CREE,
+            organisme_id=utilisateur.organisme_id, type=type_formulaire, nom=nom,
+            statut=Formulaire.Statut.IMPORTE if nom_fichier else Formulaire.Statut.CREE, nom_fichier_importe=nom_fichier,
             contenu={'introduction': contenu.get('introduction', ''), 'sections': contenu['sections']},
             parametres=parametres,
             maj_par=utilisateur)
@@ -1406,14 +1455,16 @@ class FormulaireService:
         return (formulaire.parametres if formulaire is not None else None) or dict(PARAMETRES_QUIZ_DEFAUT)
 
     @log_metier("service", champs=[CHAMP_ORGANISME, "identifiant"], message="Formulaire enregistré")
-    def enregistrer(self, utilisateur, identifiant, nom, contenu, parametres=None):
+    def enregistrer(self, utilisateur, identifiant, nom, contenu, parametres=None, nom_fichier_importe=None):
         """SCRUM-237 : PUT /formulaires/<id>/ « Enregistrer » (RG47 : rien n'est enregistré avant). Au premier
         enregistrement d'un questionnaire fourni, la version de l'organisme est créée (statut PERSONNALISE, RG42) ; le
         questionnaire d'origine n'est jamais modifié. RG46 ter : le titre ne change que pour un formulaire créé ou
         importé sans modèle d'origine (ni copie de formation). RG51 : contrôles, rien n'est enregistré s'ils échouent.
         `version` +1 à chaque enregistrement. Quiz : `parametres` de « Paramètres du quiz » (SCRUM-239, RG57), sinon
-        ceux déjà enregistrés."""
+        ceux déjà enregistrés. SCRUM-242 (RG72) : après un import, statut IMPORTE (« Mon questionnaire / Mon quiz ») et
+        nom du fichier, sauf pour une copie de formation (qui reste « Modèle de la formation »)."""
         formulaire, origine = self._trouver(utilisateur, identifiant)
+        nom_fichier = _nom_fichier_importe(nom_fichier_importe)
         actuel = formulaire.nom if formulaire is not None else origine.nom
         titre_modifiable = formulaire is not None and formulaire.origine_id is None and formulaire.formation_id is None
         nom = _chaine(nom) if nom is not None else actuel
@@ -1428,11 +1479,13 @@ class FormulaireService:
                 if formulaire is None:
                     formulaire = Formulaire.objects.create(
                         organisme_id=utilisateur.organisme_id, type=origine.type, origine=origine, nom=origine.nom,
-                        statut=Formulaire.Statut.PERSONNALISE, contenu=contenu, maj_par=utilisateur)
+                        statut=Formulaire.Statut.IMPORTE if nom_fichier else Formulaire.Statut.PERSONNALISE,
+                        nom_fichier_importe=nom_fichier, contenu=contenu, maj_par=utilisateur)
                 else:
                     formulaire.nom, formulaire.contenu, formulaire.maj_par = nom, contenu, utilisateur
                     formulaire.parametres = parametres
-                    formulaire.statut = STATUT_APRES_MODIFICATION.get(formulaire.statut, formulaire.statut)
+                    formulaire.statut = self._statut_apres_enregistrement(formulaire, nom_fichier)
+                    formulaire.nom_fichier_importe = nom_fichier or formulaire.nom_fichier_importe
                     formulaire.version += 1
                     formulaire.save()
         except IntegrityError as exc:  # deux premiers enregistrements en même temps : une seule version par origine
@@ -1442,6 +1495,45 @@ class FormulaireService:
         if formulaire.formation_id is None:  # SCRUM-240 (RG59) : message qui cite les formations qui gardent leur copie
             page['formations_avec_leur_copie'] = self.formations_avec_leur_copie(utilisateur, formulaire, origine)
         return page
+
+    @staticmethod
+    def _statut_apres_enregistrement(formulaire, nom_fichier):
+        """RG62 : un questionnaire rétabli puis modifié redevient « Personnalisé » ; RG72 : après un import, « Mon
+        questionnaire / Mon quiz », sauf pour une copie de formation."""
+        if nom_fichier and formulaire.formation_id is None:
+            return Formulaire.Statut.IMPORTE
+        return STATUT_APRES_MODIFICATION.get(formulaire.statut, formulaire.statut)
+
+    @log_metier("service", champs=[CHAMP_ORGANISME, "type_formulaire", "extension", "taille",
+                                   "resultat.nombre_questions"], message="Formulaire importé")
+    def importer(self, utilisateur, type_formulaire, fichier, extension, taille):
+        """SCRUM-242 : POST /formulaires/import -> le formulaire détecté dans un fichier Word (RG70) ou Excel (RG71) :
+        {titre, introduction, sections, nombre_questions}, questions à vérifier marquées `a_verifier` (RG72). Rien n'est
+        enregistré avant « Enregistrer », le fichier n'est jamais gardé (RG73) ; jamais son nom ni son contenu dans les
+        logs. 400 : FORMAT_INVALIDE, FICHIER_TROP_VOLUMINEUX, FICHIER_ILLISIBLE, AUCUNE_QUESTION, TYPE_INVALIDE."""
+        if type_formulaire not in TypeFormulaire.values:
+            raise TypeFormulaireInvalide()
+        if fichier is None or extension not in FORMATS_FORMULAIRE:
+            raise ImportWordRefuse('FORMAT_INVALIDE', MESSAGE_FORMAT_FORMULAIRE)
+        if taille > TAILLE_MAX_WORD:
+            raise ImportWordRefuse('FICHIER_TROP_VOLUMINEUX', 'Le fichier dépasse 10 Mo.')
+        quiz = type_formulaire == TypeFormulaire.QUIZ
+        if extension == FORMAT_WORD:
+            detecte = detecter_word(html_depuis_word(fichier), quiz)
+        else:
+            detecte = detecter_excel(lignes_excel(fichier), quiz)
+        nombre = nombre_de_questions(detecte)
+        if not nombre:
+            raise ImportWordRefuse('AUCUNE_QUESTION', MESSAGE_AUCUNE_QUESTION)
+        return {**detecte, 'nombre_questions': nombre}
+
+    @staticmethod
+    def modele_import(type_formulaire):
+        """SCRUM-242 (RG71) : GET /formulaires/modele-import?type=… -> (chemin, nom) du modèle Excel fourni."""
+        if type_formulaire not in MODELES_IMPORT:
+            raise TypeFormulaireInvalide()
+        nom = MODELES_IMPORT[type_formulaire]
+        return DOSSIER_DONNEES / nom, nom
 
     @log_metier("service", champs=[CHAMP_ORGANISME, "identifiant"], message="Questionnaire rétabli")
     def reinitialiser(self, utilisateur, identifiant):

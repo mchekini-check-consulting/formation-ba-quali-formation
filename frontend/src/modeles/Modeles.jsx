@@ -18,6 +18,9 @@ import { FenetreOrigine } from './FenetreOrigine'
 import { FenetreBibliothequeFormulaire } from './formulaires/FenetreBibliothequeFormulaire'
 import { FenetreOrigineFormulaire } from './formulaires/FenetreOrigineFormulaire'
 import { PageFormulaire } from './formulaires/PageFormulaire'
+import { BandeauImport, FenetreImporterQuiz, PanneauImport } from './formulaires/ImportFormulaire'
+import { appliquerImport } from './formulaires/reglesImport'
+import { useImportFormulaire } from './formulaires/useImportFormulaire'
 import {
   ajouterPartie, ajouterQuestion, CATEGORIES_VARIABLES, controler, insererVariable, modifier, nombreQuestions,
   nouveauFormulaire, numeroQuestion, totalPoints, TYPES_QUESTIONNAIRE, TYPES_QUIZ,
@@ -183,9 +186,6 @@ function CarteDocument({ modele, lien = null, etiquette = true, miniature = null
   )
 }
 
-// SCRUM-235 : actions branchées plus tard (Dupliquer : SCRUM-240, Rétablir : SCRUM-241, Créer : SCRUM-238, Importer :
-// SCRUM-242, Enregistrer : SCRUM-237) : visibles (critères d'acceptation) mais inactives
-const BIENTOT = 'Bientôt disponible'
 
 // SCRUM-235 (maquette SCRUM-235-1, RG43, RG44, RG50) : carte d'un questionnaire ou d'un quiz, comme les documents
 // types : vignette de la page, nom, étiquette seulement si le formulaire a changé (pas de « Modèle d'origine »),
@@ -221,7 +221,7 @@ function CarteFormulaire({ formulaire: initial }) {
 }
 
 // SCRUM-235 (maquette SCRUM-235-2, RG41) : rubrique Quiz vide : deux grandes cartes, sans autre texte
-function QuizVide() {
+function QuizVide({ onImporter }) {
   const navigate = useNavigate()
   return (
     <div className="frm-depart">
@@ -229,7 +229,7 @@ function QuizVide() {
         <span className="frm-depart-ic" aria-hidden="true"><Icone nom="docplus" taille={22} /></span>
         <b>Créer un quiz</b><span>À partir de zéro</span>
       </button>
-      <button type="button" className="frm-depart-carte" disabled title={BIENTOT}>
+      <button type="button" className="frm-depart-carte" onClick={onImporter}>
         <span className="frm-depart-ic" aria-hidden="true"><Icone nom="up" taille={22} /></span>
         <b>Importer mon quiz</b><span>Word ou Excel</span>
       </button>
@@ -249,6 +249,7 @@ const chargerQuiz = () => listerFormulaires('QUIZ')
 function RubriqueFormulaires({ titre, charger, quiz = false }) {
   const navigate = useNavigate()
   const { donnee, erreur } = useChargement(charger)
+  const [importer, setImporter] = useState(false) // SCRUM-242 : fenêtre « Importer un quiz »
   if (!donnee) {
     return <DossierModeles titre={titre}><PageEnChargement erreur={erreur} texte="Chargement…" /></DossierModeles>
   }
@@ -256,13 +257,16 @@ function RubriqueFormulaires({ titre, charger, quiz = false }) {
   return (
     <DossierModeles titre={titre} actions={quiz && formulaires.length > 0 && (
       <>
-        <button type="button" className="btn btn-line" disabled title={BIENTOT}>Importer mon quiz</button>
+        <button type="button" className="btn btn-line" onClick={() => setImporter(true)}>
+          <Icone nom="up" taille={14} /> Importer mon quiz
+        </button>
         <button type="button" className="btn btn-primary" onClick={() => navigate(LIEN_NOUVEAU_QUIZ)}>Créer un quiz</button>
       </>
     )}>
       {quiz && formulaires.length === 0
-        ? <QuizVide />
+        ? <QuizVide onImporter={() => setImporter(true)} />
         : <div className="mod-grille">{formulaires.map((f) => <CarteFormulaire key={f.id} formulaire={f} />)}</div>}
+      {importer && <FenetreImporterQuiz onFermer={() => setImporter(false)} />}
     </DossierModeles>
   )
 }
@@ -307,14 +311,11 @@ function ParametresQuiz({ parametres, onChanger }) {
 
 // SCRUM-237 (maquette SCRUM-237-1, RG46) : panneau de droite, comme pour les documents types : import (SCRUM-242),
 // « Ajouter une question » (un bouton par type), « Variables » (cliquer dans un texte puis sur une variable)
-function PanneauFormulaire({ quiz, catalogue, parametres, onAjouter, onInserer, onParametre }) {
+function PanneauFormulaire({ quiz, catalogue, parametres, importe, onAjouter, onInserer, onParametre }) {
   const mot = quiz ? 'quiz' : 'questionnaire'
   return (
     <aside className="frm-panneau" aria-label={`Outils de modification du ${mot}`}>
-      <button type="button" className="mod-word" disabled title={BIENTOT}>
-        <Icone nom="up" taille={16} /> Importer mon {mot} (Word ou Excel)
-      </button>
-      <button type="button" className="pm-lien frm-modele-excel" disabled title={BIENTOT}>Télécharger le modèle Excel</button>
+      <PanneauImport quiz={quiz} {...importe} />
       <section className="pv" aria-labelledby="frm-ajouter-titre">
         <h2 id="frm-ajouter-titre">Ajouter une question</h2>
         <div className="frm-types">
@@ -339,14 +340,20 @@ function PanneauFormulaire({ quiz, catalogue, parametres, onAjouter, onInserer, 
 // les exemples de la table Variable, rien n'est modifiable) au-dessus de la page. RG47 : rien n'est enregistré avant
 // « Enregistrer » ; quitter avec des modifications demande confirmation (SCRUM-244). « + Créer un … » (SCRUM-238).
 // Quiz (SCRUM-239) : bonnes réponses, points et objectif sur la page, « Paramètres du quiz » dans le panneau.
-function PageDuFormulaire({ formulaire: initial, catalogue }) {
+function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null }) {
   const toast = useToast()
   const navigate = useNavigate()
   const [formulaire, setFormulaire] = useState(initial)
   const [contenu, setContenu] = useState(initial.contenu)
   const [nom, setNom] = useState(initial.nom)
   const [parametres, setParametres] = useState(initial.parametres)
-  const [modifie, setModifie] = useState(false)
+  const [modifie, setModifie] = useState(Boolean(importInitial))
+  // SCRUM-242 (RG69, RG72) : fichier importé (panneau : nom et « Remplacer le fichier »), import à enregistrer avec
+  // « Enregistrer » (statut « Mon questionnaire / Mon quiz ») et bandeau après l'import
+  const [fichierImporte, setFichierImporte] = useState(importInitial?.fichier
+    ?? (['IMPORTE', 'FORMATION'].includes(initial.statut) ? initial.nom_fichier_importe : null))
+  const [importAEnregistrer, setImportAEnregistrer] = useState(importInitial?.fichier ?? null)
+  const [bandeau, setBandeau] = useState(importInitial)
   const [afficherErreurs, setAfficherErreurs] = useState(false)
   const [erreur, setErreur] = useState(null)
   const [envoi, setEnvoi] = useState(false)
@@ -394,8 +401,26 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
     setErreur(null)
     setConfirmerRetablir(false)
     setFenetreOrigine(false)
+    setFichierImporte(resultat.statut === 'FORMATION' ? resultat.nom_fichier_importe : null)
+    setImportAEnregistrer(null)
+    setBandeau(null)
     toast(message)
   }
+
+  // SCRUM-242 : le formulaire détecté remplace parties, questions et introduction (RG69) ; rien n'est enregistré
+  function importe(resultat) {
+    const { contenu: nouveau, nom: titre } = appliquerImport({ contenu, nom }, resultat)
+    setContenu(nouveau)
+    setNom(titre)
+    setModifie(true)
+    setAfficherErreurs(false)
+    setErreur(null)
+    setFichierImporte(resultat.nom_fichier)
+    setImportAEnregistrer(resultat.nom_fichier)
+    setBandeau({ fichier: resultat.nom_fichier, nombre: resultat.nombre_questions })
+    position.current = null
+  }
+  const importFichier = useImportFormulaire(formulaire.type, importe)
 
   function changer(nouveau) {
     setContenu(nouveau)
@@ -444,7 +469,7 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
     try {
       if (nouveau) {
         // RG47 : un nouveau formulaire enregistré ramène à la liste, où sa carte porte « Créé par vous »
-        const cree = await creerFormulaire(formulaire.type, { nom, contenu, parametres })
+        const cree = await creerFormulaire(formulaire.type, { nom, contenu, parametres, nomFichierImporte: importAEnregistrer })
         toast(`${quiz ? 'Quiz' : 'Questionnaire'} « ${cree.nom} » créé.`)
         autoriser()
         navigate(rubrique.lien)
@@ -458,7 +483,8 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
         navigate(LIEN_BIBLIOTHEQUE)
         return
       }
-      const enregistre = await enregistrerFormulaire(formulaire.id, { nom, contenu, parametres })
+      const enregistre = await enregistrerFormulaire(formulaire.id, { nom, contenu, parametres, nomFichierImporte: importAEnregistrer })
+      setImportAEnregistrer(null)
       setFormulaire(enregistre)
       setContenu(enregistre.contenu)
       setNom(enregistre.nom)
@@ -506,6 +532,7 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
         </div>
         {erreur && <p className="mod-erreur" role="alert">{erreur}</p>}
       </div>
+      {bandeau && <BandeauImport fichier={bandeau.fichier} nombre={bandeau.nombre} onFermer={() => setBandeau(null)} />}
       <div className="frm-edition">
         <div className="frm-colonne">
           <div className="frm-outils" role="toolbar" aria-label={`Outils du ${quiz ? 'quiz' : 'questionnaire'}`}>
@@ -532,6 +559,7 @@ function PageDuFormulaire({ formulaire: initial, catalogue }) {
         </div>
         {!apercu && (
           <PanneauFormulaire quiz={quiz} catalogue={catalogue} parametres={parametres} onAjouter={ajouterQuestionDuType}
+            importe={{ fichierImporte, envoi: importFichier.envoi, erreur: importFichier.erreur, onFichier: importFichier.importer }}
             onInserer={insererUneVariable} onParametre={(cle, valeur) => { setParametres((p) => ({ ...p, [cle]: valeur })); setModifie(true) }} />
         )}
       </div>
@@ -579,10 +607,20 @@ export function NouvelleCopie() {
 
 // SCRUM-238 : page d'un nouveau questionnaire ou quiz (rien n'est créé avant « Enregistrer ») et les exemples de l'aperçu
 const chargerVariables = () => listerVariables()
+// SCRUM-242 (RG69) : depuis la fenêtre « Importer un quiz », la page s'ouvre avec le quiz détecté, pas encore enregistré
 export function NouveauFormulaire({ type }) {
   const { donnee, erreur } = useChargement(chargerVariables)
+  const location = useLocation()
+  const importeDepuisFenetre = location.state?.importe
   if (!donnee) return <PageEnChargement erreur={erreur} texte="Chargement…" />
-  return <PageDuFormulaire key={`nouveau-${type}`} formulaire={nouveauFormulaire(type)} catalogue={donnee} />
+  let formulaire = nouveauFormulaire(type)
+  let importInitial = null
+  if (importeDepuisFenetre) {
+    formulaire = { ...formulaire, ...appliquerImport(formulaire, importeDepuisFenetre) }
+    importInitial = { fichier: importeDepuisFenetre.nom_fichier, nombre: importeDepuisFenetre.nombre_questions }
+  }
+  return <PageDuFormulaire key={`nouveau-${type}-${location.key}`} formulaire={formulaire} catalogue={donnee}
+    importInitial={importInitial} />
 }
 
 // La page et les exemples de l'aperçu (GET /variables/), chargés ensemble

@@ -1,7 +1,7 @@
 from functools import wraps
 from pathlib import Path
 
-from django.http import HttpResponse
+from django.http import FileResponse, HttpResponse
 from django.utils.http import content_disposition_header
 from rest_framework import status
 from rest_framework.decorators import api_view
@@ -57,6 +57,9 @@ from quali_formation.services import (
     variable_service,
 )
 from quali_formation.word_export import DOCX_MIME
+
+# SCRUM-242 : modèle Excel à télécharger
+XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 
 @api_view(["GET"])
@@ -561,7 +564,8 @@ def formulaires(request, utilisateur):
     try:
         if request.method == 'POST':
             cree = formulaire_service.creer(utilisateur, request.data.get('type', ''), request.data.get('nom'),
-                                            request.data.get('contenu'), request.data.get('parametres'))
+                                            request.data.get('contenu'), request.data.get('parametres'),
+                                            request.data.get('nom_fichier_importe'))
             return Response(cree, status=status.HTTP_201_CREATED)
         return Response(formulaire_service.lister(utilisateur, request.query_params.get('type', '')))
     except ErreurMetier as e:
@@ -579,10 +583,41 @@ def formulaire(request, utilisateur, identifiant):
     try:
         if request.method == 'PUT':
             return Response(formulaire_service.enregistrer(utilisateur, identifiant, request.data.get('nom'),
-                                                           request.data.get('contenu'), request.data.get('parametres')))
+                                                           request.data.get('contenu'), request.data.get('parametres'),
+                                                           request.data.get('nom_fichier_importe')))
         return Response(formulaire_service.obtenir(utilisateur, identifiant))
     except ErreurMetier as e:
         return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def importer_formulaire(request, utilisateur):
+    """SCRUM-242 : POST /formulaires/import (multipart : fichier, type) -> {titre, introduction, sections,
+    nombre_questions, nom_fichier} : le formulaire détecté, rien n'est enregistré (RG72) ; 400 FORMAT_INVALIDE /
+    FICHIER_TROP_VOLUMINEUX / FICHIER_ILLISIBLE / AUCUNE_QUESTION / TYPE_INVALIDE, 401. Journalisé par le service
+    (sans le nom du fichier)."""
+    fichier = request.FILES.get('fichier')
+    nom = fichier.name if fichier is not None else ''
+    taille = fichier.size if fichier is not None else 0
+    try:
+        resultat = formulaire_service.importer(utilisateur, request.data.get('type', ''), fichier,
+                                               Path(nom).suffix.lower(), taille)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response({**resultat, 'nom_fichier': nom[:255]})
+
+
+@api_view(["GET"])
+@_connexion_requise
+def modele_import_formulaire(request, utilisateur):
+    """SCRUM-242 (RG71) : GET /formulaires/modele-import?type=QUESTIONNAIRE|QUIZ -> le modèle Excel ; 400, 401.
+    Simple téléchargement : pas de log métier."""
+    try:
+        chemin, nom = formulaire_service.modele_import(request.query_params.get('type', ''))
+    except ErreurMetier as e:
+        return _erreur(e)
+    return FileResponse(chemin.open('rb'), as_attachment=True, filename=nom, content_type=XLSX_MIME)
 
 
 @api_view(["GET"])

@@ -291,3 +291,21 @@
 .frm-champ input{font:inherit;font-weight:400;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 @media (max-width:1100px){.frm-edition{grid-template-columns:1fr}.frm-panneau{position:static}}
 @media (max-width:760px){.pm-barre{display:flex}.pm-x,.pm-partie .pm-actions{opacity:1}}
+
+/* SCRUM-242 : import d'un questionnaire ou d'un quiz (prototype « Bibliothèque ») : zone de dépôt, bandeau, question
+   importée à vérifier encadrée en orange (RG46 bis), fenêtre « Importer un quiz » */
+.frm-import{display:flex;flex-direction:column;gap:6px}
+.frm-depot{display:flex;align-items:center;justify-content:center;gap:6px;width:100%}
+.frm-depot-survol{background:var(--brand-soft);border-style:solid}
+.frm-import .frm-modele-excel{align-self:flex-end;font-size:12.5px}
+.frm-bandeau-import{align-items:center}
+.frm-bandeau-import p{flex:1;margin:0;font-size:14px}
+.pm-question.pm-a-verifier{border-color:#FCD34D;background:#FFFCF0}
+.pm-a-verifier-texte{margin:6px 0 0;color:#92400E;font-size:13px}
+.frm-fenetre-import{max-width:520px}
+.frm-fenetre-import .field{display:flex;flex-direction:column;gap:6px}
+.frm-fenetre-import .hint{margin:0;font-size:13px}
+.frm-depot-fenetre{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;padding:22px 16px;border:1.5px dashed var(--brand-line);border-radius:12px;background:var(--surface);color:var(--ink-2);font:inherit;cursor:pointer}
+.frm-depot-fenetre small{color:var(--ink-3);font-size:12.5px}
+.frm-depot-fenetre.frm-depot-choisi,.frm-depot-fenetre.frm-depot-survol{border-style:solid;background:var(--brand-soft)}
+.frm-facultatif{color:var(--ink-3);font-weight:400}
