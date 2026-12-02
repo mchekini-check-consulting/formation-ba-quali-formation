@@ -702,3 +702,105 @@ class CopieFormationTests(TestCase):
             self.client.post(f'/formations/{self.ba.pk}/formulaires/origine-SATISFACTION_CHAUD/reinitialiser')
         self.assertEqual([l.getMessage() for l in logs.records], ['Copie de formation créée', 'Copie de formation rétablie'])
         self.assertNotIn('Merci', json.dumps([l.__dict__ for l in logs.records], default=str))
+
+
+class RetablirQuestionnaireTests(TestCase):
+    """SCRUM-241 « Rétablir le modèle d'origine d'un questionnaire » (RG45, RG62) : POST /formulaires/<id>/reinitialiser."""
+
+    def setUp(self):
+        self.compte = connecter(self.client)
+        self.origine = FormulaireOrigine.objects.get(code='SATISFACTION_CHAUD')
+
+    def modifie(self):
+        contenu = json.loads(json.dumps(self.origine.contenu))
+        contenu['sections'][0]['questions'][0]['texte'] = 'Version de l’organisme'
+        return contenu
+
+    def personnaliser(self, organisme=None, statut='PERSONNALISE'):
+        return Formulaire.objects.create(organisme=organisme or self.compte.organisme, type='QUESTIONNAIRE',
+                                         origine=self.origine, nom=self.origine.nom, statut=statut,
+                                         contenu=self.modifie(), nom_fichier_importe='mon.docx' if statut == 'IMPORTE' else None)
+
+    def retablir(self, identifiant, client=None):
+        return (client or self.client).post(f'/formulaires/{identifiant}/reinitialiser')
+
+    def test_ca1_personnalise_retabli_questions_d_origine_statut_origine(self):
+        for statut in ('PERSONNALISE', 'IMPORTE'):
+            sienne = self.personnaliser(statut=statut)
+            reponse = self.retablir(sienne.pk)
+            self.assertEqual(reponse.status_code, 200, statut)
+            page = reponse.json()
+            self.assertEqual((page['id'], page['statut'], page['contenu'], page['nom'], page['nom_fichier_importe']),
+                             (sienne.pk, 'ORIGINE', self.origine.contenu, 'Satisfaction à chaud', None))
+            sienne.refresh_from_db()
+            self.assertEqual((sienne.statut, sienne.contenu, sienne.version, sienne.nom_fichier_importe),
+                             ('ORIGINE', self.origine.contenu, 2, None))
+            # La carte de la liste n'a plus d'étiquette (statut « Modèle d'origine »)
+            cartes = self.client.get('/formulaires/', {'type': 'QUESTIONNAIRE'}).json()['formulaires']
+            self.assertEqual(next(c for c in cartes if c['code_origine'] == 'SATISFACTION_CHAUD')['statut'], 'ORIGINE')
+            sienne.delete()
+        self.assertEqual(self.origine.versions.count(), 0)
+        self.origine.refresh_from_db()
+        self.assertNotIn('Version de l’organisme', json.dumps(self.origine.contenu, ensure_ascii=False))
+
+    def test_ca3_rg62_la_copie_de_la_formation_ne_change_pas(self):
+        sienne = self.personnaliser()
+        ba = Formation.objects.create(reference='F-1', intitule='BA', proprietaire=self.compte)
+        copie = Formulaire.objects.create(organisme=self.compte.organisme, type='QUESTIONNAIRE', origine=self.origine,
+                                          formation=ba, nom=self.origine.nom, statut='PERSONNALISE', contenu=self.modifie())
+        self.assertEqual(self.retablir(sienne.pk).status_code, 200)
+        copie.refresh_from_db()
+        self.assertEqual((copie.contenu, copie.version), (self.modifie(), 1))
+        # La copie est maintenant différente du questionnaire de la Bibliothèque : « Rétablir… » lui est proposé (RG61)
+        self.assertTrue(self.client.get(f'/formations/{ba.pk}/formulaires/').json()['formulaires'][0]['different'])
+
+    def test_retabli_puis_modifie_redevient_personnalise(self):
+        sienne = self.personnaliser()
+        self.retablir(sienne.pk)
+        reponse = self.client.put(f'/formulaires/{sienne.pk}/', data=json.dumps({'contenu': self.modifie()}),
+                                  content_type='application/json')
+        self.assertEqual((reponse.status_code, reponse.json()['statut']), (200, 'PERSONNALISE'))
+
+    def test_jamais_enregistre_reste_le_modele_d_origine(self):
+        reponse = self.retablir('origine-SATISFACTION_CHAUD')
+        self.assertEqual((reponse.status_code, reponse.json()['statut'], reponse.json()['id']),
+                         (200, 'ORIGINE', 'origine-SATISFACTION_CHAUD'))
+        self.assertFalse(Formulaire.objects.exists())
+
+    def test_ca4_sans_modele_d_origine_copie_ou_quiz_404(self):
+        cree = Formulaire.objects.create(organisme=self.compte.organisme, type='QUESTIONNAIRE', nom='Le mien',
+                                         statut='CREE', contenu={'introduction': '', 'sections': []})
+        importe = Formulaire.objects.create(organisme=self.compte.organisme, type='QUESTIONNAIRE', nom='Importé',
+                                            statut='IMPORTE', contenu={'introduction': '', 'sections': []})
+        quiz = Formulaire.objects.create(organisme=self.compte.organisme, type='QUIZ', nom='Quiz', statut='CREE',
+                                         contenu={'introduction': '', 'sections': []})
+        ba = Formation.objects.create(reference='F-1', intitule='BA', proprietaire=self.compte)
+        copie = Formulaire.objects.create(organisme=self.compte.organisme, type='QUESTIONNAIRE', origine=self.origine,
+                                          formation=ba, nom=self.origine.nom, statut='PERSONNALISE', contenu=self.modifie())
+        for identifiant in (cree.pk, importe.pk, quiz.pk, copie.pk, 'origine-INCONNU', 999999, 'abc'):
+            reponse = self.retablir(identifiant)
+            self.assertEqual((reponse.status_code, reponse.json()['code']), (404, 'FORMULAIRE_INTROUVABLE'), identifiant)
+        copie.refresh_from_db()
+        self.assertEqual(copie.version, 1)
+
+    def test_rgt1_questionnaire_d_un_autre_organisme_404(self):
+        autre = Client()
+        autre_compte = connecter(autre, 'autre@organisme-b.fr')
+        sienne = self.personnaliser(organisme=autre_compte.organisme)
+        self.assertEqual(self.retablir(sienne.pk).status_code, 404)
+        sienne.refresh_from_db()
+        self.assertEqual((sienne.statut, sienne.version), ('PERSONNALISE', 1))
+
+    def test_non_connecte_401_et_get_refuse(self):
+        sienne = self.personnaliser()
+        self.assertEqual(self.retablir(sienne.pk, client=Client()).status_code, 401)
+        self.assertEqual(self.client.get(f'/formulaires/{sienne.pk}/reinitialiser').status_code, 405)
+        sienne.refresh_from_db()
+        self.assertEqual(sienne.statut, 'PERSONNALISE')
+
+    def test_log_metier_sans_contenu(self):
+        sienne = self.personnaliser()
+        with self.assertLogs('quali_formation.metier', level='INFO') as logs:
+            self.retablir(sienne.pk)
+        self.assertEqual([l.getMessage() for l in logs.records], ['Questionnaire rétabli'])
+        self.assertNotIn('Version de l', json.dumps([l.__dict__ for l in logs.records], default=str))

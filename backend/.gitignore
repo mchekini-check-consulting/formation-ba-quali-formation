@@ -17,3 +17,4 @@ db.sqlite3
 .coverage
 coverage.xml
 .ruff_cache/
+.env

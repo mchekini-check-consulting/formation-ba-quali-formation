@@ -105,7 +105,7 @@ describe('Page d’un questionnaire (SCRUM-236)', () => {
     const fenetre = await screen.findByRole('dialog', { name: 'Modèle d’origine · Satisfaction à chaud' })
     expect((await within(fenetre).findByRole('article')).textContent).toContain('Version fournie')
     expect(within(fenetre).getAllByRole('button').map((b) => b.textContent)).toEqual(['Rétablir le modèle d’origine', 'Fermer'])
-    expect(within(fenetre).getByRole('button', { name: 'Rétablir le modèle d’origine' }).disabled).toBe(true) // SCRUM-241
+    expect(within(fenetre).getByRole('button', { name: 'Rétablir le modèle d’origine' }).disabled).toBe(false) // SCRUM-241 : actif
     fireEvent.click(within(fenetre).getByRole('button', { name: 'Fermer' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })

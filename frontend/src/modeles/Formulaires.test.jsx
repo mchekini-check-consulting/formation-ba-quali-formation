@@ -78,7 +78,7 @@ describe('Rubrique Questionnaires (SCRUM-235)', () => {
     afficher('/bibliotheque/questionnaires')
     const satisfaction = await carte('Satisfaction à chaud')
     expect(within(satisfaction).getByText('Personnalisé').className).toContain('mod-statut-pastille')
-    expect(within(satisfaction).getByRole('button', { name: 'Rétablir le modèle d’origine' }).disabled).toBe(true)
+    expect(within(satisfaction).getByRole('button', { name: 'Rétablir le modèle d’origine' }).disabled).toBe(false) // SCRUM-241 : actif
     expect(document.querySelectorAll('.mod-statut-pastille')).toHaveLength(1)
   })
 
