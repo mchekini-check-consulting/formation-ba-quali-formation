@@ -32,7 +32,7 @@ import {
   adresseExportWord, adresseExportWordFormation, creerModeleFormation, dossierFormation, enregistrerModele,
   enregistrerModeleFormation, formationsPourDuplication, importerWord, listerBibliotheque, listerModeles,
   creerCopie, creerFormulaire, enregistrerFormulaire, formationsPourDuplicationFormulaire, formulairesDeLaFormation,
-  listerFormulaires, MESSAGE_ORIGINE_RETABLIE, messageCopieRetablie, peutRetablirOrigine, reinitialiserFormulaire, messageEnregistrementFormulaire, reinitialiserCopie, listerVariables, messageCreationFormation, obtenirFormulaire, messageGeneriqueRetabli, messageEnregistrementFormation, messageEnregistrement,
+  listerFormulaires, MESSAGE_ORIGINE_RETABLIE, messageDuplique, messageSupprime, peutSupprimer, supprimerFormulaire, messageCopieRetablie, peutRetablirOrigine, reinitialiserFormulaire, messageEnregistrementFormulaire, reinitialiserCopie, listerVariables, messageCreationFormation, obtenirFormulaire, messageGeneriqueRetabli, messageEnregistrementFormation, messageEnregistrement,
   nomFichierWord, obtenirModele, obtenirModeleFormation, retablirGenerique, STATUTS, statutFormulaire, telechargerWord,
 } from './serviceApi'
 import '../styles/modeles.css'
@@ -193,11 +193,17 @@ function CarteDocument({ modele, lien = null, etiquette = true, miniature = null
 // SCRUM-236 (RG45) : un clic sur la vignette ou le nom ouvre la page du formulaire
 // SCRUM-240 (RG14, RG59) : « Dupliquer » ouvre la fenêtre de choix de la formation (comme les documents types)
 // SCRUM-241 (RG62) : « Rétablir le modèle d'origine » -> confirmation ; rétabli : la carte perd son étiquette et le lien
-function CarteFormulaire({ formulaire: initial }) {
+function CarteFormulaire({ formulaire: initial, onSupprime }) {
   const toast = useToast()
   const [formulaire, setFormulaire] = useState(initial)
   const [dupliquer, setDupliquer] = useState(false)
   const [retablir, setRetablir] = useState(false)
+  const [supprimer, setSupprimer] = useState(false)
+  // SCRUM-243 (RG77) : un formulaire dupliqué pour une formation est refusé dès le clic (prototype « delform »)
+  function demanderSuppression() {
+    if (formulaire.nb_formations_copie) toast(messageDuplique(formulaire.nom, formulaire.nb_formations_copie))
+    else setSupprimer(true)
+  }
   const charger = useCallback(() => formationsPourDuplicationFormulaire(formulaire.id), [formulaire.id])
   return (
     <CarteDocument modele={formulaire} etiquette={statutFormulaire(formulaire)} lien={lienFormulaire(formulaire)}
@@ -205,6 +211,9 @@ function CarteFormulaire({ formulaire: initial }) {
       <div className="mod-modele-actions">
         {peutRetablirOrigine(formulaire) && (
           <button type="button" className="mod-retablir" onClick={() => setRetablir(true)}>Rétablir le modèle d’origine</button>
+        )}
+        {peutSupprimer(formulaire) && (
+          <button type="button" className="mod-retablir mod-supprimer" onClick={demanderSuppression}>Supprimer</button>
         )}
         <button type="button" className="btn btn-line btn-sm" onClick={() => setDupliquer(true)}>Dupliquer</button>
       </div>
@@ -215,6 +224,10 @@ function CarteFormulaire({ formulaire: initial }) {
       {retablir && (
         <ConfirmerRetablirOrigine formulaire={formulaire} onAnnuler={() => setRetablir(false)}
           onRetabli={(retabli) => { setRetablir(false); setFormulaire(retabli); toast(MESSAGE_ORIGINE_RETABLIE) }} />
+      )}
+      {supprimer && (
+        <ConfirmerSupprimerFormulaire formulaire={formulaire} onAnnuler={() => setSupprimer(false)}
+          onTermine={(message, supprime) => { setSupprimer(false); toast(message); if (supprime) onSupprime(formulaire.id) }} />
       )}
     </CarteDocument>
   )
@@ -250,10 +263,12 @@ function RubriqueFormulaires({ titre, charger, quiz = false }) {
   const navigate = useNavigate()
   const { donnee, erreur } = useChargement(charger)
   const [importer, setImporter] = useState(false) // SCRUM-242 : fenêtre « Importer un quiz »
+  const [supprimes, setSupprimes] = useState([]) // SCRUM-243 : cartes supprimées (sans recharger la liste)
   if (!donnee) {
     return <DossierModeles titre={titre}><PageEnChargement erreur={erreur} texte="Chargement…" /></DossierModeles>
   }
-  const { formulaires } = donnee
+  const formulaires = donnee.formulaires.filter((f) => !supprimes.includes(f.id))
+  const supprime = (id) => setSupprimes((s) => [...s, id])
   return (
     <DossierModeles titre={titre} actions={quiz && formulaires.length > 0 && (
       <>
@@ -265,7 +280,7 @@ function RubriqueFormulaires({ titre, charger, quiz = false }) {
     )}>
       {quiz && formulaires.length === 0
         ? <QuizVide onImporter={() => setImporter(true)} />
-        : <div className="mod-grille">{formulaires.map((f) => <CarteFormulaire key={f.id} formulaire={f} />)}</div>}
+        : <div className="mod-grille">{formulaires.map((f) => <CarteFormulaire key={f.id} formulaire={f} onSupprime={supprime} />)}</div>}
       {importer && <FenetreImporterQuiz onFermer={() => setImporter(false)} />}
     </DossierModeles>
   )
@@ -910,6 +925,35 @@ function OrigineFormulaire({ formulaire, onFermer, onRetabli }) {
 
 // SCRUM-241 (maquette SCRUM-241-2, prototype resetform, RG62) : « Rétablir le modèle d'origine ? » ; « Annuler » ne
 // change rien ; les copies de formation ne changent pas
+// SCRUM-243 (prototype « delform », RG77) : « Supprimer « … » ? » ; après la suppression, « « … » supprimé. » ;
+// refus du serveur (utilisé dans une session, ou dupliqué entre-temps) : son message, rien n'est supprimé
+function ConfirmerSupprimerFormulaire({ formulaire, onAnnuler, onTermine }) {
+  const [envoi, setEnvoi] = useState(false)
+  async function confirmer() {
+    setEnvoi(true)
+    try {
+      await supprimerFormulaire(formulaire.id)
+      onTermine(messageSupprime(formulaire.nom), true)
+    } catch (e) {
+      onTermine(e.message, false)
+    }
+  }
+  return (
+    <Modal onFermer={onAnnuler}>
+      <dialog open className="mod-fenetre mod-dup" aria-modal="true" aria-labelledby="frm-sup-titre">
+        <div className="mod-dup-corps">
+          <h2 id="frm-sup-titre">Supprimer « {formulaire.nom} » ?</h2>
+          <p>Le {formulaire.type === 'QUIZ' ? 'quiz' : 'questionnaire'} sera supprimé de la Bibliothèque. Cette action est définitive.</p>
+        </div>
+        <footer className="mod-fenetre-pied">
+          <button type="button" className="btn btn-line btn-sm" onClick={onAnnuler}>Annuler</button>
+          <button type="button" className="btn btn-danger btn-sm" onClick={confirmer} disabled={envoi}>Supprimer</button>
+        </footer>
+      </dialog>
+    </Modal>
+  )
+}
+
 function ConfirmerRetablirOrigine({ formulaire, onAnnuler, onRetabli }) {
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState(null)

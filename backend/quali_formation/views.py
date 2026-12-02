@@ -572,7 +572,7 @@ def formulaires(request, utilisateur):
         return _erreur(e)
 
 
-@api_view(["GET", "PUT"])
+@api_view(["GET", "PUT", "DELETE"])
 @_connexion_requise
 def formulaire(request, utilisateur, identifiant):
     """Un questionnaire ou un quiz : /formulaires/<id>/ (<id> : « origine-CODE » ou identifiant)
@@ -581,6 +581,9 @@ def formulaire(request, utilisateur, identifiant):
       400 FORMULAIRE_INVALIDE (message RG51 / RG57 et numéro de la question), CONTENU_INVALIDE, TITRE_NON_MODIFIABLE ;
       401, 404. Journalisé par le service."""
     try:
+        if request.method == 'DELETE':  # SCRUM-243 (RG77) : 204 ; 403, 404, 409 (journalisé par le service)
+            formulaire_service.supprimer(utilisateur, identifiant)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         if request.method == 'PUT':
             return Response(formulaire_service.enregistrer(utilisateur, identifiant, request.data.get('nom'),
                                                            request.data.get('contenu'), request.data.get('parametres'),

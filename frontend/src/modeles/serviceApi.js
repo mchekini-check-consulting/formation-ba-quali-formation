@@ -47,6 +47,16 @@ export function importerFormulaire(type, fichier) {
 // SCRUM-242 (RG71) : GET /formulaires/modele-import?type=… -> le modèle Excel à remplir
 export const telechargerModeleImport = (type) => telechargerWord(`/formulaires/modele-import?type=${encodeURIComponent(type)}`,
   `Modele-import-${type === 'QUIZ' ? 'quiz' : 'questionnaire'}.xlsx`, 'Le modèle Excel n’a pas pu être téléchargé. Réessayez.')
+// SCRUM-243 (RG77) : DELETE /formulaires/<id>/ -> 204 ; 403 FORMULAIRE_FOURNI, 409 FORMULAIRE_DUPLIQUE / FORMULAIRE_UTILISE
+// (message du backend avec le vrai nombre de formations ou de sessions)
+export const supprimerFormulaire = (id) => lire(`/formulaires/${encodeURIComponent(id)}/`, { method: 'DELETE' })
+// Lien « Supprimer » : formulaire « Créé par vous » ou « Mon questionnaire / Mon quiz » sans modèle d'origine
+export const peutSupprimer = (f) => !f.code_origine && ['CREE', 'IMPORTE'].includes(f.statut)
+const auPluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
+// Refus dès le clic (prototype) : même message que le backend
+export const messageDuplique = (nom, n) => `« ${nom} » a été dupliqué pour ${auPluriel(n, 'formation')} : il ne peut pas être supprimé.`
+export const messageSupprime = (nom) => `« ${nom} » supprimé.`
+
 // RG44 / RG50 : étiquette d'une carte, seulement si le formulaire a changé (rien pour un modèle d'origine)
 export function statutFormulaire({ type, statut }) {
   if (statut === 'PERSONNALISE') return 'Personnalisé'
