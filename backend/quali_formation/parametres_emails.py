@@ -1,0 +1,81 @@
+"""SCRUM-206 « Paramétrer l'adresse e-mail du centre et le texte des e-mails » : bloc « E-mails » de la page
+Paramètres (couche service). Réservé au gestionnaire du centre (403 RESERVE_GESTIONNAIRE pour les autres comptes) ;
+chaque centre ne lit et n'écrit que ses propres paramètres (critère 7). L'envoi lui-même est la SCRUM-175."""
+
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+
+from quali_formation.models import (
+    OBJET_EMAIL_STANDARD,
+    TEXTE_EMAIL_STANDARD,
+    Organisme,
+    Utilisateur,
+)
+from quali_formation.services import DonneesInvalides, ErreurMetier, _erreur_champ
+
+# Étiquettes insérées dans le texte d'un clic, dans l'ordre de l'US
+ETIQUETTES = ('[Prénom]', '[Documents]', '[Formation]', '[Début]', '[Fin]', '[Questionnaire]', '[Organisme]')
+LONGUEUR_OBJET = Organisme._meta.get_field('objet_email').max_length
+
+
+def _texte(donnees, champ):
+    valeur = donnees.get(champ) if isinstance(donnees, dict) else None
+    return valeur.strip() if isinstance(valeur, str) else ''
+
+
+def _erreurs(valeurs):
+    """Adresse obligatoire et au format e-mail (critère 2) ; objet et texte obligatoires, objet 255 caractères au plus."""
+    erreurs = []
+    if not valeurs['email_envoi']:
+        erreurs.append(_erreur_champ('email_envoi', 'EMAIL_REQUIS', 'L’adresse e-mail du centre est obligatoire.'))
+    else:
+        try:
+            validate_email(valeurs['email_envoi'])
+        except ValidationError:
+            erreurs.append(_erreur_champ('email_envoi', 'EMAIL_INVALIDE',
+                                         'L’adresse e-mail n’est pas au bon format (ex. contact@organisme.fr).'))
+    if not valeurs['objet_email']:
+        erreurs.append(_erreur_champ('objet_email', 'CHAMP_REQUIS', 'L’objet est obligatoire.'))
+    elif len(valeurs['objet_email']) > LONGUEUR_OBJET:
+        erreurs.append(_erreur_champ('objet_email', 'TROP_LONG', f'{LONGUEUR_OBJET} caractères maximum'))
+    if not valeurs['texte_email']:
+        erreurs.append(_erreur_champ('texte_email', 'CHAMP_REQUIS', 'Le texte de l’e-mail est obligatoire.'))
+    return erreurs
+
+
+class ParametresEmailsService:
+    @staticmethod
+    def _centre(utilisateur):
+        """Centre du compte connecté, s'il en est le gestionnaire ; 403 RESERVE_GESTIONNAIRE sinon."""
+        if utilisateur.role != Utilisateur.Role.GESTIONNAIRE or utilisateur.organisme is None:
+            raise ErreurMetier('RESERVE_GESTIONNAIRE', 'Seul le gestionnaire du centre peut modifier ces paramètres.', 403)
+        return utilisateur.organisme
+
+    @staticmethod
+    def donnees(organisme):
+        """{email_envoi, objet_email, texte_email, standard: {objet_email, texte_email}, etiquettes} : le texte standard sert
+        au bouton « Rétablir le texte d'origine »."""
+        return {'email_envoi': organisme.email_envoi, 'objet_email': organisme.objet_email,
+                'texte_email': organisme.texte_email,
+                'standard': {'objet_email': OBJET_EMAIL_STANDARD, 'texte_email': TEXTE_EMAIL_STANDARD},
+                'etiquettes': list(ETIQUETTES)}
+
+    def lire(self, utilisateur):
+        """GET /organisme/emails/ : paramètres du centre (critère 1 : adresse vide, objet et texte standard au départ)."""
+        return self.donnees(self._centre(utilisateur))
+
+    def enregistrer(self, utilisateur, donnees):
+        """PUT /organisme/emails/ {email_envoi, objet_email, texte_email} : 400 (liste « erreurs ») si une information est
+        invalide, rien n'est enregistré (critère 2)."""
+        organisme = self._centre(utilisateur)
+        valeurs = {champ: _texte(donnees, champ) for champ in ('email_envoi', 'objet_email', 'texte_email')}
+        erreurs = _erreurs(valeurs)
+        if erreurs:
+            raise DonneesInvalides(erreurs)
+        for champ, valeur in valeurs.items():
+            setattr(organisme, champ, valeur)
+        organisme.save(update_fields=list(valeurs))
+        return self.donnees(organisme)
+
+
+parametres_emails_service = ParametresEmailsService()

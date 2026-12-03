@@ -13,3 +13,16 @@
   .par-ysg{grid-template-columns:1fr;gap:4px}
   .par-ysg dd{margin-bottom:10px}
 }
+/* SCRUM-206 : bloc « E-mails » (champs 44 px, arrondi 12 px, bordure #CBD5E1 : charte graphique) */
+.par-emails{display:flex;flex-direction:column;gap:18px;max-width:760px}
+.par-champ{display:flex;flex-direction:column;gap:8px}
+.par-champ label{font-size:13px;font-weight:600;color:var(--ink-2)}
+.par-champ input,.par-champ textarea{min-height:44px;border:1px solid #CBD5E1;border-radius:12px;padding:10px 14px;font:inherit;font-size:15px;background:var(--surface);color:var(--ink)}
+.par-champ textarea{resize:vertical;line-height:1.5}
+.par-champ [aria-invalid="true"]{border-color:#FCA5A5}
+.par-err{font-size:13px;font-weight:600;color:#BE123C}
+.par-etiquettes{display:flex;flex-wrap:wrap;gap:8px}
+.par-etiquette{font-size:13px;font-weight:600;padding:4px 12px;border-radius:999px;border:1px solid var(--brand-line);background:var(--brand-soft);color:var(--brand-text);cursor:pointer}
+.par-etiquette:hover{filter:brightness(.97)}
+.par-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+.par-carte+.par-carte{margin-top:16px}
