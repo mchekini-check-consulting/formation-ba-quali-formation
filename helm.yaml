@@ -13,7 +13,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: d56930f
-      qualif: 500d6cb
+      qualif: d56930f
       preprod: ""
       prod: ""
     containerPort: 8000
@@ -73,7 +73,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: d56930f
-      qualif: 500d6cb
+      qualif: d56930f
       preprod: ""
       prod: ""
     containerPort: 8080
