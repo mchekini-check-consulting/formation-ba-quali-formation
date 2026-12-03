@@ -60,6 +60,8 @@ export const retirerApprenantSession = (id, apprenant) =>
 // 400 DESTINATAIRE_SANS_EMAIL / ELEMENT_INTROUVABLE / DESTINATAIRE_INTROUVABLE : rien n'est enregistré
 // SCRUM-177 : envois programmés de la session (GET -> { envois: [{ id, date, heure, mode, elements, destinataires }] })
 export const envoisSession = (id) => appel(`/sessions/${encodeURIComponent(id)}/envois/`)
+// SCRUM-206 (critère 6) : { adresse_renseignee, gestionnaire } ; route ouverte à tous les comptes du centre
+export const etatAdresseCentre = () => appel('/organisme/emails/etat/')
 export const programmerEnvoi = (id, corps) => appel(`/sessions/${encodeURIComponent(id)}/envois/`, corps)
 // SCRUM-173 : modifier (PUT, même corps que la création) ou supprimer (DELETE) un envoi programmé ; 404 ENVOI_INTROUVABLE
 const urlEnvoi = (id, envoi) => `/sessions/${encodeURIComponent(id)}/envois/${encodeURIComponent(envoi)}/`

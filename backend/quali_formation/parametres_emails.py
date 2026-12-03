@@ -60,6 +60,14 @@ class ParametresEmailsService:
                 'standard': {'objet_email': OBJET_EMAIL_STANDARD, 'texte_email': TEXTE_EMAIL_STANDARD},
                 'etiquettes': list(ETIQUETTES)}
 
+    @staticmethod
+    def etat(utilisateur):
+        """GET /organisme/emails/etat/ (critère 6) : {adresse_renseignee, gestionnaire}, pour tout compte du centre ; ni
+        l'adresse ni le texte ne sont donnés. L'onglet Documents affiche un message tant que l'adresse est vide."""
+        organisme = utilisateur.organisme
+        return {'adresse_renseignee': bool(organisme and organisme.email_envoi),
+                'gestionnaire': utilisateur.role == Utilisateur.Role.GESTIONNAIRE}
+
     def lire(self, utilisateur):
         """GET /organisme/emails/ : paramètres du centre (critère 1 : adresse vide, objet et texte standard au départ)."""
         return self.donnees(self._centre(utilisateur))
