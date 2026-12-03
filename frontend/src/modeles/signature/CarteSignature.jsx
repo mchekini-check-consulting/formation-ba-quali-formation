@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import Icone from '../../components/Icone'
 import { useToast } from '../../components/toastContext'
 import { lireConnexionYousign } from '../../parametres/serviceYousign'
 import { appliquerSignature } from '../editeur/extensions'
 import {
-  AVERTISSEMENT_SANS_CODE, basculerSignataire, EXPIRATIONS, MESSAGE_AJOUTEE, MESSAGE_AU_MOINS_UN, MESSAGE_RETIREE,
-  RELANCES, SIGNATAIRES, VERIFICATIONS,
+  AVERTISSEMENT_SANS_CODE, basculerSignataire, deplacerSignataire, EXPIRATIONS, MESSAGE_AJOUTEE, MESSAGE_AU_MOINS_UN, MESSAGE_RETIREE,
+  RELANCES, resumeSignature, signataire, SIGNATAIRES, VERIFICATIONS,
 } from './reglesSignature'
 
 // SCRUM-249 : état de la connexion Yousign (SCRUM-248) en haut de la carte
@@ -81,12 +82,46 @@ function ChoixOrdre({ ordre, onChoisir }) {
   )
 }
 
+// SCRUM-249 (compléments) : « Qui signe en premier ? » (ordre des numéros) : chaque personne se déplace en la
+// glissant par sa poignée ou avec les flèches ↑ ↓ ; les numéros des zones du document suivent cet ordre
+function OrdreSignataires({ signataires, onDeplacer }) {
+  const glisse = useRef(null)
+  return (
+    <div className="sig-groupe">
+      <p className="sig-sous-titre" id="sig-premier">Qui signe en premier ?</p>
+      <ol className="sig-ordre" aria-labelledby="sig-premier">
+        {signataires.map((code, i) => {
+          const nom = signataire(code).carte
+          return (
+            <li key={code} className="sig-ordre-ligne" draggable title="Glisser pour changer l’ordre"
+              onDragStart={(e) => { glisse.current = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', code) }}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => { e.preventDefault(); if (glisse.current !== null) onDeplacer(glisse.current, i); glisse.current = null }}
+              onDragEnd={() => { glisse.current = null }}>
+              <span className="sig-poignee" aria-hidden="true">⠿</span>
+              <span className="sig-numero">{i + 1}</span>
+              <span className="sig-ordre-nom">{nom}</span>
+              <button type="button" className="sig-fleche-ordre" aria-label={`Monter ${nom}`} disabled={i === 0}
+                onClick={() => onDeplacer(i, i - 1)}>↑</button>
+              <button type="button" className="sig-fleche-ordre" aria-label={`Descendre ${nom}`} disabled={i === signataires.length - 1}
+                onClick={() => onDeplacer(i, i + 1)}>↓</button>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
 // Carte « Signature électronique » (maquette : prototype-bibliotheque, éditeur de la convention), au-dessus de
 // « Variables », seulement sur les documents à signer. `signature` : { reglage, actif } (actif = zones dans le
 // document) ; `onChange` reçoit le nouvel état. Les zones suivent tout de suite les cases et l'ordre.
+// SCRUM-249 (évolution) : carte repliable : le titre (avec sa flèche) ouvre ou ferme le contenu ; fermée par défaut si le
+// document n'a pas de signature, ouverte s'il en a une ; fermée, un résumé s'affiche à côté du titre
 export function CarteSignature({ editor, signature, onChange }) {
   const toast = useToast()
   const { reglage, actif } = signature
+  const [ouverte, setOuverte] = useState(actif)
 
   function changer(modifs) {
     const suivant = { ...reglage, ...modifs }
@@ -111,27 +146,40 @@ export function CarteSignature({ editor, signature, onChange }) {
 
   return (
     <section className="sig-carte" aria-labelledby="sig-titre">
-      <h2 id="sig-titre">Signature électronique</h2>
-      <EtatYousign />
-      <p className="sig-aide">{explication(actif, reglage)}</p>
-      <fieldset className="sig-groupe">
-        <legend>Qui signe ?</legend>
-        {SIGNATAIRES.map((s) => (
-          <label key={s.code} className="sig-choix">
-            <input type="checkbox" checked={reglage.signataires.includes(s.code)} onChange={(e) => basculer(s.code, e.target.checked)} />
-            <b>{s.carte}{s.precision && <span className="sig-aide sig-precision"> ({s.precision})</span>}</b>
-          </label>
-        ))}
-      </fieldset>
-      {reglage.signataires.length > 1 && <ChoixOrdre ordre={reglage.ordre} onChoisir={(ordre) => changer({ ordre })} />}
-      {actif
-        ? (
-          <>
-            <ParametresEnvoi reglage={reglage} onChanger={changer} />
-            <button type="button" className="btn btn-line" onClick={retirer}>Retirer la signature</button>
-          </>
-        )
-        : <button type="button" className="btn btn-primary" onClick={ajouter}>Ajouter la signature en bas du document</button>}
+      <h2 className="sig-entete">
+        <button type="button" className="sig-bascule" aria-expanded={ouverte} aria-controls="sig-contenu"
+          onClick={() => setOuverte((o) => !o)}>
+          <span id="sig-titre">Signature électronique</span>
+          {!ouverte && <span className="sig-resume">{resumeSignature(signature)}</span>}
+          <span className={`sig-fleche${ouverte ? ' ouverte' : ''}`} aria-hidden="true"><Icone nom="chev" taille={18} /></span>
+        </button>
+      </h2>
+      <div id="sig-contenu" className="sig-contenu" hidden={!ouverte}>
+        <EtatYousign />
+        <p className="sig-aide">{explication(actif, reglage)}</p>
+        <fieldset className="sig-groupe">
+          <legend>Qui signe ?</legend>
+          {SIGNATAIRES.map((s) => (
+            <label key={s.code} className="sig-choix">
+              <input type="checkbox" checked={reglage.signataires.includes(s.code)} onChange={(e) => basculer(s.code, e.target.checked)} />
+              <b>{s.carte}{s.precision && <span className="sig-aide sig-precision"> ({s.precision})</span>}</b>
+            </label>
+          ))}
+        </fieldset>
+        {reglage.signataires.length > 1 && <ChoixOrdre ordre={reglage.ordre} onChoisir={(ordre) => changer({ ordre })} />}
+        {reglage.signataires.length > 1 && reglage.ordre === 'ordonne' && (
+          <OrdreSignataires signataires={reglage.signataires}
+            onDeplacer={(depuis, vers) => changer({ signataires: deplacerSignataire(reglage.signataires, depuis, vers) })} />
+        )}
+        {actif
+          ? (
+            <>
+              <ParametresEnvoi reglage={reglage} onChanger={changer} />
+              <button type="button" className="btn btn-line" onClick={retirer}>Retirer la signature</button>
+            </>
+          )
+          : <button type="button" className="btn btn-primary" onClick={ajouter}>Ajouter la signature en bas du document</button>}
+      </div>
     </section>
   )
 }
