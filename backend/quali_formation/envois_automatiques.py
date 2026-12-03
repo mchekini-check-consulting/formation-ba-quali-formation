@@ -221,6 +221,7 @@ def preparer(envoi):
 def expedier(envoi):
     """Expédie l'envoi et enregistre son statut (Envoyé, ou Non envoyé et sa raison), l'heure de départ et les PDF
     envoyés (seulement s'il est parti)."""
+    erreur_serveur = None
     try:
         emails, pdfs = preparer(envoi)
         mail.mailers.default.send_messages(emails)
@@ -232,9 +233,13 @@ def expedier(envoi):
     except EnvoiImpossible as e:
         emails, envoi.statut, envoi.motif_non_envoi = [], Statut.NON_ENVOYE, e.motif
     except OSError as e:  # dont SMTPException
-        logger.error('Envoi automatique refusé par le serveur d’e-mails',
-                     extra={'envoi': envoi.pk, 'errorType': type(e).__name__})
+        erreur_serveur = type(e).__name__
         emails, envoi.statut, envoi.motif_non_envoi = [], Statut.NON_ENVOYE, MOTIF_SERVEUR_REFUS
+    if erreur_serveur:
+        # Type d'erreur seulement, hors du bloc except : le message du serveur peut contenir des adresses (jamais
+        # de données personnelles dans les logs)
+        logger.error('Envoi automatique refusé par le serveur d’e-mails',
+                     extra={'envoi': envoi.pk, 'errorType': erreur_serveur})
     envoi.date_envoi_reelle = timezone.now()
     envoi.save(update_fields=['statut', 'motif_non_envoi', 'date_envoi_reelle'])
     logger.info('Envoi automatique traité', extra={'envoi': envoi.pk, 'statut': envoi.statut, 'nombre': len(emails)})
@@ -270,13 +275,16 @@ _demarre = threading.Event()
 
 def _boucle():
     while _demarre.is_set():
+        erreur = None
         try:
             close_old_connections()
             envoyer_les_envois_dus()
         except Exception as e:  # noqa: BLE001 : la boucle ne doit jamais s'arrêter
-            logger.error('Envois automatiques : erreur', extra={'errorType': type(e).__name__})
+            erreur = type(e).__name__
         finally:
             close_old_connections()
+        if erreur:  # type d'erreur seulement (jamais le message, qui peut contenir des données personnelles)
+            logger.error('Envois automatiques : erreur', extra={'errorType': erreur})
         time.sleep(INTERVALLE_SECONDES)
 
 
