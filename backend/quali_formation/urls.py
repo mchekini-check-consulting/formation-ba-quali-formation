@@ -113,6 +113,10 @@ urlpatterns = [
     # formation (GET / PUT ci-dessus), « Rétablir le modèle générique » (RG19 : contenu remplacé par le modèle
     # générique actuel) et téléchargement en Word
     path('formations/<int:pk>/modeles/', views.dossier_formation),
+    # Bibliothèque, « Créer un document » pour une formation (RG-M30 à RG-M33)
+    path('formations/<int:pk>/documents/', views.documents_formation),
+    path('formations/<int:pk>/documents/<int:document>/', views.document_formation),
+    path('formations/<int:pk>/documents/<int:document>/export.docx', views.exporter_document_formation),
     path('formations/<int:pk>/modeles/<str:type_modele>/reinitialiser', views.retablir_modele_formation),
     path('formations/<int:pk>/modeles/<str:type_modele>/export.docx', views.exporter_modele_formation),
     # Variables du panneau de l'éditeur (SCRUM-214) : GET /variables/

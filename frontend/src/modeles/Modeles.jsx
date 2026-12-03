@@ -8,10 +8,11 @@ import Icone from '../components/Icone'
 import { useToast } from '../components/toastContext'
 import {
   adresseBibliotheque, couleurTuile, filtrerFormations, initiales, LIEN_BIBLIOTHEQUE, LIEN_DOCUMENTS_TYPES, lienDocumentType,
-  LIEN_QUESTIONNAIRES, LIEN_QUIZ, lienCopieFormulaire, lienDossier, lienFormulaire, lienModeleFormation, lienNouvelleCopie,
-  SEUIL_RECHERCHE,
+  LIEN_QUESTIONNAIRES, LIEN_QUIZ, lienCopieFormulaire, lienDocumentFormation, lienDossier, lienFormulaire, lienModeleFormation,
+  lienNouvelleCopie, SEUIL_RECHERCHE,
 } from './bibliotheque'
 import { DocumentModele } from './DocumentModele'
+import { FenetreCreerDocument } from './FenetreCreerDocument'
 import { FenetreDupliquer } from './FenetreDupliquer'
 import { FenetreGenerique } from './FenetreGenerique'
 import { FenetreOrigine } from './FenetreOrigine'
@@ -36,6 +37,8 @@ import {
   creerCopie, creerFormulaire, enregistrerFormulaire, formationsPourDuplicationFormulaire, formulairesDeLaFormation,
   listerFormulaires, MESSAGE_ORIGINE_RETABLIE, messageDuplique, messageSupprime, peutSupprimer, supprimerFormulaire, messageCopieRetablie, peutRetablirOrigine, reinitialiserFormulaire, messageEnregistrementFormulaire, reinitialiserCopie, listerVariables, messageCreationFormation, obtenirFormulaire, messageGeneriqueRetabli, messageEnregistrementFormation, messageEnregistrement,
   nomFichierWord, obtenirModele, obtenirModeleFormation, retablirGenerique, STATUTS, statutFormulaire, telechargerWord,
+  adresseExportWordDocumentFormation, creerElementFormation, enregistrerDocumentFormation, messageElementCree,
+  obtenirDocumentFormation,
 } from './serviceApi'
 import '../styles/modeles.css'
 
@@ -91,34 +94,51 @@ function TuileFormation({ formation }) {
 }
 
 // Section « Formations » : une tuile par formation qui a au moins un élément propre (RG60), par ordre alphabétique
-// (RG36) ; au-delà de 12, « Rechercher une formation » (RG37). Aucune formation : pas de section (prototype).
+// (RG36) ; au-delà de 12, « Rechercher une formation » (RG37).
+// « Créer un document » pour une formation (RG-M01, RG-M30) : le libellé « Formations » n'est plus affiché (gardé pour les
+// lecteurs d'écran) ; la première carte de la grille, toujours présente, ouvre la fenêtre « Créer un document »
 function FormationsBibliotheque({ formations }) {
   const [recherche, setRecherche] = useState('')
+  const [creer, setCreer] = useState(false)
   const affichees = useMemo(() => filtrerFormations(formations, recherche), [formations, recherche])
-  if (formations.length === 0) return null
   return (
     <section className="bib-formations" aria-labelledby="bib-formations-titre">
       <div className="bib-formations-tete">
-        <h2 id="bib-formations-titre">Formations</h2>
+        <h2 id="bib-formations-titre" className="sr-only">Formations</h2>
         {formations.length > SEUIL_RECHERCHE && (
           <input type="search" className="bib-recherche" placeholder="Rechercher une formation" aria-label="Rechercher une formation"
             value={recherche} onChange={(e) => setRecherche(e.target.value)} />
         )}
       </div>
       <div className="bib-tuiles">
+        <button type="button" className="bib-tuile bib-tuile-creer" onClick={() => setCreer(true)}>
+          <span className="bib-tuile-plus" aria-hidden="true"><Icone nom="plus" taille={20} /></span>
+          <span className="bib-tuile-texte">
+            <span className="bib-tuile-nom">Créer un document</span>
+            <span className="bib-tuile-sous">pour une formation</span>
+          </span>
+        </button>
         {affichees.map((f) => <TuileFormation key={f.id} formation={f} />)}
       </div>
+      {creer && <FenetreCreerDocument onFermer={() => setCreer(false)} />}
     </section>
   )
 }
 
 // SCRUM-234 (maquette SCRUM-234-1) : la Bibliothèque remplace « Modèles » : 3 rubriques, puis les formations en tuiles.
 // Plus de message « Pensez à remplir… » (RG13 : le rappel passera sur le tableau de bord).
+// « Créer un document » (maquette prototype-bibliotheque) : « ← Retour » (page précédente) à la place du titre, gardé
+// pour les lecteurs d'écran
 export function Bibliotheque() {
   const { donnee, erreur } = useChargement(chargerBibliotheque)
+  const navigate = useNavigate()
+  const { key } = useLocation()
   return (
     <div className="wrap modeles">
-      <div className="page-head"><h1>Bibliothèque</h1></div>
+      <div className="mod-fil bib-retour">
+        <button type="button" className="btn btn-line btn-sm" onClick={() => (key === 'default' ? navigate('/') : navigate(-1))}>← Retour</button>
+        <h1 className="sr-only">Bibliothèque</h1>
+      </div>
       <nav className="bib-rubriques" aria-label="Rubriques de la Bibliothèque">
         {RUBRIQUES.map((r) => (
           <Link key={r.lien} className="bib-rubrique" to={r.lien}>
@@ -140,12 +160,12 @@ export function AncienneAdresseModeles() {
   return <Navigate to={adresseBibliotheque(pathname)} replace />
 }
 
-// Une rubrique ouverte : titre « Bibliothèque », retour et fil d'Ariane (avec `actions` à droite, SCRUM-235), puis
-// son contenu
+// Une rubrique ouverte : retour et fil d'Ariane (avec `actions` à droite, SCRUM-235), puis son contenu. Demande de la
+// BA : titre « Bibliothèque » plus affiché (comme l'accueil), gardé pour les lecteurs d'écran
 export function DossierModeles({ titre, actions = null, children }) {
   return (
     <div className="wrap modeles">
-      <div className="page-head"><h1>Bibliothèque</h1></div>
+      <h1 className="sr-only">Bibliothèque</h1>
       <div className="frm-barre">
         <FilAriane retour={LIEN_BIBLIOTHEQUE} etapes={[BIBLIOTHEQUE, { libelle: titre }]} />
         {actions && <div className="frm-barre-actions">{actions}</div>}
@@ -168,7 +188,7 @@ export function DossierModeles({ titre, actions = null, children }) {
 function CarteDocument({ modele, lien = null, etiquette = true, miniature = null, children }) {
   const page = miniature || <DocumentModele contenu={modele.contenu} variables={modele.variables} />
   const libelle = typeof etiquette === 'string' ? etiquette : etiquette && (STATUTS[modele.statut] || modele.statut)
-  const repere = `mod-modele-nom mod-type-${modele.type.toLowerCase()}`
+  const repere = `mod-modele-nom mod-type-${(modele.type || 'cree').toLowerCase()}` // RG-M31 : document créé, sans type
   return (
     <article className="mod-modele" aria-label={modele.nom}>
       {lien
@@ -350,6 +370,21 @@ function PanneauFormulaire({ quiz, catalogue, parametres, importe, onAjouter, on
   )
 }
 
+// RG46 ter : titre modifiable seulement pour un formulaire nouveau, créé ou importé sans modèle d'origine (RG-M31 :
+// ou créé à partir de zéro pour une formation)
+function titreFormulaireModifiable(formulaire, creePourFormation) {
+  return !formulaire.code_origine && (['NOUVEAU', 'CREE', 'IMPORTE'].includes(formulaire.statut) || creePourFormation)
+}
+
+// RG53 ter : texte de la fenêtre « Quitter sans enregistrer ? » selon ce qui est quitté et ce qui s'ouvre
+// (fonction à part : complexité SonarQube de la page)
+function texteQuitterFormulaire({ versNouveau, nouveau, nouvelleCopie, mot }) {
+  if (versNouveau) return `Vos modifications seront perdues. Un nouveau ${mot} vide va s’ouvrir.`
+  if (nouveau) return `Le ${mot} ne sera pas créé.`
+  if (nouvelleCopie) return 'Le modèle de la formation ne sera pas créé.'
+  return 'Vos modifications seront perdues.'
+}
+
 // SCRUM-236 / 237 (maquettes SCRUM-236-1/2, SCRUM-237-1/2, RG45 à RG52) : page d'un questionnaire ou d'un quiz, telle
 // que le répondant la verra et directement modifiable. En haut : nom, statut (« Modèle d'origine » affiché ici, pas sur
 // les cartes), nombre de questions, « Modifications non enregistrées », « Voir le modèle d'origine » (questionnaire
@@ -393,15 +428,11 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
   const lienNouveau = quiz ? LIEN_NOUVEAU_QUIZ : LIEN_NOUVEAU_QUESTIONNAIRE
   // SCRUM-238 : formulaire pas encore enregistré (gardé dans le navigateur jusqu'à « Enregistrer », RG47)
   const nouveau = formulaire.statut === 'NOUVEAU'
+  // RG-M31 : questionnaire ou quiz créé à partir de zéro pour la formation : pas de formulaire de la Bibliothèque
+  const creePourFormation = copie && (nouveau || Boolean(formulaire.cree))
   const exemples = Object.fromEntries(catalogue.filter((v) => v.exemple).map((v) => [v.code, v.exemple]))
-  // RG46 ter : titre modifiable seulement pour un formulaire nouveau, créé ou importé sans modèle d'origine
-  const titreModifiable = !formulaire.code_origine && ['NOUVEAU', 'CREE', 'IMPORTE'].includes(formulaire.statut)
-  // RG53 ter : texte de la fenêtre « Quitter sans enregistrer ? » selon ce qui est quitté et ce qui s'ouvre
-  const versNouveau = bloqueur.location?.pathname === lienNouveau
-  let texteQuitter = 'Vos modifications seront perdues.'
-  if (versNouveau) texteQuitter = `Vos modifications seront perdues. Un nouveau ${mot} vide va s’ouvrir.`
-  else if (nouveau) texteQuitter = `Le ${mot} ne sera pas créé.`
-  else if (nouvelleCopie) texteQuitter = 'Le modèle de la formation ne sera pas créé.'
+  const titreModifiable = titreFormulaireModifiable(formulaire, creePourFormation)
+  const texteQuitter = texteQuitterFormulaire({ versNouveau: bloqueur.location?.pathname === lienNouveau, nouveau, nouvelleCopie, mot })
   // RG61 : « Rétablir le questionnaire de la Bibliothèque » seulement pour une copie enregistrée et différente
   const copieDifferente = copie && !nouvelleCopie && (modifie || formulaire.different)
 
@@ -484,6 +515,14 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
     }
     setEnvoi(true)
     try {
+      if (nouveau && copie) {
+        // RG-M33 : créé pour la formation au premier « Enregistrer », puis visible dans son dossier
+        const cree = await creerElementFormation(formulaire.formation.id, { type: formulaire.type, depart: 'ZERO', nom, contenu, parametres })
+        toast(messageElementCree(cree.nom, formulaire.formation.intitule))
+        autoriser()
+        void navigate(rubrique.lien)
+        return
+      }
       if (nouveau) {
         // RG47 : un nouveau formulaire enregistré ramène à la liste, où sa carte porte « Créé par vous »
         const cree = await creerFormulaire(formulaire.type, { nom, contenu, parametres, nomFichierImporte: importAEnregistrer })
@@ -535,7 +574,7 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
         <div className="mod-actions">
           {formulaire.code_origine
             && <button type="button" className="btn btn-line" onClick={() => setFenetreOrigine(true)}>Voir le modèle d’origine</button>}
-          {copie && (
+          {copie && !creePourFormation && (
             <button type="button" className="btn btn-line" onClick={() => setFenetreBibliotheque(true)}>
               Voir le {quiz ? 'quiz' : 'questionnaire'} de la Bibliothèque
             </button>
@@ -742,6 +781,8 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
   // SCRUM-219 : modèle de la formation déjà enregistré (et pas le nouveau de SCRUM-218)
   const deLaFormation = formation && !nouveau
   const dossier = formation && lienDossier(formation.id)
+  // RG-M31 : document créé à partir de zéro pour la formation (pas de document type ni de modèle d'origine)
+  const cree = modele.origine === 'CREE'
   const [fenetreGenerique, setFenetreGenerique] = useState(false)
   // SCRUM-244 (RG8) : quitter avec des modifications non enregistrées (texte, import Word) demande confirmation
   const { bloqueur, autoriser } = useProtectionQuitter(nonEnregistre)
@@ -750,7 +791,8 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
   const differentDuGenerique = nonEnregistre || enregistre.identique_generique === false
   // SCRUM-249 : carte « Signature électronique » sur un document type à signer (pas sur les modèles de la formation) ;
   // { reglage, actif } : actif = zones dans le document ; enregistré avec « Enregistrer » (champ signature)
-  const signable = !formation && estSignable(modele.type)
+  // RG-M32 : document créé avec « Ce document doit être signé » (il a alors une signature)
+  const signable = (!formation && estSignable(modele.type)) || (cree && Boolean(modele.signature))
   const [signature, setSignature] = useState(() => ({ reglage: reglageInitial(modele.type, modele.signature),
     actif: Boolean(modele.signature) }))
 
@@ -765,7 +807,8 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
   }
 
   const boutonImport = (libelle, className) => (
-    <BoutonImportWord libelle={libelle} className={className} importer={(fichier) => importerWord(modele.type, fichier)}
+    // Document créé (sans type) : la conversion du Word ne dépend pas du type, celui du programme sert d'adresse
+    <BoutonImportWord libelle={libelle} className={className} importer={(fichier) => importerWord(modele.type || 'PROGRAMME', fichier)}
       onImporte={importe} onErreur={setErreurImport} />
   )
 
@@ -774,7 +817,8 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
     setTelechargement(true)
     setErreur(null)
     try {
-      const adresse = deLaFormation ? adresseExportWordFormation(formation.id, modele.type) : adresseExportWord(modele.type)
+      let adresse = deLaFormation ? adresseExportWordFormation(formation.id, modele.type) : adresseExportWord(modele.type)
+      if (cree) adresse = adresseExportWordDocumentFormation(formation.id, modele.id)
       await telechargerWord(adresse, nomFichierWord(modele.nom))
     } catch (e) {
       setErreur(e.message)
@@ -786,7 +830,12 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
   async function enregistrer() {
     setEnvoi(true)
     setErreur(null)
+    const aEnregistrer = signature.actif ? signature.reglage : null
     try {
+      if (cree) {
+        await enregistrerDocumentCree(aEnregistrer)
+        return
+      }
       if (nouveau) {
         // RG17 : le modèle de la formation part du document affiché (document type, « Mon document » compris) ;
         // RG35 : retour sur la Bibliothèque, où la tuile de la formation apparaît
@@ -803,7 +852,6 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
         setNonEnregistre(false)
         return
       }
-      const aEnregistrer = signature.actif ? signature.reglage : null
       const resultat = await enregistrerModele(modele.type, contenu.current, importAEnregistrer,
         signable ? aEnregistrer : undefined)
       setEnregistre(resultat)
@@ -815,6 +863,24 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
     } finally {
       setEnvoi(false)
     }
+  }
+
+  // RG-M33 : un document créé à partir de zéro est créé au premier « Enregistrer », puis visible dans le dossier ;
+  // ensuite, il est enregistré avec sa signature (RG-M32)
+  async function enregistrerDocumentCree(aEnregistrer) {
+    if (nouveau) {
+      await creerElementFormation(formation.id, { type: 'DOCUMENT', depart: 'ZERO', nom: modele.nom, contenu: contenu.current,
+        signature: signable ? aEnregistrer : null, nom_fichier_importe: fichierImporte })
+      toast(messageElementCree(modele.nom, formation.intitule))
+      autoriser()
+      void navigate(dossier)
+      return
+    }
+    setEnregistre(await enregistrerDocumentFormation(formation.id, modele.id, contenu.current, importAEnregistrer,
+      signable ? aEnregistrer : undefined))
+    toast(messageEnregistrementFormation(formation.intitule))
+    setImportAEnregistrer(null)
+    setNonEnregistre(false)
   }
 
   // Modèle d'origine (ou document type, SCRUM-247) rétabli : l'éditeur repart de ce contenu, sans document importé ni
@@ -834,7 +900,7 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
 
   return (
     <div className="wrap modeles">
-      <FilAriane retour={deLaFormation ? dossier : DOCUMENTS_TYPES.lien} etapes={deLaFormation
+      <FilAriane retour={deLaFormation || cree ? dossier : DOCUMENTS_TYPES.lien} etapes={deLaFormation || cree
         ? [BIBLIOTHEQUE, { libelle: formation.intitule, lien: dossier }, { libelle: modele.nom }]
         : [BIBLIOTHEQUE, DOCUMENTS_TYPES, { libelle: modele.nom }]} />
       <div className="mod-entete">
@@ -846,7 +912,7 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
           </button>
           {!formation
             && <button type="button" className="btn btn-line" onClick={() => setFenetreOrigine({ maVersion: contenu.current })}>Voir le modèle d’origine</button>}
-          {deLaFormation
+          {deLaFormation && !cree
             && <button type="button" className="btn btn-line" onClick={() => setFenetreGenerique(true)}>Voir le document type</button>}
           <button type="button" className="btn btn-primary" onClick={enregistrer} disabled={envoi}>Enregistrer</button>
         </div>
@@ -865,7 +931,7 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
           }} />
       )}
       {bloqueur.state === 'blocked' && (
-        <ConfirmerQuitter texte={nouveau ? 'Le modèle de la formation ne sera pas créé.' : 'Vos modifications du document seront perdues.'}
+        <ConfirmerQuitter texte={texteQuitter(nouveau, cree)}
           onContinuer={() => bloqueur.reset()} onQuitter={() => bloqueur.proceed()} />
       )}
       {confirmerExport && (
@@ -901,6 +967,11 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
         )} />
     </div>
   )
+}
+
+function texteQuitter(nouveau, cree) {
+  if (!nouveau) return 'Vos modifications du document seront perdues.'
+  return cree ? 'Le document ne sera pas créé.' : 'Le modèle de la formation ne sera pas créé.'
 }
 
 // Le modèle et les variables du panneau (SCRUM-214), chargés ensemble avant d'ouvrir l'éditeur
@@ -1066,8 +1137,10 @@ function ConfirmerRetablirGenerique({ formation, modele, onAnnuler, onRetabli })
 
 // SCRUM-247 (maquette SCRUM-247-1) : dossier d'une formation, ouvert depuis sa tuile de la Bibliothèque : seulement ses
 // modèles de la formation, en cartes sans étiquette (RG4, RG18) ; lien « Rétablir le document type » seulement s'il
-// en diffère (RG18 bis). Pas de dossier vide (RG60) : retour à la Bibliothèque. Aucun bouton « Dupliquer » ici (RG14).
-// RG7 : un clic sur un modèle l'ouvre directement dans l'éditeur.
+// en diffère (RG18 bis). Aucun bouton « Dupliquer » ici (RG14). RG7 : un clic sur un modèle l'ouvre dans l'éditeur.
+// RG-M34 : un seul bouton « Créer un document » en haut à droite ; les éléments créés à partir de zéro (jamais de lien
+// « Rétablir », RG-M31) ; étiquette « À signer » sur les documents qui ont une signature ; une formation sans élément
+// propre s'ouvre avec un message (plus de retour à la Bibliothèque).
 export function DossierFormation() {
   const { formation: id } = useParams()
   const toast = useToast()
@@ -1080,19 +1153,37 @@ export function DossierFormation() {
   const [retablis, setRetablis] = useState({})
   // SCRUM-240 : copies rétablies depuis l'ouverture du dossier (par identifiant)
   const [copiesRetablies, setCopiesRetablies] = useState({})
+  const [creer, setCreer] = useState(false)
   if (!donnee) return <PageEnChargement erreur={erreur} texte="Chargement du dossier…" />
   const [{ formation, modeles: documents }, { formulaires: copies }] = donnee
-  if (documents.length === 0 && copies.length === 0) return <Navigate to={LIEN_BIBLIOTHEQUE} replace />
-  const modeles = documents.map((m) => retablis[m.type] || m)
+  const modeles = documents.map((m) => retablis[m.id] || m)
   const formulaires = copies.map((f) => copiesRetablies[f.id] || f)
+  const vide = modeles.length === 0 && formulaires.length === 0
   return (
     <div className="wrap modeles">
-      <div className="page-head"><h1>Bibliothèque</h1></div>
-      <FilAriane retour={BIBLIOTHEQUE.lien} etapes={[BIBLIOTHEQUE, { libelle: formation.intitule }]} />
+      {/* Demande de la BA : titre plus affiché (comme les rubriques), gardé pour les lecteurs d'écran */}
+      <h1 className="sr-only">Bibliothèque</h1>
+      <div className="frm-barre">
+        <FilAriane retour={BIBLIOTHEQUE.lien} etapes={[BIBLIOTHEQUE, { libelle: formation.intitule }]} />
+        <div className="frm-barre-actions">
+          <button type="button" className="btn btn-primary" onClick={() => setCreer(true)}>
+            <Icone nom="plus" taille={14} /> Créer un document
+          </button>
+        </div>
+      </div>
+      {vide && (
+        <div className="mod-dossier-vide">
+          <Icone nom="dossier" taille={28} />
+          <b>Aucun document propre à cette formation</b>
+          <span>Ce sont les documents types, questionnaires et quiz de la Bibliothèque qui s’appliquent. Créez un document ci-dessus pour en avoir un propre à cette formation.</span>
+        </div>
+      )}
       <div className="mod-grille">
         {modeles.map((m) => (
-          <CarteDocument key={m.type} modele={m} lien={lienModeleFormation(formation.id, m.type)} etiquette={false}>
-            {!m.identique_generique && (
+          <CarteDocument key={m.id} modele={m} etiquette={false}
+            lien={m.origine === 'CREE' ? lienDocumentFormation(formation.id, m.id) : lienModeleFormation(formation.id, m.type)}>
+            {m.signature && <span className="mod-statut-pastille mod-a-signer">À signer</span>}
+            {m.origine !== 'CREE' && !m.identique_generique && (
               <div className="mod-modele-actions">
                 <button type="button" className="mod-retablir" onClick={() => setARetablir(m)}>Rétablir le document type</button>
               </div>
@@ -1123,11 +1214,12 @@ export function DossierFormation() {
       {aRetablir && (
         <ConfirmerRetablirGenerique formation={formation} modele={aRetablir} onAnnuler={() => setARetablir(null)}
           onRetabli={(retabli) => {
-            setRetablis((r) => ({ ...r, [retabli.type]: retabli }))
+            setRetablis((r) => ({ ...r, [retabli.id]: retabli }))
             setARetablir(null)
             toast(messageGeneriqueRetabli(formation.intitule))
           }} />
       )}
+      {creer && <FenetreCreerDocument formation={formation} onFermer={() => setCreer(false)} />}
     </div>
   )
 }
@@ -1140,4 +1232,54 @@ export function ModeleFormationOuvert() {
   if (!donnee) return <PageEnChargement erreur={erreur} texte="Chargement du modèle…" />
   const [modele, catalogue] = donnee
   return <EditeurModeleGenerique key={`${modele.type}-${modele.formation.id}`} modele={modele} catalogue={catalogue} formation={modele.formation} />
+}
+
+// RG-M30 à RG-M33 : élément créé à partir de zéro depuis la fenêtre « Créer un document » : brouillon gardé dans le
+// navigateur jusqu'à « Enregistrer » (nom et « Ce document doit être signé » venant de la fenêtre). Sans eux (page
+// rechargée), retour au dossier de la formation : rien n'a été créé.
+const CONTENU_VIDE = 'Écrivez votre texte ici. Utilisez les variables à droite pour les informations qui changent (nom de l’apprenant, dates…).'
+const echapper = (texte) => texte.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+function brouillonDocument(nom, signe, formation) {
+  // RG-M32 : avec la case cochée, les zones de signature (par défaut : l'organisme) sont déjà en bas du document
+  const signature = signe ? reglageInitial(null, null) : null
+  const zones = signature ? `<div class="sigz" data-signataires="${signature.signataires.join(',')}" data-ordre="${signature.ordre}"></div>` : ''
+  return { id: null, origine: 'CREE', type: null, nom, statut: 'FORMATION', formation, nom_fichier_importe: null, signature,
+    identique_generique: null, variables: [], contenu: `<h1>${echapper(nom)}</h1><p>${CONTENU_VIDE}</p>${zones}` }
+}
+
+function useBrouillonFormation() {
+  const { formation: id } = useParams()
+  const { state } = useLocation()
+  const charger = useCallback(() => Promise.all([listerVariables(), dossierFormation(id)]), [id])
+  const { donnee, erreur } = useChargement(charger)
+  return { id, state, donnee, erreur }
+}
+
+export function DocumentFormationNouveau() {
+  const { id, state, donnee, erreur } = useBrouillonFormation()
+  if (!state?.nom) return <Navigate to={lienDossier(id)} replace />
+  if (!donnee) return <PageEnChargement erreur={erreur} texte="Chargement…" />
+  const [catalogue, { formation }] = donnee
+  return <EditeurModeleGenerique key={`cree-${formation.id}`} modele={brouillonDocument(state.nom, state.signe, formation)}
+    catalogue={catalogue} formation={formation} nouveau />
+}
+
+export function NouveauFormulaireFormation({ type }) {
+  const { id, state, donnee, erreur } = useBrouillonFormation()
+  if (!state?.nom) return <Navigate to={lienDossier(id)} replace />
+  if (!donnee) return <PageEnChargement erreur={erreur} texte="Chargement…" />
+  const [catalogue, { formation }] = donnee
+  const formulaire = { ...nouveauFormulaire(type), nom: state.nom, formation }
+  return <PageDuFormulaire key={`cree-${type}-${formation.id}`} formulaire={formulaire} catalogue={catalogue} />
+}
+
+// RG-M31 : document créé à partir de zéro, enregistré : l'éditeur, avec les variables du panneau
+export function DocumentFormationOuvert() {
+  const { formation: id, document } = useParams()
+  const charger = useCallback(() => Promise.all([obtenirDocumentFormation(id, document), listerVariables()]), [id, document])
+  const { donnee, erreur } = useChargement(charger)
+  if (!donnee) return <PageEnChargement erreur={erreur} texte="Chargement du document…" />
+  const [modele, catalogue] = donnee
+  return <EditeurModeleGenerique key={`cree-${modele.id}`} modele={modele} catalogue={catalogue} formation={modele.formation} />
 }

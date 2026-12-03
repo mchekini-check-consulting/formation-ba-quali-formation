@@ -424,10 +424,19 @@ class ModeleGenerique(models.Model):
 
 class ModeleFormation(models.Model):
     """Modèle de la formation (SCRUM-218) : copie d'un modèle générique faite pour une formation, puis indépendante
-    (RG17 : les modifications futures du modèle générique ne s'y appliquent pas). RG16 : au plus un par document."""
+    (RG17 : les modifications futures du modèle générique ne s'y appliquent pas). RG16 : au plus un par document.
+    RG-M30, RG-M31 : un document peut aussi être créé à partir de zéro pour la formation (`origine` CREE) : il a son
+    propre `nom` et pas de type de document (`type` vide), donc pas de document type à rétablir."""
+
+    class Origine(models.TextChoices):
+        COPIE = 'COPIE', "Copie d'un document type"
+        CREE = 'CREE', 'Créé pour la formation'
 
     formation = models.ForeignKey(Formation, on_delete=models.CASCADE, related_name='modeles')
-    type = models.CharField(max_length=12, choices=TypeModele.choices)
+    # Vide pour un document créé à partir de zéro : la contrainte d'unicité (formation, type) ne joue que pour les copies
+    type = models.CharField(max_length=12, choices=TypeModele.choices, null=True, blank=True)
+    origine = models.CharField(max_length=5, choices=Origine.choices, default=Origine.COPIE)
+    nom = models.CharField(max_length=150, blank=True, default='')
     contenu = models.TextField()  # HTML, variables {{code}} (RG9)
     nom_fichier_importe = models.CharField(max_length=255, null=True, blank=True)
     # SCRUM-249 : signature du document type gardée par la copie (null = pas de signature)

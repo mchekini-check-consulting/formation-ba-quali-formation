@@ -7,6 +7,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from quali_formation.documents_formation import document_formation_service
 from quali_formation.documents_session import document_session_service
 from quali_formation.entreprises import (
     RechercheTropCourte,
@@ -832,6 +833,46 @@ def modele_formation(request, utilisateur, pk, type_modele):
         if request.method == 'PUT':
             return Response(modele_service.modifier_modele_formation(utilisateur, pk, type_modele, contenu, nom_fichier))
         return Response(modele_service.obtenir_modele_formation(utilisateur, pk, type_modele))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def documents_formation(request, utilisateur, pk):
+    """Bibliothèque, « Créer un document » (RG-M30) : POST /formations/<id>/documents/ {type, depart, modele?, nom?,
+    contenu, signature?, parametres?} au premier « Enregistrer » (RG-M33) -> 201 l'élément créé ; 400
+    FORMATION_ARCHIVEE, TYPE_INVALIDE, DEPART_INVALIDE, NOM_OBLIGATOIRE, MODELE_OBLIGATOIRE, MODELE_INVALIDE, contrôles
+    du contenu ; 401, 404 ; 409 la formation a déjà sa version de ce modèle. Journalisé par le service."""
+    donnees = request.data if isinstance(request.data, dict) else {}
+    try:
+        return Response(document_formation_service.creer(utilisateur, pk, donnees), status=status.HTTP_201_CREATED)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET", "PUT"])
+@_connexion_requise
+def document_formation(request, utilisateur, pk, document):
+    """Document créé à partir de zéro pour la formation (RG-M31) : /formations/<id>/documents/<n°>/
+    - GET : le document pour l'éditeur ; 401, 404.
+    - PUT {contenu, nom_fichier_importe?, signature?} : 200 le document enregistré ; 400, 401, 404."""
+    try:
+        if request.method == 'PUT':
+            return Response(document_formation_service.modifier(
+                utilisateur, pk, document, request.data.get('contenu'), request.data.get('nom_fichier_importe'),
+                request.data.get('signature', GARDER_SIGNATURE)))
+        return Response(document_formation_service.obtenir(utilisateur, pk, document))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def exporter_document_formation(request, utilisateur, pk, document):
+    """GET /formations/<id>/documents/<n°>/export.docx -> « Modèle - <nom>.docx » ; 401, 404."""
+    try:
+        return fichier_word_reponse(document_formation_service.exporter_word(utilisateur, pk, document))
     except ErreurMetier as e:
         return _erreur(e)
 

@@ -53,3 +53,9 @@ export function filtrerFormations(formations, recherche) {
   const cherche = normaliser(recherche.trim())
   return cherche ? formations.filter((f) => normaliser(f.intitule).includes(cherche)) : formations
 }
+
+// Bibliothèque « Créer un document » (RG-M30) : élément créé à partir de zéro pour une formation, pas encore enregistré
+// (RG-M33), puis document créé enregistré (RG-M31)
+export const lienNouveauDocumentFormation = (formation) => `${lienDossier(formation)}/documents/nouveau`
+export const lienDocumentFormation = (formation, id) => `${lienDossier(formation)}/documents/${id}`
+export const lienNouveauFormulaireFormation = (formation, type) => `${lienDossier(formation)}/${type === 'QUIZ' ? 'quiz' : 'questionnaires'}/nouveau`

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
+import '../styles/modeles.css'
 import { cleElement, groupesChoix, ONGLETS_CHOIX } from './regleEnvoi'
 
 // SCRUM-171 : fenêtre « Choisir dans mes modèles », ouverte par-dessus le panneau « Ajouter un envoi » (étape 1).
@@ -48,6 +49,8 @@ export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer
                       <label>
                         <input type="checkbox" checked={ajoute || cles.has(cleElement(e))} disabled={ajoute} onChange={() => basculer(e)} />
                         <span className="cm-nom"><b>{e.nom}</b><span>{ajoute ? 'Déjà ajouté' : e.statut}</span></span>
+                        {/* Critère 13 (RG-S01) : seuls les documents qui ont une signature, sans envoi en signature ici */}
+                        {e.aSigner && <span className="mod-statut-pastille mod-a-signer">À signer</span>}
                       </label>
                     </li>
                   )

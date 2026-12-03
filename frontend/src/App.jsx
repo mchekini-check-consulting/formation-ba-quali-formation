@@ -19,6 +19,7 @@ import RepondreQuestionnaire from './reponses/RepondreQuestionnaire'
 import {
   AncienneAdresseModeles, Bibliotheque, DossierFormation, ModeleFormationNouveau, ModeleFormationOuvert, ModeleOuvert, ModelesGeneriques,
   FormulaireOuvert, NouveauFormulaire, NouvelleCopie, RubriqueQuestionnaires, RubriqueQuiz,
+  DocumentFormationNouveau, DocumentFormationOuvert, NouveauFormulaireFormation,
 } from './modeles/Modeles'
 
 // Routes de l'application (utilisées par main.jsx et par les tests)
@@ -67,6 +68,11 @@ export const routes = [
       // ou déjà enregistrée
       { path: '/bibliotheque/formations/:formation/formulaires/:source/nouveau', element: <NouvelleCopie /> },
       { path: '/bibliotheque/formations/:formation/formulaires/:id', element: <FormulaireOuvert /> },
+      // « Créer un document » (RG-M30 à RG-M33) : élément créé à partir de zéro (créé à « Enregistrer »), document créé
+      { path: '/bibliotheque/formations/:formation/documents/nouveau', element: <DocumentFormationNouveau /> },
+      { path: '/bibliotheque/formations/:formation/documents/:document', element: <DocumentFormationOuvert /> },
+      { path: '/bibliotheque/formations/:formation/questionnaires/nouveau', element: <NouveauFormulaireFormation type="QUESTIONNAIRE" /> },
+      { path: '/bibliotheque/formations/:formation/quiz/nouveau', element: <NouveauFormulaireFormation type="QUIZ" /> },
       { path: '/bibliotheque/formations/:formation/:type', element: <ModeleFormationOuvert /> },
       // SCRUM-218 : nouveau modèle de la formation, créé seulement à « Enregistrer » (RG8)
       { path: '/bibliotheque/formations/:formation/:type/nouveau', element: <ModeleFormationNouveau /> },
