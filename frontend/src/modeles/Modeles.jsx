@@ -370,6 +370,21 @@ function PanneauFormulaire({ quiz, catalogue, parametres, importe, onAjouter, on
   )
 }
 
+// RG46 ter : titre modifiable seulement pour un formulaire nouveau, créé ou importé sans modèle d'origine (RG-M31 :
+// ou créé à partir de zéro pour une formation)
+function titreFormulaireModifiable(formulaire, creePourFormation) {
+  return !formulaire.code_origine && (['NOUVEAU', 'CREE', 'IMPORTE'].includes(formulaire.statut) || creePourFormation)
+}
+
+// RG53 ter : texte de la fenêtre « Quitter sans enregistrer ? » selon ce qui est quitté et ce qui s'ouvre
+// (fonction à part : complexité SonarQube de la page)
+function texteQuitterFormulaire({ versNouveau, nouveau, nouvelleCopie, mot }) {
+  if (versNouveau) return `Vos modifications seront perdues. Un nouveau ${mot} vide va s’ouvrir.`
+  if (nouveau) return `Le ${mot} ne sera pas créé.`
+  if (nouvelleCopie) return 'Le modèle de la formation ne sera pas créé.'
+  return 'Vos modifications seront perdues.'
+}
+
 // SCRUM-236 / 237 (maquettes SCRUM-236-1/2, SCRUM-237-1/2, RG45 à RG52) : page d'un questionnaire ou d'un quiz, telle
 // que le répondant la verra et directement modifiable. En haut : nom, statut (« Modèle d'origine » affiché ici, pas sur
 // les cartes), nombre de questions, « Modifications non enregistrées », « Voir le modèle d'origine » (questionnaire
@@ -416,14 +431,8 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
   // RG-M31 : questionnaire ou quiz créé à partir de zéro pour la formation : pas de formulaire de la Bibliothèque
   const creePourFormation = copie && (nouveau || Boolean(formulaire.cree))
   const exemples = Object.fromEntries(catalogue.filter((v) => v.exemple).map((v) => [v.code, v.exemple]))
-  // RG46 ter : titre modifiable seulement pour un formulaire nouveau, créé ou importé sans modèle d'origine
-  const titreModifiable = !formulaire.code_origine && (['NOUVEAU', 'CREE', 'IMPORTE'].includes(formulaire.statut) || creePourFormation)
-  // RG53 ter : texte de la fenêtre « Quitter sans enregistrer ? » selon ce qui est quitté et ce qui s'ouvre
-  const versNouveau = bloqueur.location?.pathname === lienNouveau
-  let texteQuitter = 'Vos modifications seront perdues.'
-  if (versNouveau) texteQuitter = `Vos modifications seront perdues. Un nouveau ${mot} vide va s’ouvrir.`
-  else if (nouveau) texteQuitter = `Le ${mot} ne sera pas créé.`
-  else if (nouvelleCopie) texteQuitter = 'Le modèle de la formation ne sera pas créé.'
+  const titreModifiable = titreFormulaireModifiable(formulaire, creePourFormation)
+  const texteQuitter = texteQuitterFormulaire({ versNouveau: bloqueur.location?.pathname === lienNouveau, nouveau, nouvelleCopie, mot })
   // RG61 : « Rétablir le questionnaire de la Bibliothèque » seulement pour une copie enregistrée et différente
   const copieDifferente = copie && !nouvelleCopie && (modifie || formulaire.different)
 
