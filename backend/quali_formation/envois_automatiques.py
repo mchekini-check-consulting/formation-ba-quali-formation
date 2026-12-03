@@ -54,6 +54,8 @@ MOTIF_DOCUMENT = 'Un document de l’envoi n’a pas pu être préparé.'
 MOTIF_SERVEUR_REFUS = 'Le serveur d’e-mails n’a pas accepté l’envoi.'
 
 INTERVALLE_SECONDES = 60
+ETIQUETTE_QUESTIONNAIRE = '[Questionnaire]'
+ETIQUETTE_DOCUMENTS = '[Documents]'
 
 
 class EnvoiImpossible(Exception):
@@ -89,33 +91,46 @@ def adresse_reponse(destinataire, element):
     return f'{settings.ADRESSE_FRONTEND}/repondre/{quote(lien_personnel(destinataire, element), safe="")}'
 
 
+def _liens(destinataire, questionnaires):
+    """[Questionnaire] : le lien personnel ; plusieurs questionnaires : « nom : lien » séparés par « ; »."""
+    if len(questionnaires) == 1:
+        return adresse_reponse(destinataire, questionnaires[0])
+    return ' ; '.join(f'{e.nom} : {adresse_reponse(destinataire, e)}' for e in questionnaires)
+
+
+def _document(documents, questionnaires):
+    """[Document] (objet) : le nom du document, « Documents » s'il y en a plusieurs, le questionnaire s'il est seul."""
+    if len(documents) > 1:
+        return 'Documents'
+    return documents[0] if documents else _liste([e.nom for e in questionnaires])
+
+
+def _texte_utile(texte, documents, questionnaires, prenom):
+    """Texte de Paramètres sans la ligne du questionnaire (ou des documents) s'il n'y en a pas ; « Bonjour, » sans
+    prénom connu."""
+    if not questionnaires:
+        texte = _sans_lignes(texte, ETIQUETTE_QUESTIONNAIRE)
+    if not documents:
+        texte = _sans_lignes(texte, ETIQUETTE_DOCUMENTS)
+    return re.sub(r' ?\[Prénom\]', '', texte) if not prenom else texte
+
+
 def objet_et_texte(organisme, session, destinataire, elements):
     """(objet, texte) de l'e-mail : ceux de Paramètres, crochets remplis. [Document] : le nom du document, « Documents »
     s'il y en a plusieurs ; la ligne de [Questionnaire] (ou de [Documents]) disparaît s'il n'y en a pas."""
     documents = [e.nom for e in elements if e.type != Type.QUESTIONNAIRE]
     questionnaires = [e for e in elements if e.type == Type.QUESTIONNAIRE]
-    if len(questionnaires) == 1:
-        liens = adresse_reponse(destinataire, questionnaires[0])
-    else:
-        liens = ' ; '.join(f'{e.nom} : {adresse_reponse(destinataire, e)}' for e in questionnaires)
-    if len(documents) > 1:
-        document = 'Documents'
-    else:
-        document = documents[0] if documents else _liste([e.nom for e in questionnaires])
-    valeurs = {'[Document]': document, '[Documents]': _liste(documents) if documents else '',
-               '[Formation]': session.formation.intitule, '[Début]': date_fr(session.date_debut),
-               '[Fin]': date_fr(session.date_fin), '[Questionnaire]': liens, '[Organisme]': organisme.raison_sociale}
-    texte = organisme.texte_email
-    if not questionnaires:
-        texte = _sans_lignes(texte, '[Questionnaire]')
-    if not documents:
-        texte = _sans_lignes(texte, '[Documents]')
     prenom = _prenom(destinataire)
-    texte = texte.replace('[Prénom]', prenom) if prenom else re.sub(r' ?\[Prénom\]', '', texte)
+    valeurs = {'[Prénom]': prenom, '[Document]': _document(documents, questionnaires),
+               ETIQUETTE_DOCUMENTS: _liste(documents) if documents else '',
+               '[Formation]': session.formation.intitule, '[Début]': date_fr(session.date_debut),
+               '[Fin]': date_fr(session.date_fin), ETIQUETTE_QUESTIONNAIRE: _liens(destinataire, questionnaires),
+               '[Organisme]': organisme.raison_sociale}
+    texte = _texte_utile(organisme.texte_email, documents, questionnaires, prenom)
     objet = organisme.objet_email
     for etiquette, valeur in valeurs.items():
         texte, objet = texte.replace(etiquette, valeur), objet.replace(etiquette, valeur)
-    return ' '.join(objet.replace('[Prénom]', prenom).split()), re.sub(r'\n{3,}', '\n\n', texte).strip()
+    return ' '.join(objet.split()), re.sub(r'\n{3,}', '\n\n', texte).strip()
 
 
 # ---- Pièces jointes ----

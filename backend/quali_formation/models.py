@@ -654,8 +654,8 @@ class DocumentEnvoye(models.Model):
     quels avec leur envoi (FichierImporte)."""
 
     envoi = models.ForeignKey(Envoi, on_delete=models.CASCADE, related_name='documents_envoyes')
-    destinataire = models.ForeignKey(EnvoiDestinataire, on_delete=models.CASCADE, related_name='documents_envoyes')
-    element = models.ForeignKey(EnvoiElement, on_delete=models.CASCADE, related_name='documents_envoyes')
+    destinataire = models.ForeignKey(EnvoiDestinataire, on_delete=models.CASCADE, related_name='+')
+    element = models.ForeignKey(EnvoiElement, on_delete=models.CASCADE, related_name='+')
     nom = models.CharField(max_length=255)  # nom de la pièce jointe dans l'e-mail
     fichier = models.BinaryField()  # PDF exact envoyé
     date_envoi = models.DateTimeField()
