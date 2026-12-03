@@ -3,7 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
 import { DocumentModele } from './DocumentModele'
-import { basculerSignataire, estSignable, reglageInitial, zonesSignature } from './signature/reglesSignature'
+import { basculerSignataire, deplacerSignataire, estSignable, reglageInitial, resumeSignature, zonesSignature } from './signature/reglesSignature'
 
 // SCRUM-249 « Ajouter la signature en bas d'un modèle dans la Bibliothèque » : carte « Signature électronique » de
 // l'éditeur d'un document type, zones en bas du document, champ `signature` envoyé avec « Enregistrer ».
@@ -46,11 +46,16 @@ beforeAll(() => {
   Range.prototype.getBoundingClientRect ??= () => new DOMRect()
 })
 
-async function ouvrir(type = 'convention', nom = 'Convention de formation') {
+// Ouvre le document ; la carte (repliable, fermée sans signature) est dépliée sauf `{ deplier: false }`
+async function ouvrir(type = 'convention', nom = 'Convention de formation', { deplier = true } = {}) {
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [`/bibliotheque/documents-types/${type}`] })} />)
-  return screen.findByRole('textbox', { name: nom })
+  const document = await screen.findByRole('textbox', { name: nom })
+  const bascule = screen.queryByRole('button', { name: /^Signature électronique/ })
+  if (deplier && bascule?.getAttribute('aria-expanded') === 'false') fireEvent.click(bascule)
+  return document
 }
 const carte = () => screen.getByRole('region', { name: 'Signature électronique' })
+const bascule = () => screen.getByRole('button', { name: /^Signature électronique/ })
 const caseSignataire = (nom) => within(carte()).getByRole('checkbox', { name: new RegExp(nom) })
 const zones = (document) => [...document.querySelectorAll('.doc-sgb')].map((z) => z.querySelector('.doc-sgt').textContent)
 const titreZones = (document) => document.querySelector('.doc-sigz-h')?.textContent
@@ -67,6 +72,38 @@ describe('Signature en bas d’un document type (SCRUM-249)', () => {
     // Cases dans l'ordre ; convention : entreprise et organisme cochés par défaut
     expect(within(carte()).getAllByRole('checkbox').map((c) => [c.closest('label').querySelector('b').firstChild.textContent, c.checked]))
       .toEqual([['L’entreprise cliente', true], ['L’apprenant', false], ['Le formateur', false], ['L’organisme', true]])
+  })
+
+  it('CA8 : sans signature, carte fermée avec « Aucune signature » ; un clic sur le titre l’ouvre, un 2e la referme', async () => {
+    simulerBackend()
+    await ouvrir('convention', 'Convention de formation', { deplier: false })
+    expect(bascule().getAttribute('aria-expanded')).toBe('false')
+    expect(bascule().textContent).toContain('Aucune signature')
+    expect(within(carte()).queryByRole('button', { name: 'Ajouter la signature en bas du document' })).toBeNull()
+    fireEvent.click(bascule())
+    expect(bascule().getAttribute('aria-expanded')).toBe('true')
+    expect(bascule().textContent).not.toContain('Aucune signature')
+    expect(within(carte()).getByRole('button', { name: 'Ajouter la signature en bas du document' })).toBeTruthy()
+    fireEvent.click(bascule()) // 2e clic : refermée
+    expect(bascule().getAttribute('aria-expanded')).toBe('false')
+    expect(bascule().textContent).toContain('Aucune signature')
+    expect(within(carte()).queryByRole('button', { name: 'Ajouter la signature en bas du document' })).toBeNull()
+    // CA9 : signature ajoutée (entreprise + organisme), carte fermée -> résumé
+    fireEvent.click(bascule())
+    fireEvent.click(within(carte()).getByRole('button', { name: 'Ajouter la signature en bas du document' }))
+    fireEvent.click(bascule())
+    expect(bascule().getAttribute('aria-expanded')).toBe('false')
+    expect(bascule().textContent).toContain('2 signataires · dans n’importe quel ordre')
+    expect(within(carte()).queryByRole('button', { name: 'Retirer la signature' })).toBeNull()
+  })
+
+  it('CA9 : à la réouverture d’un document avec signature, la carte est ouverte', async () => {
+    simulerBackend({ signature: SIGNEE, contenu: CONTENU + BLOC })
+    await ouvrir('convention', 'Convention de formation', { deplier: false })
+    expect(bascule().getAttribute('aria-expanded')).toBe('true')
+    expect(within(carte()).getByRole('button', { name: 'Retirer la signature' })).toBeTruthy()
+    fireEvent.click(bascule())
+    expect(bascule().textContent).toContain('2 signataires · dans l’ordre des numéros')
   })
 
   it('CA1 : pas de carte sur la convocation', async () => {
@@ -104,12 +141,61 @@ describe('Signature en bas d’un document type (SCRUM-249)', () => {
     expect(document.querySelectorAll('.doc-sgb')[1].textContent).toContain('Représentant légal')
   })
 
+  it('CA10, CA11 : « Qui signe en premier ? » : ↑ ou glisser met l’organisme n° 1 (zone n° 1) ; L’apprenant ajouté en n° 3', async () => {
+    const fetchMock = simulerBackend()
+    const document = await ouvrir()
+    fireEvent.click(within(carte()).getByRole('button', { name: 'Ajouter la signature en bas du document' }))
+    expect(within(carte()).queryByText('Qui signe en premier ?')).toBeNull() // « Peu importe l'ordre »
+    fireEvent.click(within(carte()).getByRole('radio', { name: /Dans l’ordre des numéros/ }))
+    const liste = () => within(carte()).getByRole('list', { name: 'Qui signe en premier ?' })
+    const noms = () => within(liste()).getAllByRole('listitem').map((l) => l.querySelector('.sig-ordre-nom').textContent)
+    expect(noms()).toEqual(['L’entreprise cliente', 'L’organisme'])
+    expect(within(liste()).getByRole('button', { name: 'Monter L’entreprise cliente' }).disabled).toBe(true)
+    expect(within(liste()).getByRole('button', { name: 'Descendre L’organisme' }).disabled).toBe(true)
+    fireEvent.click(within(liste()).getByRole('button', { name: 'Monter L’organisme' }))
+    expect(noms()).toEqual(['L’organisme', 'L’entreprise cliente'])
+    expect(zones(document)).toEqual(['1. Pour l’organisme', '2. Pour l’entreprise'])
+    // CA11 : L'apprenant coché -> n° 3, les deux premiers ne changent pas
+    fireEvent.click(caseSignataire('L’apprenant'))
+    expect(noms()).toEqual(['L’organisme', 'L’entreprise cliente', 'L’apprenant'])
+    expect(zones(document)).toEqual(['1. Pour l’organisme', '2. Pour l’entreprise', '3. Le stagiaire'])
+    fireEvent.click(caseSignataire('L’apprenant'))
+    // Un autre signataire ajouté se met aussi à la fin
+    fireEvent.click(caseSignataire('Le formateur'))
+    expect(noms()).toEqual(['L’organisme', 'L’entreprise cliente', 'Le formateur'])
+    expect(zones(document)).toEqual(['1. Pour l’organisme', '2. Pour l’entreprise', '3. Le formateur'])
+    fireEvent.click(within(liste()).getByRole('button', { name: 'Descendre L’organisme' }))
+    expect(zones(document)).toEqual(['1. Pour l’entreprise', '2. Pour l’organisme', '3. Le formateur'])
+    // Glisser par la poignée : le formateur passe en premier
+    const lignes = within(liste()).getAllByRole('listitem')
+    fireEvent.dragStart(lignes[2], { dataTransfer: { setData: () => {}, effectAllowed: '' } })
+    fireEvent.dragOver(lignes[0])
+    fireEvent.drop(lignes[0])
+    expect(zones(document)).toEqual(['1. Le formateur', '2. Pour l’entreprise', '3. Pour l’organisme'])
+    // Liste ordonnée enregistrée telle quelle
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(puts(fetchMock)).toHaveLength(1))
+    expect(puts(fetchMock)[0].signature.signataires).toEqual(['formateur', 'entreprise', 'organisme'])
+    expect(puts(fetchMock)[0].contenu).toContain('data-signataires="formateur,entreprise,organisme"')
+  })
+
+  it('CA12 : l’ordre enregistré est repris à la réouverture (zones et liste)', async () => {
+    simulerBackend({ signature: { ...SIGNEE, signataires: ['organisme', 'entreprise'] },
+      contenu: CONTENU + BLOC.replace('entreprise,organisme', 'organisme,entreprise') })
+    const document = await ouvrir()
+    const liste = within(carte()).getByRole('list', { name: 'Qui signe en premier ?' })
+    expect(within(liste).getAllByRole('listitem').map((l) => l.querySelector('.sig-ordre-nom').textContent))
+      .toEqual(['L’organisme', 'L’entreprise cliente'])
+    expect(zones(document)).toEqual(['1. Pour l’organisme', '2. Pour l’entreprise'])
+  })
+
   it('CA4 : cocher L’apprenant ajoute une 3e zone ; tout décocher : « Gardez au moins une personne qui signe. »', async () => {
     simulerBackend()
     const document = await ouvrir()
     fireEvent.click(within(carte()).getByRole('button', { name: 'Ajouter la signature en bas du document' }))
     fireEvent.click(caseSignataire('L’apprenant'))
-    expect(zones(document)).toEqual(['Pour l’entreprise', 'Le stagiaire', 'Pour l’organisme'])
+    // SCRUM-249 (compléments) : un signataire ajouté se met à la fin
+    expect(zones(document)).toEqual(['Pour l’entreprise', 'Pour l’organisme', 'Le stagiaire'])
     fireEvent.click(caseSignataire('L’entreprise cliente'))
     fireEvent.click(caseSignataire('L’apprenant'))
     expect(zones(document)).toEqual(['Pour l’organisme'])
@@ -234,11 +320,22 @@ describe('Règles de la signature (SCRUM-249)', () => {
   })
 
   it('cases dans l’ordre, au moins une personne ; zones numérotées seulement dans l’ordre des numéros', () => {
-    expect(basculerSignataire(['organisme'], 'entreprise', true)).toEqual(['entreprise', 'organisme'])
+    expect(basculerSignataire(['organisme'], 'entreprise', true)).toEqual(['organisme', 'entreprise'])
+    expect(basculerSignataire(['organisme', 'apprenant', 'entreprise'], 'apprenant', false)).toEqual(['organisme', 'entreprise'])
     expect(basculerSignataire(['organisme'], 'organisme', false)).toBeNull()
     expect(zonesSignature(['organisme', 'formateur'], 'ordonne').zones.map((z) => [z.zone, z.numero]))
-      .toEqual([['Le formateur', 1], ['Pour l’organisme', 2]])
+      .toEqual([['Pour l’organisme', 1], ['Le formateur', 2]])
+    expect(deplacerSignataire(['entreprise', 'apprenant', 'organisme'], 2, 0)).toEqual(['organisme', 'entreprise', 'apprenant'])
+    expect(deplacerSignataire(['entreprise', 'organisme'], 0, -1)).toEqual(['entreprise', 'organisme'])
+    expect(deplacerSignataire(['entreprise', 'organisme'], 1, 2)).toEqual(['entreprise', 'organisme'])
     expect(zonesSignature(['organisme'], 'ordonne').zones[0].numero).toBeNull()
+  })
+
+  it('résumé de la carte fermée', () => {
+    expect(resumeSignature({ reglage: SIGNEE, actif: false })).toBe('Aucune signature')
+    expect(resumeSignature({ reglage: { ...SIGNEE, signataires: ['organisme'] }, actif: true })).toBe('1 signataire')
+    expect(resumeSignature({ reglage: { ...SIGNEE, ordre: 'libre' }, actif: true })).toBe('2 signataires · dans n’importe quel ordre')
+    expect(resumeSignature({ reglage: SIGNEE, actif: true })).toBe('2 signataires · dans l’ordre des numéros')
   })
 
   it('aperçu d’un document enregistré : zones avec les classes d’affichage', () => {

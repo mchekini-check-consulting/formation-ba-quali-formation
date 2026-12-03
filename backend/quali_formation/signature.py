@@ -8,7 +8,7 @@ Les zones de signature elles-mêmes sont dans le contenu du document (bloc prot�
 Pas d'envoi en signature ici (autre US).
 """
 
-# RG-S16 : signataires possibles, dans l'ordre d'affichage et des zones
+# RG-S16 : signataires possibles, dans l'ordre des cases de la carte
 SIGNATAIRES = ('entreprise', 'apprenant', 'formateur', 'organisme')
 # RG-S01 : documents à signer. CONTRAT_SOUS_TRAITANCE et ATTESTATION_ASSIDUITE ne sont pas encore des documents types :
 # ils auront la signature dès leur création
@@ -39,7 +39,8 @@ def _choix(valeur, autorises):
 
 
 def controler(type_modele, signature):
-    """La signature à enregistrer (signataires remis dans l'ordre de SIGNATAIRES, sans doublon) ou None.
+    """La signature à enregistrer ou None. SCRUM-249 (compléments) : `signataires` est une liste ORDONNÉE (« Qui signe
+    en premier ? », numéros des zones) : gardée telle quelle, seuls les doublons sont retirés.
     Lève SignatureRefusee : document qui ne se signe pas, aucun signataire, valeur non autorisée."""
     if signature is None:
         return None
@@ -57,4 +58,4 @@ def controler(type_modele, signature):
     if not all(_choix(signature[champ], autorises) for champ, autorises in reglages):
         raise SignatureRefusee('SIGNATURE_INVALIDE', 'Réglage de signature non autorisé.')
     return {**{champ: signature[champ] for champ in CHAMPS},
-            'signataires': [s for s in SIGNATAIRES if s in signataires]}
+            'signataires': list(dict.fromkeys(signataires))}

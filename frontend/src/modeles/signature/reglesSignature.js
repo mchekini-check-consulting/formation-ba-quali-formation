@@ -5,7 +5,7 @@
 export const SIGNABLES = ['CONVENTION', 'CONTRAT', 'CONTRAT_SOUS_TRAITANCE', 'ATTESTATION_ASSIDUITE', 'ATTESTATION', 'CERTIFICAT']
 export const estSignable = (type) => SIGNABLES.includes(String(type).toUpperCase())
 
-// RG-S16 : signataires, dans l'ordre des cases et des zones. `carte` : libellé de la case ; `precision` : entre
+// RG-S16 : signataires, dans l'ordre des cases de la carte (l'ordre de signature est celui de `signataires`). `carte` : libellé de la case ; `precision` : entre
 // parenthèses ; `zone` : titre de la zone ; `lignes` : variables de la zone (une ligne chacune)
 export const SIGNATAIRES = [
   { code: 'entreprise', carte: 'L’entreprise cliente', precision: 'son signataire', zone: 'Pour l’entreprise',
@@ -15,7 +15,7 @@ export const SIGNATAIRES = [
   { code: 'organisme', carte: 'L’organisme', precision: 'vous', zone: 'Pour l’organisme',
     lignes: ['{{org_representant}}', '{{org_representant_fonction}} · {{org_nom}}'] },
 ]
-const CODES = SIGNATAIRES.map((s) => s.code)
+const PAR_CODE = Object.fromEntries(SIGNATAIRES.map((s) => [s.code, s]))
 
 // Cases cochées par défaut : convention -> entreprise + organisme ; contrat -> apprenant + organisme ; sinon organisme
 const PAR_DEFAUT = { CONVENTION: ['entreprise', 'organisme'], CONTRAT: ['apprenant', 'organisme'] }
@@ -41,15 +41,36 @@ export function reglageInitial(type, signature) {
     expiration_jours: 14, relance_jours: 3 }
 }
 
-// Cocher ou décocher une personne : signataires remis dans l'ordre des cases ; null si plus personne ne signerait
+// Cocher ou décocher une personne. SCRUM-249 (compléments) : `signataires` est la liste ORDONNÉE de signature ; une
+// personne cochée se met à la fin, une personne décochée sort de la liste ; null si plus personne ne signerait
 export function basculerSignataire(signataires, code, coche) {
-  const suivants = CODES.filter((c) => (c === code ? coche : signataires.includes(c)))
+  const sans = signataires.filter((c) => c !== code)
+  const suivants = coche ? [...sans, code] : sans
   return suivants.length ? suivants : null
 }
 
-// Zones du bas du document : numérotées seulement « Dans l'ordre des numéros » à partir de 2 personnes (RG-S16)
+// « Qui signe en premier ? » : la personne à la place `depuis` passe à la place `vers` (flèches ↑ ↓ ou poignée)
+export function deplacerSignataire(signataires, depuis, vers) {
+  if (vers < 0 || vers >= signataires.length || depuis === vers) return signataires
+  const suivants = [...signataires]
+  const [personne] = suivants.splice(depuis, 1)
+  suivants.splice(vers, 0, personne)
+  return suivants
+}
+export const signataire = (code) => PAR_CODE[code]
+
+// SCRUM-249 (évolution) : résumé à côté du titre de la carte fermée
+export function resumeSignature({ reglage, actif }) {
+  if (!actif) return 'Aucune signature'
+  const n = reglage.signataires.length
+  if (n < 2) return '1 signataire'
+  return `${n} signataires · ${reglage.ordre === 'ordonne' ? 'dans l’ordre des numéros' : 'dans n’importe quel ordre'}`
+}
+
+// Zones du bas du document, dans l'ordre de `signataires` : numérotées seulement « Dans l'ordre des numéros » à partir
+// de 2 personnes (RG-S16)
 export function zonesSignature(signataires, ordre) {
-  const personnes = SIGNATAIRES.filter((s) => signataires.includes(s.code))
+  const personnes = signataires.map((c) => PAR_CODE[c]).filter(Boolean)
   const plusieurs = personnes.length > 1
   const numerotees = plusieurs && ordre === 'ordonne'
   let titre = 'Signatures électroniques · Yousign'
