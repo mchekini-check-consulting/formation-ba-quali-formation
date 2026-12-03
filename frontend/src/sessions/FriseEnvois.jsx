@@ -8,7 +8,8 @@ import { dateFr } from './serviceApi'
 // (avant, pendant, après la formation), envois triés par date puis heure. Une ligne par envoi : date et heure, délai,
 // documents, destinataires et mode. SCRUM-173 : stylo (`onModifier`) et corbeille (`onSupprimer`) sur chaque envoi.
 // SCRUM-207 : le nom de chaque document est cliquable (`onOuvrir(envoi, numero)`, numéro à partir de 1).
-// SCRUM-175 : envoi parti : « Envoyé le … », sans stylo ni corbeille ; « Non envoyé : <raison> » sinon.
+// SCRUM-175 : envoi parti : « Envoyé le … » (heure de Paris donnée par le serveur), sans stylo ni corbeille ;
+// « Non envoyé : <raison> » sinon, stylo et corbeille gardés pour le corriger et le reprogrammer.
 export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir }) {
   return (
     <section className="fe-carte" aria-labelledby="fe-titre">
