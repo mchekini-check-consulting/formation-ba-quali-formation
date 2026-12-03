@@ -71,6 +71,7 @@ urlpatterns = [
     path('annuaire-entreprises/', views.annuaire_entreprises),
     # Informations du centre à la première connexion (SCRUM-221)
     path('organisme/', views.organisme),
+    path('organisme/emails/', views.parametres_emails),  # SCRUM-206 : e-mails d'envoi du centre (Paramètres)
     # Recherche d'une entreprise par SIRET (service partagé : SCRUM-221, puis SCRUM-113)
     path('entreprises/<siret:siret>/', views.entreprise),
     # Bibliothèque (SCRUM-234) : formations qui ont au moins un élément propre (tuiles)

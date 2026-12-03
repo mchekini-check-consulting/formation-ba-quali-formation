@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './carteYousign.css'
+import { CarteEmails } from './CarteEmails'
 import { lireConnexionYousign, resultatDuTest, testerConnexionYousign } from './serviceYousign'
 
 // Lignes de la carte, comme la maquette ; « Dernier test » : résultat et date du test (CA4)
@@ -73,11 +74,13 @@ function CarteYousign() {
   )
 }
 
-// Page Paramètres (bas du menu et menu du profil) : pour l'instant, la connexion à Yousign
+// Page Paramètres (bas du menu et menu du profil) : e-mails d'envoi du centre (SCRUM-206, gestionnaire seulement),
+// puis la connexion à Yousign
 function Parametres() {
   return (
     <div className="wrap">
       <div className="page-head"><h1>Paramètres</h1></div>
+      <CarteEmails />
       <CarteYousign />
     </div>
   )

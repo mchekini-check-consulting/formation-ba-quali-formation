@@ -18,6 +18,7 @@ from quali_formation.envois import envoi_service
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.logging.middleware import DEJA_ECRIT
 from quali_formation.models import Utilisateur
+from quali_formation.parametres_emails import parametres_emails_service
 from quali_formation.serializers import (
     AjoutApprenantsSerializer,
     AjoutFormateursSerializer,
@@ -985,6 +986,24 @@ def deconnexion(request):
     204, que quelqu'un soit connecté ou non ; ensuite les pages protégées répondent 401 NON_CONNECTE."""
     request.session.flush()
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ---- Paramètres : e-mails d'envoi du centre (SCRUM-206) ----
+
+@api_view(["GET", "PUT"])
+@_connexion_requise
+def parametres_emails(request, utilisateur):
+    """GET /organisme/emails/ : {email_envoi, objet_email, texte_email, standard, etiquettes} ; PUT {email_envoi,
+    objet_email, texte_email} : 200 paramètres enregistrés, 400 information invalide (liste « erreurs », rien n'est
+    enregistré). 403 RESERVE_GESTIONNAIRE pour un compte qui n'est pas gestionnaire du centre ; 401 NON_CONNECTE."""
+    try:
+        if request.method == "PUT":
+            return Response(parametres_emails_service.enregistrer(utilisateur, request.data))
+        return Response(parametres_emails_service.lire(utilisateur))
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
 
 
 # ---- Signature électronique : connexion à Yousign (SCRUM-248) ----

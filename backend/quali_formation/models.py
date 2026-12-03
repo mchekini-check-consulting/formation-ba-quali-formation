@@ -87,6 +87,17 @@ class Sequence(models.Model):
         return self.titre
 
 
+# SCRUM-206 : objet et texte standard des e-mails d'envoi (texte de la SCRUM-175) ; crochets remplacés à l'envoi
+OBJET_EMAIL_STANDARD = '[Document] – [Formation]'
+TEXTE_EMAIL_STANDARD = (
+    'Bonjour [Prénom],\n\n'
+    'Vous trouverez ci-joint [Documents] concernant la formation « [Formation] », du [Début] au [Fin].\n\n'
+    'Merci de répondre à ce questionnaire : [Questionnaire]\n\n'
+    'Cordialement,\n'
+    '[Organisme]'
+)
+
+
 class Organisme(models.Model):
     """Centre de formation (SCRUM-221) : une ligne par centre, créée à l'enregistrement du formulaire de première
     connexion. Raison sociale, SIRET et adresse obligatoires ; les autres informations sont facultatives.
@@ -116,6 +127,11 @@ class Organisme(models.Model):
     mediateur_consommation = models.CharField(max_length=255, blank=True, default='')
     ville_tribunal = models.CharField(max_length=100, blank=True, default='')
     date_creation = models.DateTimeField(auto_now_add=True)
+    # E-mails d'envoi (SCRUM-206, page Paramètres) : adresse d'expédition et de réponse, vide tant que le gestionnaire
+    # ne l'a pas renseignée (aucun envoi ne part alors) ; objet et texte : le standard tant qu'ils ne sont pas modifiés
+    email_envoi = models.EmailField(max_length=254, blank=True, default='')
+    objet_email = models.CharField(max_length=255, default=OBJET_EMAIL_STANDARD)
+    texte_email = models.TextField(default=TEXTE_EMAIL_STANDARD)
 
     class Meta:
         db_table = 'organisme'
