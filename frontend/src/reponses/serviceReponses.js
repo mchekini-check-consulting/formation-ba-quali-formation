@@ -40,4 +40,4 @@ export const envoyerReponses = (lien, reponses) => appel(lien, { reponses })
 
 // Adresse de la page publique pour un lien personnel (« Copier le lien », onglet Documents) : calculée depuis
 // l'adresse de la page en cours, jamais écrite en dur
-export const adressePageReponse = (lien, origine = window.location.origin) => `${origine}/repondre/${encodeURIComponent(lien)}`
+export const adressePageReponse = (lien, origine = globalThis.location.origin) => `${origine}/repondre/${encodeURIComponent(lien)}`

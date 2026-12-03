@@ -34,6 +34,9 @@ OUI_NON = ('oui_non', 'oui_non_precision')
 ECHELLES = {'echelle_1_5': (1, 5), 'note_0_10': (0, 10)}
 NIVEAUX_OBJECTIFS = 4
 LONGUEUR_TEXTE = 5000
+CLE_REPONSE = 'reponse'
+SECTIONS = 'sections'
+OBJECTIFS = 'objectifs'
 
 
 def lien_invalide():
@@ -48,7 +51,7 @@ def lien_personnel(destinataire, element):
 
 def _objectifs(formation):
     """Lignes de l'auto-évaluation : les objectifs de la fiche formation, un par ligne (puces retirées)."""
-    texte = (formation.valeurs or {}).get('objectifs') or ''
+    texte = (formation.valeurs or {}).get(OBJECTIFS) or ''
     texte = re.sub(r'<[^>]+>', '\n', str(texte))
     lignes = [re.sub(r'^[\s•\-–*·\d.)]+', '', ligne).strip() for ligne in texte.splitlines()]
     return [ligne for ligne in lignes if ligne] or ['Objectifs de la formation']
@@ -63,6 +66,96 @@ def _remplacer(valeur, valeurs):
     if isinstance(valeur, dict):
         return {k: _remplacer(v, valeurs) for k, v in valeur.items()}
     return valeur
+
+
+# ---- Contrôle d'une réponse, par type de question ----
+
+def _invalide(message='Une réponse n’est pas valide. Rechargez la page.'):
+    return ErreurMetier('REPONSE_INVALIDE', message)
+
+
+def _entier_entre(valeur, de, a):
+    """Vrai pour un entier (pas un booléen) compris entre `de` et `a` inclus."""
+    return isinstance(valeur, int) and not isinstance(valeur, bool) and de <= valeur <= a
+
+
+def _choix_unique(question, valeur):
+    if not _entier_entre(valeur, 0, len(question.get('options') or []) - 1):
+        raise _invalide()
+    return valeur
+
+
+def _choix_multiple(question, valeur):
+    dernier = len(question.get('options') or []) - 1
+    if not isinstance(valeur, list) or not all(_entier_entre(v, 0, dernier) for v in valeur):
+        raise _invalide()
+    return sorted(set(valeur))
+
+
+def _echelle(question, valeur):
+    de, a = ECHELLES[question['type']]
+    if not _entier_entre(valeur, de, a):
+        raise _invalide()
+    return valeur
+
+
+def _oui_non(question, valeur):
+    if not isinstance(valeur, dict):
+        raise _invalide()
+    reponse = valeur.get(CLE_REPONSE)
+    if reponse is None:
+        return None
+    if reponse not in ('OUI', 'NON'):
+        raise _invalide()
+    if question['type'] != 'oui_non_precision':
+        return {CLE_REPONSE: reponse}
+    precision = valeur.get('precision')
+    return {CLE_REPONSE: reponse, 'precision': precision.strip()[:LONGUEUR_TEXTE] if isinstance(precision, str) else ''}
+
+
+def _auto_evaluation(question, valeur):
+    objectifs = question.get(OBJECTIFS) or []
+    if not isinstance(valeur, list) or len(valeur) != len(objectifs):
+        raise _invalide()
+    if not all(v is None or _entier_entre(v, 0, NIVEAUX_OBJECTIFS - 1) for v in valeur):
+        raise _invalide()
+    return None if None in valeur else valeur
+
+
+def _nombre(question, valeur):
+    texte = str(valeur).strip().replace(',', '.')
+    if not re.fullmatch(r'-?\d+(\.\d+)?', texte):
+        raise _invalide('Indiquez un nombre.')
+    return texte
+
+
+def _texte(question, valeur):
+    if not isinstance(valeur, str):
+        raise _invalide()
+    return valeur.strip()[:LONGUEUR_TEXTE] or None
+
+
+_CONTROLE = {
+    **dict.fromkeys(CHOIX, _choix_unique),
+    'choix_multiple': _choix_multiple, 'choix_multiple_note': _choix_multiple,
+    **dict.fromkeys(ECHELLES, _echelle),
+    **dict.fromkeys(OUI_NON, _oui_non),
+    'auto_evaluation_objectifs': _auto_evaluation,
+    'nombre': _nombre,
+}
+
+
+def _organisme(session):
+    """Le centre de la session : celui du compte qui a créé la formation (None s'il n'existe plus)."""
+    return getattr(session.formation.proprietaire, 'organisme', None)
+
+
+def _ajouter_objectifs(contenu, objectifs):
+    """Lignes des questions « Auto-évaluation par objectif » : les objectifs de la formation."""
+    questions = (q for partie in contenu.get(SECTIONS, []) for q in partie.get('questions', []))
+    for question in questions:
+        if question.get('type') == 'auto_evaluation_objectifs':
+            question[OBJECTIFS] = objectifs
 
 
 def _cle(s, q):
@@ -91,9 +184,8 @@ class ReponseService:
         """Le questionnaire tel qu'il est affiché : la version qui serait envoyée (copie de la formation, sinon version
         du centre, sinon modèle d'origine), variables remplacées pour ce destinataire."""
         session = destinataire.envoi.session
-        proprietaire = session.formation.proprietaire
-        organisme = proprietaire.organisme if proprietaire is not None else None
-        centre = SimpleNamespace(organisme_id=organisme.pk if organisme is not None else None)
+        organisme = _organisme(session)
+        centre = SimpleNamespace(organisme_id=getattr(organisme, 'pk', None))
         try:
             formulaire, origine = formulaire_service._trouver(centre, element.reference)
         except FormulaireIntrouvable:
@@ -101,24 +193,18 @@ class ReponseService:
         copie = formulaire_service._copies_de(centre, formulaire, origine).filter(formation=session.formation).first()
         source = copie or formulaire or origine
         apprenant = destinataire.apprenant
-        entreprise = destinataire.entreprise or (apprenant.entreprise_cliente if apprenant is not None else None)
+        entreprise = destinataire.entreprise or getattr(apprenant, 'entreprise_cliente', None)
         contexte = Contexte(session=session, organisme=organisme, apprenant=apprenant, entreprise=entreprise,
                             apprenants=list(session.apprenants.all()), date_generation=timezone.localdate())
         contenu = _remplacer(source.contenu or {}, valeurs_document(contexte))
-        objectifs = _objectifs(session.formation)
-        for partie in contenu.get('sections', []):
-            for question in partie.get('questions', []):
-                if question.get('type') == 'auto_evaluation_objectifs':
-                    question['objectifs'] = objectifs
+        _ajouter_objectifs(contenu, _objectifs(session.formation))
         return {'nom': source.nom, 'introduction': contenu.get('introduction', ''),
-                'sections': contenu.get('sections', [])}
+                SECTIONS: contenu.get(SECTIONS, [])}
 
     @staticmethod
     def _entete(destinataire):
         session = destinataire.envoi.session
-        proprietaire = session.formation.proprietaire
-        organisme = proprietaire.organisme if proprietaire is not None else None
-        return {'organisme': organisme.raison_sociale if organisme is not None else '',
+        return {'organisme': getattr(_organisme(session), 'raison_sociale', ''),
                 'formation': session.formation.intitule,
                 'date_debut': session.date_debut.isoformat(), 'date_fin': session.date_fin.isoformat()}
 
@@ -127,6 +213,11 @@ class ReponseService:
         return {'deja_repondu': True, 'date_reception': timezone.localtime(reponse.date_reception).date().isoformat(),
                 'message': f'Vous avez déjà répondu à ce questionnaire le '
                            f'{date_fr(timezone.localtime(reponse.date_reception).date())}.'}
+
+    @staticmethod
+    def _refus_deja_repondu(reponse):
+        """409 DEJA_REPONDU (critère 4) : « Vous avez déjà répondu à ce questionnaire le … »."""
+        return ErreurMetier('DEJA_REPONDU', ReponseService._deja_repondu(reponse)['message'], 409)
 
     def lire(self, lien):
         """GET /reponses/<lien>/ : {organisme, formation, date_debut, date_fin, questionnaire: {nom, introduction,
@@ -143,48 +234,9 @@ class ReponseService:
     @staticmethod
     def _valeur(question, valeur):
         """La réponse nettoyée, ou None si elle est vide ; 400 REPONSE_INVALIDE si elle n'a pas la forme attendue."""
-        invalide = ErreurMetier('REPONSE_INVALIDE', 'Une réponse n’est pas valide. Rechargez la page.')
-        type_question, options = question.get('type'), question.get('options') or []
         if valeur is None or valeur == '' or valeur == []:
             return None
-        if type_question in CHOIX:
-            if not isinstance(valeur, int) or isinstance(valeur, bool) or not 0 <= valeur < len(options):
-                raise invalide
-            return valeur
-        if type_question in ('choix_multiple', 'choix_multiple_note'):
-            if not isinstance(valeur, list) or not all(isinstance(v, int) and not isinstance(v, bool)
-                                                       and 0 <= v < len(options) for v in valeur):
-                raise invalide
-            return sorted(set(valeur))
-        if type_question in ECHELLES:
-            de, a = ECHELLES[type_question]
-            if not isinstance(valeur, int) or isinstance(valeur, bool) or not de <= valeur <= a:
-                raise invalide
-            return valeur
-        if type_question in OUI_NON:
-            reponse = valeur.get('reponse') if isinstance(valeur, dict) else None
-            if reponse is None:
-                return None
-            if reponse not in ('OUI', 'NON'):
-                raise invalide
-            precision = valeur.get('precision') if type_question == 'oui_non_precision' else None
-            precision = precision.strip()[:LONGUEUR_TEXTE] if isinstance(precision, str) else ''
-            return {'reponse': reponse, 'precision': precision} if type_question == 'oui_non_precision' else {'reponse': reponse}
-        if type_question == 'auto_evaluation_objectifs':
-            objectifs = question.get('objectifs') or []
-            if not isinstance(valeur, list) or len(valeur) != len(objectifs) or not all(
-                    v is None or (isinstance(v, int) and not isinstance(v, bool) and 0 <= v < NIVEAUX_OBJECTIFS)
-                    for v in valeur):
-                raise invalide
-            return None if any(v is None for v in valeur) else valeur
-        if type_question == 'nombre':
-            texte = str(valeur).strip().replace(',', '.')
-            if not re.fullmatch(r'-?\d+(\.\d+)?', texte):
-                raise ErreurMetier('REPONSE_INVALIDE', 'Indiquez un nombre.')
-            return texte
-        if not isinstance(valeur, str):
-            raise invalide
-        return valeur.strip()[:LONGUEUR_TEXTE] or None
+        return _CONTROLE.get(question.get('type'), _texte)(question, valeur)
 
     def repondre(self, lien, reponses):
         """POST /reponses/<lien>/ {reponses: {"<partie>-<question>": valeur}} : enregistre les réponses avec le
@@ -193,11 +245,11 @@ class ReponseService:
         destinataire, element = self._decoder(lien)
         existante = ReponseQuestionnaire.objects.filter(destinataire=destinataire, element=element).first()
         if existante is not None:
-            raise ErreurMetier('DEJA_REPONDU', self._deja_repondu(existante)['message'], 409)
+            raise self._refus_deja_repondu(existante)
         questionnaire = self._questionnaire(destinataire, element)
         recues = reponses if isinstance(reponses, dict) else {}
         retenues, manquantes = {}, []
-        for s, partie in enumerate(questionnaire['sections']):
+        for s, partie in enumerate(questionnaire[SECTIONS]):
             for q, question in enumerate(partie.get('questions', [])):
                 valeur = self._valeur(question, recues.get(_cle(s, q)))
                 if valeur is None:
@@ -215,7 +267,7 @@ class ReponseService:
                                                               reponses=retenues)
         except IntegrityError:  # deux envois simultanés : la première réponse est gardée
             existante = ReponseQuestionnaire.objects.get(destinataire=destinataire, element=element)
-            raise ErreurMetier('DEJA_REPONDU', self._deja_repondu(existante)['message'], 409) from None
+            raise self._refus_deja_repondu(existante) from None
         return {'message': 'Merci, vos réponses ont bien été enregistrées.',
                 'date_reception': timezone.localtime(reponse.date_reception).date().isoformat()}
 
