@@ -1006,6 +1006,14 @@ def parametres_emails(request, utilisateur):
         return _erreur(e)
 
 
+@api_view(["GET"])
+@_connexion_requise
+def etat_parametres_emails(request, utilisateur):
+    """GET /organisme/emails/etat/ : {adresse_renseignee, gestionnaire}, pour tout compte du centre (onglet Documents,
+    SCRUM-206 critère 6) ; 401 NON_CONNECTE."""
+    return Response(parametres_emails_service.etat(utilisateur))
+
+
 # ---- Signature électronique : connexion à Yousign (SCRUM-248) ----
 
 @api_view(["GET"])

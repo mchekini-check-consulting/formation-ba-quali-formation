@@ -5,9 +5,9 @@ import { ConfirmDialog } from '../components/Modal'
 import { FenetreDocumentEnvoi } from './FenetreDocumentEnvoi'
 import { FriseEnvois } from './FriseEnvois'
 import { PanneauEnvoi } from './PanneauEnvoi'
-import { libelleElements, MESSAGE_SUPPRIME, messageModifie, messageProgramme } from './regleEnvoi'
+import { libelleElements, messageAdresseCentre, MESSAGE_SUPPRIME, messageModifie, messageProgramme } from './regleEnvoi'
 import { REPERES_QUALIOPI } from './regleFiche'
-import { dateFr, envoisSession, supprimerEnvoi } from './serviceApi'
+import { dateFr, envoisSession, etatAdresseCentre, supprimerEnvoi } from './serviceApi'
 
 // SCRUM-178 : onglet Documents de la fiche session. Message « aucun document » et « Voir les repères Qualiopi », qui
 // affiche à droite la colonne des 11 repères (choix de la BA : colonne dans l'onglet, pas de maquette). Colonne masquée
@@ -25,8 +25,16 @@ export function OngletDocuments({ session }) {
   const [aSupprimer, setASupprimer] = useState(null)
   const [lecture, setLecture] = useState(null) // SCRUM-207 : { envoi, numero } du document ouvert
   const fermerLecture = useCallback(() => setLecture(null), [])
+  // SCRUM-206 (critère 6) : message tant que l'adresse e-mail du centre n'est pas renseignée (relu à chaque ouverture de
+  // l'onglet : il disparaît une fois l'adresse enregistrée dans Paramètres). Lecture impossible : pas de message.
+  const [adresseCentre, setAdresseCentre] = useState(null)
 
   useEffect(() => { envoisSession(session.id).then((r) => setEnvois(r.envois)).catch(setErreurChargement) }, [session.id])
+  useEffect(() => {
+    let actif = true
+    etatAdresseCentre().then((etat) => { if (actif) setAdresseCentre(messageAdresseCentre(etat)) }).catch(() => {})
+    return () => { actif = false }
+  }, [])
 
   async function supprimer() {
     const envoi = aSupprimer
@@ -67,6 +75,7 @@ export function OngletDocuments({ session }) {
             + Ajouter un document
           </button>
         </div>
+        {adresseCentre && <p className="od-adresse">{adresseCentre}</p>}
         {confirmation && (
           <div className="sp-bandeau od-bandeau" role="status">
             <Icone nom="check" taille={18} epaisseur={2.4} /><span>{confirmation}</span>

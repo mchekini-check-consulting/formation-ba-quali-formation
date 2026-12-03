@@ -86,6 +86,38 @@ class ParametresEmailsTests(TestCase):
         self.assertEqual(self.client.get(URL).status_code, 401)
 
 
+class EtatAdresseTests(TestCase):
+    """GET /organisme/emails/etat/ : onglet Documents, critère 6."""
+    URL_ETAT = '/organisme/emails/etat/'
+
+    def setUp(self):
+        self.compte = connecter(self.client)
+
+    def test_adresse_vide_puis_enregistree(self):
+        self.assertEqual(self.client.get(self.URL_ETAT).json(), {'adresse_renseignee': False, 'gestionnaire': True})
+        self.client.put(URL, VALIDE, content_type='application/json')
+        reponse = self.client.get(self.URL_ETAT)
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse.json(), {'adresse_renseignee': True, 'gestionnaire': True})  # ni adresse ni texte
+
+    def test_ouvert_aux_autres_comptes_du_centre(self):
+        Organisme.objects.filter(pk=self.compte.organisme_id).update(email_envoi='contact@cap.fr')
+        collegue = Utilisateur.objects.create(email='paul@organisme.fr', mot_de_passe='x',
+                                              cgu_acceptees_le=self.compte.cgu_acceptees_le,
+                                              organisme=self.compte.organisme, role=Utilisateur.Role.UTILISATEUR)
+        connecter_existant(self.client, collegue)
+        self.assertEqual(self.client.get(self.URL_ETAT).json(), {'adresse_renseignee': True, 'gestionnaire': False})
+
+    def test_adresse_d_un_autre_centre_sans_effet(self):  # critère 7
+        self.client.put(URL, VALIDE, content_type='application/json')
+        connecter(self.client, email='lea@autre-centre.fr')
+        self.assertFalse(self.client.get(self.URL_ETAT).json()['adresse_renseignee'])
+
+    def test_non_connecte(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(self.URL_ETAT).status_code, 401)
+
+
 class TexteStandardTests(TestCase):
     def test_un_nouveau_centre_a_le_texte_standard(self):
         centre = creer_centre()

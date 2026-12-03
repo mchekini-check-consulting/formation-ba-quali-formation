@@ -422,3 +422,5 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .pe-refus p+p{margin-top:4px}
 .fd-fichier{width:100%;height:70vh;border:0;background:var(--surface)}
 .fd-image{display:block;max-width:100%;margin:0 auto}
+/* SCRUM-206 (critère 6) : adresse e-mail du centre à renseigner (encadré d’information de la charte) */
+.od-adresse{margin:12px 0 0;padding:10px 14px;border:1px solid #99F6E4;border-radius:12px;background:#F0FDFA;color:#115E59;font-size:14px;font-weight:600}

@@ -238,3 +238,12 @@ export function refusFichier({ name, size }) {
 
 // Message d'un fichier refusé, qui le nomme (décision BA : les autres fichiers du lot sont importés)
 export const messageRefus = (nom, motif) => `"${nom}" : ${motif}`
+
+// SCRUM-206 (critère 6) : adresse e-mail du centre pas encore renseignée, aucun envoi ne part. Le gestionnaire la saisit
+// dans Paramètres ; les autres comptes ne peuvent pas ouvrir ce bloc : ils le demandent au gestionnaire (choix de la BA).
+export const MESSAGE_ADRESSE_GESTIONNAIRE = 'Renseignez l’adresse e-mail du centre dans Paramètres pour que vos envois partent.'
+export const MESSAGE_ADRESSE_AUTRE_COMPTE = 'L’adresse e-mail du centre n’est pas renseignée : demandez au gestionnaire du centre de la saisir dans Paramètres pour que vos envois partent.'
+export function messageAdresseCentre(etat) {
+  if (etat?.adresse_renseignee !== false) return null // inconnu (réponse illisible) : pas de message
+  return etat.gestionnaire ? MESSAGE_ADRESSE_GESTIONNAIRE : MESSAGE_ADRESSE_AUTRE_COMPTE
+}
