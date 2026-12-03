@@ -14,7 +14,6 @@ import logging
 import re
 import threading
 import time
-from smtplib import SMTPException
 from urllib.parse import quote
 
 from django.conf import settings
@@ -217,7 +216,7 @@ def expedier(envoi):
         DocumentEnvoye.objects.bulk_create(pdfs)
     except EnvoiImpossible as e:
         emails, envoi.statut, envoi.motif_non_envoi = [], Statut.NON_ENVOYE, e.motif
-    except (SMTPException, OSError) as e:
+    except OSError as e:  # dont SMTPException
         logger.error('Envoi automatique refusé par le serveur d’e-mails',
                      extra={'envoi': envoi.pk, 'errorType': type(e).__name__})
         emails, envoi.statut, envoi.motif_non_envoi = [], Statut.NON_ENVOYE, MOTIF_SERVEUR_REFUS
@@ -255,7 +254,7 @@ _demarre = threading.Event()
 
 
 def _boucle():
-    while True:
+    while _demarre.is_set():
         try:
             close_old_connections()
             envoyer_les_envois_dus()

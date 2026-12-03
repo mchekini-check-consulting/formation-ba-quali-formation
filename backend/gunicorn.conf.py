@@ -25,4 +25,5 @@ def post_worker_init(worker):
     base : un envoi ne part qu'une fois, même avec plusieurs workers et réplicas)."""
     from quali_formation.envois_automatiques import demarrer_planificateur
 
-    demarrer_planificateur()
+    if demarrer_planificateur():
+        worker.log.info("Envois automatiques : vérification toutes les minutes démarrée")

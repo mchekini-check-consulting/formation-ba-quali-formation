@@ -666,6 +666,9 @@ class DocumentEnvoye(models.Model):
         constraints = (models.UniqueConstraint(fields=('destinataire', 'element'),
                                                name='document_envoye_un_par_destinataire'),)
 
+    def __str__(self):
+        return f'{self.nom} ({self.envoi_id})'
+
 class FichierImporte(models.Model):
     """SCRUM-205 : fichier de l'ordinateur importé pour un envoi (PDF, Word, JPG, PNG, 10 Mo au plus), envoyé tel quel.
     Enregistré en base dès son choix dans le panneau (`envoi` vide), puis rattaché à l'envoi au clic sur « Programmer » ;

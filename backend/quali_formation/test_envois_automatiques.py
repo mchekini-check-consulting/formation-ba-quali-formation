@@ -91,6 +91,7 @@ class EnvoisAutomatiquesTests(EnvoisBase):
         self.assertEqual((conserve.destinataire.nom, conserve.element.reference, conserve.nom, bytes(conserve.fichier)),
                          ('Sophie Leroy', 'CONVOCATION', 'Convocation - Sophie Leroy.pdf', email.attachments[0][1]))
         self.assertIsNotNone(conserve.date_envoi)
+        self.assertEqual(str(conserve), f'Convocation - Sophie Leroy.pdf ({conserve.envoi_id})')
         self.assertEqual(DocumentGenere.objects.count(), 0)
 
     # Critère 3 : 3 apprenants → 3 e-mails, chacun avec son prénom et son PDF
@@ -242,9 +243,18 @@ class PlanificateurTests(EnvoisBase):
         thread.return_value.start.assert_called_once()
 
     def test_la_boucle_continue_apres_une_erreur(self):
-        with mock.patch.object(auto, 'envoyer_les_envois_dus', side_effect=[RuntimeError('x'), 0]) as envoyer, \
-                mock.patch.object(auto.time, 'sleep', side_effect=[None, StopIteration]), \
-                self.assertLogs('quali_formation.envois_automatiques', 'ERROR'), \
-                self.assertRaises(StopIteration):
+        demarre = auto.threading.Event()
+        demarre.set()
+        pauses = []
+
+        def pause(_secondes):  # deuxième pause : le planificateur s'arrête, fin de la boucle
+            pauses.append(_secondes)
+            if len(pauses) == 2:
+                demarre.clear()
+
+        with mock.patch.object(auto, '_demarre', demarre), \
+                mock.patch.object(auto, 'envoyer_les_envois_dus', side_effect=[RuntimeError('x'), 0]) as envoyer, \
+                mock.patch.object(auto.time, 'sleep', side_effect=pause), \
+                self.assertLogs('quali_formation.envois_automatiques', 'ERROR'):
             auto._boucle()
-        self.assertEqual(envoyer.call_count, 2)
+        self.assertEqual((envoyer.call_count, pauses), (2, [60, 60]))
