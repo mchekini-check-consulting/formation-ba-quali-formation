@@ -312,3 +312,31 @@
 
 /* SCRUM-243 : lien « Supprimer » en rouge sur la carte d'un formulaire créé ou importé (prototype .lnk-del) */
 .mod-retablir.mod-supprimer{color:#B42318}
+
+/* SCRUM-249 : carte « Signature électronique » (au-dessus de « Variables ») et zones de signature en bas du document */
+.sig-carte{display:flex;flex-direction:column;gap:10px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.sig-carte h2{margin:0;font-size:17px}
+.sig-aide{margin:0;color:var(--ink-3);font-size:13px}
+.sig-yousign{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;font-size:13px;color:var(--ink-3)}
+.sig-yousign a{color:var(--brand-text);font-weight:600}
+.sig-point{width:8px;height:8px;border-radius:50%;background:#F59E0B}
+.sig-yousign-ok .sig-point{background:var(--ok)}
+.sig-groupe{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0;min-width:0}
+.sig-groupe legend{padding:0;margin-bottom:6px;font-size:13px;font-weight:600}
+.sig-choix{display:grid;grid-template-columns:auto 1fr;align-items:start;column-gap:8px;font-size:14px;cursor:pointer}
+.sig-choix input{margin-top:3px;accent-color:var(--brand)}
+.sig-choix .sig-aide{grid-column:2}
+.sig-precision{font-weight:400}
+.sig-parametres{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+.sig-champ{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.sig-champ select{font:inherit;font-weight:400;padding:6px 8px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink)}
+.sig-avertissement{margin:0;padding:8px 10px;border-radius:8px;background:#FFF7ED;color:#9A3412;font-size:13px}
+.mod-a-signer{background:#E0F2FE;color:#0369A1}
+.doc-sigz{margin-top:26px;padding-top:12px;border-top:1px dashed #cbd5e1;user-select:none}
+.doc-sigz-h{margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#64748b}
+.doc-sigz-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.doc-sgb{display:flex;flex-direction:column;gap:5px;min-height:104px;padding:10px 12px;border:1.5px dashed #94a3b8;border-radius:10px;background:#f8fafc;font-size:12.5px;line-height:1.45}
+.doc-sgb p{margin:0}
+.doc-sgt{font-weight:700}
+.doc-sgl{margin-top:auto!important;display:flex;align-items:center;gap:6px;color:#94a3b8;font-size:11.5px}
+.doc-sgl::before{content:"";flex:1;border-bottom:1px solid #cbd5e1}

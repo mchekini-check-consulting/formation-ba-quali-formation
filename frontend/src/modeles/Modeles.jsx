@@ -28,6 +28,8 @@ import {
 import { PanneauVariables } from './editeur/PanneauVariables'
 import { EditeurDocument } from './editeur/EditeurDocument'
 import { BoutonImportWord } from './editeur/BoutonImportWord'
+import { CarteSignature } from './signature/CarteSignature'
+import { estSignable, reglageInitial } from './signature/reglesSignature'
 import {
   adresseExportWord, adresseExportWordFormation, creerModeleFormation, dossierFormation, enregistrerModele,
   enregistrerModeleFormation, formationsPourDuplication, importerWord, listerBibliotheque, listerModeles,
@@ -656,6 +658,8 @@ function CarteModele({ modele: initial }) {
   const lien = lienDocumentType(modele.type)
   return (
     <CarteDocument modele={modele} lien={lien}>
+      {/* SCRUM-249 : le document type a ses zones de signature */}
+      {modele.signature && <span className="mod-statut-pastille mod-a-signer">À signer</span>}
       <div className="mod-modele-actions">
         {modele.statut !== 'ORIGINE'
           && <button type="button" className="mod-retablir" onClick={() => setFenetre(true)}>Rétablir le modèle d’origine</button>}
@@ -744,6 +748,11 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
   // SCRUM-247 (RG39, RG18 bis) : « Rétablir le document type » dans la fenêtre si le document affiché en diffère
   const [confirmerRetablir, setConfirmerRetablir] = useState(false)
   const differentDuGenerique = nonEnregistre || enregistre.identique_generique === false
+  // SCRUM-249 : carte « Signature électronique » sur un document type à signer (pas sur les modèles de la formation) ;
+  // { reglage, actif } : actif = zones dans le document ; enregistré avec « Enregistrer » (champ signature)
+  const signable = !formation && estSignable(modele.type)
+  const [signature, setSignature] = useState(() => ({ reglage: reglageInitial(modele.type, modele.signature),
+    actif: Boolean(modele.signature) }))
 
   function importe({ contenu: html, nomFichier }) {
     contenu.current = html
@@ -752,6 +761,7 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
     setImportAEnregistrer(nomFichier)
     setGuide(true)
     setNonEnregistre(true)
+    setSignature((s) => ({ ...s, actif: false })) // SCRUM-249 : le document importé n'a pas de zones de signature
   }
 
   const boutonImport = (libelle, className) => (
@@ -793,7 +803,9 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
         setNonEnregistre(false)
         return
       }
-      const resultat = await enregistrerModele(modele.type, contenu.current, importAEnregistrer)
+      const aEnregistrer = signature.actif ? signature.reglage : null
+      const resultat = await enregistrerModele(modele.type, contenu.current, importAEnregistrer,
+        signable ? aEnregistrer : undefined)
       setEnregistre(resultat)
       toast(messageEnregistrement(resultat))
       setImportAEnregistrer(null)
@@ -812,6 +824,7 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
     setAffiche((d) => ({ contenu: origine.contenu, cle: d.cle + 1 }))
     setVariables(origine.variables)
     setEnregistre(origine)
+    setSignature({ reglage: reglageInitial(modele.type, origine.signature), actif: Boolean(origine.signature) })
     setFichierImporte(null)
     setImportAEnregistrer(null)
     setGuide(false)
@@ -868,6 +881,10 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
       {guide && <GuideImport onFermer={() => setGuide(false)} />}
       <EditeurDocument key={affiche.cle} contenu={affiche.contenu} variables={variables} catalogue={catalogue}
         nom={modele.nom} onModification={(html) => { contenu.current = html; setNonEnregistre(true) }}
+        avantVariables={signable ? (editor) => (
+          <CarteSignature editor={editor} signature={signature}
+            onChange={(s) => { setSignature(s); setNonEnregistre(true) }} />
+        ) : undefined}
         avantPanneau={(
           <>
             {fichierImporte
