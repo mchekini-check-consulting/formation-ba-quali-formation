@@ -394,6 +394,8 @@ class ModeleGenerique(models.Model):
     contenu = models.TextField()  # HTML ; aucun contrôle sur le contenu (RG12)
     statut = models.CharField(max_length=12, choices=Statut.choices, default=Statut.PERSONNALISE)
     nom_fichier_importe = models.CharField(max_length=255, null=True, blank=True)
+    # SCRUM-249 : réglages de la signature électronique (signature.py) ; null = pas de signature
+    signature = models.JSONField(null=True, blank=True)
     date_maj = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -412,6 +414,8 @@ class ModeleFormation(models.Model):
     type = models.CharField(max_length=12, choices=TypeModele.choices)
     contenu = models.TextField()  # HTML, variables {{code}} (RG9)
     nom_fichier_importe = models.CharField(max_length=255, null=True, blank=True)
+    # SCRUM-249 : signature du document type gardée par la copie (null = pas de signature)
+    signature = models.JSONField(null=True, blank=True)
     date_creation = models.DateTimeField(auto_now_add=True)
     date_maj = models.DateTimeField(auto_now=True)
 

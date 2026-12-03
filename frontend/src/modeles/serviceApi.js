@@ -99,9 +99,12 @@ export const listerVariables = () => lire('/variables/')
 // SCRUM-213 : PUT /modeles/<type> { contenu } -> le modèle enregistré (PERSONNALISE) + formations_avec_leur_modele
 // (SCRUM-244 RG25 : intitulés des formations qui gardent leur propre modèle, triés)
 // SCRUM-215 : après un import Word, + nom_fichier_importe -> statut IMPORTE « Mon document »
-export const enregistrerModele = (type, contenu, nomFichierImporte = null) => lire(`/modeles/${encodeURIComponent(type)}`, {
+// SCRUM-249 : + signature d'un document à signer ({ signataires, ordre, verification, expiration_jours, relance_jours }
+// ou null) ; `undefined` : champ non envoyé, la signature enregistrée est gardée
+export const enregistrerModele = (type, contenu, nomFichierImporte = null, signature = undefined) => lire(`/modeles/${encodeURIComponent(type)}`, {
   method: 'PUT', headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify(nomFichierImporte ? { contenu, nom_fichier_importe: nomFichierImporte } : { contenu }),
+  body: JSON.stringify({ contenu, ...(nomFichierImporte ? { nom_fichier_importe: nomFichierImporte } : {}),
+    ...(signature === undefined ? {} : { signature }) }),
 })
 
 // SCRUM-215 : POST /modeles/<type>/import (multipart, champ « fichier ») -> { contenu, nom_fichier } ; rien n'est enregistré

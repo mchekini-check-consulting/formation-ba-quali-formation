@@ -1,0 +1,58 @@
+// SCRUM-249 « Ajouter la signature en bas d'un modèle dans la Bibliothèque » : qui signe, zones en bas du document et
+// réglages enregistrés avec le modèle (champ `signature`, mêmes valeurs que backend/quali_formation/signature.py).
+
+// RG-S01 : documents à signer (les 6 de la fiche ; sous-traitance et assiduité ne sont pas encore des documents types)
+export const SIGNABLES = ['CONVENTION', 'CONTRAT', 'CONTRAT_SOUS_TRAITANCE', 'ATTESTATION_ASSIDUITE', 'ATTESTATION', 'CERTIFICAT']
+export const estSignable = (type) => SIGNABLES.includes(String(type).toUpperCase())
+
+// RG-S16 : signataires, dans l'ordre des cases et des zones. `carte` : libellé de la case ; `precision` : entre
+// parenthèses ; `zone` : titre de la zone ; `lignes` : variables de la zone (une ligne chacune)
+export const SIGNATAIRES = [
+  { code: 'entreprise', carte: 'L’entreprise cliente', precision: 'son signataire', zone: 'Pour l’entreprise',
+    lignes: ['{{client_signataire}}', '{{client_signataire_fonction}} · {{client_nom}}'] },
+  { code: 'apprenant', carte: 'L’apprenant', zone: 'Le stagiaire', lignes: ['{{apprenant_prenom}} {{apprenant_nom}}'] },
+  { code: 'formateur', carte: 'Le formateur', zone: 'Le formateur', lignes: ['{{session_formateur}}'] },
+  { code: 'organisme', carte: 'L’organisme', precision: 'vous', zone: 'Pour l’organisme',
+    lignes: ['{{org_representant}}', '{{org_representant_fonction}} · {{org_nom}}'] },
+]
+const CODES = SIGNATAIRES.map((s) => s.code)
+
+// Cases cochées par défaut : convention -> entreprise + organisme ; contrat -> apprenant + organisme ; sinon organisme
+const PAR_DEFAUT = { CONVENTION: ['entreprise', 'organisme'], CONTRAT: ['apprenant', 'organisme'] }
+
+// RG-S18 : paramètres d'envoi (valeurs par défaut du modèle, modifiables à l'envoi)
+export const VERIFICATIONS = [
+  { valeur: 'email', libelle: 'Code par e-mail' }, { valeur: 'sms', libelle: 'Code par SMS' }, { valeur: 'aucune', libelle: 'Sans code' },
+]
+export const EXPIRATIONS = [7, 14, 30]
+export const RELANCES = [
+  { valeur: 2, libelle: 'Tous les 2 jours' }, { valeur: 3, libelle: 'Tous les 3 jours' }, { valeur: 0, libelle: 'Pas de relance' },
+]
+
+export const MESSAGE_AU_MOINS_UN = 'Gardez au moins une personne qui signe.'
+export const MESSAGE_AJOUTEE = 'Signature ajoutée en bas du document. Pensez à enregistrer.'
+export const MESSAGE_RETIREE = 'Signature retirée du document.'
+export const AVERTISSEMENT_SANS_CODE = 'Sans code, la preuve de signature est plus faible.' // RG-S20
+
+// Réglages de départ : ceux enregistrés avec le modèle, sinon les valeurs par défaut du document
+export function reglageInitial(type, signature) {
+  if (signature) return signature
+  return { signataires: PAR_DEFAUT[String(type).toUpperCase()] || ['organisme'], ordre: 'libre', verification: 'email',
+    expiration_jours: 14, relance_jours: 3 }
+}
+
+// Cocher ou décocher une personne : signataires remis dans l'ordre des cases ; null si plus personne ne signerait
+export function basculerSignataire(signataires, code, coche) {
+  const suivants = CODES.filter((c) => (c === code ? coche : signataires.includes(c)))
+  return suivants.length ? suivants : null
+}
+
+// Zones du bas du document : numérotées seulement « Dans l'ordre des numéros » à partir de 2 personnes (RG-S16)
+export function zonesSignature(signataires, ordre) {
+  const personnes = SIGNATAIRES.filter((s) => signataires.includes(s.code))
+  const plusieurs = personnes.length > 1
+  const numerotees = plusieurs && ordre === 'ordonne'
+  let titre = 'Signatures électroniques · Yousign'
+  if (plusieurs) titre += numerotees ? ' · dans l’ordre des numéros' : ' · dans n’importe quel ordre'
+  return { titre, zones: personnes.map((s, i) => ({ ...s, numero: numerotees ? i + 1 : null })) }
+}

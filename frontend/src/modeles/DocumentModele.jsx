@@ -5,8 +5,10 @@ import { createElement, Fragment } from 'react'
 // Indispensable dès que chaque organisme pourra écrire dans ses modèles (SCRUM-213, aucun contrôle du contenu : RG12).
 const BALISES = new Set(['b', 'strong', 'i', 'em', 'u', 's', 'p', 'div', 'span', 'br', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'blockquote'])
 const IGNOREES = new Set(['script', 'style', 'iframe', 'object', 'embed', 'template', 'noscript'])
-// Classes de mise en page des modèles d'origine : en-tête, emplacement du logo, texte conditionnel
-const CLASSES = { eh: 'doc-entete', 'logo-ph': 'doc-logo', cond: 'doc-cond' }
+// Classes de mise en page des modèles d'origine : en-tête, emplacement du logo, texte conditionnel ; SCRUM-249 : zones
+// de signature en bas du document (bloc, titre, grille, zone, nom de la zone, signataire, ligne « Signature »)
+const CLASSES = { eh: 'doc-entete', 'logo-ph': 'doc-logo', cond: 'doc-cond',
+  sigz: 'doc-sigz', 'sigz-h': 'doc-sigz-h', 'sigz-g': 'doc-sigz-g', sgb: 'doc-sgb', sgt: 'doc-sgt', sgw: 'doc-sgw', sgl: 'doc-sgl' }
 const ALIGNEMENTS = new Set(['left', 'center', 'right', 'justify'])
 // Couleur du texte choisie dans l'éditeur (SCRUM-213) : seulement une vraie couleur, jamais une adresse ou une expression
 const COULEUR = /^(#[0-9a-f]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/i

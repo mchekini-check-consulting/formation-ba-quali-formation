@@ -132,8 +132,9 @@ function lacherVariable(view, event) {
 // `contenu` : HTML du modèle ({{code}} pour les variables) ; `variables` : [{ code, libelle }] des variables du
 // document ; `catalogue` : [{ code, libelle, categorie, exemple }] (GET /variables/), affiché dans le panneau
 // Variables quand il est fourni (SCRUM-214) ; `avantPanneau` : contenu au-dessus du panneau.
+// SCRUM-249 : `avantVariables(editor)` : carte placée juste au-dessus de « Variables » (« Signature électronique »).
 // Le contenu n'est lu qu'à l'ouverture : pour un autre document, changer la `key` du composant.
-export function EditeurDocument({ contenu, variables = [], catalogue, avantPanneau, onModification, nom = 'Document' }) {
+export function EditeurDocument({ contenu, variables = [], catalogue, avantPanneau, avantVariables, onModification, nom = 'Document' }) {
   // Libellé de chaque variable : le dictionnaire, sinon celui reçu avec le document ; inconnue : son code
   const libelles = useMemo(() => Object.fromEntries([...variables, ...(catalogue || [])].map((v) => [v.code, v.libelle])),
     [variables, catalogue])
@@ -164,6 +165,7 @@ export function EditeurDocument({ contenu, variables = [], catalogue, avantPanne
       </div>
       <aside className="mod-variables" aria-label="Variables">
         {avantPanneau}
+        {avantVariables?.(editor)}
         {catalogue && <PanneauVariables variables={catalogue} onInserer={inserer} inactif={apercu} />}
       </aside>
     </div>

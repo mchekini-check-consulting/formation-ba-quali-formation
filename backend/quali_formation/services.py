@@ -51,6 +51,8 @@ from quali_formation.models import (
     Variable,
 )
 from quali_formation.serializers import ItemSerializer
+from quali_formation.signature import SignatureRefusee, signable
+from quali_formation.signature import controler as controler_signature
 from quali_formation.word_export import docx_depuis_html
 
 Statut = Formation.Statut
@@ -749,6 +751,26 @@ def _verifier_contenu(contenu, nom_fichier_importe):
         raise ContenuModeleInvalide('Le nom du document importé est illisible.')
 
 
+class SignatureModeleRefusee(ErreurMetier):
+    """SCRUM-249 : 400 DOCUMENT_NON_SIGNABLE, SIGNATURE_SANS_SIGNATAIRE ou SIGNATURE_INVALIDE (signature.py)."""
+
+    def __init__(self, refus):
+        super().__init__(refus.code, refus.message)
+
+
+# SCRUM-249 : PUT sans le champ « signature » : la signature déjà enregistrée est gardée
+GARDER_SIGNATURE = object()
+
+
+def _signature_a_enregistrer(type_modele, signature, existant):
+    if signature is GARDER_SIGNATURE:
+        return existant.signature if existant is not None else None
+    try:
+        return controler_signature(type_modele, signature)
+    except SignatureRefusee as refus:
+        raise SignatureModeleRefusee(refus) from refus
+
+
 class ModeleFormationExistant(ErreurMetier):
     """409 : la formation a déjà son modèle pour ce document (RG16, SCRUM-218)."""
 
@@ -778,11 +800,14 @@ class ModeleService:
         Jamais modifié : le modèle d'origine, sans date de mise à jour (RG4)."""
         if generique is None:
             modele = {'type': origine.type, 'nom': origine.nom, 'statut': ModeleGenerique.Statut.ORIGINE,
-                      'contenu': origine.contenu, 'date_maj': None, 'nom_fichier_importe': None}
+                      'contenu': origine.contenu, 'date_maj': None, 'nom_fichier_importe': None, 'signature': None}
         else:
             modele = {'type': origine.type, 'nom': origine.nom, 'statut': generique.statut,
                       'contenu': generique.contenu, 'date_maj': generique.date_maj,
-                      'nom_fichier_importe': generique.nom_fichier_importe}
+                      'nom_fichier_importe': generique.nom_fichier_importe, 'signature': generique.signature}
+        # SCRUM-249 : carte « Signature électronique » seulement sur les documents à signer (RG-S01) ; étiquette
+        # « À signer » quand `signature` n'est pas null
+        modele['signable'] = signable(origine.type)
         modele['variables'] = [{'code': c, 'libelle': dictionnaire.get(c, c)}
                                for c in variables_du_contenu(modele['contenu'])]
         return modele
@@ -805,16 +830,18 @@ class ModeleService:
         return self._decrire(origine, self._modeles_du_compte(utilisateur).get(origine.type), dictionnaire_variables())
 
     @log_metier("service", champs=["utilisateur.id", CHAMP_TYPE_MODELE, "resultat.statut"])
-    def enregistrer(self, utilisateur, type_modele, contenu, nom_fichier_importe=None):
+    def enregistrer(self, utilisateur, type_modele, contenu, nom_fichier_importe=None, signature=GARDER_SIGNATURE):
         """Enregistre le modèle générique du compte, créé à partir du modèle d'origine à la première fois (RG3).
         RG12 : aucun contrôle ni blocage sur le contenu (mentions légales, variables) ; seulement un texte
         de taille raisonnable. RG4 : « Mon document » (IMPORTE) après un import Word (SCRUM-215), et le reste
-        quand il est retouché sans nouvel import (même nom de fichier) ; sinon « Personnalisé »."""
+        quand il est retouché sans nouvel import (même nom de fichier) ; sinon « Personnalisé ».
+        SCRUM-249 : `signature` (signature.py) enregistrée avec le contenu ; absente : celle déjà enregistrée."""
         origine = ModeleOrigine.objects.filter(type=str(type_modele).upper()).first()
         if origine is None:
             raise ModeleIntrouvable()
         _verifier_contenu(contenu, nom_fichier_importe)
         existant = ModeleGenerique.objects.filter(proprietaire=utilisateur, type=origine.type).first()
+        signature = _signature_a_enregistrer(origine.type, signature, existant)
         if nom_fichier_importe:
             statut, nom_fichier = ModeleGenerique.Statut.IMPORTE, nom_fichier_importe[:255]
         elif existant is not None and existant.statut == ModeleGenerique.Statut.IMPORTE:
@@ -823,7 +850,7 @@ class ModeleService:
             statut, nom_fichier = ModeleGenerique.Statut.PERSONNALISE, None
         modele, _ = ModeleGenerique.objects.update_or_create(
             proprietaire=utilisateur, type=origine.type,
-            defaults={'contenu': contenu, 'statut': statut, 'nom_fichier_importe': nom_fichier})
+            defaults={'contenu': contenu, 'statut': statut, 'nom_fichier_importe': nom_fichier, 'signature': signature})
         return modele
 
     @log_metier("service", champs=[CHAMP_ORGANISME, CHAMP_TYPE_MODELE, "extension", "taille"])
@@ -861,7 +888,8 @@ class ModeleService:
     def retablir(self, utilisateur, type_modele):
         """SCRUM-217 : « Rétablir le modèle d'origine », après confirmation dans la fenêtre (RG5, RG8 : sans passer
         par « Enregistrer »). Le modèle générique du compte est supprimé : le compte utilise de nouveau le modèle
-        d'origine (statut ORIGINE, plus de document importé) et les formations sans leur propre modèle aussi (RG6).
+        d'origine (statut ORIGINE, plus de document importé, SCRUM-249 : plus de signature) et les formations sans leur
+        propre modèle aussi (RG6).
         RG5 : les modèles de la formation (SCRUM-218) ne sont jamais touchés."""
         origine = ModeleOrigine.objects.filter(type=str(type_modele).upper()).first()
         if origine is None:
@@ -888,7 +916,8 @@ class ModeleService:
     def creer_modele_formation(self, utilisateur, formation_id, type_modele, contenu, nom_fichier_importe=None):
         """SCRUM-218 : « Enregistrer » le nouveau modèle de la formation (RG8 : rien n'est créé avant). RG17 : le
         contenu envoyé part du modèle générique, puis il est indépendant. RG16 : 409 si la formation a déjà le sien.
-        404 : formation d'un autre organisme ou document inconnu."""
+        404 : formation d'un autre organisme ou document inconnu. SCRUM-249 : la copie garde la signature du document
+        type (son bloc de signature est dans le contenu envoyé)."""
         formation, origine = self._formation_et_origine(utilisateur, formation_id, type_modele)
         if formation.statut == Formation.Statut.ARCHIVEE:
             raise FormationArchivee()
@@ -898,7 +927,8 @@ class ModeleService:
         try:
             with transaction.atomic():
                 modele = ModeleFormation.objects.create(formation=formation, type=origine.type, contenu=contenu,
-                                                        nom_fichier_importe=nom_fichier_importe[:255] if nom_fichier_importe else None)
+                                                        nom_fichier_importe=nom_fichier_importe[:255] if nom_fichier_importe else None,
+                                                        signature=self._signature_generique(utilisateur, origine))
         except IntegrityError as exc:  # deux créations en même temps : la contrainte d'unicité tranche (RG16)
             raise ModeleFormationExistant() from exc
         return self._decrire_formation(utilisateur, origine, modele, dictionnaire_variables())
@@ -924,6 +954,11 @@ class ModeleService:
             raise ModeleIntrouvable()
         return formation, origine, modele
 
+    def _signature_generique(self, utilisateur, origine):
+        """SCRUM-249 : signature ACTUELLE du document type du compte (None pour le modèle d'origine)."""
+        generique = self._modeles_du_compte(utilisateur).get(origine.type)
+        return generique.signature if generique is not None else None
+
     def _contenu_generique(self, utilisateur, origine, generiques=None):
         """Contenu ACTUEL du modèle générique du compte pour ce document : sa version personnalisée ou importée,
         sinon le modèle d'origine."""
@@ -937,7 +972,7 @@ class ModeleService:
         return {'id': modele.pk, 'formation': {'id': modele.formation_id, 'intitule': modele.formation.intitule},
                 'type': modele.type, 'nom': origine.nom, 'statut': 'FORMATION', 'contenu': modele.contenu,
                 'nom_fichier_importe': modele.nom_fichier_importe, 'date_creation': modele.date_creation,
-                'date_maj': modele.date_maj,
+                'date_maj': modele.date_maj, 'signature': modele.signature,
                 'identique_generique': meme_document(modele.contenu, self._contenu_generique(utilisateur, origine, generiques)),
                 'variables': [{'code': c, 'libelle': dictionnaire.get(c, c)} for c in variables_du_contenu(modele.contenu)]}
 
@@ -990,9 +1025,11 @@ class ModeleService:
         """SCRUM-219 : « Rétablir le modèle générique », après confirmation (RG19, décision BA du 2026-11-27) : le contenu
         du modèle de la formation est remplacé par le contenu ACTUEL du modèle générique du compte (sa version
         personnalisée ou importée, sinon le modèle d'origine) ; le modèle reste dans le dossier de la formation et le nom
-        du fichier importé est effacé. RG22 : les documents déjà générés ne changent pas."""
+        du fichier importé est effacé. RG22 : les documents déjà générés ne changent pas. SCRUM-249 : la signature
+        du document type est reprise avec son contenu."""
         _, origine, modele = self._modele_formation(utilisateur, formation_id, type_modele)
         modele.contenu = self._contenu_generique(utilisateur, origine)
+        modele.signature = self._signature_generique(utilisateur, origine)
         modele.nom_fichier_importe = None
         modele.save()
         return self._decrire_formation(utilisateur, origine, modele, dictionnaire_variables())
@@ -1013,11 +1050,11 @@ class ModeleService:
                       .filter(modeles__type=str(type_modele).upper()).distinct())
         return [f.intitule for f in sorted(formations, key=lambda f: (_sans_accents(f.intitule), f.pk))]
 
-    def modifier(self, utilisateur, type_modele, contenu, nom_fichier_importe=None):
+    def modifier(self, utilisateur, type_modele, contenu, nom_fichier_importe=None, signature=GARDER_SIGNATURE):
         """SCRUM-213 : « Enregistrer » dans l'éditeur. Le modèle enregistré (statut PERSONNALISE, ou IMPORTE
         après un import Word) et, pour le message de confirmation (SCRUM-244 RG25), les formations qui gardent leur
         propre modèle."""
-        modele = self.enregistrer(utilisateur, type_modele, contenu, nom_fichier_importe)
+        modele = self.enregistrer(utilisateur, type_modele, contenu, nom_fichier_importe, signature)
         return {**self.obtenir(utilisateur, modele.type),
                 'formations_avec_leur_modele': self.formations_avec_leur_modele(utilisateur, modele.type)}
 

@@ -43,6 +43,7 @@ from quali_formation.serializers import (
     SessionSerializer,
 )
 from quali_formation.services import (
+    GARDER_SIGNATURE,
     DonneesInvalides,
     ErreurMetier,
     FormationIntrouvable,
@@ -721,12 +722,15 @@ def _ouvrir_modele(request, utilisateur, type_modele):
 
 @_connexion_requise
 def _modifier_modele(request, utilisateur, type_modele):
-    """PUT /modeles/<type> {contenu} -> le modèle enregistré (PERSONNALISE) et formations_avec_leur_modele
-    (SCRUM-244 RG25 : intitulés triés) ; 400 CONTENU_INVALIDE, 401, 404. Journalisé par le service (jamais le contenu)."""
+    """PUT /modeles/<type> {contenu, signature?} -> le modèle enregistré (PERSONNALISE) et
+    formations_avec_leur_modele (SCRUM-244 RG25 : intitulés triés) ; 400 CONTENU_INVALIDE, 401, 404. Journalisé par le
+    service (jamais le contenu). SCRUM-249 : `signature` (null = retirée ; absente = inchangée) ; 400
+    DOCUMENT_NON_SIGNABLE, SIGNATURE_SANS_SIGNATAIRE, SIGNATURE_INVALIDE."""
     donnees = request.data if isinstance(request.data, dict) else {}
     try:
         return Response(modele_service.modifier(utilisateur, type_modele, donnees.get('contenu'),
-                                                donnees.get('nom_fichier_importe')))
+                                                donnees.get('nom_fichier_importe'),
+                                                donnees.get('signature', GARDER_SIGNATURE)))
     except ErreurMetier as e:
         return _erreur(e)
 

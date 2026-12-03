@@ -4,7 +4,9 @@
 import { Extension, Mark, Node } from '@tiptap/react'
 import { TextAlign } from '@tiptap/extension-text-align'
 import { Color, TextStyle } from '@tiptap/extension-text-style'
+import { Plugin } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
+import { SIGNATAIRES, zonesSignature } from '../signature/reglesSignature'
 
 const VARIABLE = /\{\{\s*([A-Za-z0-9_]+)\s*\}\}/
 const CODE = /^[A-Za-z0-9_]+$/
@@ -113,6 +115,105 @@ export const MargeHaute = Extension.create({
   }],
 })
 
+// SCRUM-249 : zones de signature en bas du document (<div class="sigz">), bloc protégé (RG-M16) : ni modifiable ni
+// supprimable dans le texte ; seule la carte « Signature électronique » l'ajoute, le met à jour ou le retire
+// (transaction marquée SIGNATURE). Enregistré avec ses variables {{code}} : l'aperçu et les documents de la session
+// les remplissent.
+export const SIGNATURE = 'scrum249-signature'
+const CODES_SIGNATAIRES = new Set(SIGNATAIRES.map((s) => s.code))
+
+function blocsSignature(doc) {
+  let nombre = 0
+  doc.descendants((n) => {
+    if (n.type.name === 'zonesSignature') nombre += 1
+    return n.type.name !== 'zonesSignature'
+  })
+  return nombre
+}
+
+export const ZonesSignature = Node.create({
+  name: 'zonesSignature',
+  group: 'block',
+  atom: true,
+  selectable: false,
+  draggable: false,
+  addOptions: () => ({ libelles: {} }),
+  addAttributes: () => ({ signataires: { default: ['organisme'], rendered: false }, ordre: { default: 'libre', rendered: false } }),
+  parseHTML: () => [{
+    tag: 'div.sigz',
+    getAttrs: (el) => ({
+      signataires: (el.dataset.signataires || '').split(',').filter((c) => CODES_SIGNATAIRES.has(c)),
+      ordre: el.dataset.ordre === 'ordonne' ? 'ordonne' : 'libre',
+    }),
+  }],
+  renderHTML: ({ node }) => {
+    const { titre, zones } = zonesSignature(node.attrs.signataires, node.attrs.ordre)
+    return ['div', { class: 'sigz', 'data-signataires': node.attrs.signataires.join(','), 'data-ordre': node.attrs.ordre },
+      ['p', { class: 'sigz-h' }, titre],
+      ['div', { class: 'sigz-g' }, ...zones.map((z) => ['div', { class: 'sgb' },
+        ['p', { class: 'sgt' }, z.numero ? `${z.numero}. ${z.zone}` : z.zone],
+        ['p', { class: 'sgw' }, ...z.lignes.flatMap((l, i) => (i ? [['br'], l] : [l]))],
+        ['p', { class: 'sgl' }, 'Signature']])]]
+  },
+  addNodeView() {
+    return ({ node }) => {
+      const { titre, zones } = zonesSignature(node.attrs.signataires, node.attrs.ordre)
+      const dom = document.createElement('div')
+      dom.className = 'doc-sigz'
+      dom.setAttribute('contenteditable', 'false')
+      dom.setAttribute('aria-label', 'Zones de signature')
+      const entete = document.createElement('p')
+      entete.className = 'doc-sigz-h'
+      entete.textContent = titre
+      const grille = document.createElement('div')
+      grille.className = 'doc-sigz-g'
+      for (const z of zones) {
+        const zone = document.createElement('div')
+        zone.className = 'doc-sgb'
+        zone.setAttribute('aria-label', `Zone de signature : ${z.zone}`)
+        const tete = document.createElement('p')
+        tete.className = 'doc-sgt'
+        tete.textContent = z.numero ? `${z.numero}. ${z.zone}` : z.zone
+        const qui = document.createElement('p')
+        qui.className = 'doc-sgw'
+        z.lignes.forEach((l, i) => {
+          if (i) qui.append(document.createElement('br'))
+          afficherTexte(qui, l, this.options.libelles)
+        })
+        const ligne = document.createElement('p')
+        ligne.className = 'doc-sgl'
+        ligne.textContent = 'Signature'
+        zone.append(tete, qui, ligne)
+        grille.append(zone)
+      }
+      dom.append(entete, grille)
+      return { dom }
+    }
+  },
+  // RG-M16 : une modification du texte ne peut pas faire disparaître le bloc
+  addProseMirrorPlugins: () => [new Plugin({
+    filterTransaction: (tr, etat) => !tr.docChanged || Boolean(tr.getMeta(SIGNATURE))
+      || blocsSignature(tr.doc) >= blocsSignature(etat.doc),
+  })],
+})
+
+// SCRUM-249 : place (ou retire, `reglage` null) le bloc de signature tout en bas du document ; hors de l'historique
+// (Ctrl+Z ne le retire pas : c'est la carte qui décide)
+export function appliquerSignature(editor, reglage) {
+  const { state } = editor
+  const tr = state.tr
+  const blocs = []
+  state.doc.descendants((n, position) => {
+    if (n.type.name === 'zonesSignature') blocs.push({ position, taille: n.nodeSize })
+    return n.type.name !== 'zonesSignature'
+  })
+  blocs.reverse().forEach((b) => tr.delete(b.position, b.position + b.taille))
+  if (reglage) {
+    tr.insert(tr.doc.content.size, state.schema.nodes.zonesSignature.create({ signataires: reglage.signataires, ordre: reglage.ordre }))
+  }
+  editor.view.dispatch(tr.setMeta(SIGNATURE, true).setMeta('addToHistory', false))
+}
+
 // L'éditeur (même éditeur pour un modèle générique et un modèle de la formation, SCRUM-219) :
 // Titre 1 = grand titre du document (h1), Titre 2 = titres des articles (h3)
 export const extensionsEditeur = (libelles = {}) => [
@@ -124,6 +225,7 @@ export const extensionsEditeur = (libelles = {}) => [
   Color,
   Variable.configure({ libelles }),
   EnTete.configure({ libelles }),
+  ZonesSignature.configure({ libelles }),
   Conditionnel,
   MargeHaute,
 ]
