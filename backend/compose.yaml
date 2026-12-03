@@ -3,6 +3,7 @@
 #   DATABASE_URL=postgresql://app:app@localhost:5432/quali_formation python manage.py runserver
 # SCRUM-175 : boîte de test des e-mails (rien ne part vraiment) : lancer le backend avec SMTP_HOST=localhost
 # SMTP_PORT=1025 SMTP_TLS=false (SMTP_USER/SMTP_PASSWORD facultatifs), puis lire les e-mails sur http://localhost:8025
+# Lien des questionnaires dans les e-mails : ADRESSE_FRONTEND (adresse de l'écran local) dans backend/.env
 services:
   postgres:
     image: postgres:16

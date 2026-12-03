@@ -194,5 +194,5 @@ MAILERS = {
 }
 
 # SCRUM-175 : adresse de l'écran, pour le lien personnel d'un questionnaire dans les e-mails (helm.yaml par
-# environnement ; écran local par défaut)
-ADRESSE_FRONTEND = os.environ.get('ADRESSE_FRONTEND', 'http://localhost:5173').rstrip('/')
+# environnement ; en local, ADRESSE_FRONTEND dans backend/.env, ignoré par Git)
+ADRESSE_FRONTEND = os.environ.get('ADRESSE_FRONTEND', '').rstrip('/')
