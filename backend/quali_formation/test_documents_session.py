@@ -118,6 +118,16 @@ class DocumentsSessionTests(TestCase):
         document = next(d for d in self.documents() if d.apprenant_id == self.paul.pk)
         self.assertEqual(document.contenu, '<p>[] Garnier</p><p>[][]</p>')
 
+    def test_attestation_le_nom_toujours_affiche_la_mention_salarie_selon_le_statut(self):
+        """Correctif SCRUM-220 : sans entreprise (indépendant, demandeur d'emploi), l'attestation garde le nom de
+        l'apprenant ; seule la mention « salarié(e) de … » disparaît."""
+        self.generer('ATTESTATION')
+        ines, paul = self.documents('ATTESTATION')
+        self.assertIn('<b> Inès Moreau</b></p>', ines.contenu)
+        self.assertNotIn('salarié(e)', ines.contenu)
+        self.assertIn('Inès Moreau', texte_pdf(bytes(ines.fichier)))
+        self.assertIn('<b> Paul Garnier</b><br>salarié(e) de Cobalt Industrie</p>', paul.contenu)
+
     def test_un_pdf_par_apprenant_pour_contrat_convocation_attestation(self):
         for type_modele in ('CONTRAT', 'CONVOCATION', 'ATTESTATION'):
             self.assertEqual(self.generer(type_modele).json()['nombre'], 2)
@@ -314,6 +324,14 @@ class FormatsEtConditionsTests(SimpleTestCase):
         self.assertEqual(self.appliquer(html, self.contexte()), '')
         self.assertEqual(self.appliquer(html, self.contexte(), {'session_date_questionnaire': '05/01/2027'}),
                          '<ul><li>Avant le {{session_date_questionnaire}}</li></ul>')
+
+    def test_condition_fausse_sur_sa_propre_ligne_seule_la_ligne_disparait(self):
+        html = '<p class="c"><b>Nom</b><br><em class="cond">Si salarié :</em> salarié(e) de X<br>Suite</p>'
+        self.assertEqual(self.appliquer(html, self.contexte()), '<p class="c"><b>Nom</b>Suite</p>')
+        self.assertEqual(self.appliquer('<p><b>Nom</b><br/> <em class="cond">Si salarié :</em> de X</p>', self.contexte()),
+                         '<p><b>Nom</b></p>')
+        self.assertEqual(self.appliquer(html, self.contexte(entreprise=object())),
+                         '<p class="c"><b>Nom</b><br>salarié(e) de X<br>Suite</p>')
 
     def test_puce_de_l_editeur_avec_paragraphe(self):
         html = '<ul><li><p><em class="cond">Si distanciel :</em> lien</p></li></ul>'

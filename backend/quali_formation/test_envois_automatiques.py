@@ -11,6 +11,7 @@ from django.test import override_settings
 from quali_formation import envois_automatiques as auto
 from quali_formation.envois import PARIS
 from quali_formation.models import DocumentEnvoye, DocumentGenere, Envoi, ModeleOrigine
+from quali_formation.test_documents_session import texte_pdf
 from quali_formation.test_envois import EnvoisBase
 
 BOITE = {'default': {'BACKEND': 'django.core.mail.backends.locmem.EmailBackend'}}
@@ -138,6 +139,20 @@ class EnvoisAutomatiquesTests(EnvoisBase):
         self.assertEqual(entreprise.subject, f'{self.questionnaire.nom} – Excel avancé')
         self.assertNotIn('ci-joint', entreprise.body)
         self.assertEqual(entreprise.attachments, [])
+
+    def test_attestation_sans_entreprise_le_nom_reste_affiche(self):
+        """Correctif SCRUM-220 : apprenant sans entreprise (Thomas) : son nom dans l'attestation envoyée, sans la
+        mention « salarié(e) de » ; salariée (Sophie) : son nom et son entreprise."""
+        self.thomas.email = 'thomas@exemple.fr'
+        self.thomas.save()
+        self.programmer(elements=[{'type': 'DOCUMENT', 'reference': 'ATTESTATION'}],
+                        destinataires=[{'categorie': 'APPRENANT', 'id': a.pk} for a in (self.thomas, self.sophie)])
+        self.partir()
+        thomas, sophie = (texte_pdf(e.attachments[0][1]) for e in mail.outbox)
+        self.assertIn('Thomas Petit', thomas)
+        self.assertNotIn('salarié', thomas)
+        self.assertIn('Sophie Leroy', sophie)
+        self.assertIn('salarié(e) de Atelier Leroy', sophie)
 
     def test_convention_et_document_de_session(self):
         self.programmer(elements=[{'type': 'DOCUMENT', 'reference': 'CONVENTION'},

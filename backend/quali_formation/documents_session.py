@@ -38,6 +38,8 @@ VARIABLE = re.compile(r'\{\{\s*([A-Za-z0-9_]+)\s*\}\}')
 BLOC_CONDITIONNEL = re.compile(
     r'<(p|li)(\s[^>]*)?>((?:(?!<(?:p|li)[\s>]).)*?)<em class="cond">(.*?)</em>(.*?)</\1>', re.DOTALL)
 BALISES = re.compile(r'<[^>]+>')
+RETOUR_LIGNE = re.compile(r'<br\s*/?>')
+RETOUR_LIGNE_FINAL = re.compile(r'<br\s*/?>\s*$')  # le passage conditionnel commence une nouvelle ligne
 PREFIXES = {TypeModele.PROGRAMME: 'PRG', TypeModele.CGV: 'CGV', TypeModele.CONVENTION: 'CONV',
             TypeModele.CONTRAT: 'CTR', TypeModele.CONVOCATION: 'CVC', TypeModele.EMARGEMENT: 'EMG',
             TypeModele.ATTESTATION: 'ATT', TypeModele.CERTIFICAT: 'CRT'}
@@ -277,6 +279,12 @@ def appliquer_conditions(contenu, contexte, valeurs):
     def remplacer(m):
         balise, attributs, avant, etiquette, apres = m.groups()
         if not condition_vraie(etiquette, m.group(0), contexte, valeurs):
+            # Passage sur sa propre ligne (après un retour à la ligne <br>) : seule cette ligne disparaît, le reste du
+            # paragraphe est gardé (attestation : le nom de l'apprenant sans entreprise reste affiché)
+            if RETOUR_LIGNE_FINAL.search(avant):
+                ligne_suivante = RETOUR_LIGNE.split(apres, maxsplit=1)
+                suite = ligne_suivante[1] if len(ligne_suivante) > 1 else ''
+                return f'<{balise}{attributs or ""}>{RETOUR_LIGNE_FINAL.sub("", avant)}{suite}</{balise}>'
             return ''
         suite = apres.lstrip()
         if not BALISES.sub('', avant).strip() or BALISES.sub('', avant).rstrip()[-1] in '.!?':  # début de phrase
