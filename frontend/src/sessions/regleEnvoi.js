@@ -252,3 +252,15 @@ export function messageAdresseCentre(etat) {
   if (etat?.adresse_renseignee !== false) return null // inconnu (réponse illisible) : pas de message
   return etat.gestionnaire ? MESSAGE_ADRESSE_GESTIONNAIRE : MESSAGE_ADRESSE_AUTRE_COMPTE
 }
+
+// SCRUM-175 : état d'un envoi sur la frise. Parti : « Envoyé le 02/12 à 09 h 00 » (heure de Paris donnée par le
+// serveur), sans stylo ni corbeille ; « Non envoyé : <raison> » (décision BA) : modifiable pour le reprogrammer.
+export function etatEnvoi({ statut, depart, motif_non_envoi: motif }) {
+  if (statut === 'ENVOYE' && depart) {
+    const [, mois, jour] = depart.date.split('-')
+    const [h, m] = depart.heure.split(':')
+    return { parti: true, texte: `Envoyé le ${jour}/${mois} à ${h} h ${m}` }
+  }
+  if (statut === 'NON_ENVOYE') return { parti: false, texte: `Non envoyé : ${motif}` }
+  return { parti: false, texte: '' }
+}

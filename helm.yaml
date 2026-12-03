@@ -47,6 +47,37 @@ applications:
       # SCRUM-248 : adresse de l'API Yousign (sandbox), pas un secret
       - key: YOUSIGN_BASE_URL
         value: "https://api-sandbox.yousign.app/v3"
+      # SCRUM-175 : adresse de l'écran, pour le lien personnel d'un questionnaire dans les e-mails envoyés
+      - key: ADRESSE_FRONTEND
+        value:
+          dev: https://frontend.formation-ba-quali-formation.dev.check-consulting.net
+          qualif: https://frontend.formation-ba-quali-formation.qualif.check-consulting.net
+          preprod: https://frontend.formation-ba-quali-formation.preprod.check-consulting.net
+          prod: https://frontend.formation-ba-quali-formation.prod.check-consulting.net
+      # SCRUM-175 : e-mails des envois automatiques via le Mailpit central de la plateforme (dev/qualif : capture les
+      # e-mails, rien ne part vers de vraies adresses), lus sur https://mailpit.<env>.check-consulting.net (SSO
+      # Keycloak), filtre tag:<env>-formation-ba-quali-formation. preprod/prod : SMTP réel à renseigner avant
+      # d'ouvrir ces environnements ; vide, les envois sont « Non envoyé : serveur non configuré ».
+      - key: SMTP_HOST
+        value:
+          dev: mailpit.mailpit.svc.cluster.local
+          qualif: mailpit.mailpit.svc.cluster.local
+          preprod: ""
+          prod: ""
+      - key: SMTP_PORT
+        value: "1025"
+      - key: SMTP_TLS
+        value: {dev: "false", qualif: "false", preprod: "true", prod: "true"}
+      # Login SMTP = tag du mail dans Mailpit (sépare dev et qualif des autres projets). Mot de passe non vérifié par
+      # Mailpit : pas un secret. preprod/prod : identifiants du vrai serveur, dans un Secret de la plateforme.
+      - key: SMTP_USER
+        value:
+          dev: dev-formation-ba-quali-formation
+          qualif: qualif-formation-ba-quali-formation
+          preprod: ""
+          prod: ""
+      - key: SMTP_PASSWORD
+        value: {dev: mailpit, qualif: mailpit, preprod: "", prod: ""}
     # SCRUM-248 : clé Yousign (YOUSIGN_API_KEY) lue dans le Secret « yousign », créé par la plateforme, jamais dans Git ;
     # optional : le pod démarre même si le Secret est absent (l'application journalise alors la variable manquante)
     envFrom:

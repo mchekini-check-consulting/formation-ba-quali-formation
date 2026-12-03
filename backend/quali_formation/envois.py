@@ -48,6 +48,7 @@ def message_sans_email(noms, verbe='programmer'):
 
 
 PARIS = ZoneInfo('Europe/Paris')
+MESSAGE_DEJA_PARTI = 'Cet envoi est déjà parti : il ne peut plus être modifié ni supprimé.'
 MESSAGE_DATE_PASSEE = 'La date et l’heure de l’envoi doivent être à venir.'
 
 
@@ -206,18 +207,28 @@ class EnvoiService:
             raise ErreurMetier('ENVOI_INTROUVABLE', 'Envoi introuvable', 404)
         return envoi
 
+    @staticmethod
+    def _pas_encore_parti(envoi):
+        """SCRUM-175 : un envoi déjà parti ne se modifie ni ne se supprime plus : 409 ENVOI_DEJA_PARTI."""
+        if envoi.statut == Envoi.Statut.ENVOYE:
+            raise ErreurMetier('ENVOI_DEJA_PARTI', MESSAGE_DEJA_PARTI, 409)
+        return envoi
+
     def modifier(self, utilisateur, session_id, envoi_id, date_envoi, heure_envoi, mode, elements, destinataires):
         """SCRUM-173 : PUT /sessions/<id>/envois/<envoi>/ « Enregistrer » : remplace les éléments, destinataires, date,
         heure et mode de l'envoi, avec les mêmes contrôles qu'à la création (rien n'est modifié s'ils échouent). 404
         SESSION_INTROUVABLE (autre centre), ENVOI_INTROUVABLE (pas un envoi de cette session)."""
         session = session_service._session_du_centre(utilisateur, session_id)
-        envoi = self._envoi_de_la_session(session, envoi_id)
+        envoi = self._pas_encore_parti(self._envoi_de_la_session(session, envoi_id))
         controler_a_venir(date_envoi, heure_envoi)
         # Demande de la BA : en modification, « enregistrer » au lieu de « programmer »
         choisis, retenus = self._controler(utilisateur, session, elements, destinataires, 'enregistrer', envoi)
         with transaction.atomic():
             envoi.date_envoi, envoi.heure_envoi, envoi.mode = date_envoi, heure_envoi, mode
-            envoi.save(update_fields=['date_envoi', 'heure_envoi', 'mode'])
+            # SCRUM-175 : un envoi « Non envoyé » corrigé est de nouveau programmé
+            envoi.statut, envoi.motif_non_envoi, envoi.date_envoi_reelle = Envoi.Statut.PROGRAMME, '', None
+            envoi.save(update_fields=['date_envoi', 'heure_envoi', 'mode', 'statut', 'motif_non_envoi',
+                                      'date_envoi_reelle'])
             envoi.elements.all().delete()
             envoi.destinataires.all().delete()
             self._ecrire_contenu(envoi, choisis, retenus)
@@ -227,7 +238,7 @@ class EnvoiService:
         """SCRUM-173 : DELETE /sessions/<id>/envois/<envoi>/ : supprime l'envoi, ses éléments et ses destinataires. 404
         SESSION_INTROUVABLE (autre centre), ENVOI_INTROUVABLE."""
         session = session_service._session_du_centre(utilisateur, session_id)
-        self._envoi_de_la_session(session, envoi_id).delete()
+        self._pas_encore_parti(self._envoi_de_la_session(session, envoi_id)).delete()
 
     def lister(self, utilisateur, session_id):
         """GET /sessions/<id>/envois/ : envois de la session, par date et heure. 404 pour une session d'un autre centre."""

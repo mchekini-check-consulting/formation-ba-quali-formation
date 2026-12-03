@@ -598,6 +598,15 @@ class Envoi(models.Model):
     date_creation = models.DateTimeField(auto_now_add=True)
     cree_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
 
+    class Statut(models.TextChoices):  # SCRUM-175
+        PROGRAMME = 'PROGRAMME', 'Programmé'
+        ENVOYE = 'ENVOYE', 'Envoyé'
+        NON_ENVOYE = 'NON_ENVOYE', 'Non envoyé'  # décision BA : raison affichée, modifiable pour reprogrammer
+
+    statut = models.CharField(max_length=10, choices=Statut.choices, default=Statut.PROGRAMME)
+    date_envoi_reelle = models.DateTimeField(null=True, blank=True)  # SCRUM-175 : départ réel (ou tentative)
+    motif_non_envoi = models.CharField(max_length=255, blank=True, default='')
+
     class Meta:
         db_table = 'envoi'
         ordering = ('date_envoi', 'heure_envoi', 'id')
@@ -645,6 +654,29 @@ class EnvoiDestinataire(models.Model):
         db_table = 'envoi_destinataire'
         ordering = ('id',)
 
+
+
+class DocumentEnvoye(models.Model):
+    """SCRUM-175 : PDF personnalisé tel qu'il est parti dans l'e-mail d'un destinataire, conservé pour le rouvrir à
+    l'identique (SCRUM-174). Jamais dans la liste des documents générés de la session (décision BA). Contient des
+    données personnelles : servi seulement au centre de la session. Les fichiers importés sont déjà conservés tels
+    quels avec leur envoi (FichierImporte)."""
+
+    envoi = models.ForeignKey(Envoi, on_delete=models.CASCADE, related_name='documents_envoyes')
+    destinataire = models.ForeignKey(EnvoiDestinataire, on_delete=models.CASCADE, related_name='+')
+    element = models.ForeignKey(EnvoiElement, on_delete=models.CASCADE, related_name='+')
+    nom = models.CharField(max_length=255)  # nom de la pièce jointe dans l'e-mail
+    fichier = models.BinaryField()  # PDF exact envoyé
+    date_envoi = models.DateTimeField()
+
+    class Meta:
+        db_table = 'document_envoye'
+        ordering = ('id',)
+        constraints = (models.UniqueConstraint(fields=('destinataire', 'element'),
+                                               name='document_envoye_un_par_destinataire'),)
+
+    def __str__(self):
+        return f'{self.nom} ({self.envoi_id})'
 
 class FichierImporte(models.Model):
     """SCRUM-205 : fichier de l'ordinateur importé pour un envoi (PDF, Word, JPG, PNG, 10 Mo au plus), envoyé tel quel.

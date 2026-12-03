@@ -1,6 +1,9 @@
 # Base locale (optionnelle ; sans DATABASE_URL, Django utilise SQLite) :
 #   docker compose up -d
 #   DATABASE_URL=postgresql://app:app@localhost:5432/quali_formation python manage.py runserver
+# SCRUM-175 : boîte de test des e-mails (rien ne part vraiment) : lancer le backend avec SMTP_HOST=localhost
+# SMTP_PORT=1025 SMTP_TLS=false (SMTP_USER/SMTP_PASSWORD facultatifs), puis lire les e-mails sur http://localhost:8025
+# Lien des questionnaires dans les e-mails : ADRESSE_FRONTEND (adresse de l'écran local) dans backend/.env
 services:
   postgres:
     image: postgres:16
@@ -10,3 +13,13 @@ services:
       POSTGRES_PASSWORD: app
     ports:
       - "5432:5432"
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    # Mêmes réglages que le Mailpit central de la plateforme (dev, qualif) : login SMTP accepté et ajouté comme tag
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+      MP_TAGS_USERNAME: "true"
+    ports:
+      - "1025:1025"
+      - "8025:8025"

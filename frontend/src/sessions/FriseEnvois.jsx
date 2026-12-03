@@ -1,6 +1,6 @@
 import Icone from '../components/Icone'
 import {
-  delaiEnvoi, libelleMode, nombreEnvois, partiesFrise, resumeDestinataires,
+  delaiEnvoi, etatEnvoi, libelleMode, nombreEnvois, partiesFrise, resumeDestinataires,
 } from './regleEnvoi'
 import { dateFr } from './serviceApi'
 
@@ -8,6 +8,7 @@ import { dateFr } from './serviceApi'
 // (avant, pendant, après la formation), envois triés par date puis heure. Une ligne par envoi : date et heure, délai,
 // documents, destinataires et mode. SCRUM-173 : stylo (`onModifier`) et corbeille (`onSupprimer`) sur chaque envoi.
 // SCRUM-207 : le nom de chaque document est cliquable (`onOuvrir(envoi, numero)`, numéro à partir de 1).
+// SCRUM-175 : envoi parti : « Envoyé le … », sans stylo ni corbeille ; « Non envoyé : <raison> » sinon.
 export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir }) {
   return (
     <section className="fe-carte" aria-labelledby="fe-titre">
@@ -20,12 +21,12 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
               ? <p className="fe-aucun">Aucun envoi prévu.</p>
               : (
                 <ul className="fe-envois" aria-labelledby={`fe-${partie.cle}`}>
-                  {partie.envois.map((e) => (
+                  {partie.envois.map((e) => ({ e, etat: etatEnvoi(e) })).map(({ e, etat }) => (
                     <li key={e.id} className="fe-envoi">
                       <div className="fe-ligne">
                         <span className="fe-quand">{dateFr(e.date)} · {e.heure}</span>
                         <span className="fe-delai">{delaiEnvoi(e.date, session)}</span>
-                        <span className="fe-actions">
+                        {!etat.parti && <span className="fe-actions">
                           <button type="button" className="fe-icone" aria-label={`Modifier l’envoi du ${dateFr(e.date)} à ${e.heure}`}
                                   title="Modifier" onClick={() => onModifier(e)}>
                             <Icone nom="pen" taille={15} />
@@ -34,7 +35,7 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
                                   title="Supprimer" onClick={() => onSupprimer(e)}>
                             <Icone nom="trash" taille={15} />
                           </button>
-                        </span>
+                        </span>}
                       </div>
                       <p className="fe-quoi">
                         {e.elements.map((el, i) => (
@@ -48,6 +49,9 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
                         <span>{resumeDestinataires(e.destinataires)}</span>
                         <span className={`fe-mode fe-mode-${e.mode.toLowerCase()}`}>{libelleMode(e.mode)}</span>
                       </div>
+                      {etat.texte && (
+                        <p className={`fe-statut ${etat.parti ? 'fe-envoye' : 'fe-non-envoye'}`}>{etat.texte}</p>
+                      )}
                     </li>
                   ))}
                 </ul>
