@@ -13,7 +13,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: 52bd61e
-      qualif: 26fc2e4
+      qualif: 52bd61e
       preprod: ""
       prod: ""
     containerPort: 8000
@@ -73,7 +73,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: 52bd61e
-      qualif: 26fc2e4
+      qualif: 52bd61e
       preprod: ""
       prod: ""
     containerPort: 8080
