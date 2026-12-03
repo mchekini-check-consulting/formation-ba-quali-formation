@@ -92,36 +92,50 @@ def document_introuvable():
 
 class EnvoiService:
     @staticmethod
-    def _element(utilisateur, type_element, reference, envoi=None, session=None):
-        """(type, référence, nom) d'un élément : document type ou questionnaire du centre (pas de quiz, décision BA), ou
-        fichier importé par le centre (SCRUM-205), libre ou déjà rattaché à cet envoi, ou document créé pour la formation
-        de la session (RG-M35). 400 ELEMENT_INTROUVABLE sinon."""
-        introuvable = ErreurMetier('ELEMENT_INTROUVABLE', 'Un document ou questionnaire choisi n’existe pas dans la '
-                                   'Bibliothèque.')
-        if type_element == EnvoiElement.Type.FICHIER:
-            ref = str(reference)
-            libre = Q(envoi__isnull=True) | Q(envoi=envoi) if envoi else Q(envoi__isnull=True)
-            fichier = (FichierImporte.objects.filter(libre, pk=int(ref), organisme_id=utilisateur.organisme_id).first()
-                       if ref.isdigit() and len(ref) < 19 and utilisateur.organisme_id else None)
-            if fichier is None:
-                raise ErreurMetier('ELEMENT_INTROUVABLE', 'Un fichier importé est introuvable : importez-le à nouveau.')
-            return type_element, str(fichier.pk), fichier.nom
-        if type_element == EnvoiElement.Type.DOCUMENT:
-            cree = document_cree(session, reference) if session is not None else None
-            if cree is not None:
-                return type_element, f'{PREFIXE_CREE}{cree.pk}', cree.nom
-            modele = ModeleOrigine.objects.filter(type=reference).first()
-            if modele is None:
-                raise introuvable
-            return type_element, modele.type, modele.nom
+    def _fichier_choisi(utilisateur, reference, envoi):
+        """SCRUM-205 : fichier importé par le centre, libre ou déjà rattaché à cet envoi ; 400 sinon."""
+        ref = str(reference)
+        libre = Q(envoi__isnull=True) | Q(envoi=envoi) if envoi else Q(envoi__isnull=True)
+        valide = ref.isdigit() and len(ref) < 19 and utilisateur.organisme_id
+        fichier = (FichierImporte.objects.filter(libre, pk=int(ref), organisme_id=utilisateur.organisme_id).first()
+                   if valide else None)
+        if fichier is None:
+            raise ErreurMetier('ELEMENT_INTROUVABLE', 'Un fichier importé est introuvable : importez-le à nouveau.')
+        return str(fichier.pk), fichier.nom
+
+    @staticmethod
+    def _document_choisi(reference, session):
+        """Document créé pour la formation de la session (RG-M35), sinon document type ; None s'il n'existe pas."""
+        cree = document_cree(session, reference) if session is not None else None
+        if cree is not None:
+            return f'{PREFIXE_CREE}{cree.pk}', cree.nom
+        modele = ModeleOrigine.objects.filter(type=reference).first()
+        return (modele.type, modele.nom) if modele is not None else None
+
+    @staticmethod
+    def _questionnaire_choisi(utilisateur, reference):
+        """Questionnaire du centre (pas de quiz, décision BA) ; None s'il n'existe pas."""
         try:
             formulaire, origine = formulaire_service._trouver(utilisateur, reference)
         except FormulaireIntrouvable:
-            raise introuvable from None
+            return None
         source = formulaire or origine
-        if source.type != TypeFormulaire.QUESTIONNAIRE:
-            raise introuvable
-        return type_element, str(reference), source.nom
+        return (str(reference), source.nom) if source.type == TypeFormulaire.QUESTIONNAIRE else None
+
+    def _element(self, utilisateur, type_element, reference, envoi=None, session=None):
+        """(type, référence, nom) d'un élément : document type ou questionnaire du centre (pas de quiz, décision BA), ou
+        fichier importé par le centre (SCRUM-205), libre ou déjà rattaché à cet envoi, ou document créé pour la formation
+        de la session (RG-M35). 400 ELEMENT_INTROUVABLE sinon. Découpé en trois (complexité SonarQube)."""
+        if type_element == EnvoiElement.Type.FICHIER:
+            return type_element, *self._fichier_choisi(utilisateur, reference, envoi)
+        if type_element == EnvoiElement.Type.DOCUMENT:
+            choisi = self._document_choisi(reference, session)
+        else:
+            choisi = self._questionnaire_choisi(utilisateur, reference)
+        if choisi is None:
+            raise ErreurMetier('ELEMENT_INTROUVABLE', 'Un document ou questionnaire choisi n’existe pas dans la '
+                               'Bibliothèque.')
+        return type_element, *choisi
 
     @staticmethod
     def _possibles(session):

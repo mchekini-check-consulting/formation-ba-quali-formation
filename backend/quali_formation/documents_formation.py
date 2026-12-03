@@ -41,6 +41,7 @@ from quali_formation.services import (
 from quali_formation.signature import SignatureRefusee, controler_reglages
 
 DOCUMENT = 'DOCUMENT'
+CONTENU = 'contenu'
 TYPES = (DOCUMENT, TypeFormulaire.QUESTIONNAIRE, TypeFormulaire.QUIZ)
 ZERO, BIBLIOTHEQUE = 'ZERO', 'BIBLIOTHEQUE'
 MOTS = {DOCUMENT: 'document', TypeFormulaire.QUESTIONNAIRE: 'questionnaire', TypeFormulaire.QUIZ: 'quiz'}
@@ -107,7 +108,7 @@ class DocumentFormationService:
         if type_element == DOCUMENT:
             if not ModeleOrigine.objects.filter(type=str(modele).upper()).exists():
                 raise invalide
-            return modele_service.creer_modele_formation(utilisateur, formation.pk, modele, donnees.get('contenu'),
+            return modele_service.creer_modele_formation(utilisateur, formation.pk, modele, donnees.get(CONTENU),
                                                          donnees.get('nom_fichier_importe'))
         try:
             formulaire, origine = formulaire_service._formulaire_de_la_bibliotheque(utilisateur, modele)
@@ -115,13 +116,13 @@ class DocumentFormationService:
             raise invalide from None
         if (formulaire or origine).type != type_element:
             raise invalide
-        return formulaire_service.creer_copie(utilisateur, formation.pk, modele, donnees.get('contenu'),
+        return formulaire_service.creer_copie(utilisateur, formation.pk, modele, donnees.get(CONTENU),
                                               donnees.get('parametres'))
 
     @staticmethod
     def _document_cree(formation, nom, donnees):
         """RG-M31 : document propre à la formation ; RG-M32 : signature seulement si « Ce document doit être signé »."""
-        contenu, nom_fichier = donnees.get('contenu'), donnees.get('nom_fichier_importe')
+        contenu, nom_fichier = donnees.get(CONTENU), donnees.get('nom_fichier_importe')
         _verifier_contenu(contenu, nom_fichier)
         modele = ModeleFormation.objects.create(
             formation=formation, type=None, origine=ModeleFormation.Origine.CREE, nom=nom, contenu=contenu,
@@ -132,7 +133,7 @@ class DocumentFormationService:
     def _formulaire_cree(utilisateur, formation, type_formulaire, nom, donnees):
         """Questionnaire ou quiz propre à la formation (statut CREE) : mêmes contrôles qu'à la création dans la
         Bibliothèque (RG51) ; quiz : paramètres par défaut s'ils ne sont pas envoyés (RG57)."""
-        contenu = donnees.get('contenu')
+        contenu = donnees.get(CONTENU)
         quiz = type_formulaire == TypeFormulaire.QUIZ
         parametres = (donnees.get('parametres') or dict(PARAMETRES_QUIZ_DEFAUT)) if quiz else None
         controler_formulaire(type_formulaire, nom, contenu, parametres)

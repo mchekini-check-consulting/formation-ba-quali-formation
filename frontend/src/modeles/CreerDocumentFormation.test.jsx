@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
 import { FenetreChoixModeles } from '../sessions/FenetreChoixModeles'
 import { elementsBibliotheque } from '../sessions/regleEnvoi'
-import { messageNom, modelesLibres } from './reglesCreerDocument'
+import { destinationCreation, messageNom, modelesLibres, refusCreation } from './reglesCreerDocument'
 
 // Bibliothèque « Créer un document » pour une formation (RG-M30 à RG-M35, critères 1 à 13) : accueil, fenêtre
 // « Créer un document », dossier de la formation, éditeur d'un document créé et choix des documents dans la session.
@@ -321,5 +321,21 @@ describe('Session, onglet Documents (critère 13)', () => {
     expect(within(reglement).getByText('Créé pour la formation')).toBeTruthy()
     expect(within(screen.getByRole('checkbox', { name: /Charte/ }).closest('li')).queryByText('À signer')).toBeNull()
     expect(screen.queryByRole('button', { name: /signature/i })).toBeNull()
+  })
+})
+
+describe('Règles de la fenêtre « Créer un document »', () => {
+  it('refus : nom ou modèle manquant ; sinon rien', () => {
+    expect(refusCreation({ depart: 'ZERO', nom: ' ', modele: '', type: 'QUIZ' })).toEqual({ nom: 'Donnez un nom au quiz.' })
+    expect(refusCreation({ depart: 'BIBLIOTHEQUE', nom: '', modele: '', type: 'DOCUMENT' })).toEqual({ modele: 'Choisissez un modèle.' })
+    expect(refusCreation({ depart: 'BIBLIOTHEQUE', nom: '', modele: 'PROGRAMME', type: 'DOCUMENT' })).toBeNull()
+  })
+
+  it('destination : éditeur du bon type, brouillon avec le nom et la case signature', () => {
+    const formation = { id: 7, intitule: 'Excel' }
+    expect(destinationCreation({ formation, type: 'QUIZ', depart: 'BIBLIOTHEQUE', modele: '12' }))
+      .toEqual({ lien: '/bibliotheque/formations/7/formulaires/12/nouveau', etat: null })
+    expect(destinationCreation({ formation, type: 'QUIZ', depart: 'ZERO', nom: ' Quiz 1 ', signe: true }))
+      .toEqual({ lien: '/bibliotheque/formations/7/quiz/nouveau', etat: { nom: 'Quiz 1', signe: false, formation } })
   })
 })

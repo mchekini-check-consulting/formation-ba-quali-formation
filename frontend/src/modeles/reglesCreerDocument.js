@@ -1,4 +1,5 @@
 // Bibliothèque « Créer un document » pour une formation (RG-M30) : choix de la fenêtre et modèles proposés
+import { lienModeleFormation, lienNouveauDocumentFormation, lienNouveauFormulaireFormation, lienNouvelleCopie } from './bibliotheque'
 import { dossierFormation, formulairesDeLaFormation, listerFormulaires, listerModeles } from './serviceApi'
 
 export const TYPES_ELEMENT = [
@@ -22,4 +23,25 @@ export async function modelesLibres(formation, type) {
   const [{ formulaires }, { formulaires: copies }] = await Promise.all([listerFormulaires(type), formulairesDeLaFormation(formation)])
   const pris = new Set(copies.map((c) => String(c.bibliotheque_id)))
   return formulaires.filter((f) => !pris.has(String(f.id))).map((f) => ({ valeur: String(f.id), nom: f.nom }))
+}
+
+// « Créer » : erreurs sous les champs ({ nom } ou { modele }), ou null si la saisie est complète
+export function refusCreation({ depart, nom, modele, type }) {
+  if (depart === 'ZERO' && !nom.trim()) return { nom: messageNom(type) }
+  if (depart === 'BIBLIOTHEQUE' && !modele) return { modele: MESSAGE_MODELE }
+  return null
+}
+
+// Page ouverte après « Créer » (rien n'est créé avant « Enregistrer », RG-M33) : { lien, etat }. À partir de la
+// Bibliothèque : éditeur de la nouvelle version (= « Dupliquer ») ; à partir de zéro : brouillon avec le nom et la case
+// « Ce document doit être signé » (`etat`)
+export function destinationCreation({ formation, type, depart, modele, nom, signe }) {
+  const document = type === 'DOCUMENT'
+  if (depart === 'BIBLIOTHEQUE') {
+    return { lien: document ? `${lienModeleFormation(formation.id, modele)}/nouveau` : lienNouvelleCopie(formation.id, modele), etat: null }
+  }
+  return {
+    lien: document ? lienNouveauDocumentFormation(formation.id) : lienNouveauFormulaireFormation(formation.id, type),
+    etat: { nom: nom.trim(), signe: document && signe, formation },
+  }
 }
