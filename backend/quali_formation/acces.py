@@ -24,6 +24,7 @@ ROUTES_SANS_CENTRE = frozenset({
     'auth/register', 'auth/login', 'auth/moi', 'auth/logout',  # compte, connexion, déconnexion
     'organisme/',  # enregistrement du formulaire
     'entreprises/<siret:siret>/',  # recherche par SIRET
+    'reponses/<str:lien>/',  # SCRUM-204 : réponse à un questionnaire par lien personnel, sans compte
     '', 'sante/',  # routes techniques (« Hello World », état de santé), sans données
 })
 

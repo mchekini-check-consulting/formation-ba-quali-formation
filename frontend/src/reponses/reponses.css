@@ -1,0 +1,37 @@
+/* SCRUM-204 : page publique de réponse à un questionnaire (charte graphique : carte blanche, bordure #E2E8F0,
+   arrondi 16 px ; champs 44 px, arrondi 12 px, bordure #CBD5E1 ; bouton principal #0F766E) */
+.rq-page{min-height:100vh;background:var(--bg);padding:32px 16px;display:flex;justify-content:center}
+.rq-carte{width:100%;max-width:760px;background:var(--surface);border:1px solid #E2E8F0;border-radius:16px;padding:28px 32px;
+  align-self:flex-start}
+.rq-entete{border-bottom:2px solid var(--brand);padding-bottom:14px;margin-bottom:18px}
+.rq-organisme{margin:0;color:var(--brand);font-weight:700;font-size:14px}
+.rq-entete h1{margin:6px 0 4px;font-size:24px;font-weight:700;color:var(--ink)}
+.rq-formation{margin:0;color:#64748B;font-size:14px}
+.rq-intro{color:var(--ink-2);font-size:15px;line-height:1.5;margin:0 0 18px}
+.rq-partie h2{font-size:16px;font-weight:700;color:var(--ink);margin:22px 0 10px}
+.rq-question{border:1px solid #E2E8F0;border-radius:12px;padding:14px 16px;margin:0 0 12px;min-width:0}
+.rq-question legend{font-size:15px;font-weight:600;color:var(--ink);padding:0 4px}
+.rq-manque{border-color:#FCA5A5;background:#FEF2F2}
+.rq-etoile{color:#B91C1C}
+.rq-err{margin:8px 0 0;color:#991B1B;font-size:13px;font-weight:600}
+.rq-options{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.rq-option{display:flex;align-items:center;gap:10px;font-size:15px;cursor:pointer}
+.rq-option input,.rq-note input,.rq-grille input{width:18px;height:18px;accent-color:var(--brand);margin:0}
+.rq-echelle{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px}
+.rq-note{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;cursor:pointer}
+.rq-bout{font-size:12px;color:#64748B}
+.rq-texte{width:100%;box-sizing:border-box;margin-top:8px;min-height:44px;border:1px solid #CBD5E1;border-radius:12px;
+  padding:10px 14px;font:inherit;font-size:15px;background:var(--surface);color:var(--ink)}
+.rq-court{max-width:360px}
+.rq-grille{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
+.rq-grille th,.rq-grille td{border-bottom:1px solid #E2E8F0;padding:8px 6px;text-align:center}
+.rq-grille tbody th{text-align:left;font-weight:500}
+.rq-alerte{background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;border-radius:12px;padding:10px 14px;font-weight:600}
+.rq-actions{display:flex;justify-content:flex-end;margin-top:18px}
+.rq-message{font-size:16px;color:var(--ink-2);margin:12px 0}
+.rq-merci{background:#F0FDFA;border:1px solid #99F6E4;color:#115E59;border-radius:12px;padding:14px 16px;font-weight:600}
+.rq-erreur{background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;border-radius:12px;padding:14px 16px;font-weight:600}
+@media (max-width:640px){
+  .rq-carte{padding:20px 16px}
+  .rq-grille{display:block;overflow-x:auto}
+}

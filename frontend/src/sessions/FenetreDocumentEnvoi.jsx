@@ -6,6 +6,7 @@ import { DocumentModele } from '../modeles/DocumentModele'
 import { PageFormulaire } from '../modeles/formulaires/PageFormulaire'
 import { telechargerWord } from '../modeles/serviceApi'
 import '../styles/modeles.css'
+import { LiensReponse } from './LiensReponse'
 import { adresseFichierElement, adresseWordElement, elementEnvoi, lireFichierElement } from './serviceApi'
 
 // SCRUM-207 : fenêtre de lecture d'un document d'un envoi programmé, ouverte par un clic sur son nom dans la frise.
@@ -46,7 +47,14 @@ export function FenetreDocumentEnvoi({ sessionId, envoi, numero, onFermer }) {
   else if (!element) contenu = <p className="chargement">Chargement du document…</p>
   else if (element.type === 'FICHIER' && element.format === 'pdf') contenu = <iframe className="fd-fichier" title={element.nom} src={element.adresse} />
   else if (element.type === 'FICHIER') contenu = <img className="fd-image" alt={element.nom} src={element.adresse} />
-  else if (element.type === 'QUESTIONNAIRE') contenu = <PageFormulaire contenu={element.contenu} nom={element.nom} variables={element.variables} />
+  else if (element.type === 'QUESTIONNAIRE') {
+    contenu = (
+      <>
+        {element.liens?.length > 0 && <LiensReponse liens={element.liens} />}
+        <PageFormulaire contenu={element.contenu} nom={element.nom} variables={element.variables} />
+      </>
+    )
+  }
   else contenu = <DocumentModele contenu={element.contenu} variables={element.variables} nom={element.nom} />
 
   return (

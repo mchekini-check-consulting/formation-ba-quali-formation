@@ -15,6 +15,7 @@ import { FicheSession } from './sessions/FicheSession'
 import ListePartiesPrenantes from './pages/ListePartiesPrenantes'
 import Parametres from './parametres/Parametres'
 import LandingPage from './landing/LandingPage'
+import RepondreQuestionnaire from './reponses/RepondreQuestionnaire'
 import {
   AncienneAdresseModeles, Bibliotheque, DossierFormation, ModeleFormationNouveau, ModeleFormationOuvert, ModeleOuvert, ModelesGeneriques,
   FormulaireOuvert, NouveauFormulaire, NouvelleCopie, RubriqueQuestionnaires, RubriqueQuiz,
@@ -30,6 +31,8 @@ export const routes = [
   { path: '/se-connecter', element: <><LandingPage /><ConnexionDialog /></> },
   // Informations du centre à la première connexion (SCRUM-221) : page plein écran, sans barre latérale
   { path: '/premiere-connexion', element: <PremiereConnexion /> },
+  // Répondre à un questionnaire (SCRUM-204) : page publique ouverte par le lien personnel, sans compte ni menu
+  { path: '/repondre/:lien', element: <RepondreQuestionnaire /> },
   {
     element: <Layout />,
     children: [

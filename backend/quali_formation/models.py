@@ -657,3 +657,24 @@ class FichierImporte(models.Model):
 
     def __str__(self):
         return self.nom
+
+
+class ReponseQuestionnaire(models.Model):
+    """SCRUM-204 : réponses d'un destinataire à un questionnaire d'un envoi, depuis son lien personnel (sans compte).
+    Une seule réponse par destinataire et questionnaire, jamais modifiée. `questionnaire` : le questionnaire tel qu'il a
+    été affiché (nom et contenu, variables remplacées), figé : il ne change pas si le modèle est modifié ensuite.
+    `reponses` : {"<partie>-<question>": valeur} (données personnelles possibles : jamais dans les logs)."""
+
+    envoi = models.ForeignKey(Envoi, on_delete=models.CASCADE, related_name='reponses')
+    destinataire = models.ForeignKey(EnvoiDestinataire, on_delete=models.CASCADE, related_name='reponses')
+    element = models.ForeignKey(EnvoiElement, on_delete=models.CASCADE, related_name='reponses')
+    questionnaire = models.JSONField()
+    reponses = models.JSONField()
+    date_reception = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'reponse_questionnaire'
+        ordering = ('date_reception', 'id')
+        constraints = (
+            models.UniqueConstraint(fields=('destinataire', 'element'), name='reponse_une_par_destinataire'),
+        )
