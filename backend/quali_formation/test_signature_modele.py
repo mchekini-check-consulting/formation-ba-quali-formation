@@ -23,9 +23,10 @@ class ReglesSignatureTests(SimpleTestCase):
         self.assertEqual(SIGNABLES, ('CONVENTION', 'CONTRAT', 'CONTRAT_SOUS_TRAITANCE', 'ATTESTATION_ASSIDUITE',
                                      'ATTESTATION', 'CERTIFICAT'))
 
-    def test_signataires_remis_dans_l_ordre_sans_doublon(self):
+    def test_ordre_des_signataires_garde_tel_quel_sans_doublon(self):
+        # SCRUM-249 (compléments) : liste ordonnée (« Qui signe en premier ? »)
         signature = {**SIGNATURE, 'signataires': ['organisme', 'apprenant', 'organisme']}
-        self.assertEqual(controler('CONTRAT', signature)['signataires'], ['apprenant', 'organisme'])
+        self.assertEqual(controler('CONTRAT', signature)['signataires'], ['organisme', 'apprenant'])
         self.assertIsNone(controler('CONVOCATION', None))
 
     def test_valeurs_refusees(self):
@@ -68,6 +69,11 @@ class SignatureModeleTests(TestCase):
                    'verification': 'aucune', 'expiration_jours': 30, 'relance_jours': 0}
         self.enregistrer(signature=ordonne)
         self.assertEqual(self.client.get('/modeles/CONVENTION').json()['signature'], ordonne)
+        # Ordre choisi conservé à la relecture (organisme en premier)
+        premier_organisme = {**ordonne, 'signataires': ['organisme', 'apprenant', 'entreprise']}
+        self.enregistrer(signature=premier_organisme)
+        self.assertEqual(self.client.get('/modeles/CONVENTION').json()['signature']['signataires'],
+                         ['organisme', 'apprenant', 'entreprise'])
 
     def test_ca7_liste_des_documents_types_a_signer(self):
         self.enregistrer(signature=SIGNATURE)

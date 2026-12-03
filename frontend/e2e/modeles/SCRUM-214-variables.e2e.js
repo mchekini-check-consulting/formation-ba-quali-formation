@@ -23,8 +23,9 @@ test('insérer une variable par clic et par glisser-déposer, enregistrer puis r
   await panneau.getByRole('button', { name: 'Date limite du questionnaire' }).click()
   await expect(titre.locator('.doc-variable')).toHaveText('Date limite du questionnaire')
 
-  // CA2 : glisser « Certification visée » et la lâcher dans le titre
-  await panneau.getByRole('button', { name: 'Certification visée' }).dragTo(titre, { targetPosition: { x: 20, y: 10 } })
+  // CA2 : glisser « Certification visée » et la lâcher dans le titre, tout au bord gauche (début du titre, quelle que
+  // soit la largeur du document : SCRUM-249, colonne de droite de 340 px)
+  await panneau.getByRole('button', { name: 'Certification visée' }).dragTo(titre, { targetPosition: { x: 1, y: 10 } })
   await expect(titre.locator('.doc-variable', { hasText: 'Certification visée' })).toBeVisible()
 
   // CA4 : aperçu -> valeurs d'exemple, puis retour aux étiquettes

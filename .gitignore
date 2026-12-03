@@ -9,3 +9,6 @@ Thumbs.db
 docs/*.zip
 docs/quali-formation-dev/
 frontend/tableau-de-bord*.html
+
+# Documents de travail de la BA (fiches d'US, maquettes) : restent sur le poste
+docs-ba/
