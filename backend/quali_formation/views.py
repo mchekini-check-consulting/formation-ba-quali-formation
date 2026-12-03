@@ -19,6 +19,7 @@ from quali_formation.logging.log_metier import log_metier
 from quali_formation.logging.middleware import DEJA_ECRIT
 from quali_formation.models import Utilisateur
 from quali_formation.parametres_emails import parametres_emails_service
+from quali_formation.reponses import reponse_service
 from quali_formation.serializers import (
     AjoutApprenantsSerializer,
     AjoutFormateursSerializer,
@@ -986,6 +987,22 @@ def deconnexion(request):
     204, que quelqu'un soit connecté ou non ; ensuite les pages protégées répondent 401 NON_CONNECTE."""
     request.session.flush()
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ---- Répondre à un questionnaire reçu par e-mail (SCRUM-204) : sans connexion ----
+
+@api_view(["GET", "POST"])
+def reponse_questionnaire(request, lien):
+    """GET /reponses/<lien>/ : le questionnaire du lien personnel (ou « déjà répondu ») ; POST {reponses} : 201
+    « Merci… », 400 QUESTIONS_OBLIGATOIRES (liste `questions`) / REPONSE_INVALIDE, 409 DEJA_REPONDU. 404 LIEN_INVALIDE
+    (« Ce lien n'est pas valide. »). Aucune connexion demandée : le lien signé suffit."""
+    try:
+        if request.method == "POST":
+            donnees = request.data if isinstance(request.data, dict) else {}
+            return Response(reponse_service.repondre(lien, donnees.get('reponses')), status=status.HTTP_201_CREATED)
+        return Response(reponse_service.lire(lien))
+    except ErreurMetier as e:
+        return _erreur(e)
 
 
 # ---- Paramètres : e-mails d'envoi du centre (SCRUM-206) ----

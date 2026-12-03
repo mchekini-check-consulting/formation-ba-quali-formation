@@ -19,6 +19,7 @@ from quali_formation.models import (
     ModeleOrigine,
     TypeFormulaire,
 )
+from quali_formation.reponses import reponse_service
 from quali_formation.services import (
     CHAMP_ORGANISME,
     FORMATS_DOCUMENT,
@@ -247,8 +248,9 @@ class EnvoiService:
             page = formulaire_service.obtenir(utilisateur, element.reference)
         except FormulaireIntrouvable:
             raise document_introuvable() from None
+        # SCRUM-204 : « Copier le lien » : lien personnel de chaque destinataire pour ce questionnaire
         return {'type': element.type, 'nom': page['nom'], 'contenu': page['contenu'], 'importe': False,
-                'variables': page['variables']}
+                'variables': page['variables'], 'liens': reponse_service.liens_de_l_element(element)}
 
     def element_word(self, utilisateur, session_id, envoi_id, numero):
         """GET /sessions/<id>/envois/<envoi>/elements/<n°>/export.docx : le document type en Word (version qui sera
