@@ -46,6 +46,14 @@ def controler(type_modele, signature):
         return None
     if not signable(type_modele):
         raise SignatureRefusee('DOCUMENT_NON_SIGNABLE', 'Ce document ne se signe pas : pas de signature électronique.')
+    return controler_reglages(signature)
+
+
+def controler_reglages(signature):
+    """RG-M32 : mêmes contrôles des réglages, sans liste de documents : document créé pour une formation avec « Ce
+    document doit être signé » (il n'a pas de type de document). None si pas de signature."""
+    if signature is None:
+        return None
     if not isinstance(signature, dict) or set(signature) != set(CHAMPS):
         raise SignatureRefusee('SIGNATURE_INVALIDE', 'Les réglages de la signature sont incomplets.')
     signataires = signature['signataires']

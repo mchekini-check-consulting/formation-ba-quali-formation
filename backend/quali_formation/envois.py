@@ -72,6 +72,19 @@ TYPES_MIME = {'pdf': 'application/pdf', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg
               'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}
 
 
+# RG-M35 : document créé pour la formation, dans un envoi : référence « formation-<n°> » (sinon : type du document type)
+PREFIXE_CREE = 'formation-'
+
+
+def document_cree(session, reference):
+    """Le document créé à partir de zéro pour la formation de la session (RG-M35), ou None."""
+    numero = str(reference).removeprefix(PREFIXE_CREE)
+    if not str(reference).startswith(PREFIXE_CREE) or not numero.isdigit() or len(numero) > 18:
+        return None
+    return ModeleFormation.objects.filter(pk=int(numero), formation_id=session.formation_id,
+                                          origine=ModeleFormation.Origine.CREE).first()
+
+
 def document_introuvable():
     """SCRUM-207 : 404 ELEMENT_INTROUVABLE pour un document d'envoi absent (message écrit une seule fois)."""
     return ErreurMetier('ELEMENT_INTROUVABLE', 'Document introuvable', 404)
@@ -79,9 +92,10 @@ def document_introuvable():
 
 class EnvoiService:
     @staticmethod
-    def _element(utilisateur, type_element, reference, envoi=None):
+    def _element(utilisateur, type_element, reference, envoi=None, session=None):
         """(type, référence, nom) d'un élément : document type ou questionnaire du centre (pas de quiz, décision BA), ou
-        fichier importé par le centre (SCRUM-205), libre ou déjà rattaché à cet envoi. 400 ELEMENT_INTROUVABLE sinon."""
+        fichier importé par le centre (SCRUM-205), libre ou déjà rattaché à cet envoi, ou document créé pour la formation
+        de la session (RG-M35). 400 ELEMENT_INTROUVABLE sinon."""
         introuvable = ErreurMetier('ELEMENT_INTROUVABLE', 'Un document ou questionnaire choisi n’existe pas dans la '
                                    'Bibliothèque.')
         if type_element == EnvoiElement.Type.FICHIER:
@@ -93,6 +107,9 @@ class EnvoiService:
                 raise ErreurMetier('ELEMENT_INTROUVABLE', 'Un fichier importé est introuvable : importez-le à nouveau.')
             return type_element, str(fichier.pk), fichier.nom
         if type_element == EnvoiElement.Type.DOCUMENT:
+            cree = document_cree(session, reference) if session is not None else None
+            if cree is not None:
+                return type_element, f'{PREFIXE_CREE}{cree.pk}', cree.nom
             modele = ModeleOrigine.objects.filter(type=reference).first()
             if modele is None:
                 raise introuvable
@@ -125,7 +142,7 @@ class EnvoiService:
         inscrit à la session), DESTINATAIRE_SANS_EMAIL. Rien n'est enregistré ici."""
         choisis = []
         for e in elements:
-            element = self._element(utilisateur, e['type'], e['reference'], envoi)
+            element = self._element(utilisateur, e['type'], e['reference'], envoi, session)
             if element not in choisis:  # un même élément une seule fois
                 choisis.append(element)
         possibles = self._possibles(session)
@@ -217,6 +234,18 @@ class EnvoiService:
             return generique.contenu, generique.statut == ModeleGenerique.Statut.IMPORTE
         return origine.contenu, False
 
+    def _document_envoye(self, utilisateur, session, element):
+        """(nom, contenu, importé depuis Word ?) d'un document d'envoi : document créé pour la formation (RG-M35), sinon
+        la version du document type qui sera envoyée ; 404 ELEMENT_INTROUVABLE s'il n'existe plus."""
+        cree = document_cree(session, element.reference)
+        if cree is not None:
+            return cree.nom, cree.contenu, bool(cree.nom_fichier_importe)
+        origine = ModeleOrigine.objects.filter(type=element.reference).first()
+        if origine is None:
+            raise document_introuvable()
+        contenu, importe = self._modele_envoye(utilisateur, session, origine)
+        return origine.nom, contenu, importe
+
     def _element_de_l_envoi(self, utilisateur, session_id, envoi_id, numero):
         """(session, élément n° `numero` de l'envoi, à partir de 1) ; 404 SESSION_INTROUVABLE (autre centre),
         ENVOI_INTROUVABLE, ELEMENT_INTROUVABLE."""
@@ -238,11 +267,8 @@ class EnvoiService:
                     'importe': fichier.format in FORMATS_WORD, 'variables': []}
         dictionnaire = dictionnaire_variables()
         if element.type == EnvoiElement.Type.DOCUMENT:
-            origine = ModeleOrigine.objects.filter(type=element.reference).first()
-            if origine is None:
-                raise document_introuvable()
-            contenu, importe = self._modele_envoye(utilisateur, session, origine)
-            return {'type': element.type, 'nom': origine.nom, 'contenu': contenu, 'importe': importe,
+            nom, contenu, importe = self._document_envoye(utilisateur, session, element)
+            return {'type': element.type, 'nom': nom, 'contenu': contenu, 'importe': importe,
                     'variables': [{'code': c, 'libelle': dictionnaire.get(c, c)} for c in variables_du_contenu(contenu)]}
         try:
             page = formulaire_service.obtenir(utilisateur, element.reference)
@@ -256,14 +282,12 @@ class EnvoiService:
         """GET /sessions/<id>/envois/<envoi>/elements/<n°>/export.docx : le document type en Word (version qui sera
         envoyée, variables écrites {{code}}) ; 404 ELEMENT_INTROUVABLE pour un questionnaire."""
         session, element = self._element_de_l_envoi(utilisateur, session_id, envoi_id, numero)
-        origine = (ModeleOrigine.objects.filter(type=element.reference).first()
-                   if element.type == EnvoiElement.Type.DOCUMENT else None)
-        if origine is None:
+        if element.type != EnvoiElement.Type.DOCUMENT:
             raise document_introuvable()
-        contenu, _ = self._modele_envoye(utilisateur, session, origine)
-        champs_log = {'class': 'EnvoiService', 'method': 'element_word', 'type_modele': origine.type,
+        nom, contenu, _ = self._document_envoye(utilisateur, session, element)
+        champs_log = {'class': 'EnvoiService', 'method': 'element_word', 'type_modele': element.reference,
                       CHAMP_ORGANISME: str(utilisateur.organisme_id)}
-        return fichier_word(contenu, origine.nom, champs_log)
+        return fichier_word(contenu, nom, champs_log)
 
     # ---- Importer un document pour un envoi (SCRUM-205) ----
     def importer_fichier(self, utilisateur, session_id, fichier):

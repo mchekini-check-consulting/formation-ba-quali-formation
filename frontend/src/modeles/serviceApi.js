@@ -215,3 +215,27 @@ export function messageEnregistrement({ formations_avec_leur_modele: formations 
   if (formations.length === 1) return `Document type enregistré. La formation ${noms} garde son propre modèle.`
   return `Document type enregistré. Les formations ${noms} gardent leur propre modèle.`
 }
+
+// Bibliothèque « Créer un document » pour une formation (RG-M30 à RG-M33)
+// Formations proposées dans la fenêtre : celles de l'organisme, hors archivées, triées par nom
+export async function listerFormationsActives() {
+  const formations = await lire('/formations/')
+  return formations.filter((f) => f.statut !== 'ARCHIVEE')
+    .sort((a, b) => a.intitule.localeCompare(b.intitule, 'fr', { sensitivity: 'base' }))
+}
+// POST /formations/<id>/documents/ { type, depart, nom?, modele?, contenu, signature?, parametres? } au premier
+// « Enregistrer » (RG-M33 : rien n'est créé avant) -> 201 l'élément créé
+export const creerElementFormation = (formation, corps) => lire(`/formations/${encodeURIComponent(formation)}/documents/`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps),
+})
+// Document créé à partir de zéro (RG-M31) : GET / PUT /formations/<id>/documents/<n°>/ ; Word : export.docx
+const adresseDocumentFormation = (formation, id) => `/formations/${encodeURIComponent(formation)}/documents/${encodeURIComponent(id)}/`
+export const obtenirDocumentFormation = (formation, id) => lire(adresseDocumentFormation(formation, id))
+export const enregistrerDocumentFormation = (formation, id, contenu, nomFichierImporte = null, signature = undefined) => lire(
+  adresseDocumentFormation(formation, id), {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ contenu, ...(nomFichierImporte ? { nom_fichier_importe: nomFichierImporte } : {}),
+      ...(signature === undefined ? {} : { signature }) }),
+  })
+export const adresseExportWordDocumentFormation = (formation, id) => `${adresseDocumentFormation(formation, id)}export.docx`
+export const messageElementCree = (nom, intitule) => `« ${nom} » créé pour la formation « ${intitule} ».`

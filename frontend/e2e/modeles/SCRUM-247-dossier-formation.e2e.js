@@ -90,12 +90,12 @@ test('dossier d’une formation : carte sans étiquette, « Rétablir le documen
   await expect(page.getByRole('link', { name: 'Ouvrir le dossier Management d’équipe' })).toHaveCount(0)
 })
 
-test('RG60 : l’adresse du dossier d’une formation sans élément propre ramène à la Bibliothèque', async ({ page }) => {
+// « Créer un document » (RG-M34) remplace RG60 : le dossier vide s'ouvre, avec son message et « Créer un document »
+test('RG-M34 : l’adresse du dossier d’une formation sans élément propre ouvre le dossier vide', async ({ page }) => {
   await creerCompteParApi(page.request)
   await creerFormationBrouillon(page, 'Management d’équipe')
   const [formation] = await (await page.request.get('/api/formations/')).json()
   await page.goto(`/bibliotheque/formations/${formation.id}`)
-  await expect(page).toHaveURL(/\/bibliotheque$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Bibliothèque' })).toBeVisible()
-  await expect(page.getByText('Aucun modèle de la formation')).toHaveCount(0)
+  await expect(page.getByText('Aucun document propre à cette formation')).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`/bibliotheque/formations/${formation.id}$`))
 })

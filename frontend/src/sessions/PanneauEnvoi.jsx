@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import Modal from '../components/Modal'
-import { listerFormulaires, listerModeles } from '../modeles/serviceApi'
+import { dossierFormation, listerFormulaires, listerModeles } from '../modeles/serviceApi'
 import {
   ACCEPT_IMPORT, CATEGORIES, cleDestinataire, cleElement, corpsEnvoi, destinatairesActuels, elementsBibliotheque, envoiComplet, etapesVisibles,
   filtrerElements, filtrerInscrits, HEURE_PAR_DEFAUT, inscritsParCategorie, messageSansEmail, MODES_ENVOI,
@@ -108,15 +108,17 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
   const [refus, setRefus] = useState([])
 
   useEffect(() => {
+    // RG-M35 : + les documents créés pour la formation de la session (pas les questionnaires ni les quiz : décision BA)
+    const documentsFormation = session.formation_id ? dossierFormation(session.formation_id) : Promise.resolve({ modeles: [] })
     Promise.all([listerModeles(), listerFormulaires('QUESTIONNAIRE'), entreprisesSession(session.id),
-      apprenantsSession(session.id), formateursSession(session.id)])
-      .then(([m, q, e, a, f]) => {
+      apprenantsSession(session.id), formateursSession(session.id), documentsFormation])
+      .then(([m, q, e, a, f, d]) => {
         const inscrits = inscritsParCategorie({ entreprises: e.entreprises, apprenants: a.apprenants, formateurs: f.formateurs })
-        setDonnees({ bibliotheque: elementsBibliotheque(m.modeles, q.formulaires), inscrits })
+        setDonnees({ bibliotheque: elementsBibliotheque(m.modeles, q.formulaires, d.modeles), inscrits })
         setDestinataires((d) => destinatairesActuels(d, inscrits)) // envoi modifié : adresses e-mail à jour
       })
       .catch(setErreurChargement)
-  }, [session.id])
+  }, [session.id, session.formation_id])
 
   const saisie = { elements, destinataires, date, heure, mode }
   const etapes = etapesVisibles(saisie)

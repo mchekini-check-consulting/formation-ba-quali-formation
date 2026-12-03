@@ -481,6 +481,8 @@ class SessionService:
                 entreprises.setdefault(a.entreprise_cliente.pk, a.entreprise_cliente.raison_sociale)
         return {
             'id': session.pk,
+            # RG-M35 : documents créés pour la formation, proposés dans les envois de l'onglet Documents
+            'formation_id': session.formation_id,
             'formation_intitule': session.formation.intitule,
             'date_debut': session.date_debut,
             'date_fin': session.date_fin,
@@ -735,6 +737,17 @@ def dictionnaire_variables():
     return dict(Variable.objects.values_list('code', 'libelle'))
 
 
+def decrire_document_cree(modele, dictionnaire):
+    """RG-M31 : un document créé à partir de zéro pour une formation : son nom, pas de type de document (donc pas de
+    document type à comparer ni à rétablir), sa signature (RG-M32 : null sans « Ce document doit être signé »)."""
+    return {'id': modele.pk, 'formation': {'id': modele.formation_id, 'intitule': modele.formation.intitule},
+            'type': None, 'origine': ModeleFormation.Origine.CREE, 'nom': modele.nom, 'statut': 'FORMATION',
+            'contenu': modele.contenu, 'nom_fichier_importe': modele.nom_fichier_importe,
+            'date_creation': modele.date_creation, 'date_maj': modele.date_maj, 'signature': modele.signature,
+            'identique_generique': None,
+            'variables': [{'code': c, 'libelle': dictionnaire.get(c, c)} for c in variables_du_contenu(modele.contenu)]}
+
+
 def variables_du_contenu(contenu):
     """Codes {{code}} d'un document, dans l'ordre d'apparition, sans doublon."""
     return list(dict.fromkeys(VARIABLE.findall(contenu)))
@@ -970,7 +983,7 @@ class ModeleService:
         RG18 bis (décision BA du 2026-11-27) : `identique_generique`, calculé (pas enregistré) : même document à l'écran
         que le modèle générique actuel (comparaison du texte nettoyé, comparaison.py)."""
         return {'id': modele.pk, 'formation': {'id': modele.formation_id, 'intitule': modele.formation.intitule},
-                'type': modele.type, 'nom': origine.nom, 'statut': 'FORMATION', 'contenu': modele.contenu,
+                'type': modele.type, 'origine': ModeleFormation.Origine.COPIE, 'nom': origine.nom, 'statut': 'FORMATION', 'contenu': modele.contenu,
                 'nom_fichier_importe': modele.nom_fichier_importe, 'date_creation': modele.date_creation,
                 'date_maj': modele.date_maj, 'signature': modele.signature,
                 'identique_generique': meme_document(modele.contenu, self._contenu_generique(utilisateur, origine, generiques)),
@@ -988,18 +1001,22 @@ class ModeleService:
     def dossier_formation(self, utilisateur, formation_id):
         """SCRUM-219, SCRUM-247 : dossier d'une formation (RG18) : seulement ses modèles de la formation, dans l'ordre
         de TypeModele ; les autres documents ne sont pas listés (la formation utilise le document type, RG20).
-        404 : autre organisme."""
+        RG-M34 : puis les documents créés à partir de zéro pour la formation, dans l'ordre de création. Une formation
+        sans document propre renvoie une liste vide (l'écran affiche un message). 404 : autre organisme."""
         formation = formations_visibles(utilisateur).filter(pk=formation_id).first()
         if formation is None:
             raise FormationIntrouvable()
         origines = {m.type: m for m in ModeleOrigine.objects.all()}
-        siens = {m.type: m for m in ModeleFormation.objects.filter(formation=formation).select_related('formation')}
+        tous = list(ModeleFormation.objects.filter(formation=formation).select_related('formation')
+                    .order_by('date_creation', 'id'))
+        siens = {m.type: m for m in tous if m.origine == ModeleFormation.Origine.COPIE}
         dictionnaire = dictionnaire_variables()
         generiques = self._modeles_du_compte(utilisateur)
         types = [t for t in TypeModele.values if t in origines]
-        return {'formation': {'id': formation.pk, 'intitule': formation.intitule},
-                'modeles': [self._decrire_formation(utilisateur, origines[t], siens[t], dictionnaire, generiques)
-                            for t in types if t in siens]}
+        copies = [self._decrire_formation(utilisateur, origines[t], siens[t], dictionnaire, generiques)
+                  for t in types if t in siens]
+        crees = [decrire_document_cree(m, dictionnaire) for m in tous if m.origine == ModeleFormation.Origine.CREE]
+        return {'formation': {'id': formation.pk, 'intitule': formation.intitule}, 'modeles': copies + crees}
 
     def obtenir_modele_formation(self, utilisateur, formation_id, type_modele):
         """SCRUM-219 : un modèle de la formation pour l'éditeur (RG7) ; 404 si la formation n'en a pas pour ce document."""
@@ -1331,12 +1348,14 @@ class FormulaireService:
         formulaire de la Bibliothèque et `different` (RG61 : son contenu, et pour un quiz ses paramètres, ne sont plus
         ceux du formulaire de la Bibliothèque actuel ; calculé, pas enregistré)."""
         identifiant, contenu, parametres = FormulaireService._reference(copie)
-        different = identifiant is None or copie.contenu != contenu or (
-            copie.type == TypeFormulaire.QUIZ and copie.parametres != parametres)
+        # RG-M31 : créé à partir de zéro pour la formation : pas de formulaire de la Bibliothèque, donc rien à rétablir
+        cree = copie.statut == Formulaire.Statut.CREE
+        different = not cree and (identifiant is None or copie.contenu != contenu or (
+            copie.type == TypeFormulaire.QUIZ and copie.parametres != parametres))
         return {
             'id': copie.pk, 'code_origine': None, 'type': copie.type, 'nom': copie.nom, 'statut': 'FORMATION',
             'formation': {'id': copie.formation_id, 'intitule': copie.formation.intitule},
-            'bibliotheque_id': identifiant, 'different': different,
+            'bibliotheque_id': identifiant, 'different': different, 'cree': cree,
             'contenu': copie.contenu, 'date_maj': copie.date_maj, 'nom_fichier_importe': copie.nom_fichier_importe,
             'variables': [{'code': c, 'libelle': dictionnaire.get(c, c)}
                           for c in variables_du_contenu(json.dumps(copie.contenu, ensure_ascii=False))],
@@ -1531,7 +1550,9 @@ class FormulaireService:
         formulaire, origine = self._trouver(utilisateur, identifiant)
         nom_fichier = _nom_fichier_importe(nom_fichier_importe)
         actuel = formulaire.nom if formulaire is not None else origine.nom
-        titre_modifiable = formulaire is not None and formulaire.origine_id is None and formulaire.formation_id is None
+        # RG-M31 : un questionnaire ou quiz créé à partir de zéro pour une formation garde son titre modifiable
+        titre_modifiable = formulaire is not None and formulaire.origine_id is None and (
+            formulaire.formation_id is None or formulaire.statut == Formulaire.Statut.CREE)
         nom = _chaine(nom) if nom is not None else actuel
         if nom != actuel and not titre_modifiable:
             raise FormulaireInvalide('Le titre de ce questionnaire ne se modifie pas.', code='TITRE_NON_MODIFIABLE')

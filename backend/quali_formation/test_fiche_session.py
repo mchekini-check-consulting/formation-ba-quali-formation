@@ -37,7 +37,7 @@ class FicheSessionTests(TestCase):
         reponse = self.lire()
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(reponse.json(), {
-            'id': self.session.pk, 'formation_intitule': 'Excel avancé',
+            'id': self.session.pk, 'formation_id': self.formation.pk, 'formation_intitule': 'Excel avancé',
             'date_debut': '2026-12-03', 'date_fin': '2026-12-05', 'heure_debut': None, 'heure_fin': None,
             'modalite': 'PRESENTIEL', 'lieu': 'Lyon',
             'nombre_places': 8,

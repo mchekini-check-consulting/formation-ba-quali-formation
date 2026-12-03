@@ -21,9 +21,14 @@ export const cleDestinataire = (d) => `${d.categorie}-${d.id}`
 // décision BA) ; `modeles` : réponse de GET /modeles/, `formulaires` : réponse de GET /formulaires/?type=QUESTIONNAIRE
 // SCRUM-171 : chaque élément garde aussi son statut (libellé affiché dans « Choisir dans mes modèles ») et, pour un
 // questionnaire, s'il est fourni par l'application (`fourni`)
-export function elementsBibliotheque(modeles, formulaires) {
+// RG-M35 : `documentsFormation` : documents créés à partir de zéro pour la formation de la session (dossier de la
+// formation, référence « formation-<n°> »). Critère 13 : « À signer » (`aSigner`) sur ceux qui ont une signature
+export function elementsBibliotheque(modeles, formulaires, documentsFormation = []) {
   return [
-    ...modeles.map((m) => ({ type: 'DOCUMENT', reference: m.type, nom: m.nom, statut: STATUTS[m.statut] || '' })),
+    ...modeles.map((m) => ({ type: 'DOCUMENT', reference: m.type, nom: m.nom, statut: STATUTS[m.statut] || '', aSigner: Boolean(m.signature) })),
+    ...documentsFormation.filter((d) => d.origine === 'CREE').map((d) => ({
+      type: 'DOCUMENT', reference: `formation-${d.id}`, nom: d.nom, statut: 'Créé pour la formation', aSigner: Boolean(d.signature),
+    })),
     ...formulaires.map((f) => ({
       type: 'QUESTIONNAIRE', reference: String(f.id), nom: f.nom, fourni: Boolean(f.code_origine),
       statut: statutFormulaire({ type: 'QUESTIONNAIRE', statut: f.statut }) || STATUTS.ORIGINE,

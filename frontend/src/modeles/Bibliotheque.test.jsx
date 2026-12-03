@@ -88,12 +88,13 @@ describe('Bibliothèque (SCRUM-234)', () => {
     expect((await screen.findByRole('navigation', { name: "Fil d'Ariane" })).textContent).toBe('Bibliothèque › Excel intermédiaire')
   })
 
-  it('RG60 : aucune formation avec un élément propre : pas de section « Formations »', async () => {
+  it('RG60, RG-M01 : aucune formation avec un élément propre : seulement la carte « Créer un document »', async () => {
     simulerBackend(ok({ formations: [] }))
     afficher('/bibliotheque')
     expect(await screen.findByRole('link', { name: 'Documents types' })).toBeTruthy()
     await vi.waitFor(() => expect(screen.queryByText('Chargement des formations…')).toBeNull())
-    expect(screen.queryByRole('heading', { name: 'Formations' })).toBeNull()
+    expect(screen.getByRole('button', { name: /Créer un document/ })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /Ouvrir le dossier/ })).toBeNull()
   })
 
   it('CA3 / RG37 : plus de 12 formations : « Rechercher une formation », sans majuscules ni accents', async () => {
@@ -171,4 +172,14 @@ describe('listerBibliotheque', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, json: async () => { throw new SyntaxError('pas du JSON') } })))
     await expect(listerBibliotheque()).rejects.toMatchObject({ code: 'ERREUR', message: 'Les modèles n’ont pas pu être chargés. Réessayez.' })
   })
+})
+
+describe('Rubriques sans titre affiché (demande de la BA)', () => {
+  it.each(['/bibliotheque/documents-types', '/bibliotheque/questionnaires', '/bibliotheque/quiz', '/bibliotheque/formations/1'])(
+    '%s : « Bibliothèque » n’est plus affiché en titre (gardé pour les lecteurs d’écran)', async (adresse) => {
+      simulerBackend()
+      afficher(adresse)
+      expect((await screen.findByRole('heading', { level: 1, name: 'Bibliothèque' })).className).toBe('sr-only')
+      expect(document.querySelector('.page-head')).toBeNull()
+    })
 })

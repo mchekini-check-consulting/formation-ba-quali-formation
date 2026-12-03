@@ -80,12 +80,12 @@ const MODELE_GENERIQUE = /mod[eè]les? g[ée]n[ée]riques?/i // SCRUM-234 CA5 : 
 const TEXTES_RETIRES = /Modèle de la formation|Identique au document type|Différent du document type|Document type appliqué/
 
 describe('Dossier d’une formation (SCRUM-219)', () => {
-  it('SCRUM-247 RG60 : dossier sans élément propre : pas de page « dossier vide », retour à la Bibliothèque', async () => {
+  it('RG-M34 (remplace SCRUM-247 RG60) : dossier sans élément propre : message et bouton « Créer un document »', async () => {
     simulerBackend()
     const router = afficher('/bibliotheque/formations/8')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/bibliotheque'))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Bibliothèque' })).toBeTruthy()
-    expect(screen.queryByText(/Aucun modèle de la formation/)).toBeNull()
+    expect(await screen.findByText('Aucun document propre à cette formation')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/bibliotheque/formations/8')
+    expect(screen.getAllByRole('button', { name: /Créer un document/ })).toHaveLength(1)
   })
 
   it('SCRUM-247 CA1 / RG4 / RG18 : seulement la carte « Convocation », sans étiquette ni « Document type appliqué » ; pas de « Dupliquer » (RG14)', async () => {
