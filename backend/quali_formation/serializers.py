@@ -1,6 +1,7 @@
 import re
 from decimal import Decimal
 from typing import ClassVar
+from zoneinfo import ZoneInfo
 
 from rest_framework import serializers
 
@@ -441,10 +442,18 @@ class EnvoiSerializer(serializers.ModelSerializer):
     heure = serializers.TimeField(source='heure_envoi', format='%H:%M')
     elements = serializers.SerializerMethodField()
     destinataires = serializers.SerializerMethodField()
+    depart = serializers.SerializerMethodField()  # SCRUM-175 : {date, heure} du départ réel, heure de Paris
 
     class Meta:
         model = Envoi
-        fields = ('id', 'date', 'heure', 'mode', 'date_creation', 'elements', 'destinataires')
+        fields = ('id', 'date', 'heure', 'mode', 'date_creation', 'elements', 'destinataires', 'statut',
+                  'motif_non_envoi', 'depart')
+
+    def get_depart(self, envoi):
+        if envoi.date_envoi_reelle is None:
+            return None
+        paris = envoi.date_envoi_reelle.astimezone(ZoneInfo('Europe/Paris'))
+        return {'date': paris.date().isoformat(), 'heure': paris.strftime('%H:%M')}
 
     def get_elements(self, envoi):
         return [{'type': e.type, 'reference': e.reference, 'nom': e.nom} for e in envoi.elements.all()]

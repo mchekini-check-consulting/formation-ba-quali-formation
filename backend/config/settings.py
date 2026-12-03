@@ -171,8 +171,28 @@ LOGGING = {
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
+# SCRUM-175 : serveur d'envoi des e-mails (helm.yaml) : dev et qualif, Mailpit central de la plateforme (capture les
+# e-mails, rien ne part vers de vraies adresses) ; en local, Mailpit de compose.yaml avec SMTP_HOST=localhost,
+# SMTP_PORT=1025 et SMTP_TLS=false. Sans SMTP_HOST, aucun e-mail ne part : les envois automatiques sont marqués « Non
+# envoyé » (décision BA), jamais écrits dans les logs.
+SMTP_HOST = os.environ.get('SMTP_HOST', '').strip()
+ENVOI_EMAILS_ACTIF = bool(SMTP_HOST)
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+        'OPTIONS': {
+            'host': SMTP_HOST,
+            'port': int(os.environ.get('SMTP_PORT') or 587),
+            'username': os.environ.get('SMTP_USER', ''),
+            'password': os.environ.get('SMTP_PASSWORD', ''),
+            'use_tls': os.environ.get('SMTP_TLS', 'true').lower() == 'true',
+            'timeout': 30,
+        },
+    } if ENVOI_EMAILS_ACTIF else {
+        'BACKEND': 'django.core.mail.backends.dummy.EmailBackend',
     },
 }
+
+# SCRUM-175 : adresse de l'écran, pour le lien personnel d'un questionnaire dans les e-mails (helm.yaml par
+# environnement ; écran local par défaut)
+ADRESSE_FRONTEND = os.environ.get('ADRESSE_FRONTEND', 'http://localhost:5173').rstrip('/')

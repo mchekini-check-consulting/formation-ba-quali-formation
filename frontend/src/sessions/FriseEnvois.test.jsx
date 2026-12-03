@@ -126,3 +126,29 @@ describe('Envois programmés de la session (SCRUM-177)', () => {
     expect(screen.getByRole('button', { name: '+ Ajouter un document' })).toBeTruthy()
   })
 })
+
+describe('Envoi parti ou non envoyé (SCRUM-175)', () => {
+  const carteChargee = () => screen.findByRole('region', { name: /Envois programmés/ })
+
+  it('critère 1 : envoi parti -> « Envoyé le 02/12 à 09 h 00 », sans stylo ni corbeille', async () => {
+    await ouvrirOnglet([{ ...VEILLE, statut: 'ENVOYE', depart: { date: '2026-12-02', heure: '09:00' } }])
+    const ligne = (await within(await carteChargee()).findByText('Envoyé le 02/12 à 09 h 00')).closest('li')
+    expect(within(ligne).queryByRole('button', { name: /Modifier l’envoi/ })).toBeNull()
+    expect(within(ligne).queryByRole('button', { name: /Supprimer l’envoi/ })).toBeNull()
+  })
+
+  it('décision BA : « Non envoyé : <raison> », stylo et corbeille gardés pour reprogrammer', async () => {
+    await ouvrirOnglet([{ ...VEILLE, statut: 'NON_ENVOYE', depart: { date: '2026-12-02', heure: '09:00' },
+      motif_non_envoi: 'Adresse e-mail du centre non renseignée dans Paramètres.' }])
+    const ligne = (await within(await carteChargee())
+      .findByText('Non envoyé : Adresse e-mail du centre non renseignée dans Paramètres.')).closest('li')
+    expect(within(ligne).getByRole('button', { name: /Modifier l’envoi/ })).toBeTruthy()
+    expect(within(ligne).getByRole('button', { name: /Supprimer l’envoi/ })).toBeTruthy()
+  })
+
+  it('envoi programmé : pas d’état affiché', async () => {
+    await ouvrirOnglet([{ ...VEILLE, statut: 'PROGRAMME', depart: null }])
+    await within(await carteChargee()).findByRole('button', { name: /Modifier l’envoi/ })
+    expect(within(carte()).queryByText(/Envoyé le|Non envoyé/)).toBeNull()
+  })
+})

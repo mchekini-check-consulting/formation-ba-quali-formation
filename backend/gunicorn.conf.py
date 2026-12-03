@@ -18,3 +18,11 @@ def on_starting(server):
     from django.db import connections
 
     connections.close_all()
+
+
+def post_worker_init(worker):
+    """SCRUM-175 : chaque worker vérifie toutes les minutes les envois automatiques arrivés à leur heure (verrou en
+    base : un envoi ne part qu'une fois, même avec plusieurs workers et réplicas)."""
+    from quali_formation.envois_automatiques import demarrer_planificateur
+
+    demarrer_planificateur()

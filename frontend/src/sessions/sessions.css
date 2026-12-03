@@ -395,6 +395,10 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .fe-mode{font-size:12px;font-weight:600;color:var(--ink-2)}
 /* SCRUM-173 : stylo et corbeille d'un envoi de la frise */
 .fe-actions{display:inline-flex;gap:2px;margin-left:auto}
+/* SCRUM-175 : envoi parti ou non envoyé */
+.fe-statut{margin:6px 0 0;font-size:12px;font-weight:700}
+.fe-envoye{color:#115E59}
+.fe-non-envoye{color:#991B1B}
 .fe-icone{display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:8px;background:none;color:var(--ink-3);cursor:pointer}
 .fe-icone:hover{background:var(--surface-2);color:var(--ink)}
 .fe-supprimer:hover{color:var(--danger)}
