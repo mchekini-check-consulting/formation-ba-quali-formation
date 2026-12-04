@@ -395,6 +395,10 @@ class EnvoiService:
         _, element = self._element_de_l_envoi(utilisateur, session_id, envoi_id, numero)
         if element.type != EnvoiElement.Type.FICHIER:
             raise document_introuvable()
+        return self.contenu_fichier(element)
+
+    def contenu_fichier(self, element):
+        """(contenu, type MIME, nom) du fichier importé d'un élément FICHIER, tel quel (SCRUM-205, SCRUM-174)."""
         fichier = self._fichier_de_l_element(element)
         return bytes(fichier.contenu), TYPES_MIME.get(fichier.format, 'application/octet-stream'), fichier.nom
 

@@ -372,14 +372,7 @@ def destinataires_envoi(request, utilisateur, pk, envoi):
 def document_recu(request, utilisateur, pk, envoi, destinataire, numero):
     """SCRUM-174 : GET …/destinataires/<d>/documents/<n°> -> le fichier exact reçu (PDF à son nom ou fichier importé,
     affiché pour un PDF ou une image, téléchargé pour un Word) ; 401, 404."""
-    try:
-        contenu, type_mime, nom = destinataires_envoi_service.document(utilisateur, pk, envoi, destinataire, numero)
-    except ErreurMetier as e:
-        return _erreur(e)
-    reponse = HttpResponse(contenu, content_type=type_mime)
-    reponse['Content-Disposition'] = content_disposition_header(not type_mime.startswith(('application/pdf', 'image/')),
-                                                                nom)
-    return reponse
+    return _fichier(destinataires_envoi_service.document, utilisateur, pk, envoi, destinataire, numero)
 
 
 @api_view(["GET"])
@@ -419,8 +412,14 @@ def fichiers_envoi(request, utilisateur, pk):
 def element_envoi_fichier(request, utilisateur, pk, envoi, numero):
     """SCRUM-205 : GET /sessions/<id>/envois/<envoi>/elements/<n°>/fichier -> le fichier importé tel quel (affiché pour
     un PDF ou une image, téléchargé pour un Word) ; 401, 404."""
+    return _fichier(envoi_service.element_fichier, utilisateur, pk, envoi, numero)
+
+
+def _fichier(lire, *args):
+    """Réponse d'un fichier (contenu, type MIME, nom) rendu par `lire(*args)` : affiché pour un PDF ou une image,
+    téléchargé sinon ; erreur métier -> son code HTTP."""
     try:
-        contenu, type_mime, nom = envoi_service.element_fichier(utilisateur, pk, envoi, numero)
+        contenu, type_mime, nom = lire(*args)
     except ErreurMetier as e:
         return _erreur(e)
     reponse = HttpResponse(contenu, content_type=type_mime)

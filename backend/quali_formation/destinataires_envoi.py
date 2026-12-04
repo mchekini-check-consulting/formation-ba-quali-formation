@@ -11,7 +11,6 @@ from django.utils import timezone
 
 from quali_formation.envois import (
     PARIS,
-    TYPES_MIME,
     document_introuvable,
     envoi_service,
 )
@@ -91,8 +90,7 @@ class DestinatairesEnvoiService:
             raise document_introuvable()
         element = elements[numero - 1]
         if element.type == Type.FICHIER:
-            fichier = envoi_service._fichier_de_l_element(element)
-            return bytes(fichier.contenu), TYPES_MIME.get(fichier.format, 'application/octet-stream'), fichier.nom
+            return envoi_service.contenu_fichier(element)
         recu = DocumentEnvoye.objects.filter(destinataire=destinataire, element=element).first()
         if recu is None:
             raise document_introuvable()
