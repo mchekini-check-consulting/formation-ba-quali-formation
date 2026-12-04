@@ -602,6 +602,9 @@ class Envoi(models.Model):
     mode = models.CharField(max_length=12, choices=Mode.choices)
     date_creation = models.DateTimeField(auto_now_add=True)
     cree_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    # SCRUM-203 : moment où la date et l'heure actuelles ont été choisies (vide : date de création) ; programmé à moins
+    # d'un jour, l'envoi « Me le rappeler » n'a pas de notification la veille
+    date_programmation = models.DateTimeField(null=True, blank=True)
 
     class Statut(models.TextChoices):  # SCRUM-175
         PROGRAMME = 'PROGRAMME', 'Programmé'
@@ -654,6 +657,10 @@ class EnvoiDestinataire(models.Model):
     formateur = models.ForeignKey(Formateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     nom = models.CharField(max_length=255)
     email = models.EmailField(max_length=254)
+    # SCRUM-174 : entreprise, nom de l'interlocuteur dont l'adresse est utilisée (figé à la programmation ; vide si
+    # l'adresse générale de l'entreprise est utilisée, et pour les envois programmés avant, décision BA)
+    interlocuteur = models.CharField(max_length=255, blank=True, default='')
+    date_envoi = models.DateTimeField(null=True, blank=True)  # SCRUM-174 : départ de son e-mail
 
     class Meta:
         db_table = 'envoi_destinataire'
@@ -724,6 +731,29 @@ class ReponseQuestionnaire(models.Model):
         constraints = (
             models.UniqueConstraint(fields=('destinataire', 'element'), name='reponse_une_par_destinataire'),
         )
+
+
+class Notification(models.Model):
+    """SCRUM-203 : notification de la cloche pour l'utilisateur qui a créé un envoi « Me le rappeler » : la veille à la
+    même heure (VEILLE) et une heure avant (HEURE_AVANT). `echeance` : date et heure de l'envoi rappelé (une seule
+    notification par envoi, type et échéance) ; texte figé à l'arrivée."""
+
+    class Type(models.TextChoices):
+        VEILLE = 'VEILLE', 'La veille'
+        HEURE_AVANT = 'HEURE_AVANT', 'Une heure avant'
+
+    utilisateur = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, related_name='notifications')
+    envoi = models.ForeignKey(Envoi, on_delete=models.CASCADE, related_name='notifications')
+    type = models.CharField(max_length=11, choices=Type.choices)
+    echeance = models.DateTimeField()
+    texte = models.CharField(max_length=500)
+    date = models.DateTimeField()
+    lue = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = 'notification'
+        ordering = ('-date', '-id')
+        constraints = (models.UniqueConstraint(fields=('envoi', 'type', 'echeance'), name='notification_unique'),)
 
 
 class DemandeSignature(models.Model):

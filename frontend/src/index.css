@@ -180,6 +180,14 @@ button.icone-btn{padding:0;font:inherit}
 .bh-panneau{position:absolute;z-index:30;right:0;top:calc(100% + 8px);min-width:260px;padding:8px;border:1px solid var(--bordure);border-radius:14px;background:var(--carte);box-shadow:0 16px 40px rgba(15,23,42,.16)}
 .bh-notifications{width:320px}
 .bh-notifications h2{font-size:15px;font-weight:700;margin:0;padding:8px 10px 10px;border-bottom:1px solid var(--bordure)}
+.bh-pastille{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#C2410C;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.bh-liste{list-style:none;margin:0;padding:4px 0 0;max-height:360px;overflow:auto}
+.bh-notif{display:flex;align-items:flex-start;gap:8px;width:100%;padding:10px;border:0;border-radius:10px;background:none;text-align:left;font:inherit;font-size:14px;color:var(--texte-2);cursor:pointer}
+.bh-notif:hover{background:var(--carte-2)}
+.bh-notif.non-lue{color:var(--texte);font-weight:600}
+.bh-point{flex-shrink:0;width:8px;height:8px;margin-top:6px;border-radius:50%;background:#EA580C}
+.bh-notif-texte{display:flex;flex-direction:column;gap:2px}
+.bh-notif-texte small{font-size:12px;font-weight:400;color:var(--texte-2)}
 .bh-vide{margin:0;padding:22px 10px;text-align:center;color:var(--texte-2)}
 .bh-menu{display:flex;flex-direction:column}
 .bh-compte{margin:0 0 6px;padding:8px 10px 10px;border-bottom:1px solid var(--bordure);font-size:13px;color:var(--texte-2);overflow-wrap:anywhere}

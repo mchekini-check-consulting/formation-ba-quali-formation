@@ -27,6 +27,9 @@ urlpatterns = [
     path('auth/login', views.connexion),
     # Compte connecté (connexion mémorisée par la session) : GET /auth/moi
     path('auth/moi', views.moi),
+    # SCRUM-203 : cloche (notifications du compte connecté)
+    path('notifications/', views.notifications),
+    path('notifications/<int:pk>/lue', views.notification_lue),
     # Se déconnecter (SCRUM-17, menu du profil SCRUM-19) : POST /auth/logout
     path('auth/logout', views.deconnexion),
     path('formations/', views.formations),
@@ -57,6 +60,10 @@ urlpatterns = [
     path('sessions/<int:pk>/envois/fichiers/', views.fichiers_envoi),
     path('sessions/<int:pk>/envois/<int:envoi>/', views.envoi_session),
     path('sessions/<int:pk>/envois/<int:envoi>/envoyer', views.envoyer_envoi),  # SCRUM-176
+    # SCRUM-174 : fenêtre « Destinataires » d'un envoi, document exact reçu par un destinataire
+    path('sessions/<int:pk>/envois/<int:envoi>/destinataires/', views.destinataires_envoi),
+    path('sessions/<int:pk>/envois/<int:envoi>/destinataires/<int:destinataire>/documents/<int:numero>',
+         views.document_recu),
     # Visualiser un document d'un envoi (SCRUM-207) : lecture seule, ou en Word pour un document importé
     path('sessions/<int:pk>/envois/<int:envoi>/elements/<int:numero>/', views.element_envoi),
     path('sessions/<int:pk>/envois/<int:envoi>/elements/<int:numero>/export.docx', views.element_envoi_word),

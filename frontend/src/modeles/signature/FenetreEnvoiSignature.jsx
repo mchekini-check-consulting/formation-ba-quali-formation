@@ -195,7 +195,8 @@ export function FenetreEnvoiSignature({ reference, formation = null, onFermer, o
       const resultat = await envoyerSignature(corpsEnvoi({ reference, formation: formation?.id, session: etat.session,
         coches, ordre: choix.ordre, reglages: choix.reglages }))
       toast(messageEnvoye(resultat))
-      void navigate(`/sessions/${resultat.session_id}?onglet=documents`)
+      // RG-S08 : le suivi se fait dans la Session, onglet Documents (même ouverture que les notifications, SCRUM-203)
+      void navigate(`/sessions/${resultat.session_id}`, { state: { onglet: 'documents' } })
     } catch (e) {
       setErreurEnvoi(e.message)
       setEnvoi(false)

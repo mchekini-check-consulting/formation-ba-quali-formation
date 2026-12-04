@@ -7,6 +7,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from quali_formation.destinataires_envoi import destinataires_envoi_service
 from quali_formation.documents_formation import document_formation_service
 from quali_formation.documents_session import document_session_service
 from quali_formation.entreprises import (
@@ -20,6 +21,7 @@ from quali_formation.envois_automatiques import envoyer_maintenant
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.logging.middleware import DEJA_ECRIT
 from quali_formation.models import Utilisateur
+from quali_formation.notifications import notification_service
 from quali_formation.parametres_emails import parametres_emails_service
 from quali_formation.reponses import reponse_service
 from quali_formation.serializers import (
@@ -358,6 +360,44 @@ def envoyer_envoi(request, utilisateur, pk, envoi):
 
 @api_view(["GET"])
 @_connexion_requise
+def notifications(request, utilisateur):
+    """SCRUM-203 : GET /notifications/ -> {non_lues, notifications: [{id, texte, date, lue, session}]} : les 20
+    dernières notifications du compte connecté, récentes d'abord ; 401."""
+    return Response(notification_service.lister(utilisateur))
+
+
+@api_view(["POST"])
+@_connexion_requise
+def notification_lue(request, utilisateur, pk):
+    """SCRUM-203 : POST /notifications/<id>/lue -> 204 ; 401, 404 NOTIFICATION_INTROUVABLE (autre utilisateur)."""
+    try:
+        notification_service.marquer_lue(utilisateur, pk)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def destinataires_envoi(request, utilisateur, pk, envoi):
+    """SCRUM-174 : GET /sessions/<id>/envois/<envoi>/destinataires/ -> {envoi, destinataires} en lecture seule ; 401,
+    404 SESSION_INTROUVABLE (autre centre) / ENVOI_INTROUVABLE."""
+    try:
+        return Response(destinataires_envoi_service.lister(utilisateur, pk, envoi))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def document_recu(request, utilisateur, pk, envoi, destinataire, numero):
+    """SCRUM-174 : GET …/destinataires/<d>/documents/<n°> -> le fichier exact reçu (PDF à son nom ou fichier importé,
+    affiché pour un PDF ou une image, téléchargé pour un Word) ; 401, 404."""
+    return _fichier(destinataires_envoi_service.document, utilisateur, pk, envoi, destinataire, numero)
+
+
+@api_view(["GET"])
+@_connexion_requise
 def element_envoi(request, utilisateur, pk, envoi, numero):
     """SCRUM-207 : GET /sessions/<id>/envois/<envoi>/elements/<n°>/ -> {type, nom, contenu, importe, variables} en
     lecture seule ; 401, 404 SESSION_INTROUVABLE (autre centre) / ENVOI_INTROUVABLE / ELEMENT_INTROUVABLE."""
@@ -393,8 +433,14 @@ def fichiers_envoi(request, utilisateur, pk):
 def element_envoi_fichier(request, utilisateur, pk, envoi, numero):
     """SCRUM-205 : GET /sessions/<id>/envois/<envoi>/elements/<n°>/fichier -> le fichier importé tel quel (affiché pour
     un PDF ou une image, téléchargé pour un Word) ; 401, 404."""
+    return _fichier(envoi_service.element_fichier, utilisateur, pk, envoi, numero)
+
+
+def _fichier(lire, *args):
+    """Réponse d'un fichier (contenu, type MIME, nom) rendu par `lire(*args)` : affiché pour un PDF ou une image,
+    téléchargé sinon ; erreur métier -> son code HTTP."""
     try:
-        contenu, type_mime, nom = envoi_service.element_fichier(utilisateur, pk, envoi, numero)
+        contenu, type_mime, nom = lire(*args)
     except ErreurMetier as e:
         return _erreur(e)
     reponse = HttpResponse(contenu, content_type=type_mime)

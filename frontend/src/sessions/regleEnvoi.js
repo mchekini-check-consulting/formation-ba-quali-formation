@@ -337,3 +337,26 @@ export function messageEnvoye(envoi) {
   const quoi = envoi.elements.length === 1 ? `"${envoi.elements[0].nom}" envoyé` : `${envoi.elements.length} éléments envoyés`
   return `${quoi} à ${n} ${n > 1 ? 'destinataires' : 'destinataire'}.`
 }
+
+// ---- SCRUM-174 : fenêtre « Destinataires » d'un envoi ----
+export const TYPES_DESTINATAIRE = { APPRENANT: 'Apprenant', FORMATEUR: 'Formateur', ENTREPRISE: 'Entreprise' }
+
+// Groupes cliquables de la frise, dans l'ordre de l'étape « À qui ? » : [{ valeur, libelle: « Apprenants (3) » }]
+export const groupesDestinataires = (destinataires) => CATEGORIES
+  .map((c) => ({ valeur: c.valeur, nombre: destinataires.filter((d) => d.categorie === c.valeur).length, nom: c.libelle }))
+  .filter((g) => g.nombre > 0)
+  .map(({ valeur, nombre, nom }) => ({ valeur, libelle: `${nom} (${nombre})` }))
+
+const heureFr = (heure) => heure.replace(':', ' h ')
+// « Programmé le 02/12 à 09 h 00 » ; « Envoyé le 02/12/2026 à 09 h 00 » ; « Échec : <raison de l'envoi> »
+export function etatDestinataire(destinataire, envoi) {
+  if (destinataire.etat === 'ENVOYE' && destinataire.envoye) {
+    return `Envoyé le ${dateFr(destinataire.envoye.date)} à ${heureFr(destinataire.envoye.heure)}`
+  }
+  if (destinataire.etat === 'ECHEC') return `Échec : ${envoi.motif_non_envoi}`
+  return `Programmé le ${dateFr(envoi.date).slice(0, 5)} à ${heureFr(envoi.heure)}`
+}
+
+// Questionnaire : « Répondu le 05/12/2026 à 17 h 42 » ou « En attente »
+export const etatQuestionnaire = ({ repondu }) =>
+  (repondu ? `Répondu le ${dateFr(repondu.date)} à ${heureFr(repondu.heure)}` : 'En attente')

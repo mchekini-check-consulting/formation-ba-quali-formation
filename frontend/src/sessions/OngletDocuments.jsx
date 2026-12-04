@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { ConfirmDialog } from '../components/Modal'
+import { FenetreDestinataires } from './FenetreDestinataires'
 import { FenetreDocumentEnvoi } from './FenetreDocumentEnvoi'
 import { FriseEnvois } from './FriseEnvois'
 import { PanneauEnvoi } from './PanneauEnvoi'
@@ -29,6 +30,7 @@ export function OngletDocuments({ session }) {
   const [aEnvoyer, setAEnvoyer] = useState(null) // SCRUM-176 : « Envoyer maintenant à N destinataires ? »
   const [lecture, setLecture] = useState(null) // SCRUM-207 : { envoi, numero } du document ouvert
   const fermerLecture = useCallback(() => setLecture(null), [])
+  const [destinataires, setDestinataires] = useState(null) // SCRUM-174 : { envoi, categorie } de la fenêtre ouverte
   // SCRUM-206 (critère 6) : message tant que l'adresse e-mail du centre n'est pas renseignée (relu à chaque ouverture de
   // l'onglet : il disparaît une fois l'adresse enregistrée dans Paramètres). Lecture impossible : pas de message.
   const [adresseCentre, setAdresseCentre] = useState(null)
@@ -76,7 +78,8 @@ export function OngletDocuments({ session }) {
                    onModifier={(e) => { setConfirmation(null); setEnModification(e) }}
                    onSupprimer={(e) => { setConfirmation(null); setASupprimer(e) }}
                    onOuvrir={(e, numero) => setLecture({ envoi: e, numero })}
-                   onEnvoyer={(e) => { setConfirmation(null); setAEnvoyer(e) }} />
+                   onEnvoyer={(e) => { setConfirmation(null); setAEnvoyer(e) }}
+                   onDestinataires={(e, categorie) => setDestinataires({ envoi: e, categorie })} />
     )
   }
   return (
@@ -128,6 +131,10 @@ export function OngletDocuments({ session }) {
                         setConfirmation(messageModifie(modifie))
                         setEnvois((liste) => liste.map((e) => (e.id === modifie.id ? modifie : e)))
                       }} />
+      )}
+      {destinataires && (
+        <FenetreDestinataires sessionId={session.id} envoi={destinataires.envoi} categorie={destinataires.categorie}
+                              onFermer={() => setDestinataires(null)} />
       )}
       {lecture && <FenetreDocumentEnvoi sessionId={session.id} envoi={lecture.envoi} numero={lecture.numero} onFermer={fermerLecture} />}
       {aEnvoyer && (

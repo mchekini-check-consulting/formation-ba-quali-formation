@@ -97,6 +97,14 @@ def document_introuvable():
     return ErreurMetier('ELEMENT_INTROUVABLE', 'Document introuvable', 404)
 
 
+def interlocuteur_destinataire(categorie, objet, email):
+    """SCRUM-174 : entreprise dont l'e-mail part à son interlocuteur : son nom (figé à la programmation) ; '' sinon
+    (adresse générale de l'entreprise, apprenant, formateur)."""
+    if categorie != Categorie.ENTREPRISE or not email or (objet.interlocuteur_email or '').strip() != email:
+        return ''
+    return ' '.join(n for n in (objet.interlocuteur_prenom, objet.interlocuteur_nom) if n)
+
+
 class EnvoiService:
     @staticmethod
     def _fichier_choisi(utilisateur, reference, envoi):
@@ -223,7 +231,9 @@ class EnvoiService:
         FichierImporte.objects.filter(pk__in=fichiers).update(envoi=envoi)
         envoi.fichiers.exclude(pk__in=fichiers).delete()
         EnvoiDestinataire.objects.bulk_create(
-            EnvoiDestinataire(envoi=envoi, categorie=categorie, nom=nom, email=email, **{categorie.lower(): objet})
+            EnvoiDestinataire(envoi=envoi, categorie=categorie, nom=nom, email=email,
+                              interlocuteur=interlocuteur_destinataire(categorie, objet, email),
+                              **{categorie.lower(): objet})
             for (categorie, _), objet, nom, email in retenus)
 
     def programmer(self, utilisateur, session_id, date_envoi, heure_envoi, mode, elements, destinataires):
@@ -235,7 +245,7 @@ class EnvoiService:
         choisis, retenus = self._controler(utilisateur, session, elements, destinataires)
         with transaction.atomic():
             envoi = Envoi.objects.create(session=session, date_envoi=date_envoi, heure_envoi=heure_envoi, mode=mode,
-                                         cree_par=utilisateur)
+                                         cree_par=utilisateur, date_programmation=maintenant_paris())
             self._ecrire_contenu(envoi, choisis, retenus)
         return envoi
 
@@ -264,11 +274,15 @@ class EnvoiService:
         # Demande de la BA : en modification, « enregistrer » au lieu de « programmer »
         choisis, retenus = self._controler(utilisateur, session, elements, destinataires, 'enregistrer', envoi)
         with transaction.atomic():
+            if (envoi.date_envoi, envoi.heure_envoi, envoi.mode) != (date_envoi, heure_envoi, mode):
+                # SCRUM-203 : les rappels suivent la nouvelle date ; non lus de l'ancienne retirés (décision BA)
+                envoi.notifications.filter(lue=False).delete()
+                envoi.date_programmation = maintenant_paris()
             envoi.date_envoi, envoi.heure_envoi, envoi.mode = date_envoi, heure_envoi, mode
             # SCRUM-175 : un envoi « Non envoyé » corrigé est de nouveau programmé
             envoi.statut, envoi.motif_non_envoi, envoi.date_envoi_reelle = Envoi.Statut.PROGRAMME, '', None
             envoi.save(update_fields=['date_envoi', 'heure_envoi', 'mode', 'statut', 'motif_non_envoi',
-                                      'date_envoi_reelle'])
+                                      'date_envoi_reelle', 'date_programmation'])
             envoi.elements.all().delete()
             envoi.destinataires.all().delete()
             self._ecrire_contenu(envoi, choisis, retenus)
@@ -385,6 +399,10 @@ class EnvoiService:
         _, element = self._element_de_l_envoi(utilisateur, session_id, envoi_id, numero)
         if element.type != EnvoiElement.Type.FICHIER:
             raise document_introuvable()
+        return self.contenu_fichier(element)
+
+    def contenu_fichier(self, element):
+        """(contenu, type MIME, nom) du fichier importé d'un élément FICHIER, tel quel (SCRUM-205, SCRUM-174)."""
         fichier = self._fichier_de_l_element(element)
         return bytes(fichier.contenu), TYPES_MIME.get(fichier.format, 'application/octet-stream'), fichier.nom
 
