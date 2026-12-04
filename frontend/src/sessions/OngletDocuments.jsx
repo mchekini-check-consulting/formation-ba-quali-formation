@@ -6,6 +6,7 @@ import { FenetreDestinataires } from './FenetreDestinataires'
 import { FenetreDocumentEnvoi } from './FenetreDocumentEnvoi'
 import { FriseEnvois } from './FriseEnvois'
 import { PanneauEnvoi } from './PanneauEnvoi'
+import { SignaturesSession } from './SignaturesSession'
 import {
   libelleElements, messageAdresseCentre, messageEnvoye, MESSAGE_SUPPRIME, messageModifie, messageProgramme, questionEnvoyer,
 } from './regleEnvoi'
@@ -103,6 +104,7 @@ export function OngletDocuments({ session }) {
           </div>
         )}
         {contenu}
+        <SignaturesSession sessionId={session.id} />
       </section>
       {reperes && (
         <aside className="card od-reperes" id="od-reperes" aria-labelledby="od-reperes-titre">

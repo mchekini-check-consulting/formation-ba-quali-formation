@@ -390,9 +390,10 @@ def _entete_en_tableau(contenu):
     return re.sub(r'<div class="eh">(.*?)</div>', remplacer, contenu, flags=re.DOTALL)
 
 
-def pdf_depuis_html(contenu, titre=''):
-    """Le document rempli en PDF (octets). Lève PdfImpossible si la conversion échoue."""
-    page = (f'<html><head><meta charset="utf-8"><title>{html.escape(titre)}</title><style>{CSS_PDF}</style></head>'
+def pdf_depuis_html(contenu, titre='', css=CSS_PDF):
+    """Le document rempli en PDF (octets). Lève PdfImpossible si la conversion échoue. `css` : SCRUM-262, styles des
+    zones de signature en plus."""
+    page = (f'<html><head><meta charset="utf-8"><title>{html.escape(titre)}</title><style>{css}</style></head>'
             f'<body>{_entete_en_tableau(contenu)}</body></html>')
     sortie = io.BytesIO()
     resultat = pisa.CreatePDF(page, dest=sortie, encoding='utf-8')

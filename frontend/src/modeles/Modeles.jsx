@@ -30,6 +30,8 @@ import { PanneauVariables } from './editeur/PanneauVariables'
 import { EditeurDocument } from './editeur/EditeurDocument'
 import { BoutonImportWord } from './editeur/BoutonImportWord'
 import { CarteSignature } from './signature/CarteSignature'
+import { EnvoiSignature } from './signature/FenetreEnvoiSignature'
+import { classeEnregistrer } from './signature/reglesEnvoi'
 import { estSignable, reglageInitial } from './signature/reglesSignature'
 import {
   adresseExportWord, adresseExportWordFormation, creerModeleFormation, dossierFormation, enregistrerModele,
@@ -795,6 +797,8 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
   const signable = (!formation && estSignable(modele.type)) || (cree && Boolean(modele.signature))
   const [signature, setSignature] = useState(() => ({ reglage: reglageInitial(modele.type, modele.signature),
     actif: Boolean(modele.signature) }))
+  // SCRUM-262 : « Ajouter la signature » de la fenêtre « Envoyer pour signature » ouvre la carte du document
+  const [ouvrirCarte, setOuvrirCarte] = useState(0)
 
   function importe({ contenu: html, nomFichier }) {
     contenu.current = html
@@ -914,7 +918,9 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
             && <button type="button" className="btn btn-line" onClick={() => setFenetreOrigine({ maVersion: contenu.current })}>Voir le modèle d’origine</button>}
           {deLaFormation && !cree
             && <button type="button" className="btn btn-line" onClick={() => setFenetreGenerique(true)}>Voir le document type</button>}
-          <button type="button" className="btn btn-primary" onClick={enregistrer} disabled={envoi}>Enregistrer</button>
+          <button type="button" className={classeEnregistrer(modele, nouveau)} onClick={enregistrer} disabled={envoi}>Enregistrer</button>
+          <EnvoiSignature modele={modele} formation={formation} nouveau={nouveau} signature={signature} carte={signable}
+            onAjouterSignature={() => setOuvrirCarte((n) => n + 1)} />
         </div>
         {erreur && <p className="mod-erreur" role="alert">{erreur}</p>}
       </div>
@@ -948,7 +954,7 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
       <EditeurDocument key={affiche.cle} contenu={affiche.contenu} variables={variables} catalogue={catalogue}
         nom={modele.nom} onModification={(html) => { contenu.current = html; setNonEnregistre(true) }}
         avantVariables={signable ? (editor) => (
-          <CarteSignature editor={editor} signature={signature}
+          <CarteSignature editor={editor} signature={signature} ouvrir={ouvrirCarte}
             onChange={(s) => { setSignature(s); setNonEnregistre(true) }} />
         ) : undefined}
         avantPanneau={(

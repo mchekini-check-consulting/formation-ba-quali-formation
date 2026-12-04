@@ -469,3 +469,17 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .fd-liens-ok{background:var(--ok-soft);color:var(--ok)}
 .fd-liens-copier{min-height:36px;font-size:13px}
 .fd-liens-erreur{color:#991B1B;font-weight:600;font-size:13px;margin:8px 0 0}
+
+/* SCRUM-262 : exemplaires envoyés en signature, dans l'onglet Documents */
+.sig-session{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+.sig-session h2{margin:0 0 10px;font-size:16px}
+.sig-table{width:100%;border-collapse:collapse;font-size:14px}
+.sig-table th{text-align:left;font-size:13px;font-weight:600;color:var(--ink-3);padding:6px 8px;border-bottom:1px solid var(--line)}
+.sig-table td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.sig-version{display:block;font-size:13px;color:var(--ink-3)}
+.sig-st-attente{background:var(--brand-soft);color:var(--brand-text)}
+.sig-st-vous{background:var(--warn-soft);color:var(--warn)}
+.sig-st-signee{background:var(--ok-soft);color:var(--ok)}
+.sig-st-ko{background:var(--danger-soft);color:var(--danger)}
+.sig-st-annulee{background:var(--surface-2);color:var(--ink-3)}
+@media (max-width:640px){.sig-table thead{display:none}.sig-table td{display:block;border:0;padding:2px 0}.sig-table tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}}

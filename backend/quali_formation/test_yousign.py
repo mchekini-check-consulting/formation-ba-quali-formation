@@ -295,3 +295,82 @@ class CleHorsDuDepotTests(SimpleTestCase):
             self.skipTest('Pas de clé dans backend/.env sur ce poste')
         trouve = self.git('grep', '-l', '-F', '-e', cles[0], 'HEAD', '--')
         self.assertEqual(trouve.stdout, '', 'la clé Yousign est dans un fichier du dépôt')  # jamais la clé elle-même
+
+
+class CreerDemandeTests(SimpleTestCase):
+    """SCRUM-262 : création d'une demande de signature (demande, PDF avec ancres, signataires, activation)."""
+
+    def setUp(self):
+        self.requetes = []
+
+    def ouvrir(self, requete, timeout):
+        self.requetes.append((requete, timeout))
+        if requete.full_url.endswith('/signature_requests'):
+            return FausseReponse(json.dumps({'id': DEMANDE}).encode())
+        return FausseReponse(b'{}')
+
+    def creer(self, reglages=None, signataires=None, **valeurs):
+        reglages = {'ordre': 'ordonne', 'verification': 'sms', 'expiration_jours': 7, 'relance_jours': 3,
+                    **(reglages or {})}
+        signataires = signataires or [
+            {'prenom': 'Julie', 'nom': 'Roux', 'email': 'julie@cobalt.fr', 'telephone': '0612345678'},
+            {'prenom': 'Camille', 'nom': 'Leroy', 'email': 'camille@organisme.fr', 'telephone': ''}]
+        with configuration(**valeurs):
+            return yousign.ClientYousign(ouvrir=self.ouvrir).creer_demande(
+                'Convention - Cobalt', [('Convention.pdf', b'%PDF-1.4 test')], signataires, reglages)
+
+    def test_demande_pdf_signataires_puis_activation(self):
+        self.assertEqual(self.creer(), DEMANDE)
+        adresses = [(r.get_method(), r.full_url.removeprefix(URL)) for r, _ in self.requetes]
+        self.assertEqual(adresses, [
+            ('POST', '/signature_requests'),
+            ('POST', f'/signature_requests/{DEMANDE}/documents'),
+            ('POST', f'/signature_requests/{DEMANDE}/signers'),
+            ('POST', f'/signature_requests/{DEMANDE}/signers'),
+            ('POST', f'/signature_requests/{DEMANDE}/activate'),
+        ])
+        self.assertTrue(all(r.get_header('Authorization') == f'Bearer {CLE}' for r, _ in self.requetes))
+        demande = json.loads(self.requetes[0][0].data)
+        self.assertEqual((demande['name'], demande['delivery_mode'], demande['ordered_signers']),
+                         ('Convention - Cobalt', 'email', True))
+        self.assertEqual(demande['reminder_settings'], {'interval_in_days': 3, 'max_occurrences': 5})
+        self.assertEqual(len(demande['expiration_date']), 10)
+        document = self.requetes[1][0]
+        self.assertIn('multipart/form-data; boundary=', document.get_header('Content-type'))
+        self.assertIn(b'name="parse_anchors"', document.data)
+        self.assertIn(b'%PDF-1.4 test', document.data)
+        julie = json.loads(self.requetes[2][0].data)
+        self.assertEqual(julie['info'], {'first_name': 'Julie', 'last_name': 'Roux', 'email': 'julie@cobalt.fr',
+                                         'locale': 'fr', 'phone_number': '+33612345678'})
+        self.assertEqual(julie['signature_authentication_mode'], 'otp_sms')
+        self.assertNotIn('phone_number', json.loads(self.requetes[3][0].data)['info'])
+
+    def test_sans_relance_ni_code(self):
+        self.creer({'ordre': 'libre', 'verification': 'aucune', 'relance_jours': 0})
+        demande = json.loads(self.requetes[0][0].data)
+        self.assertNotIn('reminder_settings', demande)
+        self.assertFalse(demande['ordered_signers'])
+        self.assertEqual(json.loads(self.requetes[2][0].data)['signature_authentication_mode'], 'no_otp')
+
+    def test_echecs(self):
+        with self.assertRaises(yousign.YousignIndisponible) as refus:
+            self.creer(YOUSIGN_API_KEY='')
+        self.assertEqual(refus.exception.motif, 'CONFIGURATION_INCOMPLETE')
+
+        def refuse(requete, timeout):
+            raise HTTPError(URL, 401, 'Unauthorized', {}, None)
+        with configuration(), self.assertRaises(yousign.YousignIndisponible) as refus:
+            yousign.ClientYousign(ouvrir=refuse).creer_demande('x', [], [], {
+                'ordre': 'libre', 'verification': 'email', 'expiration_jours': 14, 'relance_jours': 0})
+        self.assertEqual(refus.exception.motif, 'CLE_REFUSEE')
+        for corps, motif in ((b'pas du json', 'REPONSE_INVALIDE'), (b'{"id": "pas-un-uuid"}', 'REPONSE_INVALIDE')):
+            with configuration(), self.assertRaises(yousign.YousignIndisponible) as refus:
+                yousign.ClientYousign(ouvrir=lambda r, timeout, c=corps: FausseReponse(c)).creer_demande(
+                    'x', [], [], {'ordre': 'libre', 'verification': 'email', 'expiration_jours': 14,
+                                  'relance_jours': 0})
+            self.assertEqual(refus.exception.motif, motif)
+
+    def test_telephone_international(self):
+        self.assertEqual(yousign.telephone_international('06 12 34 56 78'), '+33612345678')
+        self.assertEqual(yousign.telephone_international(''), '')
+        self.assertEqual(yousign.telephone_international('12345'), '')
