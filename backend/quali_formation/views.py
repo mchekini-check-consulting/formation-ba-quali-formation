@@ -63,6 +63,7 @@ from quali_formation.services import (
     session_service,
     variable_service,
 )
+from quali_formation.verification_email import verifier as verifier_email
 from quali_formation.word_export import DOCX_MIME
 from quali_formation.yousign import client_yousign
 from quali_formation.yousign import etat as yousign_etat
@@ -355,6 +356,14 @@ def envoyer_envoi(request, utilisateur, pk, envoi):
         return Response(EnvoiSerializer(envoyer_maintenant(utilisateur, pk, envoi)).data)
     except ErreurMetier as e:
         return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def verification_email(request, utilisateur):
+    """Complément SCRUM-208 : POST /emails/verification {email} -> {erreur, suggestion} : vérification du domaine en
+    quittant le champ d'une fiche (rien n'est enregistré, aucun e-mail envoyé) ; 401."""
+    return Response(verifier_email(request.data.get('email')))
 
 
 @api_view(["GET"])

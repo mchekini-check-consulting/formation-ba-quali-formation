@@ -78,6 +78,11 @@ applications:
           prod: ""
       - key: SMTP_PASSWORD
         value: {dev: mailpit, qualif: mailpit, preprod: "", prod: ""}
+      # Complément SCRUM-208 : recette des e-mails, dev et qualif seulement (jamais en préprod ni en prod) : domaines
+      # des données de test acceptés sans vérification (exemple.fr, test113.fr, .test…) et adresses réservées
+      # introuvable@echec.test, boite-pleine@echec.test, sans-adresse@echec.test (échec simulé, rien ne part)
+      - key: RECETTE_EMAILS
+        value: {dev: "true", qualif: "true", preprod: "false", prod: "false"}
     # SCRUM-248 : clé Yousign (YOUSIGN_API_KEY) lue dans le Secret « yousign », créé par la plateforme, jamais dans Git ;
     # optional : le pod démarre même si le Secret est absent (l'application journalise alors la variable manquante)
     envFrom:
