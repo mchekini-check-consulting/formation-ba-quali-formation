@@ -10,9 +10,9 @@ Pas d'envoi en signature ici (autre US).
 
 # RG-S16 : signataires possibles, dans l'ordre des cases de la carte
 SIGNATAIRES = ('entreprise', 'apprenant', 'formateur', 'organisme')
-# RG-S01 : documents à signer. CONTRAT_SOUS_TRAITANCE et ATTESTATION_ASSIDUITE ne sont pas encore des documents types :
-# ils auront la signature dès leur création
-SIGNABLES = ('CONVENTION', 'CONTRAT', 'CONTRAT_SOUS_TRAITANCE', 'ATTESTATION_ASSIDUITE', 'ATTESTATION', 'CERTIFICAT')
+# RG-S01 : documents à signer : convention, contrat, contrat de sous-traitance, attestation de fin de formation,
+# certificat. L'attestation d'assiduité est reportée (décision du 04/12/2026)
+SIGNABLES = ('CONVENTION', 'CONTRAT', 'CONTRAT_SOUS_TRAITANCE', 'ATTESTATION', 'CERTIFICAT')
 ORDRES = ('libre', 'ordonne')  # RG-S16 : « Peu importe l'ordre » par défaut
 VERIFICATIONS = ('email', 'sms', 'aucune')  # RG-S18 ; RG-S20 : « aucune » = preuve plus faible
 EXPIRATIONS = (7, 14, 30)

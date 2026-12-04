@@ -5,14 +5,17 @@ plateforme sinon) :
   YOUSIGN_API_KEY        clé de l'API, envoyée dans l'en-tête « Authorization: Bearer {clé} »
   YOUSIGN_BASE_URL       adresse de l'API (sandbox : https://api-sandbox.yousign.app/v3)
 
-Pas de webhook (décision métier) : les statuts des signatures seront lus plus tard en interrogeant Yousign.
+Pas de webhook (décision du 03/12/2026, RG-S22, RG-S24) : le statut d'une demande de signature est lu en
+interrogeant Yousign (lire_statut) ; la vérification automatique toutes les 5 minutes viendra avec une autre US.
 
-Logs : jamais la clé. Au démarrage, une variable manquante est écrite en error (son nom seulement) ; l'application
+Logs : jamais la clé, ni rien de personnel (la réponse de Yousign nomme les signataires : seul le statut est gardé). Au démarrage, une variable manquante est écrite en error (son nom seulement) ; l'application
 démarre quand même. Test de connexion : identifiant de l'utilisateur, statut et motif d'échec.
 """
 
+import json
 import logging
 import os
+import uuid
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -29,6 +32,9 @@ VARIABLES = (CLE_API, URL_API)
 # Appel de test : liste des espaces de travail (aucune donnée personnelle), un seul élément suffit
 CHEMIN_TEST = '/workspaces?limit=1'
 DELAI_SECONDES = 10
+
+# Statut d'une demande de signature (RG-S24) : GET /signature_requests/{id}
+CHEMIN_DEMANDE = '/signature_requests/{}'
 
 REUSSI = 'REUSSI'
 ECHEC = 'ECHEC'
@@ -91,14 +97,42 @@ class ClientYousign:
         date = timezone.now()
         if not (_valeur(CLE_API) and _valeur(URL_API)):
             return {'statut': ECHEC, 'motif': 'CONFIGURATION_INCOMPLETE', 'date': date}
-        requete = Request(f"{_valeur(URL_API).rstrip('/')}{CHEMIN_TEST}", headers={
-            'Authorization': f'Bearer {_valeur(CLE_API)}', 'Accept': 'application/json', 'User-Agent': 'quali-formation'})
         try:
-            with self._ouvrir(requete, timeout=DELAI_SECONDES):
+            with self._appeler(CHEMIN_TEST):
                 pass
         except (URLError, TimeoutError, OSError, ValueError) as e:
             return {'statut': ECHEC, 'motif': _motif(e), 'date': date}
         return {'statut': REUSSI, 'motif': None, 'date': date}
+
+
+    def _appeler(self, chemin):
+        requete = Request(f"{_valeur(URL_API).rstrip('/')}{chemin}", headers={
+            'Authorization': f'Bearer {_valeur(CLE_API)}', 'Accept': 'application/json', 'User-Agent': 'quali-formation'})
+        return self._ouvrir(requete, timeout=DELAI_SECONDES)
+
+    @log_metier("service", champs=["resultat.statut", "resultat.statut_demande", "resultat.motif"],
+                message="Statut d'une demande Yousign lu : {resultat.statut}")
+    def lire_statut(self, demande_id):
+        """Statut d'une demande de signature chez Yousign (draft, ongoing, done, declined, expired…), sans aucune
+        donnée des signataires. → {'statut': 'REUSSI' | 'ECHEC', 'statut_demande', 'motif'}."""
+        if not (_valeur(CLE_API) and _valeur(URL_API)):
+            return {'statut': ECHEC, 'statut_demande': None, 'motif': 'CONFIGURATION_INCOMPLETE'}
+        try:
+            identifiant = uuid.UUID(str(demande_id))  # identifiant Yousign : jamais de texte libre dans l'adresse
+        except ValueError:
+            return {'statut': ECHEC, 'statut_demande': None, 'motif': 'IDENTIFIANT_INVALIDE'}
+        try:
+            with self._appeler(CHEMIN_DEMANDE.format(identifiant)) as reponse:
+                corps = reponse.read()
+        except (URLError, TimeoutError, OSError, ValueError) as e:
+            return {'statut': ECHEC, 'statut_demande': None, 'motif': _motif(e)}
+        try:
+            statut = json.loads(corps).get('status')
+        except (ValueError, AttributeError):
+            statut = None
+        if not isinstance(statut, str):
+            return {'statut': ECHEC, 'statut_demande': None, 'motif': 'REPONSE_INVALIDE'}
+        return {'statut': REUSSI, 'statut_demande': statut, 'motif': None}
 
 
 client_yousign = ClientYousign()

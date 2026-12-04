@@ -309,10 +309,9 @@ describe('Liste des documents types (SCRUM-249)', () => {
 })
 
 describe('Règles de la signature (SCRUM-249)', () => {
-  it('documents à signer : les 6 de la fiche ; cases par défaut selon le document', () => {
-    expect(['CONVENTION', 'CONTRAT', 'CONTRAT_SOUS_TRAITANCE', 'ATTESTATION_ASSIDUITE', 'ATTESTATION', 'CERTIFICAT']
-      .every(estSignable)).toBe(true)
-    expect(['CONVOCATION', 'PROGRAMME', 'CGV', 'EMARGEMENT'].some(estSignable)).toBe(false)
+  it('documents à signer (RG-S01, sans l’attestation d’assiduité) ; cases par défaut selon le document', () => {
+    expect(['CONVENTION', 'CONTRAT', 'CONTRAT_SOUS_TRAITANCE', 'ATTESTATION', 'CERTIFICAT'].every(estSignable)).toBe(true)
+    expect(['CONVOCATION', 'PROGRAMME', 'CGV', 'EMARGEMENT', 'ATTESTATION_ASSIDUITE'].some(estSignable)).toBe(false)
     expect(reglageInitial('CONTRAT', null).signataires).toEqual(['apprenant', 'organisme'])
     // RG-S04 : contrat de sous-traitance : le formateur puis l'organisme, dans n'importe quel ordre
     expect(reglageInitial('CONTRAT_SOUS_TRAITANCE', null)).toMatchObject({ signataires: ['formateur', 'organisme'], ordre: 'libre' })
