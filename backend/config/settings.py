@@ -202,3 +202,7 @@ MAILERS = {'default': {
 # SCRUM-175 : adresse de l'écran, pour le lien personnel d'un questionnaire dans les e-mails (helm.yaml par
 # environnement ; en local, ADRESSE_FRONTEND dans backend/.env, ignoré par Git)
 ADRESSE_FRONTEND = os.environ.get('ADRESSE_FRONTEND', '').rstrip('/')
+
+# SCRUM-251, SCRUM-252 : clé qui signe les liens du formateur et les QR codes de l'émargement (backend/.env en local,
+# secret de la plateforme sinon ; jamais dans le code ni dans Git). Absente : les liens et les QR codes sont refusés.
+EMARGEMENT_CLE_LIENS = os.environ.get('EMARGEMENT_CLE_LIENS', '').strip()

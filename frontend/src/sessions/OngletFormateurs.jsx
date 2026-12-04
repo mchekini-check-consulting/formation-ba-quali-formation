@@ -4,6 +4,7 @@ import Icone from '../components/Icone'
 import Modal from '../components/Modal'
 import { ConfirmerRetrait, MenuLigne } from './OngletApprenants'
 import PanneauFormateur from '../formateurs/PanneauFormateur'
+import { LienFormateur } from '../emargement/LienFormateur'
 import { messageFichiersNonEnregistres } from '../formateurs/formateurs'
 import { detailFormateur, filtrerFormateurs, intervient } from './regleFiche'
 import {
@@ -208,7 +209,10 @@ export function OngletFormateurs({ session, onModifie }) {
               <td className="oa-col-avatar"><span className={`ns-avatar ns-av${f.id % 5} oa-avatar`} aria-hidden="true">{initiales(f)}</span></td>
               <td><b>{nomComplet(f)}</b><span>{f.email}</span></td>
               <td><b>{duree}</b><span>{dates}</span></td>
-              <td className="oa-col-actions"><MenuLigne apprenant={f} onRetirer={demanderRetrait} /></td>
+              <td className="oa-col-actions">
+                <LienFormateur sessionId={session.id} formateur={f} onMessage={setMessage} />
+                <MenuLigne apprenant={f} onRetirer={demanderRetrait} />
+              </td>
             </tr>
           ))}
         </tbody>

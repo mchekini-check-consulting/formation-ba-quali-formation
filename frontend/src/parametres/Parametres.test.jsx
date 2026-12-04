@@ -89,7 +89,9 @@ describe('Paramètres : connexion à Yousign (SCRUM-248)', () => {
       throw new TypeError('réseau')
     }))
     render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/parametres'] })} />)
-    expect((await screen.findByRole('alert')).textContent).toBe('Le serveur ne répond pas : vérifiez que le backend est lancé.')
+    // SCRUM-250 : la carte Émargement affiche aussi son propre message
+    expect((await screen.findAllByRole('alert')).map((a) => a.textContent))
+      .toContain('Le serveur ne répond pas : vérifiez que le backend est lancé.')
     expect(screen.getByRole('button', { name: 'Tester la connexion' }).disabled).toBe(true)
   })
 
