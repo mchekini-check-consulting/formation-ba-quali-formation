@@ -12,7 +12,7 @@ applications:
     # Garder une valeur par ligne, sans commentaire en fin de ligne : Kargo
     # remplace tout jusqu'à la fin de la ligne.
     tag:
-      dev: a12daed
+      dev: 7bd0245
       qualif: a12daed
       preprod: ""
       prod: ""
