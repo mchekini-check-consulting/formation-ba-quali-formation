@@ -19,6 +19,7 @@ from quali_formation.models import (
     Sequence,
     Session,
 )
+from quali_formation.verification_email import probleme_domaine
 
 
 class ItemSerializer(serializers.ModelSerializer):
@@ -186,6 +187,9 @@ class PersonneCreationSerializer(serializers.Serializer):
     # SCRUM-166 : facultative, vide = « Individuel »
     entreprise = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
 
+    def validate_email(self, email):
+        return domaine_verifie(email)
+
 
 MSG_TELEPHONE = 'Le téléphone doit contenir 10 chiffres'
 MSG_STATUT = 'Le statut est obligatoire'
@@ -239,6 +243,14 @@ def _facultatif(longueur):
     return serializers.CharField(max_length=longueur, required=False, allow_blank=True, default='')
 
 
+def domaine_verifie(email):
+    """Complément SCRUM-208 : domaine inexistant ou qui ne reçoit pas d'e-mails -> erreur du champ (saisie conservée)."""
+    probleme = probleme_domaine(email) if email else None
+    if probleme:
+        raise serializers.ValidationError(probleme)
+    return email
+
+
 def _email_facultatif():
     return serializers.EmailField(max_length=255, required=False, allow_blank=True, default='',
                                   error_messages={'invalid': MSG_EMAIL})
@@ -264,6 +276,12 @@ class EntrepriseCreationSerializer(serializers.Serializer):
     interlocuteur_role = serializers.ChoiceField(choices=Entreprise.Role.choices, required=False, allow_blank=True, default='')
     interlocuteur_email = _email_facultatif()
     interlocuteur_telephone = serializers.CharField(max_length=30, required=False, allow_blank=True, default='')
+
+    def validate_email(self, email):
+        return domaine_verifie(email)
+
+    def validate_interlocuteur_email(self, email):
+        return domaine_verifie(email)
 
     def validate_siret(self, siret):
         chiffres = re.sub(r'\s', '', siret)

@@ -25,6 +25,7 @@ from quali_formation.models import (
     ReponseQuestionnaire,
 )
 from quali_formation.services import ErreurMetier, session_service
+from quali_formation.verification_email import probleme_domaine
 
 Type = EnvoiElement.Type
 
@@ -116,7 +117,7 @@ class DestinatairesEnvoiService:
     def corriger_adresse(self, utilisateur, session_id, envoi_id, destinataire_id, email):
         """SCRUM-208 « Corriger l'adresse » : PUT …/destinataires/<d>/email {email} : la nouvelle adresse est
         enregistrée sur la fiche (entreprise : sur son interlocuteur s'il en a un, décision BA) et sur le destinataire ;
-        « Renvoyer » l'utilisera. 400 EMAIL_INVALIDE, 409 PAS_EN_ECHEC, 404 (autre centre, destinataire introuvable)."""
+        « Renvoyer » l'utilisera. 400 EMAIL_INVALIDE, DOMAINE_INEXISTANT, 409 PAS_EN_ECHEC, 404 (autre centre, destinataire introuvable)."""
         envoi = self._envoi(utilisateur, session_id, envoi_id)
         destinataire = EnvoiDestinataire.objects.filter(envoi=envoi, pk=destinataire_id).first()
         if destinataire is None:
@@ -128,6 +129,9 @@ class DestinatairesEnvoiService:
             validate_email(email)
         except ValidationError:
             raise ErreurMetier('EMAIL_INVALIDE', 'Saisissez une adresse e-mail valide.', 400) from None
+        probleme = probleme_domaine(email)  # complément SCRUM-208 : même vérification qu'à la création d'une fiche
+        if probleme:
+            raise ErreurMetier('DOMAINE_INEXISTANT', probleme, 400)
         with transaction.atomic():
             _ecrire_sur_la_fiche(destinataire, email)
             destinataire.email = email

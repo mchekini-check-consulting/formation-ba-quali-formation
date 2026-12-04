@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 import hashlib
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
@@ -177,6 +178,14 @@ LOGGING = {
 # envoyé » (décision BA), jamais écrits dans les logs.
 SMTP_HOST = os.environ.get('SMTP_HOST', '').strip()
 ENVOI_EMAILS_ACTIF = bool(SMTP_HOST)
+
+# Complément SCRUM-208 : vérification du domaine des adresses e-mail saisies sur une fiche (DNS). Désactivée pendant
+# les tests automatiques (jamais Internet : chaque test l'active avec un faux annuaire) et les parcours e2e.
+VERIFICATION_DOMAINE_EMAIL = (os.environ.get('VERIFICATION_DOMAINE_EMAIL', 'true').lower() == 'true'
+                              and sys.argv[1:2] != ['test'])
+# Recette (dev et qualif seulement, helm.yaml) : domaines de test acceptés sans vérification et adresses réservées
+# @echec.test qui simulent un échec d'envoi. Jamais en préprod ni en prod.
+RECETTE_EMAILS = os.environ.get('RECETTE_EMAILS', 'false').lower() == 'true'
 SMTP_OPTIONS = {
     'host': SMTP_HOST,
     'port': int(os.environ.get('SMTP_PORT') or 587),
