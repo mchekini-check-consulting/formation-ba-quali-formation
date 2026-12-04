@@ -68,11 +68,11 @@ describe('Envois programmés de la session (SCRUM-177)', () => {
     expect(within(carte()).getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
       .toEqual(['Avant la formation', 'Pendant la formation · du 03/12 au 05/12', 'Après la formation'])
     expect(lignes('Avant la formation').map((l) => l.textContent))
-      .toEqual(['02/12/2026 · 09:00J-1Convocation + Règlement intérieurApprenants (3) · Formateurs (1)Automatique'])
+      .toEqual(['02/12/2026 · 09:00J-1EnvoyerConvocation + Règlement intérieurApprenants (3) · Formateurs (1)Automatique'])
     expect(lignes('Pendant la formation · du 03/12 au 05/12').map((l) => l.textContent))
-      .toEqual(['03/12/2026 · 08:301er jourTest de positionnementApprenants (3)Me le rappeler'])
+      .toEqual(['03/12/2026 · 08:301er jourEnvoyerTest de positionnementApprenants (3)Me le rappeler'])
     expect(lignes('Après la formation').map((l) => l.textContent))
-      .toEqual(['07/12/2026 · 10:00J+2Satisfaction à chaudApprenants (3)Me le rappeler'])
+      .toEqual(['07/12/2026 · 10:00J+2EnvoyerSatisfaction à chaudApprenants (3)Me le rappeler'])
   })
 
   it('CA4 : envoi avec plusieurs documents -> une seule ligne « Convocation + Règlement intérieur »', async () => {
@@ -108,7 +108,7 @@ describe('Envois programmés de la session (SCRUM-177)', () => {
     expect(await screen.findByRole('heading', { name: 'Envois programmés · 2 envois' })).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ajouter un envoi' })).toBeNull())
     expect(lignes('Pendant la formation · du 03/12 au 05/12').map((l) => l.textContent))
-      .toEqual(['05/12/2026 · 09:00Dernier jourConvocationApprenants (1)Automatique'])
+      .toEqual(['05/12/2026 · 09:00Dernier jourEnvoyerConvocationApprenants (1)Automatique'])
     // Sans recharger : la liste n'est pas relue
     expect(fetch.mock.calls.filter(([u, o]) => u.endsWith('/envois/') && !o?.method)).toHaveLength(lectures)
   })

@@ -56,6 +56,7 @@ urlpatterns = [
     # Importer un document pour un envoi (SCRUM-205) : fichier envoyé dès son choix, rattaché à l'envoi ensuite
     path('sessions/<int:pk>/envois/fichiers/', views.fichiers_envoi),
     path('sessions/<int:pk>/envois/<int:envoi>/', views.envoi_session),
+    path('sessions/<int:pk>/envois/<int:envoi>/envoyer', views.envoyer_envoi),  # SCRUM-176
     # Visualiser un document d'un envoi (SCRUM-207) : lecture seule, ou en Word pour un document importé
     path('sessions/<int:pk>/envois/<int:envoi>/elements/<int:numero>/', views.element_envoi),
     path('sessions/<int:pk>/envois/<int:envoi>/elements/<int:numero>/export.docx', views.element_envoi_word),

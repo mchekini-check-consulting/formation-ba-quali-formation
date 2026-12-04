@@ -32,7 +32,7 @@ from quali_formation.documents_session import (
     pdf_depuis_html,
     remplir,
 )
-from quali_formation.envois import TYPES_MIME, maintenant_paris
+from quali_formation.envois import TYPES_MIME, envoi_service, maintenant_paris
 from quali_formation.models import (
     DocumentEnvoye,
     Envoi,
@@ -42,6 +42,7 @@ from quali_formation.models import (
     TypeModele,
 )
 from quali_formation.reponses import lien_personnel
+from quali_formation.services import session_service
 
 logger = logging.getLogger(__name__)
 
@@ -270,6 +271,24 @@ def envoyer_les_envois_dus(maintenant=None):
                 expedier(envoi)
                 traites += 1
     return traites
+
+
+# ---- SCRUM-176 : envoyer moi-même un envoi programmé ----
+
+def envoyer_maintenant(utilisateur, session_id, envoi_id):
+    """POST …/envois/<envoi>/envoyer : le centre déclenche lui-même un envoi pas encore parti (« Automatique » ou « Me
+    le rappeler », programmé ou « Non envoyé »), avec l'e-mail de la SCRUM-175. Verrouillé pendant l'expédition : s'il
+    part en même temps tout seul, on attend la fin puis 409 ENVOI_DEJA_PARTI. Parti, il ne repart plus à sa date ;
+    s'il ne peut pas partir : « Non envoyé » et sa raison, comme au départ automatique (décision BA). 404
+    SESSION_INTROUVABLE (autre centre), ENVOI_INTROUVABLE."""
+    session = session_service._session_du_centre(utilisateur, session_id)
+    envoi_service._envoi_de_la_session(session, envoi_id)
+    with transaction.atomic():
+        envoi = (Envoi.objects.select_for_update(of=('self',))
+                 .select_related('session__formation__proprietaire__organisme', 'cree_par').get(pk=envoi_id))
+        envoi_service._pas_encore_parti(envoi)
+        expedier(envoi)
+    return Envoi.objects.prefetch_related('elements', 'destinataires').get(pk=envoi.pk)
 
 
 # ---- Planificateur (un par processus serveur) ----

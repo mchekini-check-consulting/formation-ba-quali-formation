@@ -402,6 +402,11 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .fe-icone{display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:8px;background:none;color:var(--ink-3);cursor:pointer}
 .fe-icone:hover{background:var(--surface-2);color:var(--ink)}
 .fe-supprimer:hover{color:var(--danger)}
+/* SCRUM-176 : « Envoyer » d'un envoi de la frise, pastille orange « À envoyer » (charte : à faire) */
+.fe-envoyer{height:28px;padding:0 12px;border:1px solid #CBD5E1;border-radius:999px;background:var(--surface);color:var(--brand-text);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.fe-envoyer:hover{border-color:var(--brand);color:var(--brand)}
+.fe-envoyer:disabled{opacity:.6;cursor:default}
+.fe-a-envoyer{padding:2px 8px;border-radius:999px;background:#FFF7ED;color:#9A3412;font-size:13px;font-weight:600}
 /* SCRUM-207 : nom de document cliquable sur la frise, fenêtre de lecture */
 .fe-document{padding:0;border:0;background:none;color:var(--brand-text);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .fe-document:hover{color:var(--brand)}
