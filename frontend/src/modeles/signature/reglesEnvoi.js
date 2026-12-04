@@ -1,5 +1,12 @@
 // SCRUM-262 « Envoyer un document pour signature depuis la Bibliothèque » : règles de la fenêtre (sans affichage)
-import { signataire } from './reglesSignature'
+import { estSignable, signataire } from './reglesSignature'
+
+// RG-S07, RG-M34 : bouton sur un document à signer déjà enregistré (pas sur un brouillon, RG-M33) : document type ou
+// copie d'un document à signer, document créé pour une formation avec « Ce document doit être signé » (RG-M32)
+export const envoiPossible = (modele, nouveau) =>
+  !nouveau && (estSignable(modele.type) || (modele.origine === 'CREE' && Boolean(modele.signature)))
+// « Enregistrer » reste le bouton principal sauf quand « Envoyer pour signature » le suit
+export const classeEnregistrer = (modele, nouveau) => (envoiPossible(modele, nouveau) ? 'btn btn-line' : 'btn btn-primary')
 
 // RG-S04 : titre de la liste des personnes concernées
 export const TITRES_PERSONNES = { apprenants: 'Apprenants', particuliers: 'Particuliers', entreprises: 'Entreprises', formateurs: 'Formateur' }

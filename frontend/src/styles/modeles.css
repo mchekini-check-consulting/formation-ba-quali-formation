@@ -407,8 +407,9 @@
 .ens-liste{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .ens-personne{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
 .ens-personne:first-child{border-top:0}
-.ens-personne label{display:flex;align-items:center;gap:10px;cursor:pointer}
-.ens-grisee label{cursor:default;color:var(--ink-3)}
+.ens-case{display:flex;align-items:center;gap:10px}
+.ens-case label{cursor:pointer}
+.ens-grisee .ens-case label{cursor:default;color:var(--ink-3)}
 .ens-pill{background:var(--surface-2);color:var(--ink-3)}
 .ens-pill-warn{background:var(--warn-soft);color:var(--warn)}
 .ens-manque{display:inline-flex;align-items:center;gap:8px}

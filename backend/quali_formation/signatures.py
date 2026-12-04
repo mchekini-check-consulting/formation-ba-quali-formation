@@ -82,6 +82,13 @@ def _refus(code, message, statut_http=400, **details):
     return ErreurMetier(code, message, statut_http, **details)
 
 
+PERSONNE_INTROUVABLE = 'PERSONNE_INTROUVABLE'
+
+
+def _personne_introuvable():
+    return _refus(PERSONNE_INTROUVABLE, 'Personne introuvable', 404)
+
+
 def session_terminee(session):
     """RG-S31 : certificat et attestation partent à partir du dernier jour de la session (décision BA du 04/12/2026)."""
     return session.date_fin <= timezone.localdate()
@@ -373,7 +380,7 @@ class SignatureService:
         for cle in dict.fromkeys(map(str, cles)):
             exemplaire = par_cle.get(cle)
             if exemplaire is None:
-                raise _refus('PERSONNE_INTROUVABLE', 'Une personne cochée n’est pas concernée par ce document.')
+                raise _refus(PERSONNE_INTROUVABLE, 'Une personne cochée n’est pas concernée par ce document.')
             if cle in deja:
                 raise _refus('DEJA_ENVOYE', f'Ce document a déjà été envoyé à {exemplaire.nom} pour cette session.', 409)
             manque = [m for m in manques(signataires, exemplaire, session, utilisateur)
@@ -490,11 +497,11 @@ class SignatureService:
                                                'email': 'interlocuteur_email',
                                                'telephone': 'interlocuteur_telephone'})}
         if famille not in modeles or not numero.isdigit() or len(numero) > 18 or utilisateur.organisme_id is None:
-            raise _refus('PERSONNE_INTROUVABLE', 'Personne introuvable', 404)
+            raise _personne_introuvable()
         modele, champs = modeles[famille]
         objet = modele.objects.filter(pk=int(numero), organisme_id=utilisateur.organisme_id).first()
         if objet is None:
-            raise _refus('PERSONNE_INTROUVABLE', 'Personne introuvable', 404)
+            raise _personne_introuvable()
         return objet, champs
 
     @staticmethod

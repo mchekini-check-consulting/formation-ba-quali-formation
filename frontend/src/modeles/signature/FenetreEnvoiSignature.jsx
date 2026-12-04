@@ -7,10 +7,12 @@ import { dateFr } from '../../sessions/serviceApi'
 import { completerPersonne, envoyerSignature, preparerSignature } from '../serviceApi'
 import { OrdreSignataires } from './CarteSignature'
 import {
-  aCompleter, cochable, cochablesParDefaut, corpsEnvoi, libelleBouton, libelleManque, libelleSession, messageEnvoye, note,
+  aCompleter, cochable, cochablesParDefaut, corpsEnvoi, envoiPossible, libelleBouton, libelleManque, libelleSession, messageEnvoye, note,
   resumeSignataires, TITRES_PERSONNES,
 } from './reglesEnvoi'
-import { AVERTISSEMENT_SANS_CODE, deplacerSignataire, EXPIRATIONS, RELANCES, VERIFICATIONS } from './reglesSignature'
+import {
+  AVERTISSEMENT_SANS_CODE, deplacerSignataire, EXPIRATIONS, organismeSeul, RELANCES, VERIFICATIONS,
+} from './reglesSignature'
 
 // En haut : le document et la version qui part (RG-S03)
 function EnteteDocument({ etat, formation }) {
@@ -85,10 +87,11 @@ function Personne({ personne, verification, cochee, enCompletion, onCocher, onCo
   }
   return (
     <div className={`ens-personne${possible ? '' : ' ens-grisee'}`}>
-      <label>
-        <input type="checkbox" checked={cochee} disabled={!possible} onChange={(e) => onCocher(personne.cle, e.target.checked)} />
-        <span><b>{personne.nom}</b> <span className="ens-aide">{personne.detail}</span></span>
-      </label>
+      <span className="ens-case">
+        <input id={`ens-${personne.cle}`} type="checkbox" checked={cochee} disabled={!possible}
+          onChange={(e) => onCocher(personne.cle, e.target.checked)} />
+        <label htmlFor={`ens-${personne.cle}`}><b>{personne.nom}</b> <span className="ens-aide">{personne.detail}</span></label>
+      </span>
       {etiquette}
     </div>
   )
@@ -240,5 +243,25 @@ export function FenetreEnvoiSignature({ reference, formation = null, onFermer, o
         </footer>
       </dialog>
     </Modal>
+  )
+}
+
+// SCRUM-262 (RG-S07, RG-M34) : bouton du document ouvert, après « Enregistrer », et sa fenêtre ; rien sur un document qui
+// ne se signe pas ni sur un brouillon. `carte` : le document a sa carte « Signature électronique » (« Ajouter la
+// signature » l'ouvre avec `onAjouterSignature`)
+export function EnvoiSignature({ modele, formation, nouveau, signature, carte, onAjouterSignature }) {
+  const [ouverte, setOuverte] = useState(false)
+  if (!envoiPossible(modele, nouveau)) return null
+  const reference = modele.origine === 'CREE' ? `formation-${modele.id}` : modele.type
+  return (
+    <>
+      <button type="button" className="btn btn-primary" onClick={() => setOuverte(true)}>
+        <Icone nom="signature" taille={16} /> {organismeSeul(signature) ? 'Signer et envoyer' : 'Envoyer pour signature'}
+      </button>
+      {ouverte && (
+        <FenetreEnvoiSignature reference={reference} formation={formation} onFermer={() => setOuverte(false)}
+          onAjouterSignature={carte ? () => { setOuverte(false); onAjouterSignature() } : null} />
+      )}
+    </>
   )
 }

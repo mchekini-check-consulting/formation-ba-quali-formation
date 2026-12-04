@@ -48,6 +48,9 @@ RELANCES_MAX = 5
 
 REUSSI = 'REUSSI'
 ECHEC = 'ECHEC'
+CONFIGURATION_INCOMPLETE = 'CONFIGURATION_INCOMPLETE'
+REPONSE_INVALIDE = 'REPONSE_INVALIDE'
+TYPE_JSON = 'application/json'
 
 
 def _valeur(nom):
@@ -136,7 +139,7 @@ class ClientYousign:
         """« Tester la connexion » : appel authentifié à l'API. → {'statut': 'REUSSI' | 'ECHEC', 'motif', 'date'}."""
         date = timezone.now()
         if not (_valeur(CLE_API) and _valeur(URL_API)):
-            return {'statut': ECHEC, 'motif': 'CONFIGURATION_INCOMPLETE', 'date': date}
+            return {'statut': ECHEC, 'motif': CONFIGURATION_INCOMPLETE, 'date': date}
         try:
             with self._appeler(CHEMIN_TEST):
                 pass
@@ -145,9 +148,13 @@ class ClientYousign:
         return {'statut': REUSSI, 'motif': None, 'date': date}
 
 
+    @staticmethod
+    def _en_tetes():
+        """En-têtes de chaque appel : la clé (jamais journalisée) et le format JSON."""
+        return {'Authorization': f'Bearer {_valeur(CLE_API)}', 'Accept': TYPE_JSON, 'User-Agent': 'quali-formation'}
+
     def _appeler(self, chemin):
-        requete = Request(f"{_valeur(URL_API).rstrip('/')}{chemin}", headers={
-            'Authorization': f'Bearer {_valeur(CLE_API)}', 'Accept': 'application/json', 'User-Agent': 'quali-formation'})
+        requete = Request(f"{_valeur(URL_API).rstrip('/')}{chemin}", headers=self._en_tetes())
         return self._ouvrir(requete, timeout=DELAI_SECONDES)
 
     @log_metier("service", champs=["resultat.statut", "resultat.statut_demande", "resultat.motif"],
@@ -156,7 +163,7 @@ class ClientYousign:
         """Statut d'une demande de signature chez Yousign (draft, ongoing, done, declined, expired…), sans aucune
         donnée des signataires. → {'statut': 'REUSSI' | 'ECHEC', 'statut_demande', 'motif'}."""
         if not (_valeur(CLE_API) and _valeur(URL_API)):
-            return {'statut': ECHEC, 'statut_demande': None, 'motif': 'CONFIGURATION_INCOMPLETE'}
+            return {'statut': ECHEC, 'statut_demande': None, 'motif': CONFIGURATION_INCOMPLETE}
         try:
             identifiant = uuid.UUID(str(demande_id))  # identifiant Yousign : jamais de texte libre dans l'adresse
         except ValueError:
@@ -171,14 +178,13 @@ class ClientYousign:
         except (ValueError, AttributeError):
             statut = None
         if not isinstance(statut, str):
-            return {'statut': ECHEC, 'statut_demande': None, 'motif': 'REPONSE_INVALIDE'}
+            return {'statut': ECHEC, 'statut_demande': None, 'motif': REPONSE_INVALIDE}
         return {'statut': REUSSI, 'statut_demande': statut, 'motif': None}
 
 
-    def _requete(self, methode, chemin, corps=None, type_contenu='application/json'):
+    def _requete(self, methode, chemin, corps=None, type_contenu=TYPE_JSON):
         """Appel authentifié qui renvoie la réponse JSON ; YousignIndisponible (motif) si l'appel échoue."""
-        en_tetes = {'Authorization': f'Bearer {_valeur(CLE_API)}', 'Accept': 'application/json',
-                    'User-Agent': 'quali-formation'}
+        en_tetes = self._en_tetes()
         if corps is not None:
             en_tetes['Content-Type'] = type_contenu
         requete = Request(f"{_valeur(URL_API).rstrip('/')}{chemin}", data=corps, headers=en_tetes, method=methode)
@@ -190,7 +196,7 @@ class ClientYousign:
         try:
             return json.loads(contenu) if contenu else {}
         except ValueError:
-            raise YousignIndisponible('REPONSE_INVALIDE') from None
+            raise YousignIndisponible(REPONSE_INVALIDE) from None
 
     def _json(self, chemin, donnees):
         return self._requete('POST', chemin, json.dumps(donnees).encode())
@@ -201,7 +207,7 @@ class ClientYousign:
         expiration_jours, relance_jours (RG-S18). → identifiant Yousign de la demande ; YousignIndisponible sinon.
         Rien n'est journalisé ici (noms et e-mails des signataires) : le service journalise le résultat."""
         if not (_valeur(CLE_API) and _valeur(URL_API)):
-            raise YousignIndisponible('CONFIGURATION_INCOMPLETE')
+            raise YousignIndisponible(CONFIGURATION_INCOMPLETE)
         demande = {'name': nom[:255], 'delivery_mode': 'email', 'timezone': 'Europe/Paris',
                    'ordered_signers': reglages['ordre'] == 'ordonne',
                    'expiration_date': (timezone.localdate() + timedelta(days=reglages['expiration_jours'])).isoformat()}
@@ -210,7 +216,7 @@ class ClientYousign:
         try:
             identifiant = str(uuid.UUID(str(self._json(CHEMIN_DEMANDES, demande).get('id'))))
         except (ValueError, AttributeError):
-            raise YousignIndisponible('REPONSE_INVALIDE') from None
+            raise YousignIndisponible(REPONSE_INVALIDE) from None
         chemin = f'{CHEMIN_DEMANDES}/{identifiant}'
         for nom_fichier, pdf in documents:
             corps, type_contenu = _multipart({'nature': 'signable_document', 'parse_anchors': 'true'},
