@@ -45,10 +45,14 @@ export function filtrerElements(elements, recherche, choisis) {
 
 // Inscrits de la session, par catégorie : { categorie, id, nom, detail, email }. Entreprise : adresse donnée par le backend
 // (interlocuteur d'abord, décision BA)
+// Apprenant : `entreprise` = raison sociale de son entreprise cliente, '' pour un particulier (convention et contrat)
 export function inscritsParCategorie({ entreprises, apprenants, formateurs }) {
+  const employeur = new Map(entreprises.flatMap((e) => (e.apprenants || []).map((a) => [a.id, e.raison_sociale])))
   return {
     ENTREPRISE: entreprises.map((e) => ({ categorie: 'ENTREPRISE', id: e.id, nom: e.raison_sociale, email: e.email || '' })),
-    APPRENANT: apprenants.map((a) => ({ categorie: 'APPRENANT', id: a.id, nom: `${a.prenom} ${a.nom}`, email: a.email || '' })),
+    APPRENANT: apprenants.map((a) => ({
+      categorie: 'APPRENANT', id: a.id, nom: `${a.prenom} ${a.nom}`, email: a.email || '', entreprise: employeur.get(a.id) || '',
+    })),
     FORMATEUR: formateurs.map((f) => ({ categorie: 'FORMATEUR', id: f.id, nom: `${f.prenom} ${f.nom}`, email: f.email || '' })),
   }
 }
@@ -263,4 +267,56 @@ export function etatEnvoi({ statut, depart, motif_non_envoi: motif }) {
   }
   if (statut === 'NON_ENVOYE') return { parti: false, texte: `Non envoyé : ${motif}` }
   return { parti: false, texte: '' }
+}
+
+// ---- Convention (entreprises) et contrat de formation (particuliers) : mêmes messages que le backend ----
+// « A », « A et B », « A, B et C »
+export const listeNoms = (noms) => (noms.length === 1 ? noms[0] : `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}`)
+
+export const messageConventionParticuliers = (noms) =>
+  `La convention ne concerne que les entreprises. Pour ${listeNoms(noms)}, choisissez le contrat de formation.`
+
+export function messageContratEntreprises(raisonsSociales) {
+  const qui = raisonsSociales.length === 1 ? `l’entreprise ${raisonsSociales[0]}` : `les entreprises ${listeNoms(raisonsSociales)}`
+  return `Le contrat de formation ne concerne que les particuliers. Pour ${qui}, choisissez la convention.`
+}
+
+export const messageDocumentsFormateurs = (noms, plusieursDocuments = false) =>
+  `La convention et le contrat de formation ne concernent pas les formateurs. Retirez ${listeNoms(noms)} des destinataires `
+  + `ou retirez ${plusieursDocuments ? 'ces documents' : 'ce document'}.`
+
+// `salaries` : [{ nom, entreprise }] ; `verbe` : « Programmer », « Enregistrer » (modification) ou « Générer »
+export function messageContratSalaries(salaries, verbe = 'Programmer') {
+  const noms = salaries.map((s) => s.nom)
+  const entreprises = [...new Set(salaries.map((s) => s.entreprise))]
+  const etre = noms.length === 1 ? 'est salarié(e)' : 'sont salarié(e)s'
+  return `${listeNoms(noms)} ${etre} de ${listeNoms(entreprises)} : la convention est généralement le bon document. ${verbe} quand même ?`
+}
+
+function documentsChoisis(elements) {
+  const types = new Set(elements.filter((e) => e.type === 'DOCUMENT').map((e) => e.reference))
+  return { convention: types.has('CONVENTION'), contrat: types.has('CONTRAT') }
+}
+const nomsDe = (destinataires, categorie, filtre = () => true) =>
+  destinataires.filter((d) => d.categorie === categorie && filtre(d)).map((d) => d.nom)
+
+// Blocage (même ordre que le backend) : formateurs, convention pour des particuliers, contrat pour des entreprises ;
+// null si rien ne bloque. Particulier : apprenant inscrit sans entreprise cliente
+export function blocageConventionContrat({ elements, destinataires }) {
+  const { convention, contrat } = documentsChoisis(elements)
+  if (!convention && !contrat) return null
+  const formateurs = nomsDe(destinataires, 'FORMATEUR')
+  if (formateurs.length) return messageDocumentsFormateurs(formateurs, convention && contrat)
+  const particuliers = nomsDe(destinataires, 'APPRENANT', (d) => d.entreprise === '')
+  if (convention && particuliers.length) return messageConventionParticuliers(particuliers)
+  const entreprises = nomsDe(destinataires, 'ENTREPRISE')
+  if (contrat && entreprises.length) return messageContratEntreprises(entreprises)
+  return null
+}
+
+// Avertissement à confirmer (jamais bloquant côté serveur) : contrat de formation pour des apprenants salariés
+export function avertissementContrat({ elements, destinataires }, verbe = 'Programmer') {
+  if (!documentsChoisis(elements).contrat) return null
+  const salaries = destinataires.filter((d) => d.categorie === 'APPRENANT' && d.entreprise)
+  return salaries.length ? messageContratSalaries(salaries, verbe) : null
 }

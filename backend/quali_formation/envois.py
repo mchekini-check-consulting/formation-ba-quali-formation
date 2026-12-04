@@ -9,6 +9,11 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from quali_formation.documents_session import (
+    message_contrat_entreprises,
+    message_convention_particuliers,
+    message_documents_formateurs,
+)
 from quali_formation.models import (
     Envoi,
     EnvoiDestinataire,
@@ -18,6 +23,7 @@ from quali_formation.models import (
     ModeleGenerique,
     ModeleOrigine,
     TypeFormulaire,
+    TypeModele,
 )
 from quali_formation.reponses import reponse_service
 from quali_formation.services import (
@@ -171,7 +177,30 @@ class EnvoiService:
         sans_email = [nom for _, _, nom, email in retenus if not email]
         if sans_email:
             raise ErreurMetier('DESTINATAIRE_SANS_EMAIL', message_sans_email(sans_email, verbe))
+        self._controler_convention_contrat(choisis, retenus)
         return choisis, retenus
+
+    @staticmethod
+    def _controler_convention_contrat(choisis, retenus):
+        """La convention se signe avec une entreprise, le contrat de formation avec un particulier : 400
+        CONVENTION_PARTICULIER (apprenant sans entreprise), CONTRAT_ENTREPRISE (entreprise), DOCUMENT_FORMATEUR
+        (formateur), qui nomment les destinataires concernés. Un contrat pour un apprenant salarié n'est pas bloqué
+        (avertissement à confirmer à l'écran seulement)."""
+        types = {r for t, r, _ in choisis if t == EnvoiElement.Type.DOCUMENT}
+        convention, contrat = TypeModele.CONVENTION in types, TypeModele.CONTRAT in types
+        if not (convention or contrat):
+            return
+        par_categorie = {c: [(objet, nom) for (categorie, _), objet, nom, _ in retenus if categorie == c]
+                         for c in Categorie.values}
+        formateurs = [nom for _, nom in par_categorie[Categorie.FORMATEUR]]
+        if formateurs:
+            raise ErreurMetier('DOCUMENT_FORMATEUR', message_documents_formateurs(formateurs, convention and contrat))
+        particuliers = [nom for a, nom in par_categorie[Categorie.APPRENANT] if a.entreprise_cliente_id is None]
+        if convention and particuliers:
+            raise ErreurMetier('CONVENTION_PARTICULIER', message_convention_particuliers(particuliers))
+        entreprises = [nom for _, nom in par_categorie[Categorie.ENTREPRISE]]
+        if contrat and entreprises:
+            raise ErreurMetier('CONTRAT_ENTREPRISE', message_contrat_entreprises(entreprises))
 
     @staticmethod
     def _ecrire_contenu(envoi, choisis, retenus):

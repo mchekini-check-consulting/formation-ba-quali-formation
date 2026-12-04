@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
-import Modal from '../components/Modal'
+import Modal, { ConfirmDialog } from '../components/Modal'
 import { dossierFormation, listerFormulaires, listerModeles } from '../modeles/serviceApi'
 import {
-  ACCEPT_IMPORT, CATEGORIES, cleDestinataire, cleElement, corpsEnvoi, destinatairesActuels, elementsBibliotheque, envoiComplet, etapesVisibles,
+  ACCEPT_IMPORT, avertissementContrat, blocageConventionContrat, CATEGORIES, cleDestinataire, cleElement, corpsEnvoi, destinatairesActuels, elementsBibliotheque, envoiComplet, etapesVisibles,
   filtrerElements, filtrerInscrits, HEURE_PAR_DEFAUT, inscritsParCategorie, messageSansEmail, MODES_ENVOI,
   dateHeurePassee, maintenantParis, MESSAGE_DATE_PASSEE, saisieDepuisEnvoi, sousTitreEnvoi, suggestionPassee, suggestionsDates,
   messageRefus, refusFichier, TYPES_ELEMENT,
@@ -106,6 +106,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
   const selecteur = useRef(null)
   const [importEnCours, setImportEnCours] = useState(false)
   const [refus, setRefus] = useState([])
+  const [avertissement, setAvertissement] = useState(null) // contrat de formation pour des salariés, à confirmer
 
   useEffect(() => {
     // RG-M35 : + les documents créés pour la formation de la session (pas les questionnaires ni les quiz : décision BA)
@@ -127,6 +128,8 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
   const maintenant = maintenantParis()
   const passee = dateHeurePassee(date, heure, maintenant)
   const sansEmail = messageSansEmail(destinataires.filter((d) => !d.email).map((d) => d.nom), verbe)
+  // Convention pour les entreprises, contrat de formation pour les particuliers (aussi contrôlé par le serveur)
+  const blocage = blocageConventionContrat(saisie)
 
   function choisirElement(e) {
     setErreur(null)
@@ -190,12 +193,20 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
     })
   }
 
-  async function programmer() {
-    if (passee) return // le message est déjà affiché sous les champs : rien n'est enregistré
+  function programmer() {
+    if (passee || blocage) return // le message est déjà affiché : rien n'est enregistré
     if (!envoiComplet(saisie)) {
       if (!sansEmail) setErreur(msgIncomplet(verbe))
       return // rien n'est enregistré, quel que soit le mode
     }
+    // Contrat pour des salariés : avertissement à confirmer ; « Annuler » revient au panneau, saisie intacte
+    const message = avertissementContrat(saisie, envoi ? 'Enregistrer' : 'Programmer')
+    if (message) setAvertissement(message)
+    else enregistrer()
+  }
+
+  async function enregistrer() {
+    setAvertissement(null)
     setEnvoiEnCours(true)
     setErreur(null)
     try {
@@ -274,6 +285,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
                                      onBasculer={basculerDestinataire} onToutSelectionner={toutSelectionner} />
                     ))}
                     {sansEmail && <p className="errtxt ns-erreur" role="alert">{sansEmail}</p>}
+                    {blocage && <p className="errtxt ns-erreur" role="alert">{blocage}</p>}
                   </section>
                 )}
 
@@ -323,6 +335,11 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
       {choixModeles && donnees && (
         <FenetreChoixModeles bibliotheque={donnees.bibliotheque} choisis={elements} onAjouter={ajouterElements}
                              onFermer={() => setChoixModeles(false)} />
+      )}
+      {avertissement && (
+        <ConfirmDialog titre="Contrat de formation pour un salarié" texte={avertissement} icone="alert"
+                       fondIcone="var(--warn-soft)" couleurIcone="var(--warn)" action={envoi ? 'Enregistrer quand même' : 'Programmer quand même'}
+                       onAnnuler={() => setAvertissement(null)} onOk={enregistrer} />
       )}
     </Modal>
   )

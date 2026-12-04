@@ -57,8 +57,47 @@ JOURS = ('lun.', 'mar.', 'mer.', 'jeu.', 'ven.')
 CHAMP_ORGANISME = 'utilisateur.organisme_id'
 MESSAGE_SANS_SOUS_TRAITANT = ('Cette session n’a pas de formateur externe : pas de contrat de sous-traitance à '
                               'générer. Le contrat concerne les formateurs dont le statut est « Sous-traitant ».')
-MESSAGE_SANS_CLIENT = ('Aucun apprenant de cette session n’est rattaché à une entreprise cliente : pas de convention à '
-                       'générer. Pour un particulier qui finance lui-même sa formation, générez le contrat de formation.')
+# Accord du mot qui suit le nombre de participants (convention : « participants », contrat : « stagiaires ») :
+# « 1 participant », « 2 participants ». Aussi dans les modèles déjà personnalisés, sans toucher à leur texte.
+ACCORD_EFFECTIF = re.compile(r'(\{\{\s*session_nb_participants\s*\}\}(?:\s|&nbsp;)+)(participant|stagiaire)s\b')
+
+
+# ---- Convention (entreprises) et contrat de formation (particuliers) : messages communs à l'écran ----
+
+def liste_noms(noms):
+    """« A », « A et B », « A, B et C »."""
+    noms = list(noms)
+    return noms[0] if len(noms) == 1 else f'{", ".join(noms[:-1])} et {noms[-1]}'
+
+
+def message_convention_particuliers(noms):
+    """Convention pour des apprenants sans entreprise : bloqué."""
+    return (f'La convention ne concerne que les entreprises. Pour {liste_noms(noms)}, choisissez le contrat de '
+            f'formation.')
+
+
+def message_contrat_entreprises(raisons_sociales):
+    """Contrat de formation pour des entreprises : bloqué."""
+    qui = (f'l’entreprise {raisons_sociales[0]}' if len(raisons_sociales) == 1
+           else f'les entreprises {liste_noms(raisons_sociales)}')
+    return f'Le contrat de formation ne concerne que les particuliers. Pour {qui}, choisissez la convention.'
+
+
+def message_documents_formateurs(noms, plusieurs_documents=False):
+    """Convention ou contrat de formation pour des formateurs : bloqué."""
+    document = 'ces documents' if plusieurs_documents else 'ce document'
+    return (f'La convention et le contrat de formation ne concernent pas les formateurs. Retirez {liste_noms(noms)} '
+            f'des destinataires ou retirez {document}.')
+
+
+def message_contrat_salaries(salaries, verbe='Programmer'):
+    """Contrat de formation pour des salariés : avertissement à confirmer (jamais bloquant côté serveur).
+    `salaries` : [(nom de l'apprenant, raison sociale de son entreprise)]."""
+    noms = [nom for nom, _ in salaries]
+    entreprises = list(dict.fromkeys(entreprise for _, entreprise in salaries))
+    etre = 'est salarié(e)' if len(noms) == 1 else 'sont salarié(e)s'
+    return (f'{liste_noms(noms)} {etre} de {liste_noms(entreprises)} : la convention est généralement le bon document. '
+            f'{verbe} quand même ?')
 
 
 class SessionIntrouvable(ErreurMetier):
@@ -311,6 +350,8 @@ def remplir(contenu, contexte):
     (échappée), vide si absente (RG21). Pas encore de logo (Paramètres) : l'emplacement « LOGO » est retiré."""
     valeurs = valeurs_document(contexte)
     contenu = appliquer_conditions(contenu or '', contexte, valeurs)
+    if valeurs.get('session_nb_participants') == '1':
+        contenu = ACCORD_EFFECTIF.sub(r'\1\2', contenu)
     contenu = re.sub(r'<span class="logo-ph">.*?</span>', '', contenu, flags=re.DOTALL)
     # SCRUM-245 : un tableau seul dans son paragraphe le remplace (un tableau ne peut pas être dans un paragraphe)
     contenu = PARAGRAPHE_VARIABLE.sub(
@@ -429,8 +470,9 @@ class DocumentSessionService:
                                        'Cette session n’a pas d’apprenant : ajoutez des apprenants avant de générer les documents.')
         if origine.type == TypeModele.CONVENTION:
             entreprises = {a.entreprise_cliente_id: a.entreprise_cliente for a in apprenants if a.entreprise_cliente_id}
-            if not entreprises:
-                raise GenerationImpossible('SANS_ENTREPRISE_CLIENTE', MESSAGE_SANS_CLIENT)
+            if not entreprises:  # que des particuliers : ils sont tous nommés
+                raise GenerationImpossible('SANS_ENTREPRISE_CLIENTE', message_convention_particuliers(
+                    _personne(a.prenom, a.nom) for a in apprenants))
             destinataires = [(None, e, [a for a in apprenants if a.entreprise_cliente_id == e.id], None)
                              for e in sorted(entreprises.values(), key=lambda e: e.raison_sociale)]
         elif origine.type == TypeModele.CONTRAT_SOUS_TRAITANCE:
