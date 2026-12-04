@@ -279,14 +279,16 @@ def envoyer_maintenant(utilisateur, session_id, envoi_id):
     """POST …/envois/<envoi>/envoyer : le centre déclenche lui-même un envoi pas encore parti (« Automatique » ou « Me
     le rappeler », programmé ou « Non envoyé »), avec l'e-mail de la SCRUM-175. Verrouillé pendant l'expédition : s'il
     part en même temps tout seul, on attend la fin puis 409 ENVOI_DEJA_PARTI. Parti, il ne repart plus à sa date ;
-    s'il ne peut pas partir : « Non envoyé » et sa raison, comme au départ automatique (décision BA). 404
-    SESSION_INTROUVABLE (autre centre), ENVOI_INTROUVABLE."""
+    s'il ne peut pas partir : « Non envoyé » et sa raison, comme au départ automatique (décision BA). 400
+    DOCUMENT_FORMATEUR / CONVENTION_PARTICULIER / CONTRAT_ENTREPRISE (mêmes contrôles qu'à la programmation : rien ne
+    part, l'envoi reste tel quel). 404 SESSION_INTROUVABLE (autre centre), ENVOI_INTROUVABLE."""
     session = session_service._session_du_centre(utilisateur, session_id)
     envoi_service._envoi_de_la_session(session, envoi_id)
     with transaction.atomic():
         envoi = (Envoi.objects.select_for_update(of=('self',))
                  .select_related('session__formation__proprietaire__organisme', 'cree_par').get(pk=envoi_id))
         envoi_service._pas_encore_parti(envoi)
+        envoi_service.controler_avant_envoi(envoi)  # règles convention / contrat : bloqué, rien ne part
         expedier(envoi)
     return Envoi.objects.prefetch_related('elements', 'destinataires').get(pk=envoi.pk)
 

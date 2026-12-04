@@ -1,7 +1,7 @@
 """SCRUM-176 « Envoyer moi-même un envoi programmé » : POST /sessions/<id>/envois/<envoi>/envoyer."""
 
 import re
-from datetime import datetime
+from datetime import date, datetime, time
 from smtplib import SMTPException
 from unittest import mock
 
@@ -9,8 +9,18 @@ from django.core import mail
 from django.test import Client, override_settings
 
 from quali_formation import envois_automatiques as auto
+from quali_formation.documents_session import (
+    message_contrat_entreprises,
+    message_convention_particuliers,
+    message_documents_formateurs,
+)
 from quali_formation.envois import PARIS
-from quali_formation.models import DocumentEnvoye, Envoi
+from quali_formation.models import (
+    DocumentEnvoye,
+    Envoi,
+    EnvoiDestinataire,
+    EnvoiElement,
+)
 from quali_formation.test_envois import EnvoisBase
 from quali_formation.test_envois_automatiques import A_L_HEURE, BOITE
 from quali_formation.tests import connecter
@@ -118,3 +128,60 @@ class EnvoyerMoiMemeTests(EnvoisBase):
         self.assertEqual(len(mail.outbox), 0)
         envoi.refresh_from_db()
         self.assertEqual(envoi.statut, Envoi.Statut.PROGRAMME)
+
+
+@override_settings(MAILERS=BOITE, ENVOI_EMAILS_ACTIF=True, ADRESSE_FRONTEND='https://ecran.test')
+class EnvoyerMoiMemeConventionContratTests(EnvoisBase):
+    """Envoi programmé avant les règles de la convention et du contrat (constaté en qualif) : « Envoyer » applique les
+    mêmes contrôles qu'à la programmation et le même message ; rien ne part. Le départ automatique (SCRUM-175) ne change
+    pas."""
+
+    def setUp(self):
+        super().setUp()
+        org = self.compte.organisme
+        org.email_envoi = 'contact@centre.fr'
+        org.save()
+
+    def ancien_envoi(self, reference, *destinataires):
+        """Envoi enregistré sans les contrôles (comme avant les règles)."""
+        envoi = Envoi.objects.create(session=self.session, date_envoi=date(2026, 12, 2), heure_envoi=time(9),
+                                     mode=Envoi.Mode.AUTOMATIQUE, cree_par=self.compte)
+        EnvoiElement.objects.create(envoi=envoi, type='DOCUMENT', reference=reference, nom=reference.title(), ordre=0)
+        for categorie, objet, nom in destinataires:
+            EnvoiDestinataire.objects.create(envoi=envoi, categorie=categorie, nom=nom, email='x@exemple.fr',
+                                             **{categorie.lower(): objet})
+        return envoi
+
+    def bloque(self, envoi, code, message):
+        reponse = self.client.post(f'{self.url()}{envoi.pk}/envoyer')
+        self.assertEqual(reponse.status_code, 400, reponse.content)
+        self.assertEqual((reponse.json()['code'], reponse.json()['detail']), (code, message))
+        self.assertEqual(len(mail.outbox), 0)
+        envoi.refresh_from_db()
+        self.assertEqual((envoi.statut, envoi.motif_non_envoi, envoi.date_envoi_reelle), (Envoi.Statut.PROGRAMME, '', None))
+
+    def test_convention_pour_un_formateur_bloquee_et_depart_automatique_inchange(self):
+        envoi = self.ancien_envoi('CONVENTION', ('FORMATEUR', self.nadia, 'Nadia Haddad'))
+        self.bloque(envoi, 'DOCUMENT_FORMATEUR', message_documents_formateurs(['Nadia Haddad']))
+        # SCRUM-175 non modifiée : à sa date, l'envoi part tout seul comme avant
+        self.assertEqual(auto.envoyer_les_envois_dus(A_L_HEURE), 1)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_convention_pour_un_particulier_selon_son_entreprise_actuelle(self):
+        envoi = self.ancien_envoi('CONVENTION', ('APPRENANT', self.sophie, 'Sophie Leroy'),
+                                  ('APPRENANT', self.thomas, 'Thomas Petit'))
+        self.bloque(envoi, 'CONVENTION_PARTICULIER', message_convention_particuliers(['Thomas Petit']))
+        self.sophie.entreprise_cliente = None  # n'est plus salariée depuis la programmation
+        self.sophie.save()
+        self.bloque(envoi, 'CONVENTION_PARTICULIER', message_convention_particuliers(['Sophie Leroy', 'Thomas Petit']))
+
+    def test_contrat_pour_une_entreprise_bloque(self):
+        envoi = self.ancien_envoi('CONTRAT', ('ENTREPRISE', self.leroy, 'Atelier Leroy'))
+        self.bloque(envoi, 'CONTRAT_ENTREPRISE', message_contrat_entreprises(['Atelier Leroy']))
+
+    def test_autorises_contrat_pour_un_salarie_et_apprenant_supprime_depuis(self):
+        envoi = self.ancien_envoi('CONTRAT', ('APPRENANT', self.sophie, 'Sophie Leroy'))
+        self.assertEqual(self.client.post(f'{self.url()}{envoi.pk}/envoyer').json()['statut'], 'ENVOYE')
+        envoi = self.ancien_envoi('CONVENTION', ('APPRENANT', None, 'Ancien apprenant'),
+                                  ('ENTREPRISE', self.leroy, 'Atelier Leroy'))
+        self.assertEqual(self.client.post(f'{self.url()}{envoi.pk}/envoyer').status_code, 200)
