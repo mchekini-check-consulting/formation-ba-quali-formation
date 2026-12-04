@@ -4,10 +4,12 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
 
 // SCRUM-245 « Disposer de 4 nouveaux documents types » (RG1, RG2, RG10) : GET /modeles/, /modeles/programme et
-// /variables/ simulés tels que le backend les renvoie (8 documents dans l'ordre d'affichage, 7 nouvelles variables)
+// /variables/ simulés tels que le backend les renvoie (9 documents dans l'ordre d'affichage avec le contrat de
+// sous-traitance de RG-M01, 7 nouvelles variables)
 const NOMS = ['Programme de la formation', 'Conditions générales de vente', 'Convention de formation',
-  'Contrat de formation', 'Convocation', 'Feuille d\'émargement', 'Attestation de fin de formation', 'Certificat de réalisation']
-const TYPES = ['PROGRAMME', 'CGV', 'CONVENTION', 'CONTRAT', 'CONVOCATION', 'EMARGEMENT', 'ATTESTATION', 'CERTIFICAT']
+  'Contrat de formation', 'Convocation', 'Contrat de sous-traitance', 'Feuille d\'émargement', 'Attestation de fin de formation',
+  'Certificat de réalisation']
+const TYPES = ['PROGRAMME', 'CGV', 'CONVENTION', 'CONTRAT', 'CONVOCATION', 'CONTRAT_SOUS_TRAITANCE', 'EMARGEMENT', 'ATTESTATION', 'CERTIFICAT']
 const PROGRAMME = {
   type: 'PROGRAMME', nom: 'Programme de la formation', statut: 'ORIGINE', date_maj: null, nom_fichier_importe: null,
   contenu: '<h1>PROGRAMME DE FORMATION</h1><h3>Public visé</h3><p>{{formation_public}}</p><p>Mis à jour le {{formation_date_maj}}</p>',
@@ -49,7 +51,7 @@ function afficher(adresse) {
 }
 
 describe('Nouveaux documents types (SCRUM-245)', () => {
-  it('CA1 : 8 cartes dans l’ordre, chacune avec son repère de couleur et « Dupliquer »', async () => {
+  it('CA1 : 9 cartes dans l’ordre, chacune avec son repère de couleur et « Dupliquer »', async () => {
     simulerBackend()
     afficher('/bibliotheque/documents-types')
     await screen.findByRole('article', { name: 'Certificat de réalisation' })

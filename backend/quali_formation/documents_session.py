@@ -5,7 +5,8 @@ Chaque {{code}} est remplacé par sa valeur à la source du dictionnaire de donn
 sans erreur (RG21). Passages conditionnels (<em class="cond">Si … :</em>) : affichés sans l'étiquette si la
 condition est vraie, retirés sinon. Le contenu rempli et le PDF sont figés à la génération (RG22).
 Un PDF par apprenant (contrat, convocation, attestation, certificat), un par entreprise cliente (convention), un
-par session (programme, CGV, feuille d'émargement : décisions BA du 30/11/2026, SCRUM-245)."""
+par session (programme, CGV, feuille d'émargement : décisions BA du 30/11/2026, SCRUM-245), un par formateur
+sous-traitant (contrat de sous-traitance, RG-S04)."""
 import html
 import io
 import re
@@ -21,6 +22,7 @@ from xhtml2pdf import pisa
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.models import (
     DocumentGenere,
+    Formateur,
     ModeleFormation,
     ModeleGenerique,
     ModeleOrigine,
@@ -41,17 +43,20 @@ BALISES = re.compile(r'<[^>]+>')
 RETOUR_LIGNE = re.compile(r'<br\s*/?>')
 RETOUR_LIGNE_FINAL = re.compile(r'<br\s*/?>\s*$')  # le passage conditionnel commence une nouvelle ligne
 PREFIXES = {TypeModele.PROGRAMME: 'PRG', TypeModele.CGV: 'CGV', TypeModele.CONVENTION: 'CONV',
-            TypeModele.CONTRAT: 'CTR', TypeModele.CONVOCATION: 'CVC', TypeModele.EMARGEMENT: 'EMG',
+            TypeModele.CONTRAT: 'CTR', TypeModele.CONVOCATION: 'CVC', TypeModele.CONTRAT_SOUS_TRAITANCE: 'CST',
+            TypeModele.EMARGEMENT: 'EMG',
             TypeModele.ATTESTATION: 'ATT', TypeModele.CERTIFICAT: 'CRT'}
 # SCRUM-245 : un seul document pour toute la session ; programme et CGV ne dépendent pas des apprenants (décision BA
 # du 30/11/2026 : générables même sans apprenant)
 PAR_SESSION = {TypeModele.PROGRAMME, TypeModele.CGV, TypeModele.EMARGEMENT}
-SANS_APPRENANT = {TypeModele.PROGRAMME, TypeModele.CGV}
+SANS_APPRENANT = {TypeModele.PROGRAMME, TypeModele.CGV, TypeModele.CONTRAT_SOUS_TRAITANCE}
 # Variables dont la valeur est déjà du HTML (non échappée) : le tableau d'émargement
 VARIABLES_HTML = {'emargement_tableau'}
 PARAGRAPHE_VARIABLE = re.compile(r'<p(?:\s[^>]*)?>\s*\{\{\s*([A-Za-z0-9_]+)\s*\}\}\s*</p>')
 JOURS = ('lun.', 'mar.', 'mer.', 'jeu.', 'ven.')
 CHAMP_ORGANISME = 'utilisateur.organisme_id'
+MESSAGE_SANS_SOUS_TRAITANT = ('Cette session n’a pas de formateur externe : pas de contrat de sous-traitance à '
+                              'générer. Le contrat concerne les formateurs dont le statut est « Sous-traitant ».')
 MESSAGE_SANS_CLIENT = ('Aucun apprenant de cette session n’est rattaché à une entreprise cliente : pas de convention à '
                        'générer. Pour un particulier qui finance lui-même sa formation, générez le contrat de formation.')
 
@@ -173,6 +178,7 @@ class Contexte:
     apprenant: object = None
     entreprise: object = None
     apprenants: list = field(default_factory=list)  # apprenants concernés (convention : ceux de l'entreprise)
+    formateur: object = None  # contrat de sous-traitance : le formateur externe qui le reçoit (RG-S04)
     numero: str = ''
     date_generation: object = None
 
@@ -249,6 +255,9 @@ def valeurs_document(contexte):
     valeurs.update(_valeurs_formation(contexte.session.formation))
     valeurs.update(_valeurs_session(contexte.session, contexte.apprenants))
     valeurs.update(_valeurs_client(contexte.entreprise))
+    if contexte.formateur is not None:  # le contrat ne nomme que son sous-traitant
+        valeurs.update({'session_formateur': _personne(contexte.formateur.prenom, contexte.formateur.nom),
+                        'formateur_qualites': _texte(contexte.formateur.specialites)})
     if contexte.apprenant is not None:
         valeurs.update({'apprenant_prenom': contexte.apprenant.prenom, 'apprenant_nom': contexte.apprenant.nom})
     valeurs.update({'numero_document': contexte.numero, 'date_document': date_fr(contexte.date_generation)})
@@ -380,6 +389,12 @@ class DocumentSessionService:
         generique = ModeleGenerique.objects.filter(proprietaire=utilisateur, type=origine.type).first()
         return (generique.contenu if generique else origine.contenu), DocumentGenere.Source.GENERIQUE
 
+    @staticmethod
+    def sous_traitants(session):
+        """RG-S04 : formateurs externes de la session (statut « Sous-traitant »), destinataires du contrat de
+        sous-traitance."""
+        return [f for f in session.formateurs.all() if f.statut == Formateur.Statut.SOUS_TRAITANT]
+
     def lister(self, utilisateur, session_id):
         """L'en-tête de la session et, pour chaque document, le modèle utilisé (celui des documents générés, sinon
         celui qui serait utilisé maintenant) et les documents déjà générés."""
@@ -416,12 +431,16 @@ class DocumentSessionService:
             entreprises = {a.entreprise_cliente_id: a.entreprise_cliente for a in apprenants if a.entreprise_cliente_id}
             if not entreprises:
                 raise GenerationImpossible('SANS_ENTREPRISE_CLIENTE', MESSAGE_SANS_CLIENT)
-            destinataires = [(None, e, [a for a in apprenants if a.entreprise_cliente_id == e.id])
+            destinataires = [(None, e, [a for a in apprenants if a.entreprise_cliente_id == e.id], None)
                              for e in sorted(entreprises.values(), key=lambda e: e.raison_sociale)]
+        elif origine.type == TypeModele.CONTRAT_SOUS_TRAITANCE:
+            destinataires = [(None, None, apprenants, f) for f in self.sous_traitants(session)]
+            if not destinataires:
+                raise GenerationImpossible('SANS_FORMATEUR_EXTERNE', MESSAGE_SANS_SOUS_TRAITANT)
         elif origine.type in PAR_SESSION:
-            destinataires = [(None, None, apprenants)]
+            destinataires = [(None, None, apprenants, None)]
         else:
-            destinataires = [(a, a.entreprise_cliente, apprenants) for a in apprenants]
+            destinataires = [(a, a.entreprise_cliente, apprenants, None) for a in apprenants]
         return self._generer(utilisateur, session, origine.type, origine, destinataires)
 
     @log_metier("service", champs=[CHAMP_ORGANISME, "session.id", "type_modele", "resultat.nombre"],
@@ -431,10 +450,11 @@ class DocumentSessionService:
         maintenant = timezone.now()
         with transaction.atomic():
             DocumentGenere.objects.filter(session=session, type=type_modele).delete()
-            for apprenant, entreprise, concernes in destinataires:
+            for apprenant, entreprise, concernes, formateur in destinataires:
                 # Document de toute la session (SCRUM-245) : l'intitulé de la formation (décision BA du 30/11/2026)
-                if apprenant is not None:
-                    destinataire = _personne(apprenant.prenom, apprenant.nom)
+                if apprenant is not None or formateur is not None:
+                    personne = apprenant or formateur
+                    destinataire = _personne(personne.prenom, personne.nom)
                 else:
                     destinataire = entreprise.raison_sociale if entreprise is not None else session.formation.intitule
                 document = DocumentGenere.objects.create(
@@ -442,7 +462,8 @@ class DocumentSessionService:
                     destinataire=destinataire, contenu='', date_generation=maintenant)
                 document.numero = f'{PREFIXES[type_modele]}-{maintenant.year}-{document.pk:04d}'
                 contexte = Contexte(session=session, organisme=utilisateur.organisme, apprenant=apprenant,
-                                    entreprise=entreprise, apprenants=concernes, numero=document.numero,
+                                    entreprise=entreprise, apprenants=concernes, formateur=formateur,
+                                    numero=document.numero,
                                     date_generation=timezone.localdate(maintenant))
                 document.contenu = remplir(contenu, contexte)
                 document.fichier = pdf_depuis_html(document.contenu, f'{origine.nom} {document.numero}')

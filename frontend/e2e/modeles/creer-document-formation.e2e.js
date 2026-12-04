@@ -87,7 +87,7 @@ test('créer un document à signer et un questionnaire pour une formation, depui
   // CA6 : « À partir de la Bibliothèque » : seulement les documents types sans version pour la formation
   await page.getByRole('button', { name: /Créer un document/ }).click()
   await fenetre(page).getByRole('radio', { name: /À partir de la Bibliothèque/ }).check()
-  await expect(fenetre(page).getByLabel('Modèle').locator('option')).toHaveCount(8)
+  await expect(fenetre(page).getByLabel('Modèle').locator('option')).toHaveCount(9) // RG-M01 : 9 documents types
   await fenetre(page).getByLabel('Modèle').selectOption({ label: 'Convocation' })
   await fenetre(page).getByRole('button', { name: 'Créer' }).click()
   await expect(page).toHaveURL(/\/convocation\/nouveau$/)
@@ -97,7 +97,7 @@ test('créer un document à signer et un questionnaire pour une formation, depui
   await expect(page.getByRole('article', { name: 'Convocation' })).toBeVisible()
   await page.getByRole('button', { name: /Créer un document/ }).click()
   await fenetre(page).getByRole('radio', { name: /À partir de la Bibliothèque/ }).check()
-  await expect(fenetre(page).getByLabel('Modèle').locator('option')).toHaveCount(7)
+  await expect(fenetre(page).getByLabel('Modèle').locator('option')).toHaveCount(8)
   await expect(fenetre(page).getByLabel('Modèle').locator('option', { hasText: 'Convocation' })).toHaveCount(0)
 })
 

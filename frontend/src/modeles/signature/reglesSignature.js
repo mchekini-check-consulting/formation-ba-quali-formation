@@ -1,7 +1,7 @@
 // SCRUM-249 « Ajouter la signature en bas d'un modèle dans la Bibliothèque » : qui signe, zones en bas du document et
 // réglages enregistrés avec le modèle (champ `signature`, mêmes valeurs que backend/quali_formation/signature.py).
 
-// RG-S01 : documents à signer (les 6 de la fiche ; sous-traitance et assiduité ne sont pas encore des documents types)
+// RG-S01 : documents à signer (les 6 de la fiche ; l'attestation d'assiduité n'est pas encore un document type)
 export const SIGNABLES = ['CONVENTION', 'CONTRAT', 'CONTRAT_SOUS_TRAITANCE', 'ATTESTATION_ASSIDUITE', 'ATTESTATION', 'CERTIFICAT']
 export const estSignable = (type) => SIGNABLES.includes(String(type).toUpperCase())
 
@@ -17,8 +17,11 @@ export const SIGNATAIRES = [
 ]
 const PAR_CODE = Object.fromEntries(SIGNATAIRES.map((s) => [s.code, s]))
 
-// Cases cochées par défaut : convention -> entreprise + organisme ; contrat -> apprenant + organisme ; sinon organisme
-const PAR_DEFAUT = { CONVENTION: ['entreprise', 'organisme'], CONTRAT: ['apprenant', 'organisme'] }
+// Cases cochées par défaut : convention -> entreprise + organisme ; contrat -> apprenant + organisme ; contrat de
+// sous-traitance -> formateur + organisme (RG-S04) ; sinon organisme. Ordre : « Peu importe l'ordre »
+const PAR_DEFAUT = {
+  CONVENTION: ['entreprise', 'organisme'], CONTRAT: ['apprenant', 'organisme'], CONTRAT_SOUS_TRAITANCE: ['formateur', 'organisme'],
+}
 
 // RG-S18 : paramètres d'envoi (valeurs par défaut du modèle, modifiables à l'envoi)
 export const VERIFICATIONS = [

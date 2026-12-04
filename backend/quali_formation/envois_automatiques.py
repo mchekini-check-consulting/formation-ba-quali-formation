@@ -138,7 +138,8 @@ def objet_et_texte(organisme, session, destinataire, elements):
 def _contexte(session, organisme, destinataire, type_modele, apprenants):
     """Personnalisation d'un document pour ce destinataire, comme à la génération (SCRUM-220) : document de toute la
     session (programme, CGV, émargement) sans personne ; convention : l'entreprise et ses apprenants ; sinon
-    l'apprenant (et son entreprise). Un formateur reçoit le document sans apprenant."""
+    l'apprenant (et son entreprise). Un formateur reçoit le document sans apprenant ; le contrat de sous-traitance le
+    nomme (RG-S04)."""
     if type_modele in PAR_SESSION:
         return Contexte(session=session, organisme=organisme, apprenants=apprenants,
                         date_generation=timezone.localdate())
@@ -146,8 +147,9 @@ def _contexte(session, organisme, destinataire, type_modele, apprenants):
     entreprise = destinataire.entreprise or getattr(apprenant, 'entreprise_cliente', None)
     if type_modele == TypeModele.CONVENTION and entreprise is not None:
         apprenants = [a for a in apprenants if a.entreprise_cliente_id == entreprise.pk] or apprenants
+    formateur = destinataire.formateur if type_modele == TypeModele.CONTRAT_SOUS_TRAITANCE else None
     return Contexte(session=session, organisme=organisme, apprenant=apprenant, entreprise=entreprise,
-                    apprenants=apprenants, date_generation=timezone.localdate())
+                    apprenants=apprenants, formateur=formateur, date_generation=timezone.localdate())
 
 
 def pieces_jointes(envoi, organisme, destinataire, elements, modeles, apprenants):

@@ -365,25 +365,28 @@ class FormationHistorique(models.Model):
 
 
 class TypeModele(models.TextChoices):
-    """Modèles de documents proposés (épic Modèles SCRUM-125, RG1 / RG2 : seulement ces 8 ; les modèles prévus plus
-    tard ne sont pas ajoutés ici tant qu'ils ne sont pas proposés). Liste fixe : pas de table. L'ordre est celui de
-    l'affichage (SCRUM-245)."""
+    """Modèles de documents proposés (épic Modèles SCRUM-125, RG1 / RG2 ; les modèles prévus plus tard ne sont pas
+    ajoutés ici tant qu'ils ne sont pas proposés). Liste fixe : pas de table. L'ordre est celui de l'affichage
+    (SCRUM-245). RG-M01 : + le contrat de sous-traitance, à signer (RG-S01) ; la feuille d'émargement reste un
+    document type, sans signature électronique (décision BA du 04/12/2026)."""
 
     PROGRAMME = 'PROGRAMME', 'Programme de la formation'
     CGV = 'CGV', 'Conditions générales de vente'
     CONVENTION = 'CONVENTION', 'Convention de formation'
     CONTRAT = 'CONTRAT', 'Contrat de formation'
     CONVOCATION = 'CONVOCATION', 'Convocation'
+    CONTRAT_SOUS_TRAITANCE = 'CONTRAT_SOUS_TRAITANCE', 'Contrat de sous-traitance'
     EMARGEMENT = 'EMARGEMENT', "Feuille d'émargement"
     ATTESTATION = 'ATTESTATION', 'Attestation de fin de formation'
     CERTIFICAT = 'CERTIFICAT', 'Certificat de réalisation'
+
 
 
 class ModeleOrigine(models.Model):
     """Modèle d'origine fourni par l'application (RG1) : texte de modeles-origine.json chargé tel quel par
     migration (0011), commun à tous les comptes et jamais modifié (RG3). Variables écrites {{code}}."""
 
-    type = models.CharField(max_length=12, choices=TypeModele.choices, unique=True)
+    type = models.CharField(max_length=30, choices=TypeModele.choices, unique=True)
     nom = models.CharField(max_length=100)
     contenu = models.TextField()  # HTML
     version = models.PositiveIntegerField(default=1)
@@ -406,7 +409,7 @@ class ModeleGenerique(models.Model):
         IMPORTE = 'IMPORTE', 'Mon document'
 
     proprietaire = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, related_name='modeles_generiques')
-    type = models.CharField(max_length=12, choices=TypeModele.choices)
+    type = models.CharField(max_length=30, choices=TypeModele.choices)
     contenu = models.TextField()  # HTML ; aucun contrôle sur le contenu (RG12)
     statut = models.CharField(max_length=12, choices=Statut.choices, default=Statut.PERSONNALISE)
     nom_fichier_importe = models.CharField(max_length=255, null=True, blank=True)
@@ -434,7 +437,7 @@ class ModeleFormation(models.Model):
 
     formation = models.ForeignKey(Formation, on_delete=models.CASCADE, related_name='modeles')
     # Vide pour un document créé à partir de zéro : la contrainte d'unicité (formation, type) ne joue que pour les copies
-    type = models.CharField(max_length=12, choices=TypeModele.choices, null=True, blank=True)
+    type = models.CharField(max_length=30, choices=TypeModele.choices, null=True, blank=True)
     origine = models.CharField(max_length=5, choices=Origine.choices, default=Origine.COPIE)
     nom = models.CharField(max_length=150, blank=True, default='')
     contenu = models.TextField()  # HTML, variables {{code}} (RG9)
@@ -463,7 +466,7 @@ class DocumentGenere(models.Model):
         GENERIQUE = 'GENERIQUE', 'Modèle générique'
 
     session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='documents')
-    type = models.CharField(max_length=12, choices=TypeModele.choices)
+    type = models.CharField(max_length=30, choices=TypeModele.choices)
     source = models.CharField(max_length=10, choices=Source.choices)
     apprenant = models.ForeignKey(Apprenant, on_delete=models.SET_NULL, null=True, blank=True, related_name='documents')
     entreprise = models.ForeignKey(Entreprise, on_delete=models.SET_NULL, null=True, blank=True, related_name='documents')
