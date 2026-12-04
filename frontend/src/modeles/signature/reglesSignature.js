@@ -1,8 +1,7 @@
 // SCRUM-249 « Ajouter la signature en bas d'un modèle dans la Bibliothèque » : qui signe, zones en bas du document et
 // réglages enregistrés avec le modèle (champ `signature`, mêmes valeurs que backend/quali_formation/signature.py).
 
-// RG-S01 : documents à signer (le contrat de sous-traitance dès qu'il sera un document type ; l'attestation d'assiduité
-// est reportée, décision du 04/12/2026)
+// RG-S01 : documents à signer (l'attestation d'assiduité est reportée, décision du 04/12/2026)
 export const SIGNABLES = ['CONVENTION', 'CONTRAT', 'CONTRAT_SOUS_TRAITANCE', 'ATTESTATION', 'CERTIFICAT']
 export const estSignable = (type) => SIGNABLES.includes(String(type).toUpperCase())
 
