@@ -13,6 +13,7 @@ import { dateFr } from './serviceApi'
 // SCRUM-176 : « Envoyer » (`onEnvoyer`) sur chaque envoi pas encore parti, quel que soit son mode (aussi « Non envoyé »,
 // décision BA) ; « Me le rappeler » arrivé à sa date et son heure : pastille orange « À envoyer ».
 // SCRUM-174 : chaque groupe de destinataires (« Apprenants (3) ») est cliquable : `onDestinataires(envoi, categorie)`.
+// SCRUM-208 : la pastille « Envoyé · 1 échec » ouvre tous les destinataires : `onDestinataires(envoi, null)`.
 export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir, onEnvoyer, onDestinataires }) {
   const maintenant = maintenantParis()
   return (
@@ -66,7 +67,10 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
                         </span>
                         <span className={`fe-mode fe-mode-${e.mode.toLowerCase()}`}>{libelleMode(e.mode)}</span>
                       </div>
-                      {etat.texte && (
+                      {etat.echecs > 0 && (
+                        <button type="button" className="fe-statut fe-echec" onClick={() => onDestinataires(e, null)}>{etat.texte}</button>
+                      )}
+                      {etat.texte && !etat.echecs && (
                         <p className={`fe-statut ${etat.parti ? 'fe-envoye' : 'fe-non-envoye'}`}>{etat.texte}</p>
                       )}
                     </li>

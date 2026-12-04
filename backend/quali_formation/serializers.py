@@ -443,11 +443,15 @@ class EnvoiSerializer(serializers.ModelSerializer):
     elements = serializers.SerializerMethodField()
     destinataires = serializers.SerializerMethodField()
     depart = serializers.SerializerMethodField()  # SCRUM-175 : {date, heure} du départ réel, heure de Paris
+    echecs = serializers.SerializerMethodField()  # SCRUM-208 : destinataires dont l'e-mail n'est pas parti
 
     class Meta:
         model = Envoi
         fields = ('id', 'date', 'heure', 'mode', 'date_creation', 'elements', 'destinataires', 'statut',
-                  'motif_non_envoi', 'depart')
+                  'motif_non_envoi', 'depart', 'echecs')
+
+    def get_echecs(self, envoi):
+        return sum(1 for d in envoi.destinataires.all() if d.statut == 'ECHEC')
 
     def get_depart(self, envoi):
         if envoi.date_envoi_reelle is None:

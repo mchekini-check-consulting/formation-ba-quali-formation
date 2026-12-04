@@ -3,8 +3,8 @@ import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
 import { telechargerWord } from '../modeles/serviceApi'
-import { CATEGORIES, etatDestinataire, etatQuestionnaire, libelleElements, TYPES_DESTINATAIRE } from './regleEnvoi'
-import { adresseDocumentRecu, dateFr, destinatairesEnvoi, lireDocumentRecu } from './serviceApi'
+import { CATEGORIES, etatDestinataire, etatQuestionnaire, libelleEchecs, libelleElements, TYPES_DESTINATAIRE } from './regleEnvoi'
+import { adresseDocumentRecu, corrigerAdresse, dateFr, destinatairesEnvoi, lireDocumentRecu, renvoyerEnvoi } from './serviceApi'
 
 const affichable = (type) => type.startsWith('application/pdf') || type.startsWith('image/')
 
@@ -53,17 +53,37 @@ function DocumentRecu({ sessionId, envoi, destinataire, document, onRetour }) {
   )
 }
 
-function LigneDestinataire({ destinataire: d, envoi, onOuvrir }) {
+// SCRUM-208 « Corriger l'adresse » : la nouvelle adresse est enregistrée sur la fiche, « Renvoyer » l'utilisera
+function CorrectionAdresse({ sessionId, envoiId, destinataire, onCorrigee }) {
+  const [ouverte, setOuverte] = useState(false)
+  const [email, setEmail] = useState(destinataire.email)
+  const [erreur, setErreur] = useState('')
+  if (!ouverte) {
+    return <button type="button" className="fe-envoyer" onClick={() => setOuverte(true)}>Corriger l’adresse</button>
+  }
+  const enregistrer = async (ev) => {
+    ev.preventDefault()
+    try {
+      await corrigerAdresse(sessionId, envoiId, destinataire.id, email)
+      setOuverte(false)
+      onCorrigee()
+    } catch (e) {
+      setErreur(e.message)
+    }
+  }
   return (
-    <li className="fdd-ligne">
-      <div className="fdd-qui">
-        <b>{d.nom}</b>
-        <span className="fdd-type">{TYPES_DESTINATAIRE[d.categorie]}</span>
-      </div>
-      {d.interlocuteur && <p className="fdd-detail">Interlocuteur : {d.interlocuteur}</p>}
-      <p className={`fdd-etat fdd-${d.etat.toLowerCase()}`}>
-        {etatDestinataire(d, envoi)}{d.etat === 'ENVOYE' && d.email && <span className="fdd-email"> · {d.email}</span>}
-      </p>
+    <form className="fdd-corriger" onSubmit={enregistrer}>
+      <input type="email" aria-label={`Nouvelle adresse e-mail de ${destinataire.nom}`} value={email} onChange={(ev) => setEmail(ev.target.value)} />
+      <button type="submit" className="fe-envoyer">Enregistrer</button>
+      <button type="button" className="fdd-retour" onClick={() => { setOuverte(false); setErreur('') }}>Annuler</button>
+      {erreur && <p className="fdd-erreur" role="alert">{erreur}</p>}
+    </form>
+  )
+}
+
+function Recu({ destinataire: d, onOuvrir }) {
+  return (
+    <>
       {d.documents.length > 0 && (
         <ul className="fdd-documents" aria-label={`Documents reçus par ${d.nom}`}>
           {d.documents.map((doc) => (
@@ -81,21 +101,71 @@ function LigneDestinataire({ destinataire: d, envoi, onOuvrir }) {
           ))}
         </ul>
       )}
+    </>
+  )
+}
+
+function LigneDestinataire({ destinataire: d, envoi, sessionId, onOuvrir, onCorrigee }) {
+  // SCRUM-208 : échec d'un destinataire d'un envoi parti : son adresse et « Corriger l'adresse »
+  const echecIndividuel = d.etat === 'ECHEC' && envoi.statut === 'ENVOYE'
+  return (
+    <li className="fdd-ligne">
+      <div className="fdd-qui">
+        <b>{d.nom}</b>
+        <span className="fdd-type">{TYPES_DESTINATAIRE[d.categorie]}</span>
+      </div>
+      {d.interlocuteur && <p className="fdd-detail">Interlocuteur : {d.interlocuteur}</p>}
+      <p className={`fdd-etat fdd-${d.etat.toLowerCase()}`}>
+        {etatDestinataire(d, envoi)}{d.etat !== 'PROGRAMME' && d.email && <span className="fdd-email"> · {d.email}</span>}
+      </p>
+      {echecIndividuel && <CorrectionAdresse key={d.email} sessionId={sessionId} envoiId={envoi.id} destinataire={d} onCorrigee={onCorrigee} />}
+      <Recu destinataire={d} onOuvrir={onOuvrir} />
     </li>
   )
 }
+
+// SCRUM-208 : bandeau « 1 échec d'envoi » et « Renvoyer » (uniquement aux destinataires en échec)
+function Renvoi({ echecs, onRenvoyer }) {
+  const [enCours, setEnCours] = useState(false)
+  const renvoyer = async () => {
+    setEnCours(true)
+    await onRenvoyer()
+    setEnCours(false)
+  }
+  return (
+    <div className="fdd-renvoi">
+      <span>{libelleEchecs(echecs)} d’envoi</span>
+      <button type="button" className="fe-envoyer" disabled={enCours} onClick={renvoyer}>{enCours ? 'Renvoi…' : 'Renvoyer'}</button>
+    </div>
+  )
+}
+
+const enEchecDAbord = (liste) => [...liste].sort((a, b) => Number(b.etat === 'ECHEC') - Number(a.etat === 'ECHEC'))
+
+// Destinataires affichés (un groupe, ou tous avec les échecs d'abord) et nombre d'échecs à renvoyer (envoi parti)
+function aAfficher({ envoi, destinataires }, categorie) {
+  const echecs = envoi.statut === 'ENVOYE' ? destinataires.filter((d) => d.etat === 'ECHEC').length : 0
+  const liste = categorie ? destinataires.filter((d) => d.categorie === categorie) : enEchecDAbord(destinataires)
+  return { echecs, liste }
+}
+
+const messageRenvoi = ({ echecs }) =>
+  (echecs > 0 ? `Renvoyé : ${libelleEchecs(echecs)} restant.` : 'Renvoyé : tous les destinataires ont reçu l’e-mail.')
 
 // SCRUM-174 : fenêtre « Destinataires » d'un envoi, ouverte par un clic sur un groupe de la frise (« Apprenants (3) ») :
 // les destinataires de ce groupe tels qu'enregistrés avec l'envoi (décision BA : un groupe à la fois), avec leur type
 // et, pour une entreprise, l'interlocuteur qui a reçu l'e-mail. Avant l'envoi : « Programmé le … » ; après : date,
 // heure, adresse utilisée, documents exacts reçus (ouverts dans la fenêtre) et état de chaque questionnaire (« Répondu
 // le … » sans lien tant que la SCRUM-172 n'existe pas, décision BA). Envoi « Non envoyé » : « Échec » et sa raison.
-// Lecture seule.
-export function FenetreDestinataires({ sessionId, envoi, categorie, onFermer }) {
+// SCRUM-208 : ouverte par la pastille « Envoyé · 1 échec » (`categorie` null) : tous les destinataires, ceux en échec
+// d'abord avec leur adresse et le motif, « Corriger l'adresse » et « Renvoyer » ; `onModifie(envoi)` met la frise à jour.
+export function FenetreDestinataires({ sessionId, envoi, categorie, onFermer, onModifie = () => {} }) {
   const [donnees, setDonnees] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [ouvert, setOuvert] = useState(null) // { destinataire, document }
+  const [message, setMessage] = useState(null) // { texte, erreur }
 
+  const charger = useCallback(() => destinatairesEnvoi(sessionId, envoi.id).then(setDonnees).catch(setErreur), [sessionId, envoi.id])
   useEffect(() => {
     let actif = true
     destinatairesEnvoi(sessionId, envoi.id).then((d) => { if (actif) setDonnees(d) }).catch((e) => { if (actif) setErreur(e) })
@@ -103,19 +173,40 @@ export function FenetreDestinataires({ sessionId, envoi, categorie, onFermer }) 
   }, [sessionId, envoi.id])
   const retour = useCallback(() => setOuvert(null), [])
 
-  const groupe = CATEGORIES.find((c) => c.valeur === categorie)?.libelle || 'Destinataires'
+  const renvoyer = async () => {
+    try {
+      const renvoye = await renvoyerEnvoi(sessionId, envoi.id)
+      onModifie(renvoye)
+      setMessage({ texte: messageRenvoi(renvoye) })
+    } catch (e) {
+      setMessage({ texte: e.message, erreur: true })
+    }
+    await charger()
+  }
+  const corrigee = () => {
+    setMessage({ texte: 'Adresse enregistrée sur la fiche. Cliquez sur « Renvoyer ».' })
+    void charger()
+  }
+
+  const groupe = CATEGORIES.find((c) => c.valeur === categorie)?.libelle || 'Tous les destinataires'
   let contenu
   if (erreur) contenu = <ErreurChargement erreur={erreur} />
   else if (!donnees) contenu = <p className="chargement">Chargement des destinataires…</p>
   else if (ouvert) {
     contenu = <DocumentRecu sessionId={sessionId} envoi={donnees.envoi} destinataire={ouvert.destinataire} document={ouvert.document} onRetour={retour} />
   } else {
+    const { echecs, liste } = aAfficher(donnees, categorie)
     contenu = (
-      <ul className="fdd-liste" aria-label={groupe}>
-        {donnees.destinataires.filter((d) => d.categorie === categorie).map((d) => (
-          <LigneDestinataire key={d.id} destinataire={d} envoi={donnees.envoi} onOuvrir={(destinataire, document) => setOuvert({ destinataire, document })} />
-        ))}
-      </ul>
+      <>
+        {message && <p className={message.erreur ? 'fdd-erreur' : 'fdd-message'} role="status">{message.texte}</p>}
+        {echecs > 0 && <Renvoi echecs={echecs} onRenvoyer={renvoyer} />}
+        <ul className="fdd-liste" aria-label={groupe}>
+          {liste.map((d) => (
+            <LigneDestinataire key={d.id} destinataire={d} envoi={donnees.envoi} sessionId={sessionId} onCorrigee={corrigee}
+                               onOuvrir={(destinataire, document) => setOuvert({ destinataire, document })} />
+          ))}
+        </ul>
+      </>
     )
   }
   return (

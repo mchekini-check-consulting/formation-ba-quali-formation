@@ -259,11 +259,16 @@ export function messageAdresseCentre(etat) {
 
 // SCRUM-175 : état d'un envoi sur la frise. Parti : « Envoyé le 02/12 à 09 h 00 » (heure de Paris donnée par le
 // serveur), sans stylo ni corbeille ; « Non envoyé : <raison> » (décision BA) : modifiable pour le reprogrammer.
-export function etatEnvoi({ statut, depart, motif_non_envoi: motif }) {
+// SCRUM-208 : « nombre échec(s) »
+export const libelleEchecs = (n) => `${n} échec${n > 1 ? 's' : ''}`
+
+// SCRUM-208 : des destinataires en échec : pastille orange « Envoyé le … · 1 échec » (`echecs` : leur nombre)
+export function etatEnvoi({ statut, depart, motif_non_envoi: motif, echecs = 0 }) {
   if (statut === 'ENVOYE' && depart) {
     const [, mois, jour] = depart.date.split('-')
     const [h, m] = depart.heure.split(':')
-    return { parti: true, texte: `Envoyé le ${jour}/${mois} à ${h} h ${m}` }
+    const texte = `Envoyé le ${jour}/${mois} à ${h} h ${m}`
+    return echecs > 0 ? { parti: true, echecs, texte: `${texte} · ${libelleEchecs(echecs)}` } : { parti: true, texte }
   }
   if (statut === 'NON_ENVOYE') return { parti: false, texte: `Non envoyé : ${motif}` }
   return { parti: false, texte: '' }
@@ -333,9 +338,11 @@ export const questionEnvoyer = ({ destinataires }) =>
 // Après « Envoyer » : « "Convocation" envoyé à 3 destinataires. » ; « Non envoyé : <raison> » si l'envoi n'a pas pu partir
 export function messageEnvoye(envoi) {
   if (envoi.statut !== 'ENVOYE') return `Non envoyé : ${envoi.motif_non_envoi}`
-  const n = envoi.destinataires.length
+  const echecs = envoi.echecs || 0
+  const n = envoi.destinataires.length - echecs
   const quoi = envoi.elements.length === 1 ? `"${envoi.elements[0].nom}" envoyé` : `${envoi.elements.length} éléments envoyés`
-  return `${quoi} à ${n} ${n > 1 ? 'destinataires' : 'destinataire'}.`
+  const message = `${quoi} à ${n} ${n > 1 ? 'destinataires' : 'destinataire'}`
+  return echecs > 0 ? `${message} · ${libelleEchecs(echecs)} : voir les destinataires.` : `${message}.`
 }
 
 // ---- SCRUM-174 : fenêtre « Destinataires » d'un envoi ----
@@ -353,7 +360,7 @@ export function etatDestinataire(destinataire, envoi) {
   if (destinataire.etat === 'ENVOYE' && destinataire.envoye) {
     return `Envoyé le ${dateFr(destinataire.envoye.date)} à ${heureFr(destinataire.envoye.heure)}`
   }
-  if (destinataire.etat === 'ECHEC') return `Échec : ${envoi.motif_non_envoi}`
+  if (destinataire.etat === 'ECHEC') return `Échec : ${destinataire.motif || envoi.motif_non_envoi}`
   return `Programmé le ${dateFr(envoi.date).slice(0, 5)} à ${heureFr(envoi.heure)}`
 }
 

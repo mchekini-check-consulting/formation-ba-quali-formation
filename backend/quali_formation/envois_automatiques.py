@@ -14,6 +14,7 @@ import logging
 import re
 import threading
 import time
+from smtplib import SMTPRecipientsRefused
 from urllib.parse import quote
 
 from django.conf import settings
@@ -32,28 +33,45 @@ from quali_formation.documents_session import (
     pdf_depuis_html,
     remplir,
 )
-from quali_formation.envois import TYPES_MIME, envoi_service, maintenant_paris
+from quali_formation.envois import (
+    TYPES_MIME,
+    envoi_service,
+    interlocuteur_destinataire,
+    maintenant_paris,
+)
 from quali_formation.models import (
     DocumentEnvoye,
     Envoi,
+    EnvoiDestinataire,
     EnvoiElement,
     FichierImporte,
     ModeleOrigine,
     TypeModele,
 )
-from quali_formation.notifications import creer_les_rappels, retirer_non_lues
+from quali_formation.notifications import (
+    creer_les_rappels,
+    notifier_echecs,
+    retirer_non_lues,
+)
 from quali_formation.reponses import lien_personnel
-from quali_formation.services import session_service
+from quali_formation.services import ErreurMetier, email_entreprise, session_service
 
 logger = logging.getLogger(__name__)
 
 Statut = Envoi.Statut
+DStatut = EnvoiDestinataire.Statut
+Categorie = EnvoiDestinataire.Categorie
 Type = EnvoiElement.Type
 
 MOTIF_ADRESSE_CENTRE = 'Adresse e-mail du centre non renseignée dans Paramètres.'
 MOTIF_SERVEUR_ABSENT = 'Serveur d’envoi des e-mails non configuré.'
 MOTIF_DOCUMENT = 'Un document de l’envoi n’a pas pu être préparé.'
 MOTIF_SERVEUR_REFUS = 'Le serveur d’e-mails n’a pas accepté l’envoi.'
+# SCRUM-208 : motifs d'échec d'un destinataire
+MOTIF_AUCUNE_ADRESSE = 'Aucune adresse e-mail'
+MOTIF_ADRESSE_INTROUVABLE = 'Adresse introuvable'
+MOTIF_BOITE_PLEINE = 'Boîte pleine'
+MOTIF_ADRESSE_REFUSEE = 'Adresse refusée par le serveur d’e-mails'
 
 INTERVALLE_SECONDES = 60
 ETIQUETTE_QUESTIONNAIRE = '[Questionnaire]'
@@ -197,9 +215,43 @@ def _modeles(envoi, elements):
 
 # ---- Expédition ----
 
-def preparer(envoi):
-    """(e-mails de l'envoi, un par destinataire ; PDF à conserver) ; EnvoiImpossible (adresse du centre, serveur,
-    document)."""
+def adresse_actuelle(destinataire):
+    """SCRUM-208 (décision BA) : adresse de la fiche au moment de l'envoi (entreprise : celle de son interlocuteur, à
+    défaut la sienne) ; fiche supprimée : l'adresse relevée à la programmation."""
+    objet = getattr(destinataire, destinataire.categorie.lower())
+    if objet is None:
+        return destinataire.email
+    if destinataire.categorie == Categorie.ENTREPRISE:
+        return email_entreprise(objet)
+    return (objet.email or '').strip()
+
+
+def _preparer_destinataire(contexte, destinataire):
+    """(destinataire, e-mail ou None s'il n'a pas d'adresse, PDF à conserver). L'adresse utilisée est relue sur la
+    fiche et enregistrée avec le destinataire (fenêtre « Destinataires »)."""
+    envoi, organisme, elements, modeles, apprenants = contexte
+    destinataire.email = adresse_actuelle(destinataire)
+    objet = getattr(destinataire, destinataire.categorie.lower())
+    if objet is not None:
+        destinataire.interlocuteur = interlocuteur_destinataire(destinataire.categorie, objet, destinataire.email)
+    if not destinataire.email:
+        return destinataire, None, []
+    sujet, texte = objet_et_texte(organisme, envoi.session, destinataire, elements)
+    email = EmailMessage(sujet, texte, from_email=organisme.email_envoi, to=[destinataire.email],
+                         reply_to=[organisme.email_envoi])
+    pdfs = []
+    for nom, contenu, type_mime, element in pieces_jointes(envoi, organisme, destinataire, elements, modeles,
+                                                           apprenants):
+        email.attach(nom, contenu, type_mime)
+        if element is not None:
+            pdfs.append(DocumentEnvoye(envoi=envoi, destinataire=destinataire, element=element, nom=nom,
+                                       fichier=contenu))
+    return destinataire, email, pdfs
+
+
+def preparer(envoi, destinataires=None):
+    """[(destinataire, e-mail ou None, PDF à conserver)] pour les destinataires donnés (tous par défaut) ;
+    EnvoiImpossible (adresse du centre, serveur, document) : rien ne part."""
     session = envoi.session
     organisme = getattr(session.formation.proprietaire, 'organisme', None)
     if organisme is None or not organisme.email_envoi:
@@ -207,43 +259,90 @@ def preparer(envoi):
     if not settings.ENVOI_EMAILS_ACTIF:
         raise EnvoiImpossible(MOTIF_SERVEUR_ABSENT)
     elements = list(envoi.elements.all())
-    modeles = _modeles(envoi, elements)
-    apprenants = list(session.apprenants.select_related('entreprise_cliente').order_by('nom', 'prenom', 'id'))
-    emails, pdfs = [], []
-    for destinataire in envoi.destinataires.select_related('apprenant', 'formateur', 'entreprise'):
-        objet, texte = objet_et_texte(organisme, session, destinataire, elements)
-        email = EmailMessage(objet, texte, from_email=organisme.email_envoi, to=[destinataire.email],
-                             reply_to=[organisme.email_envoi])
-        for nom, contenu, type_mime, element in pieces_jointes(envoi, organisme, destinataire, elements, modeles,
-                                                               apprenants):
-            email.attach(nom, contenu, type_mime)
-            if element is not None:
-                pdfs.append(DocumentEnvoye(envoi=envoi, destinataire=destinataire, element=element, nom=nom,
-                                           fichier=contenu))
-        emails.append(email)
-    return emails, pdfs
+    contexte = (envoi, organisme, elements, _modeles(envoi, elements),
+                list(session.apprenants.select_related('entreprise_cliente').order_by('nom', 'prenom', 'id')))
+    if destinataires is None:
+        destinataires = envoi.destinataires.all()
+    return [_preparer_destinataire(contexte, d)
+            for d in destinataires.select_related('apprenant', 'formateur', 'entreprise')]
+
+
+def motif_refus(erreur, adresse):
+    """Motif d'une adresse refusée par le serveur d'e-mails, d'après son code (jamais le message brut)."""
+    code = erreur.recipients.get(adresse, (0, b''))[0]
+    if code == 552:
+        return MOTIF_BOITE_PLEINE
+    if code in (550, 551, 553):
+        return MOTIF_ADRESSE_INTROUVABLE
+    return MOTIF_ADRESSE_REFUSEE
+
+
+def _expedier_un(connexion, destinataire, email, partis):
+    """Envoie un e-mail ; le résultat est noté sur le destinataire. Serveur indisponible avant tout départ : l'erreur
+    remonte (l'envoi entier ne part pas, comme avant la SCRUM-208)."""
+    if email is None:
+        destinataire.statut, destinataire.motif_echec = DStatut.ECHEC, MOTIF_AUCUNE_ADRESSE
+        return
+    try:
+        connexion.send_messages([email])
+        destinataire.statut, destinataire.motif_echec = DStatut.ENVOYE, ''
+    except SMTPRecipientsRefused as e:
+        destinataire.statut, destinataire.motif_echec = DStatut.ECHEC, motif_refus(e, destinataire.email)
+    except OSError:  # dont SMTPException
+        if not partis:
+            raise
+        destinataire.statut, destinataire.motif_echec = DStatut.ECHEC, MOTIF_SERVEUR_REFUS
+
+
+def _expedier_tous(prepares):
+    """Envoie chaque e-mail séparément : un échec n'empêche pas les autres de partir. Renvoie (destinataires, PDF des
+    e-mails partis)."""
+    partis, pdfs = [], []
+    with mail.mailers.default as connexion:
+        for destinataire, email, pdfs_destinataire in prepares:
+            _expedier_un(connexion, destinataire, email, partis)
+            if destinataire.statut == DStatut.ENVOYE:
+                partis.append(destinataire)
+                pdfs.extend(pdfs_destinataire)
+    return [d for d, _, _ in prepares], pdfs
+
+
+def _enregistrer(destinataires, pdfs):
+    """Résultat de chaque destinataire, date d'envoi des partis, PDF partis (SCRUM-174 : fichier exact reçu)."""
+    depart = timezone.now()
+    for d in destinataires:
+        d.date_envoi = depart if d.statut == DStatut.ENVOYE else d.date_envoi
+    EnvoiDestinataire.objects.bulk_update(destinataires, ['email', 'interlocuteur', 'statut', 'motif_echec',
+                                                          'date_envoi'])
+    for pdf in pdfs:
+        pdf.date_envoi = depart
+    DocumentEnvoye.objects.filter(destinataire__in=[p.destinataire for p in pdfs]).delete()  # renvoi
+    DocumentEnvoye.objects.bulk_create(pdfs)
+
+
+def _apres_depart(envoi, destinataires):
+    """Plus de rappel (SCRUM-203) ; des échecs : notification pour l'utilisateur qui a créé l'envoi (SCRUM-208)."""
+    retirer_non_lues(envoi)
+    echecs = sum(1 for d in destinataires if d.statut == DStatut.ECHEC)
+    if echecs:
+        notifier_echecs(envoi, echecs)
 
 
 def expedier(envoi):
-    """Expédie l'envoi et enregistre son statut (Envoyé, ou Non envoyé et sa raison), l'heure de départ et les PDF
-    envoyés (seulement s'il est parti)."""
-    erreur_serveur = None
+    """Expédie l'envoi et enregistre son statut (Envoyé, ou Non envoyé et sa raison), l'heure de départ, le résultat
+    de chaque destinataire (SCRUM-208) et les PDF partis."""
+    erreur_serveur, nombre = None, 0
     try:
-        emails, pdfs = preparer(envoi)
-        mail.mailers.default.send_messages(emails)
+        destinataires, pdfs = _expedier_tous(preparer(envoi))
         envoi.statut, envoi.motif_non_envoi = Statut.ENVOYE, ''
-        # PDF conservés tels qu'ils sont partis, par destinataire (SCRUM-174 : rouvrir le fichier exact reçu)
-        depart = timezone.now()
-        for pdf in pdfs:
-            pdf.date_envoi = depart
-        DocumentEnvoye.objects.bulk_create(pdfs)
-        envoi.destinataires.update(date_envoi=depart)  # SCRUM-174 : date d'envoi de chaque destinataire
-        retirer_non_lues(envoi)  # SCRUM-203 : parti, plus rien à rappeler (décision BA)
+        _enregistrer(destinataires, pdfs)
+        nombre = sum(1 for d in destinataires if d.statut == DStatut.ENVOYE)
+        _apres_depart(envoi, destinataires)
     except EnvoiImpossible as e:
-        emails, envoi.statut, envoi.motif_non_envoi = [], Statut.NON_ENVOYE, e.motif
+        envoi.statut, envoi.motif_non_envoi = Statut.NON_ENVOYE, e.motif
     except OSError as e:  # dont SMTPException
         erreur_serveur = type(e).__name__
-        emails, envoi.statut, envoi.motif_non_envoi = [], Statut.NON_ENVOYE, MOTIF_SERVEUR_REFUS
+        envoi.statut, envoi.motif_non_envoi = Statut.NON_ENVOYE, MOTIF_SERVEUR_REFUS
     if erreur_serveur:
         # Type d'erreur seulement, hors du bloc except : le message du serveur peut contenir des adresses (jamais
         # de données personnelles dans les logs)
@@ -251,7 +350,7 @@ def expedier(envoi):
                      extra={'envoi': envoi.pk, 'errorType': erreur_serveur})
     envoi.date_envoi_reelle = timezone.now()
     envoi.save(update_fields=['statut', 'motif_non_envoi', 'date_envoi_reelle'])
-    logger.info('Envoi automatique traité', extra={'envoi': envoi.pk, 'statut': envoi.statut, 'nombre': len(emails)})
+    logger.info('Envoi automatique traité', extra={'envoi': envoi.pk, 'statut': envoi.statut, 'nombre': nombre})
     return envoi.statut
 
 
@@ -294,6 +393,32 @@ def envoyer_maintenant(utilisateur, session_id, envoi_id):
         envoi_service._pas_encore_parti(envoi)
         envoi_service.controler_avant_envoi(envoi)  # règles convention / contrat : bloqué, rien ne part
         expedier(envoi)
+    return Envoi.objects.prefetch_related('elements', 'destinataires').get(pk=envoi.pk)
+
+
+# ---- SCRUM-208 : renvoyer aux destinataires en échec ----
+
+def renvoyer(utilisateur, session_id, envoi_id):
+    """POST …/envois/<envoi>/renvoyer : renvoie l'e-mail uniquement aux destinataires en échec, avec l'adresse actuelle
+    de leur fiche ; les autres ne reçoivent rien. Nouvel échec : il reste marqué (nouvelle notification). 409
+    AUCUN_ECHEC (rien à renvoyer), 400 RENVOI_IMPOSSIBLE (adresse du centre, serveur, document : rien ne part), 404
+    SESSION_INTROUVABLE (autre centre), ENVOI_INTROUVABLE."""
+    session = session_service._session_du_centre(utilisateur, session_id)
+    envoi_service._envoi_de_la_session(session, envoi_id)
+    with transaction.atomic():
+        envoi = (Envoi.objects.select_for_update(of=('self',))
+                 .select_related('session__formation__proprietaire__organisme', 'cree_par').get(pk=envoi_id))
+        cibles = envoi.destinataires.filter(statut=DStatut.ECHEC)
+        if envoi.statut != Statut.ENVOYE or not cibles.exists():
+            raise ErreurMetier('AUCUN_ECHEC', 'Aucun destinataire en échec à renvoyer.', 409)
+        try:
+            destinataires, pdfs = _expedier_tous(preparer(envoi, cibles))
+        except EnvoiImpossible as e:
+            raise ErreurMetier('RENVOI_IMPOSSIBLE', e.motif, 400) from None
+        except OSError:  # dont SMTPException ; jamais le message du serveur (adresses)
+            raise ErreurMetier('RENVOI_IMPOSSIBLE', MOTIF_SERVEUR_REFUS, 400) from None
+        _enregistrer(destinataires, pdfs)
+        _apres_depart(envoi, destinataires)
     return Envoi.objects.prefetch_related('elements', 'destinataires').get(pk=envoi.pk)
 
 
