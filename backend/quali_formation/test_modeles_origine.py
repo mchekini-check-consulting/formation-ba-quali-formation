@@ -58,7 +58,7 @@ class ModelesGeneriquesApiTests(TestCase):
         reponse = self.client.get('/modeles/')
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual([(m['type'], m['statut']) for m in reponse.json()['modeles']],
-                         [(t, ORIGINE) for t in ['PROGRAMME', 'CGV', 'CONVENTION', 'CONTRAT', 'CONVOCATION', 'EMARGEMENT', 'ATTESTATION', 'CERTIFICAT']])
+                         [(t, ORIGINE) for t in TypeModele.values])
 
     def test_ca2_modele_ouvert_texte_d_origine_et_libelles_des_variables(self):
         connecter(self.client)

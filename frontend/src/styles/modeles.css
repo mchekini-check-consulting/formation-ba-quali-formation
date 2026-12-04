@@ -99,7 +99,7 @@
 .mod-modele-nom{display:inline-flex;align-items:center;gap:8px;color:var(--ink);font-weight:600;font-size:15px;text-decoration:none}
 .mod-modele-nom:hover{text-decoration:underline}
 .mod-modele-nom::before{content:"";flex:none;width:10px;height:10px;border-radius:2px;background:var(--repere)}
-.mod-type-convention,.mod-type-contrat{--repere:#9333EA}
+.mod-type-convention,.mod-type-contrat,.mod-type-contrat_sous_traitance{--repere:#9333EA}
 .mod-type-convocation{--repere:#0284C7}
 /* SCRUM-245 (maquette SCRUM-245-1) */
 .mod-type-programme,.mod-type-cgv{--repere:#0284C7}

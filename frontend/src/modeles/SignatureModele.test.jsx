@@ -314,6 +314,8 @@ describe('Règles de la signature (SCRUM-249)', () => {
       .every(estSignable)).toBe(true)
     expect(['CONVOCATION', 'PROGRAMME', 'CGV', 'EMARGEMENT'].some(estSignable)).toBe(false)
     expect(reglageInitial('CONTRAT', null).signataires).toEqual(['apprenant', 'organisme'])
+    // RG-S04 : contrat de sous-traitance : le formateur puis l'organisme, dans n'importe quel ordre
+    expect(reglageInitial('CONTRAT_SOUS_TRAITANCE', null)).toMatchObject({ signataires: ['formateur', 'organisme'], ordre: 'libre' })
     expect(reglageInitial('CERTIFICAT', null)).toEqual({ signataires: ['organisme'], ordre: 'libre', verification: 'email',
       expiration_jours: 14, relance_jours: 3 })
     expect(reglageInitial('CONVENTION', SIGNEE)).toBe(SIGNEE)

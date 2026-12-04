@@ -253,7 +253,8 @@ class DocumentsSessionTests(TestCase):
         corps = self.client.get(self.url()).json()
         self.assertEqual(corps['session']['formation'], 'Excel intermédiaire')
         self.assertEqual(corps['session']['formateurs'], ['Nadia Benali'])
-        self.assertEqual([d['type'] for d in corps['documents']], ['PROGRAMME', 'CGV', 'CONVENTION', 'CONTRAT', 'CONVOCATION', 'EMARGEMENT', 'ATTESTATION', 'CERTIFICAT'])  # SCRUM-245
+        self.assertEqual([d['type'] for d in corps['documents']], ['PROGRAMME', 'CGV', 'CONVENTION', 'CONTRAT', 'CONVOCATION', 'CONTRAT_SOUS_TRAITANCE', 'EMARGEMENT', 'ATTESTATION',
+                          'CERTIFICAT'])  # SCRUM-245, RG-M01
         self.assertTrue(all(d['generes'] == [] for d in corps['documents']))
 
     # ---- Logs ----

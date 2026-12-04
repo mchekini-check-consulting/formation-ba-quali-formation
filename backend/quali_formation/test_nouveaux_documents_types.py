@@ -27,7 +27,9 @@ from quali_formation.tests import connecter
 DONNEES = Path(__file__).resolve().parent / 'donnees_modeles'
 NOUVEAUX = json.loads((DONNEES / 'modeles-origine-nouveaux.json').read_text(encoding='utf-8'))
 NOUVELLES_VARIABLES = json.loads((DONNEES / 'variables-nouvelles.json').read_text(encoding='utf-8'))
-HUIT = ['PROGRAMME', 'CGV', 'CONVENTION', 'CONTRAT', 'CONVOCATION', 'EMARGEMENT', 'ATTESTATION', 'CERTIFICAT']
+# RG-M01 : + le contrat de sous-traitance (la feuille d'émargement reste, sans signature)
+NEUF = ['PROGRAMME', 'CGV', 'CONVENTION', 'CONTRAT', 'CONVOCATION', 'CONTRAT_SOUS_TRAITANCE', 'EMARGEMENT', 'ATTESTATION',
+        'CERTIFICAT']
 MIGRATION = importlib.import_module('quali_formation.migrations.0022_nouveaux_documents_types_donnees')
 
 
@@ -37,10 +39,11 @@ class NouveauxModelesOrigineTests(TestCase):
 
     def test_ca1_nouvel_organisme_voit_8_cartes_dans_l_ordre(self):
         modeles = self.client.get('/modeles/').json()['modeles']
-        self.assertEqual([m['type'] for m in modeles], HUIT)
+        self.assertEqual([m['type'] for m in modeles], NEUF)
         self.assertEqual([m['nom'] for m in modeles], [
             'Programme de la formation', 'Conditions générales de vente', 'Convention de formation',
-            'Contrat de formation', 'Convocation', "Feuille d'émargement", 'Attestation de fin de formation',
+            'Contrat de formation', 'Convocation', 'Contrat de sous-traitance', "Feuille d'émargement",
+            'Attestation de fin de formation',
             'Certificat de réalisation'])
         self.assertTrue(all(m['statut'] == 'ORIGINE' for m in modeles))
 
@@ -66,7 +69,7 @@ class NouveauxModelesOrigineTests(TestCase):
 
     def test_ca5_chaque_variable_des_8_modeles_existe_dans_le_dictionnaire(self):
         codes = set(Variable.objects.values_list('code', flat=True))
-        self.assertEqual(ModeleOrigine.objects.count(), 8)
+        self.assertEqual(ModeleOrigine.objects.count(), 9)
         for origine in ModeleOrigine.objects.all():
             with self.subTest(origine.type):
                 utilisees = set(variables_du_contenu(origine.contenu))
@@ -120,7 +123,7 @@ class NouvellesVariablesTests(TestCase):
         apres = (ModeleOrigine.objects.count(), Variable.objects.count(),
                  list(Variable.objects.order_by('code').values_list('code', 'ordre')))
         self.assertEqual(apres, avant)
-        self.assertEqual(avant[:2], (8, 73))
+        self.assertEqual(avant[:2], (9, 73))
 
 
 class GenerationNouveauxDocumentsTests(TestCase):
@@ -227,7 +230,7 @@ class GenerationNouveauxDocumentsTests(TestCase):
 
     def test_liste_des_documents_de_la_session_avec_les_8_types(self):
         documents = self.client.get(f'/sessions/{self.session.pk}/documents/').json()['documents']
-        self.assertEqual([d['type'] for d in documents], HUIT)
+        self.assertEqual([d['type'] for d in documents], NEUF)
 
 
 class PrixTests(SimpleTestCase):

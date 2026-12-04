@@ -81,7 +81,7 @@ class SignatureModeleTests(TestCase):
         self.assertEqual(modeles['CONVENTION']['signature'], SIGNATURE)
         self.assertIsNone(modeles['CONTRAT']['signature'])
         signables = {t for t, m in modeles.items() if m['signable']}
-        self.assertEqual(signables, {'CONVENTION', 'CONTRAT', 'ATTESTATION', 'CERTIFICAT'})
+        self.assertEqual(signables, {'CONVENTION', 'CONTRAT', 'CONTRAT_SOUS_TRAITANCE', 'ATTESTATION', 'CERTIFICAT'})
 
     def test_ca6_signature_retiree(self):
         self.enregistrer(signature=SIGNATURE)
