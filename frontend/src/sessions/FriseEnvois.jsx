@@ -1,6 +1,6 @@
 import Icone from '../components/Icone'
 import {
-  delaiEnvoi, etatEnvoi, libelleMode, nombreEnvois, partiesFrise, resumeDestinataires,
+  aEnvoyer, delaiEnvoi, etatEnvoi, maintenantParis, libelleMode, nombreEnvois, partiesFrise, resumeDestinataires,
 } from './regleEnvoi'
 import { dateFr } from './serviceApi'
 
@@ -10,7 +10,10 @@ import { dateFr } from './serviceApi'
 // SCRUM-207 : le nom de chaque document est cliquable (`onOuvrir(envoi, numero)`, numéro à partir de 1).
 // SCRUM-175 : envoi parti : « Envoyé le … » (heure de Paris donnée par le serveur), sans stylo ni corbeille ;
 // « Non envoyé : <raison> » sinon, stylo et corbeille gardés pour le corriger et le reprogrammer.
-export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir }) {
+// SCRUM-176 : « Envoyer » (`onEnvoyer`) sur chaque envoi pas encore parti, quel que soit son mode (aussi « Non envoyé »,
+// décision BA) ; « Me le rappeler » arrivé à sa date et son heure : pastille orange « À envoyer ».
+export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir, onEnvoyer }) {
+  const maintenant = maintenantParis()
   return (
     <section className="fe-carte" aria-labelledby="fe-titre">
       <h2 id="fe-titre">Envois programmés <span className="fe-nombre">· {nombreEnvois(envois.length)}</span></h2>
@@ -27,7 +30,12 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
                       <div className="fe-ligne">
                         <span className="fe-quand">{dateFr(e.date)} · {e.heure}</span>
                         <span className="fe-delai">{delaiEnvoi(e.date, session)}</span>
+                        {aEnvoyer(e, maintenant) && <span className="fe-a-envoyer">À envoyer</span>}
                         {!etat.parti && <span className="fe-actions">
+                          <button type="button" className="fe-envoyer" aria-label={`Envoyer l’envoi du ${dateFr(e.date)} à ${e.heure}`}
+                                  onClick={() => onEnvoyer(e)}>
+                            Envoyer
+                          </button>
                           <button type="button" className="fe-icone" aria-label={`Modifier l’envoi du ${dateFr(e.date)} à ${e.heure}`}
                                   title="Modifier" onClick={() => onModifier(e)}>
                             <Icone nom="pen" taille={15} />

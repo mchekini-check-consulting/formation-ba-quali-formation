@@ -5,9 +5,11 @@ import { ConfirmDialog } from '../components/Modal'
 import { FenetreDocumentEnvoi } from './FenetreDocumentEnvoi'
 import { FriseEnvois } from './FriseEnvois'
 import { PanneauEnvoi } from './PanneauEnvoi'
-import { libelleElements, messageAdresseCentre, MESSAGE_SUPPRIME, messageModifie, messageProgramme } from './regleEnvoi'
+import {
+  libelleElements, messageAdresseCentre, messageEnvoye, MESSAGE_SUPPRIME, messageModifie, messageProgramme, questionEnvoyer,
+} from './regleEnvoi'
 import { REPERES_QUALIOPI } from './regleFiche'
-import { dateFr, envoisSession, etatAdresseCentre, supprimerEnvoi } from './serviceApi'
+import { dateFr, envoisSession, envoyerEnvoi, etatAdresseCentre, supprimerEnvoi } from './serviceApi'
 
 // SCRUM-178 : onglet Documents de la fiche session. Message « aucun document » et « Voir les repères Qualiopi », qui
 // affiche à droite la colonne des 11 repères (choix de la BA : colonne dans l'onglet, pas de maquette). Colonne masquée
@@ -23,6 +25,7 @@ export function OngletDocuments({ session }) {
   const [erreurChargement, setErreurChargement] = useState(null)
   const [enModification, setEnModification] = useState(null)
   const [aSupprimer, setASupprimer] = useState(null)
+  const [aEnvoyer, setAEnvoyer] = useState(null) // SCRUM-176 : « Envoyer maintenant à N destinataires ? »
   const [lecture, setLecture] = useState(null) // SCRUM-207 : { envoi, numero } du document ouvert
   const fermerLecture = useCallback(() => setLecture(null), [])
   // SCRUM-206 (critère 6) : message tant que l'adresse e-mail du centre n'est pas renseignée (relu à chaque ouverture de
@@ -48,6 +51,19 @@ export function OngletDocuments({ session }) {
     }
   }
 
+  // SCRUM-176 : l'e-mail de la SCRUM-175 part tout de suite ; la frise affiche « Envoyé le … » (ou « Non envoyé : … »)
+  async function envoyer() {
+    const envoi = aEnvoyer
+    setAEnvoyer(null)
+    try {
+      const parti = await envoyerEnvoi(session.id, envoi.id)
+      setEnvois((liste) => liste.map((e) => (e.id === parti.id ? parti : e)))
+      setConfirmation(messageEnvoye(parti))
+    } catch (e) {
+      setConfirmation(e.message)
+    }
+  }
+
   let contenu
   if (envois === null) {
     contenu = erreurChargement ? <ErreurChargement erreur={erreurChargement} /> : <p className="chargement">Chargement des envois…</p>
@@ -58,7 +74,8 @@ export function OngletDocuments({ session }) {
       <FriseEnvois envois={envois} session={session}
                    onModifier={(e) => { setConfirmation(null); setEnModification(e) }}
                    onSupprimer={(e) => { setConfirmation(null); setASupprimer(e) }}
-                   onOuvrir={(e, numero) => setLecture({ envoi: e, numero })} />
+                   onOuvrir={(e, numero) => setLecture({ envoi: e, numero })}
+                   onEnvoyer={(e) => { setConfirmation(null); setAEnvoyer(e) }} />
     )
   }
   return (
@@ -111,6 +128,12 @@ export function OngletDocuments({ session }) {
                       }} />
       )}
       {lecture && <FenetreDocumentEnvoi sessionId={session.id} envoi={lecture.envoi} numero={lecture.numero} onFermer={fermerLecture} />}
+      {aEnvoyer && (
+        <ConfirmDialog titre={questionEnvoyer(aEnvoyer)} action="Envoyer" icone="check"
+          fondIcone="var(--brand-soft)" couleurIcone="var(--brand)"
+          texte={`${libelleElements(aEnvoyer.elements)} · prévu le ${dateFr(aEnvoyer.date)} à ${aEnvoyer.heure}`}
+          onAnnuler={() => setAEnvoyer(null)} onOk={envoyer} />
+      )}
       {aSupprimer && (
         <ConfirmDialog titre="Supprimer cet envoi ?" action="Supprimer" danger icone="trash"
           fondIcone="var(--danger-soft)" couleurIcone="var(--danger)"

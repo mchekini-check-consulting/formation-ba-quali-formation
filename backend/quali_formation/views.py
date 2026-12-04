@@ -16,6 +16,7 @@ from quali_formation.entreprises import (
     recherche_entreprises,
 )
 from quali_formation.envois import envoi_service
+from quali_formation.envois_automatiques import envoyer_maintenant
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.logging.middleware import DEJA_ECRIT
 from quali_formation.models import Utilisateur
@@ -341,6 +342,17 @@ def envoi_session(request, utilisateur, pk, envoi):
         return Response(EnvoiSerializer(modifie).data)
     except ErreurMetier as e:
         return _erreur(e)
+
+@api_view(["POST"])
+@_connexion_requise
+def envoyer_envoi(request, utilisateur, pk, envoi):
+    """SCRUM-176 : POST /sessions/<id>/envois/<envoi>/envoyer -> l'envoi après son départ (statut ENVOYE, ou NON_ENVOYE
+    et sa raison) ; 401, 404 SESSION_INTROUVABLE (autre centre) / ENVOI_INTROUVABLE, 409 ENVOI_DEJA_PARTI."""
+    try:
+        return Response(EnvoiSerializer(envoyer_maintenant(utilisateur, pk, envoi)).data)
+    except ErreurMetier as e:
+        return _erreur(e)
+
 
 @api_view(["GET"])
 @_connexion_requise

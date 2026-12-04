@@ -320,3 +320,20 @@ export function avertissementContrat({ elements, destinataires }, verbe = 'Progr
   const salaries = destinataires.filter((d) => d.categorie === 'APPRENANT' && d.entreprise)
   return salaries.length ? messageContratSalaries(salaries, verbe) : null
 }
+
+// ---- SCRUM-176 : envoyer moi-même un envoi programmé ----
+// « Me le rappeler » pas encore parti dont la date et l'heure (Paris) sont arrivées : pastille orange « À envoyer »
+export const aEnvoyer = ({ mode, statut, date, heure }, maintenant) =>
+  mode === 'RAPPEL' && (statut || 'PROGRAMME') === 'PROGRAMME' && `${date}T${heure}` <= maintenant
+
+// Confirmation : « Envoyer maintenant à 3 destinataires ? »
+export const questionEnvoyer = ({ destinataires }) =>
+  `Envoyer maintenant à ${destinataires.length} ${destinataires.length > 1 ? 'destinataires' : 'destinataire'} ?`
+
+// Après « Envoyer » : « "Convocation" envoyé à 3 destinataires. » ; « Non envoyé : <raison> » si l'envoi n'a pas pu partir
+export function messageEnvoye(envoi) {
+  if (envoi.statut !== 'ENVOYE') return `Non envoyé : ${envoi.motif_non_envoi}`
+  const n = envoi.destinataires.length
+  const quoi = envoi.elements.length === 1 ? `"${envoi.elements[0].nom}" envoyé` : `${envoi.elements.length} éléments envoyés`
+  return `${quoi} à ${n} ${n > 1 ? 'destinataires' : 'destinataire'}.`
+}
