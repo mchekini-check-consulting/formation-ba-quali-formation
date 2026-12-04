@@ -347,7 +347,8 @@ def envoi_session(request, utilisateur, pk, envoi):
 @_connexion_requise
 def envoyer_envoi(request, utilisateur, pk, envoi):
     """SCRUM-176 : POST /sessions/<id>/envois/<envoi>/envoyer -> l'envoi après son départ (statut ENVOYE, ou NON_ENVOYE
-    et sa raison) ; 401, 404 SESSION_INTROUVABLE (autre centre) / ENVOI_INTROUVABLE, 409 ENVOI_DEJA_PARTI."""
+    et sa raison) ; 400 DOCUMENT_FORMATEUR / CONVENTION_PARTICULIER / CONTRAT_ENTREPRISE (rien ne part), 401, 404
+    SESSION_INTROUVABLE (autre centre) / ENVOI_INTROUVABLE, 409 ENVOI_DEJA_PARTI."""
     try:
         return Response(EnvoiSerializer(envoyer_maintenant(utilisateur, pk, envoi)).data)
     except ErreurMetier as e:

@@ -195,12 +195,23 @@ class EnvoiService:
         formateurs = [nom for _, nom in par_categorie[Categorie.FORMATEUR]]
         if formateurs:
             raise ErreurMetier('DOCUMENT_FORMATEUR', message_documents_formateurs(formateurs, convention and contrat))
-        particuliers = [nom for a, nom in par_categorie[Categorie.APPRENANT] if a.entreprise_cliente_id is None]
+        particuliers = [nom for a, nom in par_categorie[Categorie.APPRENANT]
+                        if a is not None and a.entreprise_cliente_id is None]
         if convention and particuliers:
             raise ErreurMetier('CONVENTION_PARTICULIER', message_convention_particuliers(particuliers))
         entreprises = [nom for _, nom in par_categorie[Categorie.ENTREPRISE]]
         if contrat and entreprises:
             raise ErreurMetier('CONTRAT_ENTREPRISE', message_contrat_entreprises(entreprises))
+
+    def controler_avant_envoi(self, envoi):
+        """SCRUM-176 : avant un envoi déclenché à la main, mêmes contrôles de la convention et du contrat de formation
+        qu'à la programmation, sur le contenu enregistré (un envoi programmé avant ces règles peut ne pas les respecter)
+        et l'entreprise actuelle de chaque apprenant : 400 DOCUMENT_FORMATEUR, CONVENTION_PARTICULIER,
+        CONTRAT_ENTREPRISE, même message. Rien ne part, l'envoi reste tel quel."""
+        choisis = [(e.type, e.reference, e.nom) for e in envoi.elements.all()]
+        retenus = [((d.categorie, None), getattr(d, d.categorie.lower()), d.nom, d.email)
+                   for d in envoi.destinataires.select_related('apprenant', 'entreprise', 'formateur')]
+        self._controler_convention_contrat(choisis, retenus)
 
     @staticmethod
     def _ecrire_contenu(envoi, choisis, retenus):

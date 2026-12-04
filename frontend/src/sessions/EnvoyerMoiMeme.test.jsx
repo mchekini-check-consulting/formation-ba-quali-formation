@@ -125,4 +125,16 @@ describe('Envoyer moi-même un envoi programmé (SCRUM-176)', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Envoyer' }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Cet envoi est déjà parti'))
   })
+
+  it('envoi programmé avant les règles convention / contrat : même message de blocage, rien ne part, envoi inchangé', async () => {
+    const message = 'La convention et le contrat de formation ne concernent pas les formateurs. Retirez Nadia Haddad des '
+      + 'destinataires ou retirez ce document.'
+    await ouvrirOnglet([AUTO], () => ok({ code: 'DOCUMENT_FORMATEUR', detail: message }, 400))
+    fireEvent.click(within(await ligne('02/12/2026')).getByRole('button', { name: /^Envoyer l’envoi/ }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Envoyer' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain(message))
+    const toujours = await ligne('02/12/2026')
+    expect(within(toujours).getByRole('button', { name: /^Envoyer l’envoi/ })).toBeTruthy()
+    expect(within(toujours).queryByText(/Envoyé le|Non envoyé/)).toBeNull()
+  })
 })
