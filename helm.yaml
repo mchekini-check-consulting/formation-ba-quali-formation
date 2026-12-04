@@ -13,7 +13,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: 7bd0245
-      qualif: a12daed
+      qualif: 7bd0245
       preprod: ""
       prod: ""
     containerPort: 8000
@@ -104,7 +104,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: 7bd0245
-      qualif: a12daed
+      qualif: 7bd0245
       preprod: ""
       prod: ""
     containerPort: 8080
