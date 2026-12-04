@@ -7,6 +7,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from quali_formation.destinataires_envoi import destinataires_envoi_service
 from quali_formation.documents_formation import document_formation_service
 from quali_formation.documents_session import document_session_service
 from quali_formation.entreprises import (
@@ -357,6 +358,25 @@ def envoyer_envoi(request, utilisateur, pk, envoi):
 
 @api_view(["GET"])
 @_connexion_requise
+def destinataires_envoi(request, utilisateur, pk, envoi):
+    """SCRUM-174 : GET /sessions/<id>/envois/<envoi>/destinataires/ -> {envoi, destinataires} en lecture seule ; 401,
+    404 SESSION_INTROUVABLE (autre centre) / ENVOI_INTROUVABLE."""
+    try:
+        return Response(destinataires_envoi_service.lister(utilisateur, pk, envoi))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def document_recu(request, utilisateur, pk, envoi, destinataire, numero):
+    """SCRUM-174 : GET …/destinataires/<d>/documents/<n°> -> le fichier exact reçu (PDF à son nom ou fichier importé,
+    affiché pour un PDF ou une image, téléchargé pour un Word) ; 401, 404."""
+    return _fichier(destinataires_envoi_service.document, utilisateur, pk, envoi, destinataire, numero)
+
+
+@api_view(["GET"])
+@_connexion_requise
 def element_envoi(request, utilisateur, pk, envoi, numero):
     """SCRUM-207 : GET /sessions/<id>/envois/<envoi>/elements/<n°>/ -> {type, nom, contenu, importe, variables} en
     lecture seule ; 401, 404 SESSION_INTROUVABLE (autre centre) / ENVOI_INTROUVABLE / ELEMENT_INTROUVABLE."""
@@ -392,8 +412,14 @@ def fichiers_envoi(request, utilisateur, pk):
 def element_envoi_fichier(request, utilisateur, pk, envoi, numero):
     """SCRUM-205 : GET /sessions/<id>/envois/<envoi>/elements/<n°>/fichier -> le fichier importé tel quel (affiché pour
     un PDF ou une image, téléchargé pour un Word) ; 401, 404."""
+    return _fichier(envoi_service.element_fichier, utilisateur, pk, envoi, numero)
+
+
+def _fichier(lire, *args):
+    """Réponse d'un fichier (contenu, type MIME, nom) rendu par `lire(*args)` : affiché pour un PDF ou une image,
+    téléchargé sinon ; erreur métier -> son code HTTP."""
     try:
-        contenu, type_mime, nom = envoi_service.element_fichier(utilisateur, pk, envoi, numero)
+        contenu, type_mime, nom = lire(*args)
     except ErreurMetier as e:
         return _erreur(e)
     reponse = HttpResponse(contenu, content_type=type_mime)

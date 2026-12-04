@@ -97,6 +97,14 @@ def document_introuvable():
     return ErreurMetier('ELEMENT_INTROUVABLE', 'Document introuvable', 404)
 
 
+def interlocuteur_destinataire(categorie, objet, email):
+    """SCRUM-174 : entreprise dont l'e-mail part à son interlocuteur : son nom (figé à la programmation) ; '' sinon
+    (adresse générale de l'entreprise, apprenant, formateur)."""
+    if categorie != Categorie.ENTREPRISE or not email or (objet.interlocuteur_email or '').strip() != email:
+        return ''
+    return ' '.join(n for n in (objet.interlocuteur_prenom, objet.interlocuteur_nom) if n)
+
+
 class EnvoiService:
     @staticmethod
     def _fichier_choisi(utilisateur, reference, envoi):
@@ -223,7 +231,9 @@ class EnvoiService:
         FichierImporte.objects.filter(pk__in=fichiers).update(envoi=envoi)
         envoi.fichiers.exclude(pk__in=fichiers).delete()
         EnvoiDestinataire.objects.bulk_create(
-            EnvoiDestinataire(envoi=envoi, categorie=categorie, nom=nom, email=email, **{categorie.lower(): objet})
+            EnvoiDestinataire(envoi=envoi, categorie=categorie, nom=nom, email=email,
+                              interlocuteur=interlocuteur_destinataire(categorie, objet, email),
+                              **{categorie.lower(): objet})
             for (categorie, _), objet, nom, email in retenus)
 
     def programmer(self, utilisateur, session_id, date_envoi, heure_envoi, mode, elements, destinataires):
@@ -385,6 +395,10 @@ class EnvoiService:
         _, element = self._element_de_l_envoi(utilisateur, session_id, envoi_id, numero)
         if element.type != EnvoiElement.Type.FICHIER:
             raise document_introuvable()
+        return self.contenu_fichier(element)
+
+    def contenu_fichier(self, element):
+        """(contenu, type MIME, nom) du fichier importé d'un élément FICHIER, tel quel (SCRUM-205, SCRUM-174)."""
         fichier = self._fichier_de_l_element(element)
         return bytes(fichier.contenu), TYPES_MIME.get(fichier.format, 'application/octet-stream'), fichier.nom
 

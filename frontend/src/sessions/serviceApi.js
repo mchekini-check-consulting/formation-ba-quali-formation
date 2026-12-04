@@ -81,10 +81,19 @@ export function importerFichierEnvoi(id, fichier) {
   return appel(`/sessions/${encodeURIComponent(id)}/envois/fichiers/`, formulaire)
 }
 export const adresseFichierElement = (id, envoi, numero) => `${urlEnvoi(id, envoi)}elements/${encodeURIComponent(numero)}/fichier`
-export async function lireFichierElement(id, envoi, numero) {
+export const lireFichierElement = (id, envoi, numero) => lireFichier(adresseFichierElement(id, envoi, numero))
+// SCRUM-174 : fenêtre « Destinataires » d'un envoi -> { envoi: { id, date, heure, statut, motif_non_envoi },
+// destinataires: [{ id, categorie, nom, interlocuteur, etat, email, envoye, documents, questionnaires }] }
+export const destinatairesEnvoi = (id, envoi) => appel(`${urlEnvoi(id, envoi)}destinataires/`)
+// Fichier exact reçu par un destinataire (PDF à son nom, fichier importé tel quel)
+export const adresseDocumentRecu = (id, envoi, destinataire, numero) =>
+  `${urlEnvoi(id, envoi)}destinataires/${encodeURIComponent(destinataire)}/documents/${encodeURIComponent(numero)}`
+export const lireDocumentRecu = (id, envoi, destinataire, numero) => lireFichier(adresseDocumentRecu(id, envoi, destinataire, numero))
+
+async function lireFichier(chemin) {
   let reponse
   try {
-    reponse = await fetch(`${apiBase()}${adresseFichierElement(id, envoi, numero)}`, { credentials: 'include' })
+    reponse = await fetch(`${apiBase()}${chemin}`, { credentials: 'include' })
   } catch {
     throw new ErreurSession('RESEAU', 'Le serveur ne répond pas : vérifiez que le backend est lancé.')
   }
