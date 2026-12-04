@@ -652,6 +652,10 @@ class EnvoiDestinataire(models.Model):
     formateur = models.ForeignKey(Formateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     nom = models.CharField(max_length=255)
     email = models.EmailField(max_length=254)
+    # SCRUM-174 : entreprise, nom de l'interlocuteur dont l'adresse est utilisée (figé à la programmation ; vide si
+    # l'adresse générale de l'entreprise est utilisée, et pour les envois programmés avant, décision BA)
+    interlocuteur = models.CharField(max_length=255, blank=True, default='')
+    date_envoi = models.DateTimeField(null=True, blank=True)  # SCRUM-174 : départ de son e-mail
 
     class Meta:
         db_table = 'envoi_destinataire'

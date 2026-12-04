@@ -232,9 +232,11 @@ def expedier(envoi):
         mail.mailers.default.send_messages(emails)
         envoi.statut, envoi.motif_non_envoi = Statut.ENVOYE, ''
         # PDF conservés tels qu'ils sont partis, par destinataire (SCRUM-174 : rouvrir le fichier exact reçu)
+        depart = timezone.now()
         for pdf in pdfs:
-            pdf.date_envoi = timezone.now()
+            pdf.date_envoi = depart
         DocumentEnvoye.objects.bulk_create(pdfs)
+        envoi.destinataires.update(date_envoi=depart)  # SCRUM-174 : date d'envoi de chaque destinataire
     except EnvoiImpossible as e:
         emails, envoi.statut, envoi.motif_non_envoi = [], Statut.NON_ENVOYE, e.motif
     except OSError as e:  # dont SMTPException

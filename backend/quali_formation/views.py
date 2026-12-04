@@ -7,6 +7,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from quali_formation.destinataires_envoi import destinataires_envoi_service
 from quali_formation.documents_formation import document_formation_service
 from quali_formation.documents_session import document_session_service
 from quali_formation.entreprises import (
@@ -353,6 +354,32 @@ def envoyer_envoi(request, utilisateur, pk, envoi):
         return Response(EnvoiSerializer(envoyer_maintenant(utilisateur, pk, envoi)).data)
     except ErreurMetier as e:
         return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def destinataires_envoi(request, utilisateur, pk, envoi):
+    """SCRUM-174 : GET /sessions/<id>/envois/<envoi>/destinataires/ -> {envoi, destinataires} en lecture seule ; 401,
+    404 SESSION_INTROUVABLE (autre centre) / ENVOI_INTROUVABLE."""
+    try:
+        return Response(destinataires_envoi_service.lister(utilisateur, pk, envoi))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def document_recu(request, utilisateur, pk, envoi, destinataire, numero):
+    """SCRUM-174 : GET …/destinataires/<d>/documents/<n°> -> le fichier exact reçu (PDF à son nom ou fichier importé,
+    affiché pour un PDF ou une image, téléchargé pour un Word) ; 401, 404."""
+    try:
+        contenu, type_mime, nom = destinataires_envoi_service.document(utilisateur, pk, envoi, destinataire, numero)
+    except ErreurMetier as e:
+        return _erreur(e)
+    reponse = HttpResponse(contenu, content_type=type_mime)
+    reponse['Content-Disposition'] = content_disposition_header(not type_mime.startswith(('application/pdf', 'image/')),
+                                                                nom)
+    return reponse
 
 
 @api_view(["GET"])

@@ -406,6 +406,24 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .fe-envoyer{height:28px;padding:0 12px;border:1px solid #CBD5E1;border-radius:999px;background:var(--surface);color:var(--brand-text);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .fe-envoyer:hover{border-color:var(--brand);color:var(--brand)}
 .fe-envoyer:disabled{opacity:.6;cursor:default}
+/* SCRUM-174 : groupes de destinataires cliquables, fenêtre « Destinataires » */
+.fe-destinataires{padding:0;border:0;background:none;color:var(--brand-text);font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.fe-destinataires:hover{color:var(--brand)}
+.fdd-fenetre .sub{margin:2px 0 0;font-size:13px;color:var(--fs-secondaire)}
+.fdd-liste{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+.fdd-ligne{padding:12px 14px;border:1px solid #E2E8F0;border-radius:12px;background:var(--surface)}
+.fdd-qui{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--ink)}
+.fdd-type{padding:2px 8px;border-radius:999px;background:#F1F5F9;color:#334155;font-size:13px;font-weight:600}
+.fdd-detail{margin:2px 0 0;font-size:13px;color:var(--fs-secondaire)}
+.fdd-etat{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--ink-2)}
+.fdd-envoye{color:#115E59}
+.fdd-echec{color:#991B1B}
+.fdd-email{font-weight:500;color:var(--fs-secondaire)}
+.fdd-documents{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.fdd-repondu{color:#115E59;font-weight:600}
+.fdd-attente{color:#9A3412;font-weight:600}
+.fdd-retour{padding:0;border:0;background:none;color:var(--brand-text);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.fdd-recu{margin:6px 0 10px;font-size:13px;color:var(--fs-secondaire)}
 .fe-a-envoyer{padding:2px 8px;border-radius:999px;background:#FFF7ED;color:#9A3412;font-size:13px;font-weight:600}
 /* SCRUM-207 : nom de document cliquable sur la frise, fenêtre de lecture */
 .fe-document{padding:0;border:0;background:none;color:var(--brand-text);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:2px;cursor:pointer}

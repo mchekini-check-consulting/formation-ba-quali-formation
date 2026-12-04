@@ -1,6 +1,6 @@
 import Icone from '../components/Icone'
 import {
-  aEnvoyer, delaiEnvoi, etatEnvoi, maintenantParis, libelleMode, nombreEnvois, partiesFrise, resumeDestinataires,
+  aEnvoyer, delaiEnvoi, etatEnvoi, groupesDestinataires, maintenantParis, libelleMode, nombreEnvois, partiesFrise,
 } from './regleEnvoi'
 import { dateFr } from './serviceApi'
 
@@ -12,7 +12,8 @@ import { dateFr } from './serviceApi'
 // « Non envoyé : <raison> » sinon, stylo et corbeille gardés pour le corriger et le reprogrammer.
 // SCRUM-176 : « Envoyer » (`onEnvoyer`) sur chaque envoi pas encore parti, quel que soit son mode (aussi « Non envoyé »,
 // décision BA) ; « Me le rappeler » arrivé à sa date et son heure : pastille orange « À envoyer ».
-export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir, onEnvoyer }) {
+// SCRUM-174 : chaque groupe de destinataires (« Apprenants (3) ») est cliquable : `onDestinataires(envoi, categorie)`.
+export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir, onEnvoyer, onDestinataires }) {
   const maintenant = maintenantParis()
   return (
     <section className="fe-carte" aria-labelledby="fe-titre">
@@ -55,7 +56,14 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
                         ))}
                       </p>
                       <div className="fe-ligne fe-detail">
-                        <span>{resumeDestinataires(e.destinataires)}</span>
+                        <span>
+                          {groupesDestinataires(e.destinataires).map((g, i) => (
+                            <span key={g.valeur}>
+                              {i > 0 && ' · '}
+                              <button type="button" className="fe-destinataires" onClick={() => onDestinataires(e, g.valeur)}>{g.libelle}</button>
+                            </span>
+                          ))}
+                        </span>
                         <span className={`fe-mode fe-mode-${e.mode.toLowerCase()}`}>{libelleMode(e.mode)}</span>
                       </div>
                       {etat.texte && (
