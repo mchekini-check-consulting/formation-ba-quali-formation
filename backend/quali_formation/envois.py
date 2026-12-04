@@ -245,7 +245,7 @@ class EnvoiService:
         choisis, retenus = self._controler(utilisateur, session, elements, destinataires)
         with transaction.atomic():
             envoi = Envoi.objects.create(session=session, date_envoi=date_envoi, heure_envoi=heure_envoi, mode=mode,
-                                         cree_par=utilisateur)
+                                         cree_par=utilisateur, date_programmation=maintenant_paris())
             self._ecrire_contenu(envoi, choisis, retenus)
         return envoi
 
@@ -274,11 +274,15 @@ class EnvoiService:
         # Demande de la BA : en modification, « enregistrer » au lieu de « programmer »
         choisis, retenus = self._controler(utilisateur, session, elements, destinataires, 'enregistrer', envoi)
         with transaction.atomic():
+            if (envoi.date_envoi, envoi.heure_envoi, envoi.mode) != (date_envoi, heure_envoi, mode):
+                # SCRUM-203 : les rappels suivent la nouvelle date ; non lus de l'ancienne retirés (décision BA)
+                envoi.notifications.filter(lue=False).delete()
+                envoi.date_programmation = maintenant_paris()
             envoi.date_envoi, envoi.heure_envoi, envoi.mode = date_envoi, heure_envoi, mode
             # SCRUM-175 : un envoi « Non envoyé » corrigé est de nouveau programmé
             envoi.statut, envoi.motif_non_envoi, envoi.date_envoi_reelle = Envoi.Statut.PROGRAMME, '', None
             envoi.save(update_fields=['date_envoi', 'heure_envoi', 'mode', 'statut', 'motif_non_envoi',
-                                      'date_envoi_reelle'])
+                                      'date_envoi_reelle', 'date_programmation'])
             envoi.elements.all().delete()
             envoi.destinataires.all().delete()
             self._ecrire_contenu(envoi, choisis, retenus)

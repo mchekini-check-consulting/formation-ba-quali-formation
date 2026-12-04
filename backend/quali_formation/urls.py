@@ -27,6 +27,9 @@ urlpatterns = [
     path('auth/login', views.connexion),
     # Compte connecté (connexion mémorisée par la session) : GET /auth/moi
     path('auth/moi', views.moi),
+    # SCRUM-203 : cloche (notifications du compte connecté)
+    path('notifications/', views.notifications),
+    path('notifications/<int:pk>/lue', views.notification_lue),
     # Se déconnecter (SCRUM-17, menu du profil SCRUM-19) : POST /auth/logout
     path('auth/logout', views.deconnexion),
     path('formations/', views.formations),

@@ -1,8 +1,23 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { initiales, seDeconnecter } from '../compte/serviceCompte'
 import { lienBientot, PAGES_PROFIL } from '../pages/fonctionnalites'
 import Icone from './Icone'
+import { maintenantParis } from '../sessions/regleEnvoi'
+import { lireNotifications, marquerLue, quandArrivee, RAFRAICHISSEMENT_MS } from './serviceNotifications'
+
+// SCRUM-203 : une notification de la cloche ; non lue : en gras avec un point orange. Un clic la marque lue et ouvre
+// l'onglet Documents de sa session.
+function LigneNotification({ notification: n, maintenant, onOuvrir }) {
+  return (
+    <li>
+      <button type="button" className={`bh-notif${n.lue ? '' : ' non-lue'}`} onClick={() => onOuvrir(n)}>
+        {!n.lue && <span className="bh-point" aria-label="Non lue" />}
+        <span className="bh-notif-texte">{n.texte}<small>{quandArrivee(n.date, maintenant)}</small></span>
+      </button>
+    </li>
+  )
+}
 
 // Haut de page (SCRUM-19) : cloche de notifications et profil du compte connecté.
 // Le profil n'affiche que les initiales : l'e-mail n'apparaît qu'en ouvrant la liste.
@@ -13,6 +28,26 @@ function BarreHaut({ compte }) {
   const [ouvert, setOuvert] = useState(null) // 'notifications', 'profil' ou null
   const [erreur, setErreur] = useState(null)
   const zone = useRef(null)
+  const [cloche, setCloche] = useState({ nonLues: 0, notifications: [] })
+
+  // SCRUM-203 : notifications du compte connecté, relues chaque minute (décision BA) ; en cas d'échec, on garde les
+  // dernières reçues
+  const relire = useCallback(() => lireNotifications().then(setCloche).catch(() => {}), [])
+  useEffect(() => {
+    if (!compte) return undefined
+    void relire()
+    const minuteur = setInterval(() => { void relire() }, RAFRAICHISSEMENT_MS)
+    return () => clearInterval(minuteur)
+  }, [compte, relire])
+
+  const ouvrirNotification = async (n) => {
+    setOuvert(null)
+    if (!n.lue) {
+      setCloche((c) => ({ nonLues: Math.max(0, c.nonLues - 1), notifications: c.notifications.map((x) => (x.id === n.id ? { ...x, lue: true } : x)) }))
+      await marquerLue(n.id).catch(() => {})
+    }
+    void navigate(`/sessions/${n.session}`, { state: { onglet: 'documents' } })
+  }
 
   useEffect(() => {
     if (!ouvert) return undefined
@@ -41,11 +76,16 @@ function BarreHaut({ compte }) {
         <button type="button" className="icone-btn" aria-label="Notifications" aria-haspopup="true"
           aria-expanded={ouvert === 'notifications'} onClick={() => basculer('notifications')}>
           <Icone nom="notifications" taille={20} />
+          {cloche.nonLues > 0 && <span className="bh-pastille" data-testid="pastille-notifications">{cloche.nonLues > 99 ? '99+' : cloche.nonLues}</span>}
         </button>
         {ouvert === 'notifications' && (
           <section className="bh-panneau bh-notifications" aria-label="Notifications">
             <h2>Notifications</h2>
-            <p className="bh-vide">Aucune notification</p>
+            {cloche.notifications.length === 0 ? <p className="bh-vide">Aucune notification</p> : (
+              <ul className="bh-liste">
+                {cloche.notifications.map((n) => <LigneNotification key={n.id} notification={n} maintenant={maintenantParis()} onOuvrir={ouvrirNotification} />)}
+              </ul>
+            )}
           </section>
         )}
       </div>
