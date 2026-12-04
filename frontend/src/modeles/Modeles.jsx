@@ -30,7 +30,8 @@ import { PanneauVariables } from './editeur/PanneauVariables'
 import { EditeurDocument } from './editeur/EditeurDocument'
 import { BoutonImportWord } from './editeur/BoutonImportWord'
 import { CarteSignature } from './signature/CarteSignature'
-import { estSignable, reglageInitial } from './signature/reglesSignature'
+import { FenetreEnvoiSignature } from './signature/FenetreEnvoiSignature'
+import { estSignable, organismeSeul, reglageInitial } from './signature/reglesSignature'
 import {
   adresseExportWord, adresseExportWordFormation, creerModeleFormation, dossierFormation, enregistrerModele,
   enregistrerModeleFormation, formationsPourDuplication, importerWord, listerBibliotheque, listerModeles,
@@ -795,6 +796,11 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
   const signable = (!formation && estSignable(modele.type)) || (cree && Boolean(modele.signature))
   const [signature, setSignature] = useState(() => ({ reglage: reglageInitial(modele.type, modele.signature),
     actif: Boolean(modele.signature) }))
+  // SCRUM-262 (RG-S07, RG-M34) : « Envoyer pour signature » sur un document à signer déjà enregistré (pas sur un
+  // brouillon, RG-M33) ; « Ajouter la signature » de la fenêtre ouvre la carte du document
+  const envoyable = !nouveau && (estSignable(modele.type) || (cree && Boolean(modele.signature)))
+  const [fenetreEnvoi, setFenetreEnvoi] = useState(false)
+  const [ouvrirCarte, setOuvrirCarte] = useState(0)
 
   function importe({ contenu: html, nomFichier }) {
     contenu.current = html
@@ -914,10 +920,20 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
             && <button type="button" className="btn btn-line" onClick={() => setFenetreOrigine({ maVersion: contenu.current })}>Voir le modèle d’origine</button>}
           {deLaFormation && !cree
             && <button type="button" className="btn btn-line" onClick={() => setFenetreGenerique(true)}>Voir le document type</button>}
-          <button type="button" className="btn btn-primary" onClick={enregistrer} disabled={envoi}>Enregistrer</button>
+          <button type="button" className={`btn ${envoyable ? 'btn-line' : 'btn-primary'}`} onClick={enregistrer} disabled={envoi}>Enregistrer</button>
+          {envoyable && (
+            <button type="button" className="btn btn-primary" onClick={() => setFenetreEnvoi(true)}>
+              <Icone nom="signature" taille={16} /> {organismeSeul(signature) ? 'Signer et envoyer' : 'Envoyer pour signature'}
+            </button>
+          )}
         </div>
         {erreur && <p className="mod-erreur" role="alert">{erreur}</p>}
       </div>
+      {fenetreEnvoi && (
+        <FenetreEnvoiSignature reference={cree ? `formation-${modele.id}` : modele.type}
+          formation={deLaFormation || cree ? formation : null} onFermer={() => setFenetreEnvoi(false)}
+          onAjouterSignature={signable ? () => { setFenetreEnvoi(false); setOuvrirCarte((n) => n + 1) } : null} />
+      )}
       {fenetreGenerique && (
         <FenetreGenerique modele={modele} onFermer={() => setFenetreGenerique(false)}
           onRetablir={differentDuGenerique ? () => { setFenetreGenerique(false); setConfirmerRetablir(true) } : null} />
@@ -948,7 +964,7 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
       <EditeurDocument key={affiche.cle} contenu={affiche.contenu} variables={variables} catalogue={catalogue}
         nom={modele.nom} onModification={(html) => { contenu.current = html; setNonEnregistre(true) }}
         avantVariables={signable ? (editor) => (
-          <CarteSignature editor={editor} signature={signature}
+          <CarteSignature editor={editor} signature={signature} ouvrir={ouvrirCarte}
             onChange={(s) => { setSignature(s); setNonEnregistre(true) }} />
         ) : undefined}
         avantPanneau={(

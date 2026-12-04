@@ -223,3 +223,6 @@ export function rechercherSessions({ recherche = '', formation = '', formateur =
   const requete = params.toString()
   return appel(requete ? `/sessions/?${requete}` : '/sessions/')
 }
+
+// SCRUM-262 : exemplaires envoyés en signature pour la session et leur statut (onglet Documents)
+export const signaturesSession = (id) => appel(`/sessions/${encodeURIComponent(id)}/signatures/`)

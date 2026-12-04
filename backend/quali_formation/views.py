@@ -61,6 +61,7 @@ from quali_formation.services import (
     session_service,
     variable_service,
 )
+from quali_formation.signatures import signature_service
 from quali_formation.word_export import DOCX_MIME
 from quali_formation.yousign import client_yousign
 from quali_formation.yousign import etat as yousign_etat
@@ -1103,3 +1104,57 @@ def tester_yousign(request, utilisateur):
     service."""
     return Response(client_yousign.tester(utilisateur))
 
+
+
+# ---- SCRUM-262 : envoyer un document pour signature depuis la Bibliothèque ----
+
+@api_view(["GET"])
+@_connexion_requise
+def preparer_signature(request, utilisateur):
+    """GET /signatures/preparer?reference=<type ou formation-n°>&formation=<id>&session=<id> : la fenêtre « Envoyer pour
+    signature » (sessions, version qui part, personnes, réglages, blocage) ; 400 DOCUMENT_NON_SIGNABLE, 401, 404."""
+    p = request.query_params
+    try:
+        return Response(signature_service.preparer(utilisateur, p.get('reference'), _entier(p.get('formation')),
+                                                   p.get('session')))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def envoyer_signature(request, utilisateur):
+    """POST /signatures/ {reference, formation?, session, personnes, signataires, reglages} -> 201 {session_id,
+    envoyes, echecs} ; 400 (blocage, information manquante, réglages), 409 DEJA_ENVOYE, 401, 404, 502 Yousign."""
+    donnees = request.data if isinstance(request.data, dict) else {}
+    try:
+        return Response(signature_service.envoyer(utilisateur, {**donnees, 'formation': _entier(donnees.get('formation'))}),
+                        status=status.HTTP_201_CREATED)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["PUT"])
+@_connexion_requise
+def completer_personne(request, utilisateur, cle):
+    """PUT /signatures/personnes/<apprenant-n°|entreprise-n°|formateur-n°>/ {email?, telephone?, prenom?, nom?} :
+    « Compléter » (RG-S10), enregistré dans la fiche ; 400, 401, 404 (personne d'un autre centre)."""
+    try:
+        return Response(signature_service.completer(utilisateur, cle, request.data))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def signatures_session(request, utilisateur, pk):
+    """GET /sessions/<id>/signatures/ : exemplaires envoyés en signature et leur statut (onglet Documents) ; 401, 404."""
+    try:
+        return Response(signature_service.lister(utilisateur, pk))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+def _entier(valeur):
+    texte = str(valeur or '')
+    return int(texte) if texte.isdigit() and len(texte) < 19 else None

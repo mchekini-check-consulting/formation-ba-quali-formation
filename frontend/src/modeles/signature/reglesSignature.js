@@ -80,3 +80,7 @@ export function zonesSignature(signataires, ordre) {
   if (plusieurs) titre += numerotees ? ' · dans l’ordre des numéros' : ' · dans n’importe quel ordre'
   return { titre, zones: personnes.map((s, i) => ({ ...s, numero: numerotees ? i + 1 : null })) }
 }
+
+// SCRUM-262 (RG-S17) : document signé par l'organisme seul (certificat, attestation) : « Signer et envoyer »
+export const organismeSeul = ({ reglage, actif }) => actif && reglage.signataires.length === 1
+  && reglage.signataires[0] === 'organisme'

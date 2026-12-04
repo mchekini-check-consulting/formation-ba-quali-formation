@@ -125,4 +125,9 @@ urlpatterns = [
     # SCRUM-248 : Yousign (sandbox) : état de la connexion, « Tester la connexion »
     path('yousign/', views.yousign),
     path('yousign/test', views.tester_yousign),
+    # SCRUM-262 : envoyer un document pour signature depuis la Bibliothèque
+    path('signatures/preparer', views.preparer_signature),
+    path('signatures/', views.envoyer_signature),
+    path('signatures/personnes/<str:cle>/', views.completer_personne),
+    path('sessions/<int:pk>/signatures/', views.signatures_session),
 ]

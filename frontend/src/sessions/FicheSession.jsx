@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { OngletApprenants } from './OngletApprenants'
@@ -19,7 +19,10 @@ function Retour() {
 function Fiche({ id }) {
   const [session, setSession] = useState(null)
   const [erreur, setErreur] = useState(null)
-  const [onglet, setOnglet] = useState('apercu')
+  // SCRUM-262 : /sessions/<id>?onglet=documents ouvre directement l'onglet (après un envoi pour signature)
+  const [parametres] = useSearchParams()
+  const [onglet, setOnglet] = useState(() => (ONGLETS_FICHE.some((o) => o.cle === parametres.get('onglet'))
+    ? parametres.get('onglet') : 'apercu'))
   // SCRUM-36 : panneau « Modifier la session » et message de confirmation après l'enregistrement
   const [modification, setModification] = useState(false)
   const [confirmation, setConfirmation] = useState(null)

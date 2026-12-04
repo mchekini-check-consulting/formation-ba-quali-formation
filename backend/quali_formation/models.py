@@ -201,6 +201,8 @@ class Formateur(models.Model):
 
     statut = models.CharField(max_length=20, choices=Statut.choices, blank=True, default='')
     numero_nda = models.CharField(max_length=11, blank=True, default='')
+    # SCRUM-262 : téléphone (10 chiffres, facultatif), pour le code de signature par SMS (RG-S19)
+    telephone = models.CharField(max_length=10, blank=True, default='')
 
     # SCRUM-221 : centre du formateur ; vide pour ceux créés avant (invisibles depuis)
     organisme = models.ForeignKey(Organisme, on_delete=models.CASCADE, null=True, blank=True, related_name='formateurs')
@@ -722,3 +724,52 @@ class ReponseQuestionnaire(models.Model):
         constraints = (
             models.UniqueConstraint(fields=('destinataire', 'element'), name='reponse_une_par_destinataire'),
         )
+
+
+class DemandeSignature(models.Model):
+    """SCRUM-262 : un exemplaire envoyé en signature avec Yousign (RG-S02 : lié à une session et à une personne).
+    Une ligne par exemplaire, rempli avec les informations de sa personne (RG-S06) ; pour un document signé par
+    l'organisme seul, tous les exemplaires de l'envoi sont dans la même demande Yousign (RG-S17, même `yousign_id`).
+    `reference` : type du document type, ou « formation-<n°> » pour un document créé pour la formation (comme les
+    envois). `personne` : « apprenant-<id> », « entreprise-<id> » ou « formateur-<id> », pour la règle « une seule
+    demande active par personne, document et session » (RG-S05), d'où que parte l'envoi. Le PDF envoyé est gardé ;
+    jamais de lien de signature enregistré ni journalisé (RG-S37)."""
+
+    class Statut(models.TextChoices):  # RG-S21
+        EN_ATTENTE = 'EN_ATTENTE', 'En attente'
+        OUVERTE = 'OUVERTE', 'Ouverte'
+        A_SIGNER_PAR_VOUS = 'A_SIGNER_PAR_VOUS', 'À signer par vous'
+        SIGNEE = 'SIGNEE', 'Signée'
+        REFUSEE = 'REFUSEE', 'Refusée'
+        EXPIREE = 'EXPIREE', 'Expirée'
+        ANNULEE = 'ANNULEE', 'Annulée'
+
+    ACTIFS = (Statut.EN_ATTENTE, Statut.OUVERTE, Statut.A_SIGNER_PAR_VOUS, Statut.SIGNEE)  # RG-S05
+
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='demandes_signature')
+    reference = models.CharField(max_length=40)
+    nom_document = models.CharField(max_length=150)
+    version = models.CharField(max_length=40)  # RG-S03 : « Modèle d'origine », « Personnalisé »…
+    personne = models.CharField(max_length=40)
+    destinataire = models.CharField(max_length=255)  # nom figé au moment de l'envoi
+    apprenant = models.ForeignKey(Apprenant, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    entreprise = models.ForeignKey(Entreprise, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    formateur = models.ForeignKey(Formateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    statut = models.CharField(max_length=20, choices=Statut.choices)
+    reglages = models.JSONField()  # signataires, ordre, vérification, expiration, relance de cet envoi (RG-S18)
+    yousign_id = models.CharField(max_length=64)
+    fichier = models.BinaryField()  # PDF envoyé (données personnelles : servi seulement à l'organisme)
+    envoye_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    date_envoi = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'demande_signature'
+        ordering = ('date_envoi', 'id')
+        constraints = (
+            models.UniqueConstraint(fields=('session', 'reference', 'personne'),
+                                    condition=models.Q(statut__in=('EN_ATTENTE', 'OUVERTE', 'A_SIGNER_PAR_VOUS', 'SIGNEE')),
+                                    name='demande_signature_une_active'),
+        )
+
+    def __str__(self):
+        return f'{self.reference} ({self.statut})'

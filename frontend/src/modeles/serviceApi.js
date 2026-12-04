@@ -239,3 +239,16 @@ export const enregistrerDocumentFormation = (formation, id, contenu, nomFichierI
   })
 export const adresseExportWordDocumentFormation = (formation, id) => `${adresseDocumentFormation(formation, id)}export.docx`
 export const messageElementCree = (nom, intitule) => `« ${nom} » créé pour la formation « ${intitule} ».`
+
+// SCRUM-262 : « Envoyer pour signature » depuis la Bibliothèque. GET /signatures/preparer -> la fenêtre (sessions, version
+// qui part, personnes, signataires, réglages, blocage) ; POST /signatures/ -> { session_id, envoyes, echecs } ;
+// PUT /signatures/personnes/<clé>/ : « Compléter » (enregistré dans la fiche de la personne)
+const json = (methode, corps) => ({ method: methode, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
+export function preparerSignature({ reference, formation = null, session = null }) {
+  const parametres = new URLSearchParams({ reference })
+  if (formation) parametres.set('formation', formation)
+  if (session) parametres.set('session', session)
+  return lire(`/signatures/preparer?${parametres}`)
+}
+export const envoyerSignature = (corps) => lire('/signatures/', json('POST', corps))
+export const completerPersonne = (cle, donnees) => lire(`/signatures/personnes/${encodeURIComponent(cle)}/`, json('PUT', donnees))

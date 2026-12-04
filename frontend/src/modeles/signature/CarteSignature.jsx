@@ -84,12 +84,13 @@ function ChoixOrdre({ ordre, onChoisir }) {
 
 // SCRUM-249 (compléments) : « Qui signe en premier ? » (ordre des numéros) : chaque personne se déplace en la
 // glissant par sa poignée ou avec les flèches ↑ ↓ ; les numéros des zones du document suivent cet ordre
-function OrdreSignataires({ signataires, onDeplacer }) {
+// SCRUM-262 : repris dans la fenêtre « Envoyer pour signature » (ordre de cet envoi), avec son propre identifiant
+export function OrdreSignataires({ signataires, onDeplacer, idTitre = 'sig-premier' }) {
   const glisse = useRef(null)
   return (
     <div className="sig-groupe">
-      <p className="sig-sous-titre" id="sig-premier">Qui signe en premier ?</p>
-      <ol className="sig-ordre" aria-labelledby="sig-premier">
+      <p className="sig-sous-titre" id={idTitre}>Qui signe en premier ?</p>
+      <ol className="sig-ordre" aria-labelledby={idTitre}>
         {signataires.map((code, i) => {
           const nom = signataire(code).carte
           return (
@@ -118,10 +119,20 @@ function OrdreSignataires({ signataires, onDeplacer }) {
 // document) ; `onChange` reçoit le nouvel état. Les zones suivent tout de suite les cases et l'ordre.
 // SCRUM-249 (évolution) : carte repliable : le titre (avec sa flèche) ouvre ou ferme le contenu ; fermée par défaut si le
 // document n'a pas de signature, ouverte s'il en a une ; fermée, un résumé s'affiche à côté du titre
-export function CarteSignature({ editor, signature, onChange }) {
+// SCRUM-262 : `ouvrir` change -> la carte s'ouvre et s'affiche (« Ajouter la signature » de la fenêtre d'envoi)
+export function CarteSignature({ editor, signature, onChange, ouvrir = 0 }) {
   const toast = useToast()
   const { reglage, actif } = signature
   const [ouverte, setOuverte] = useState(actif)
+  const [ouvertureVue, setOuvertureVue] = useState(ouvrir)
+  if (ouvrir !== ouvertureVue) { // nouvelle demande d'ouverture : ajustée pendant l'affichage (pas d'effet)
+    setOuvertureVue(ouvrir)
+    setOuverte(true)
+  }
+  const carte = useRef(null)
+  useEffect(() => {
+    if (ouvrir) carte.current?.scrollIntoView?.({ block: 'start' })
+  }, [ouvrir])
 
   function changer(modifs) {
     const suivant = { ...reglage, ...modifs }
@@ -145,7 +156,7 @@ export function CarteSignature({ editor, signature, onChange }) {
   }
 
   return (
-    <section className="sig-carte" aria-labelledby="sig-titre">
+    <section className="sig-carte" aria-labelledby="sig-titre" ref={carte}>
       <h2 className="sig-entete">
         <button type="button" className="sig-bascule" aria-expanded={ouverte} aria-controls="sig-contenu"
           onClick={() => setOuverte((o) => !o)}>
