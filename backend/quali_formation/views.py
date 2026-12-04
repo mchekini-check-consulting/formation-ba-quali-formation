@@ -17,7 +17,7 @@ from quali_formation.entreprises import (
     recherche_entreprises,
 )
 from quali_formation.envois import envoi_service
-from quali_formation.envois_automatiques import envoyer_maintenant
+from quali_formation.envois_automatiques import envoyer_maintenant, renvoyer
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.logging.middleware import DEJA_ECRIT
 from quali_formation.models import Utilisateur
@@ -374,6 +374,29 @@ def notification_lue(request, utilisateur, pk):
     except ErreurMetier as e:
         return _erreur(e)
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(["PUT"])
+@_connexion_requise
+def corriger_adresse(request, utilisateur, pk, envoi, destinataire):
+    """SCRUM-208 : PUT …/destinataires/<d>/email {email} -> {id, email} ; 400 EMAIL_INVALIDE, 401, 404, 409
+    PAS_EN_ECHEC."""
+    try:
+        return Response(destinataires_envoi_service.corriger_adresse(utilisateur, pk, envoi, destinataire,
+                                                                     request.data.get('email')))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def renvoyer_envoi(request, utilisateur, pk, envoi):
+    """SCRUM-208 : POST …/envois/<envoi>/renvoyer -> l'envoi (destinataires en échec renvoyés) ; 400 RENVOI_IMPOSSIBLE,
+    401, 404, 409 AUCUN_ECHEC."""
+    try:
+        return Response(EnvoiSerializer(renvoyer(utilisateur, pk, envoi)).data)
+    except ErreurMetier as e:
+        return _erreur(e)
 
 
 @api_view(["GET"])

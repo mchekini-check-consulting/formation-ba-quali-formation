@@ -5,11 +5,13 @@ la veille à la même heure, puis une autre une heure avant. Programmé à moins
 avant. Rien pour un envoi « Automatique », déjà parti ou supprimé (ses notifications partent avec lui). Date, heure ou
 mode modifiés, ou envoi parti : ses notifications non lues sont retirées (décision BA), les suivantes suivent la
 nouvelle date. Le planificateur des envois (toutes les minutes) crée les notifications arrivées à échéance.
+SCRUM-208 : notification « 1 échec d'envoi · … » quand l'e-mail d'un destinataire n'est pas parti.
 """
 
 from datetime import datetime, timedelta
 
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from quali_formation.envois import PARIS, maintenant_paris
 from quali_formation.models import Envoi, Notification
@@ -82,6 +84,18 @@ def creer_les_rappels(maintenant=None):
         except IntegrityError:  # créée au même moment par un autre serveur
             pass
     return creees
+
+
+def notifier_echecs(envoi, nombre):
+    """SCRUM-208 : « 1 échec d'envoi · Convocation · Excel avancé » pour l'utilisateur qui a créé l'envoi."""
+    if envoi.cree_par_id is None:
+        return
+    quoi = ' + '.join(e.nom for e in envoi.elements.all())
+    echecs = f"{nombre} échec{'s' if nombre > 1 else ''} d'envoi"
+    maintenant = timezone.now()
+    Notification.objects.create(utilisateur_id=envoi.cree_par_id, envoi=envoi, type=Notification.Type.ECHEC,
+                                echeance=maintenant, date=maintenant,
+                                texte=f'{echecs} · {quoi} · {envoi.session.formation.intitule}')
 
 
 def retirer_non_lues(envoi):

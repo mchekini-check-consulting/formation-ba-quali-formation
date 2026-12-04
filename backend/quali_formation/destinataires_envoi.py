@@ -7,6 +7,9 @@ destinataire est en échec avec la raison de l'envoi (décision BA, en attendant
 SCRUM-208). Seulement pour une session du centre du compte connecté (404 sinon).
 """
 
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.db import transaction
 from django.utils import timezone
 
 from quali_formation.envois import (
@@ -21,7 +24,7 @@ from quali_formation.models import (
     EnvoiElement,
     ReponseQuestionnaire,
 )
-from quali_formation.services import session_service
+from quali_formation.services import ErreurMetier, session_service
 
 Type = EnvoiElement.Type
 
@@ -42,9 +45,10 @@ def _etat(envoi):
 
 
 def _ligne(d, etat, email='', envoye=None):
-    """Ligne d'un destinataire ; documents et questionnaires seulement une fois l'envoi parti."""
+    """Ligne d'un destinataire ; documents et questionnaires seulement une fois son e-mail parti. `motif` : raison de
+    son échec (SCRUM-208)."""
     return {'id': d.id, 'categorie': d.categorie, 'nom': d.nom, 'interlocuteur': d.interlocuteur, 'etat': etat,
-            'email': email, 'envoye': envoye, 'documents': [], 'questionnaires': []}
+            'email': email, 'envoye': envoye, 'motif': '', 'documents': [], 'questionnaires': []}
 
 
 class _Recu:
@@ -59,6 +63,8 @@ class _Recu:
                          for r in ReponseQuestionnaire.objects.filter(envoi=envoi)}
 
     def ligne(self, d):
+        if d.statut == EnvoiDestinataire.Statut.ECHEC:  # SCRUM-208 : adresse utilisée et motif, rien de reçu
+            return {**_ligne(d, 'ECHEC', d.email), 'motif': d.motif_echec}
         ligne = _ligne(d, 'ENVOYE', d.email, _heure_paris(d.date_envoi or self.envoi.date_envoi_reelle))
         for numero, e in self.elements:
             if e.type == Type.QUESTIONNAIRE:
@@ -105,6 +111,41 @@ class DestinatairesEnvoiService:
         if recu is None:
             raise document_introuvable()
         return bytes(recu.fichier), 'application/pdf', recu.nom
+
+
+    def corriger_adresse(self, utilisateur, session_id, envoi_id, destinataire_id, email):
+        """SCRUM-208 « Corriger l'adresse » : PUT …/destinataires/<d>/email {email} : la nouvelle adresse est
+        enregistrée sur la fiche (entreprise : sur son interlocuteur s'il en a un, décision BA) et sur le destinataire ;
+        « Renvoyer » l'utilisera. 400 EMAIL_INVALIDE, 409 PAS_EN_ECHEC, 404 (autre centre, destinataire introuvable)."""
+        envoi = self._envoi(utilisateur, session_id, envoi_id)
+        destinataire = EnvoiDestinataire.objects.filter(envoi=envoi, pk=destinataire_id).first()
+        if destinataire is None:
+            raise ErreurMetier('DESTINATAIRE_INTROUVABLE', 'Destinataire introuvable', 404)
+        if destinataire.statut != EnvoiDestinataire.Statut.ECHEC:
+            raise ErreurMetier('PAS_EN_ECHEC', 'Seule l’adresse d’un destinataire en échec se corrige ici.', 409)
+        email = (email or '').strip() if isinstance(email, str) else ''
+        try:
+            validate_email(email)
+        except ValidationError:
+            raise ErreurMetier('EMAIL_INVALIDE', 'Saisissez une adresse e-mail valide.', 400) from None
+        with transaction.atomic():
+            _ecrire_sur_la_fiche(destinataire, email)
+            destinataire.email = email
+            destinataire.save(update_fields=['email'])
+        return {'id': destinataire.id, 'email': email}
+
+
+def _ecrire_sur_la_fiche(destinataire, email):
+    """Adresse corrigée sur la fiche du destinataire (rien si elle a été supprimée)."""
+    objet = getattr(destinataire, destinataire.categorie.lower())
+    if objet is None:
+        return
+    champ = 'email'
+    if destinataire.categorie == EnvoiDestinataire.Categorie.ENTREPRISE and (
+            objet.interlocuteur_email or objet.interlocuteur_nom or objet.interlocuteur_prenom):
+        champ = 'interlocuteur_email'
+    setattr(objet, champ, email)
+    objet.save(update_fields=[champ])
 
 
 destinataires_envoi_service = DestinatairesEnvoiService()
