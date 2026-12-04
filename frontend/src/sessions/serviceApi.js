@@ -69,6 +69,10 @@ export const modifierEnvoi = (id, envoi, corps) => appel(urlEnvoi(id, envoi), co
 export const supprimerEnvoi = (id, envoi) => appel(urlEnvoi(id, envoi), null, 'DELETE')
 // SCRUM-176 : envoyer maintenant -> l'envoi après son départ (statut ENVOYE, ou NON_ENVOYE et sa raison) ; 409 ENVOI_DEJA_PARTI
 export const envoyerEnvoi = (id, envoi) => appel(`${urlEnvoi(id, envoi)}envoyer`, {})
+// SCRUM-208 : renvoyer aux destinataires en échec -> l'envoi ; corriger l'adresse d'un destinataire en échec
+export const renvoyerEnvoi = (id, envoi) => appel(`${urlEnvoi(id, envoi)}renvoyer`, {})
+export const corrigerAdresse = (id, envoi, destinataire, email) =>
+  appel(`${urlEnvoi(id, envoi)}destinataires/${encodeURIComponent(destinataire)}/email`, { email }, 'PUT')
 // SCRUM-207 : document n° `numero` (à partir de 1) d'un envoi, en lecture seule -> { type, nom, contenu, importe, variables } ;
 // en Word pour un document importé
 export const elementEnvoi = (id, envoi, numero) => appel(`${urlEnvoi(id, envoi)}elements/${encodeURIComponent(numero)}/`)

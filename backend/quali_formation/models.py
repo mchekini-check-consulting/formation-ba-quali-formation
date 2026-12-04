@@ -662,6 +662,15 @@ class EnvoiDestinataire(models.Model):
     interlocuteur = models.CharField(max_length=255, blank=True, default='')
     date_envoi = models.DateTimeField(null=True, blank=True)  # SCRUM-174 : départ de son e-mail
 
+    # SCRUM-208 : résultat de son e-mail (vide : pas encore parti, ou parti avant la SCRUM-208 = envoyé) et motif d'un
+    # échec (« Aucune adresse e-mail », « Adresse introuvable »…)
+    class Statut(models.TextChoices):
+        ENVOYE = 'ENVOYE', 'Envoyé'
+        ECHEC = 'ECHEC', 'Échec'
+
+    statut = models.CharField(max_length=6, choices=Statut.choices, blank=True, default='')
+    motif_echec = models.CharField(max_length=255, blank=True, default='')
+
     class Meta:
         db_table = 'envoi_destinataire'
         ordering = ('id',)
@@ -735,12 +744,13 @@ class ReponseQuestionnaire(models.Model):
 
 class Notification(models.Model):
     """SCRUM-203 : notification de la cloche pour l'utilisateur qui a créé un envoi « Me le rappeler » : la veille à la
-    même heure (VEILLE) et une heure avant (HEURE_AVANT). `echeance` : date et heure de l'envoi rappelé (une seule
+    même heure (VEILLE) et une heure avant (HEURE_AVANT). SCRUM-208 : échec d'envoi (ECHEC), échéance = départ. `echeance` : date et heure de l'envoi rappelé (une seule
     notification par envoi, type et échéance) ; texte figé à l'arrivée."""
 
     class Type(models.TextChoices):
         VEILLE = 'VEILLE', 'La veille'
         HEURE_AVANT = 'HEURE_AVANT', 'Une heure avant'
+        ECHEC = 'ECHEC', 'Échec d’envoi'  # SCRUM-208
 
     utilisateur = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, related_name='notifications')
     envoi = models.ForeignKey(Envoi, on_delete=models.CASCADE, related_name='notifications')

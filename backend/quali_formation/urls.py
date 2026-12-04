@@ -64,6 +64,9 @@ urlpatterns = [
     path('sessions/<int:pk>/envois/<int:envoi>/destinataires/', views.destinataires_envoi),
     path('sessions/<int:pk>/envois/<int:envoi>/destinataires/<int:destinataire>/documents/<int:numero>',
          views.document_recu),
+    # SCRUM-208 : corriger l'adresse d'un destinataire en échec, renvoyer aux destinataires en échec
+    path('sessions/<int:pk>/envois/<int:envoi>/destinataires/<int:destinataire>/email', views.corriger_adresse),
+    path('sessions/<int:pk>/envois/<int:envoi>/renvoyer', views.renvoyer_envoi),
     # Visualiser un document d'un envoi (SCRUM-207) : lecture seule, ou en Word pour un document importé
     path('sessions/<int:pk>/envois/<int:envoi>/elements/<int:numero>/', views.element_envoi),
     path('sessions/<int:pk>/envois/<int:envoi>/elements/<int:numero>/export.docx', views.element_envoi_word),
