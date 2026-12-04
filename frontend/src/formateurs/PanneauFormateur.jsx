@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
+import SuggestionEmail from '../components/SuggestionEmail'
+import { useVerificationEmail } from '../components/verificationEmail'
 import { ajouterDocumentFormateur, creerFormateur } from '../sessions/serviceApi'
 import {
   ACCEPT, CV, DIPLOME, MAXIMUM, SOUS_TRAITANT, STATUTS_FORMATEUR, tailleFr, trierFichiers, verifierFormateur,
@@ -89,6 +91,11 @@ export default function PanneauFormateur({ onFermer, onCree, titre = 'Nouveau fo
     setF({ ...f, [k]: valeur })
     if (erreurs[k]) setErreurs({ ...erreurs, [k]: undefined })
   }
+  // Complément SCRUM-208 : domaine vérifié en quittant le champ E-mail
+  const email = useVerificationEmail(
+    (k, valeur) => { setF((x) => ({ ...x, [k]: valeur })); setErreurs((x) => ({ ...x, [k]: undefined })) },
+    (k, message) => setErreurs((x) => ({ ...x, [k]: message })),
+  )
   const saisie = (k, aide) => ({
     id: `frm-${k}`, value: f[k], className: `app-inp${erreurs[k] ? ' app-inp-err' : ''}`,
     'aria-invalid': erreurs[k] ? true : undefined,
@@ -152,7 +159,8 @@ export default function PanneauFormateur({ onFermer, onCree, titre = 'Nouveau fo
               <Champ id="frm-prenom" label="Prénom" obligatoire erreur={erreurs.prenom}><input autoComplete="off" {...saisie('prenom')} /></Champ>
               <Champ id="frm-nom" label="Nom" obligatoire erreur={erreurs.nom}><input autoComplete="off" {...saisie('nom')} /></Champ>
             </div>
-            <Champ id="frm-email" label="E-mail" obligatoire erreur={erreurs.email}><input type="email" autoComplete="off" {...saisie('email')} /></Champ>
+            <Champ id="frm-email" label="E-mail" obligatoire erreur={erreurs.email}><input type="email" autoComplete="off" {...saisie('email')} onBlur={() => email.verifier('email', f.email)} />
+              <SuggestionEmail suggestion={email.suggestions.email} onChoisir={() => email.choisir('email')} /></Champ>
           </section>
           <section aria-labelledby="frm-statut-titre">
             <h3 id="frm-statut-titre">Statut</h3>

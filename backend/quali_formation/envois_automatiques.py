@@ -55,6 +55,7 @@ from quali_formation.notifications import (
 )
 from quali_formation.reponses import lien_personnel
 from quali_formation.services import ErreurMetier, email_entreprise, session_service
+from quali_formation.verification_email import echec_simule, sans_adresse_simulee
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +73,7 @@ MOTIF_AUCUNE_ADRESSE = 'Aucune adresse e-mail'
 MOTIF_ADRESSE_INTROUVABLE = 'Adresse introuvable'
 MOTIF_BOITE_PLEINE = 'Boîte pleine'
 MOTIF_ADRESSE_REFUSEE = 'Adresse refusée par le serveur d’e-mails'
+MOTIFS_SIMULES = {'INTROUVABLE': MOTIF_ADRESSE_INTROUVABLE, 'BOITE_PLEINE': MOTIF_BOITE_PLEINE}
 
 INTERVALLE_SECONDES = 60
 ETIQUETTE_QUESTIONNAIRE = '[Questionnaire]'
@@ -234,7 +236,7 @@ def _preparer_destinataire(contexte, destinataire):
     objet = getattr(destinataire, destinataire.categorie.lower())
     if objet is not None:
         destinataire.interlocuteur = interlocuteur_destinataire(destinataire.categorie, objet, destinataire.email)
-    if not destinataire.email:
+    if not destinataire.email or sans_adresse_simulee(destinataire.email):  # recette : « Aucune adresse e-mail »
         return destinataire, None, []
     sujet, texte = objet_et_texte(organisme, envoi.session, destinataire, elements)
     email = EmailMessage(sujet, texte, from_email=organisme.email_envoi, to=[destinataire.email],
@@ -282,6 +284,10 @@ def _expedier_un(connexion, destinataire, email, partis):
     remonte (l'envoi entier ne part pas, comme avant la SCRUM-208)."""
     if email is None:
         destinataire.statut, destinataire.motif_echec = DStatut.ECHEC, MOTIF_AUCUNE_ADRESSE
+        return
+    simule = echec_simule(destinataire.email)  # recette (dev, qualif) : adresse réservée, rien ne part
+    if simule:
+        destinataire.statut, destinataire.motif_echec = DStatut.ECHEC, MOTIFS_SIMULES[simule]
         return
     try:
         connexion.send_messages([email])

@@ -9,3 +9,4 @@ nh3==0.3.8
 python-docx==1.2.0
 openpyxl==3.1.5
 xhtml2pdf==0.2.29
+dnspython==2.9.2

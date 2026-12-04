@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
+import SuggestionEmail from '../components/SuggestionEmail'
+import { useVerificationEmail } from '../components/verificationEmail'
 import { creerEntreprise, rechercherAnnuaire } from '../sessions/serviceApi'
 import {
   corpsEntreprise, ENTREPRISE_VIDE, LONGUEUR_MIN_RECHERCHE, MSG_RECHERCHE_COURTE, ROLES, siretFr, verifierEntreprise, villeFr,
@@ -40,6 +42,11 @@ export default function PanneauEntreprise({ onFermer, onCree }) {
     setE({ ...e, [k]: valeur })
     if (erreurs[k]) setErreurs({ ...erreurs, [k]: undefined })
   }
+  // Complément SCRUM-208 : domaine vérifié en quittant les champs E-mail (entreprise et interlocuteur)
+  const verification = useVerificationEmail(
+    (k, valeur) => { setE((x) => ({ ...x, [k]: valeur })); setErreurs((x) => ({ ...x, [k]: undefined })) },
+    (k, message) => setErreurs((x) => ({ ...x, [k]: message })),
+  )
   const saisie = (k, aide) => ({
     id: `ent-${k}`, value: e[k], className: `app-inp${erreurs[k] ? ' app-inp-err' : ''}`, autoComplete: 'off',
     'aria-invalid': erreurs[k] ? true : undefined,
@@ -176,7 +183,8 @@ export default function PanneauEntreprise({ onFermer, onCree }) {
               <section aria-labelledby="ent-contact-titre">
                 <h3 id="ent-contact-titre">Contact</h3>
                 <Champ id="ent-email" label="E-mail de l’entreprise" aide="Facultatif · adresse générale, ex. : contact@…" erreur={erreurs.email}>
-                  <input type="email" {...saisie('email', true)} />
+                  <input type="email" {...saisie('email', true)} onBlur={() => verification.verifier('email', e.email)} />
+                  <SuggestionEmail suggestion={verification.suggestions.email} onChoisir={() => verification.choisir('email')} />
                 </Champ>
               </section>
               <section aria-labelledby="ent-interlocuteur-titre">
@@ -196,7 +204,8 @@ export default function PanneauEntreprise({ onFermer, onCree }) {
                 </Champ>
                 <div className="app-ligne-champs">
                   <Champ id="ent-interlocuteur_email" label="E-mail" erreur={erreurs.interlocuteur_email}>
-                    <input type="email" {...saisie('interlocuteur_email')} />
+                    <input type="email" {...saisie('interlocuteur_email')} onBlur={() => verification.verifier('interlocuteur_email', e.interlocuteur_email)} />
+                    <SuggestionEmail suggestion={verification.suggestions.interlocuteur_email} onChoisir={() => verification.choisir('interlocuteur_email')} />
                   </Champ>
                   <Champ id="ent-interlocuteur_telephone" label="Téléphone" aide="10 chiffres" erreur={erreurs.interlocuteur_telephone}>
                     <input type="tel" inputMode="tel" {...saisie('interlocuteur_telephone', true)} />

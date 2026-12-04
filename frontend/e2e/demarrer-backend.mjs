@@ -25,6 +25,8 @@ const env = {
   // (« Tester la connexion » donne « Yousign est injoignable. »)
   YOUSIGN_API_KEY: 'cle-fictive-e2e',
   YOUSIGN_BASE_URL: 'http://127.0.0.1:9/sandbox/v3', // « sandbox » dans l'adresse : environnement Sandbox
+  // Complément SCRUM-208 : jamais d'interrogation de l'annuaire d'Internet (DNS) pendant les parcours
+  VERIFICATION_DOMAINE_EMAIL: 'false',
 }
 
 // Base vide à chaque lancement, puis création des tables (migrations)

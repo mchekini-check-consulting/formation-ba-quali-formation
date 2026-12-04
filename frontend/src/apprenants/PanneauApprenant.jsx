@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
+import SuggestionEmail from '../components/SuggestionEmail'
+import { useVerificationEmail } from '../components/verificationEmail'
 import { creerApprenant, listerEntreprises } from '../sessions/serviceApi'
 import { SALARIE, STATUTS_APPRENANT, verifierApprenant } from './apprenants'
 import './apprenants.css'
@@ -42,6 +44,12 @@ export default function PanneauApprenant({
     listerEntreprises().then((liste) => { if (actif) setEntreprises(liste) }).catch(() => {})
     return () => { actif = false }
   }, [])
+
+  // Complément SCRUM-208 : domaine vérifié en quittant le champ E-mail
+  const email = useVerificationEmail(
+    (k, valeur) => { setA((x) => ({ ...x, [k]: valeur })); setErreurs((x) => ({ ...x, [k]: undefined })) },
+    (k, message) => setErreurs((x) => ({ ...x, [k]: message })),
+  )
 
   const saisie = (k, aide) => ({
     id: `app-${k}`, value: a[k], className: `app-inp${erreurs[k] ? ' app-inp-err' : ''}`,
@@ -88,7 +96,8 @@ export default function PanneauApprenant({
           <section aria-labelledby="app-contact">
             <h3 id="app-contact" className={simple ? 'app-masque' : undefined}>Contact</h3>
             <div className={simple ? 'app-colonne' : 'app-ligne-champs'}>
-              <Champ id="app-email" label="E-mail" obligatoire erreur={erreurs.email}><input type="email" autoComplete="off" {...saisie('email')} /></Champ>
+              <Champ id="app-email" label="E-mail" obligatoire erreur={erreurs.email}><input type="email" autoComplete="off" {...saisie('email')} onBlur={() => email.verifier('email', a.email)} />
+                <SuggestionEmail suggestion={email.suggestions.email} onChoisir={() => email.choisir('email')} /></Champ>
               <Champ id="app-telephone" label="Téléphone" aide="Facultatif · 10 chiffres" erreur={erreurs.telephone}>
                 <input type="tel" inputMode="tel" placeholder="Ex. : 06 12 34 56 78" autoComplete="off" {...saisie('telephone', true)} />
               </Champ>

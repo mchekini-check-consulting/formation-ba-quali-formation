@@ -39,7 +39,7 @@ def serveur(refus=None, panne_apres=None):
 
 
 @override_settings(MAILERS=BOITE, ENVOI_EMAILS_ACTIF=True, ADRESSE_FRONTEND='https://ecran.test')
-class EchecsEnvoiTests(EnvoisBase):
+class EchecsBase(EnvoisBase):
     """Envoi de la Convocation le 02/12 à 9 h à Sophie Leroy, Paul Durand (apprenants) et Nadia Haddad (formatrice) ;
     Atelier Leroy (entreprise, interlocuteur rh@leroy.fr) selon les tests."""
 
@@ -80,6 +80,9 @@ class EchecsEnvoiTests(EnvoisBase):
 
     def cloche(self):
         return [n['texte'] for n in self.client.get('/notifications/').json()['notifications'] if not n['lue']]
+
+
+class EchecsEnvoiTests(EchecsBase):
 
     # Critère 1 : une adresse fausse -> les autres reçoivent, « Envoyé · 1 échec », notification
     def test_critere1_un_echec_les_autres_recoivent(self):
