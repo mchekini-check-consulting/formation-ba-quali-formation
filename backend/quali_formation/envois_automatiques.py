@@ -145,8 +145,10 @@ def _contexte(session, organisme, destinataire, type_modele, apprenants):
                         date_generation=timezone.localdate())
     apprenant = destinataire.apprenant
     entreprise = destinataire.entreprise or getattr(apprenant, 'entreprise_cliente', None)
-    if type_modele == TypeModele.CONVENTION and entreprise is not None:
-        apprenants = [a for a in apprenants if a.entreprise_cliente_id == entreprise.pk] or apprenants
+    if type_modele == TypeModele.CONVENTION:
+        # Seuls les participants de l'entreprise concernée, jamais ceux d'une autre entreprise ni les particuliers
+        # (aucun sans entreprise : envoi programmé avant le blocage, décision BA de ne pas toucher au départ)
+        apprenants = [a for a in apprenants if entreprise is not None and a.entreprise_cliente_id == entreprise.pk]
     formateur = destinataire.formateur if type_modele == TypeModele.CONTRAT_SOUS_TRAITANCE else None
     return Contexte(session=session, organisme=organisme, apprenant=apprenant, entreprise=entreprise,
                     apprenants=apprenants, formateur=formateur, date_generation=timezone.localdate())

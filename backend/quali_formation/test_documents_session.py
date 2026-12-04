@@ -12,7 +12,6 @@ from django.test import Client, SimpleTestCase, TestCase
 from pypdf import PdfReader
 
 from quali_formation.documents_session import (
-    MESSAGE_SANS_CLIENT,
     Contexte,
     appliquer_conditions,
     date_fr,
@@ -205,10 +204,8 @@ class DocumentsSessionTests(TestCase):
         self.session.apprenants.remove(self.paul)
         reponse = self.generer('CONVENTION')
         self.assertEqual(reponse.status_code, 400)
-        self.assertEqual(reponse.json()['detail'], MESSAGE_SANS_CLIENT)
-        self.assertEqual(MESSAGE_SANS_CLIENT, 'Aucun apprenant de cette session n’est rattaché à une entreprise cliente : '
-                         'pas de convention à générer. Pour un particulier qui finance lui-même sa formation, générez le '
-                         'contrat de formation.')
+        self.assertEqual(reponse.json()['detail'], 'La convention ne concerne que les entreprises. Pour Inès Moreau, '
+                         'choisissez le contrat de formation.')
 
     def test_document_inconnu_404(self):
         self.assertEqual(self.generer('INCONNU').status_code, 404)

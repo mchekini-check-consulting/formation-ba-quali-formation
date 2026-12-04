@@ -5,7 +5,8 @@ import { ConfirmDialog } from '../components/Modal'
 import { useToast } from '../components/toastContext'
 import { pluriel } from '../formations/catalogue'
 import { telechargerWord } from '../modeles/serviceApi'
-import { adressePdf, dateFr, documentsSession, genererDocuments } from './serviceApi'
+import { messageContratSalaries } from './regleEnvoi'
+import { adressePdf, dateFr, documentsSession, entreprisesSession, genererDocuments } from './serviceApi'
 import './sessions.css'
 
 // Colonne « Modèle utilisé » (RG20) : modèle de la formation, sinon modèle générique (ou d'origine)
@@ -78,6 +79,7 @@ export function SessionDetail() {
   const [erreur, setErreur] = useState(null)
   const [envoi, setEnvoi] = useState(null) // type en cours de génération
   const [aConfirmer, setAConfirmer] = useState(null) // « Générer à nouveau ? »
+  const [avertir, setAvertir] = useState(null) // contrat de formation pour des salariés : { document, message }
 
   const charger = useCallback(() => documentsSession(id).then(setDonnee), [id])
   useEffect(() => { charger().catch(setErreurChargement) }, [charger])
@@ -95,6 +97,28 @@ export function SessionDetail() {
     } finally {
       setEnvoi(null)
     }
+  }
+
+  // Contrat de formation : avertissement à confirmer si des apprenants sont salariés d'une entreprise (contrats générés
+  // pour tous les apprenants si l'on confirme, décision BA)
+  async function demanderGeneration(document) {
+    setErreur(null)
+    if (document.type === 'CONTRAT') {
+      try {
+        const { entreprises = [] } = await entreprisesSession(id)
+        const salaries = entreprises.flatMap((e) => e.apprenants.map((a) => ({ nom: `${a.prenom} ${a.nom}`, entreprise: e.raison_sociale })))
+        if (salaries.length) { setAvertir({ document, message: messageContratSalaries(salaries, 'Générer') }); return }
+      } catch (e) {
+        setErreur(e.message)
+        return
+      }
+    }
+    poursuivre(document)
+  }
+  function poursuivre(document) {
+    setAvertir(null)
+    if (document.generes.length) setAConfirmer(document)
+    else generer(document)
   }
 
   async function telecharger(adresse, nomFichier) {
@@ -137,10 +161,15 @@ export function SessionDetail() {
           </div>
           {documents.map((d) => (
             <TypeDocument key={d.type} sessionId={session.id} document={d} envoi={envoi}
-              onGenerer={(doc) => (doc.generes.length ? setAConfirmer(doc) : generer(doc))} onTelecharger={telecharger} />
+              onGenerer={demanderGeneration} onTelecharger={telecharger} />
           ))}
         </div>
       </section>
+      {avertir && (
+        <ConfirmDialog titre="Contrat de formation pour un salarié" action="Générer quand même" icone="alert"
+          fondIcone="var(--warn-soft)" couleurIcone="var(--warn)" texte={avertir.message}
+          onAnnuler={() => setAvertir(null)} onOk={() => poursuivre(avertir.document)} />
+      )}
       {aConfirmer && (
         <ConfirmDialog titre="Générer à nouveau ?" action="Générer à nouveau" icone="alert"
           fondIcone="var(--warn-soft)" couleurIcone="var(--warn)"
