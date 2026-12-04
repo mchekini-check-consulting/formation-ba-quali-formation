@@ -6,6 +6,15 @@ import { telechargerWord } from '../modeles/serviceApi'
 import { CATEGORIES, etatDestinataire, etatQuestionnaire, libelleElements, TYPES_DESTINATAIRE } from './regleEnvoi'
 import { adresseDocumentRecu, dateFr, destinatairesEnvoi, lireDocumentRecu } from './serviceApi'
 
+const affichable = (type) => type.startsWith('application/pdf') || type.startsWith('image/')
+
+function apercu({ erreur, adresse, type, document, destinataire }) {
+  if (erreur) return <ErreurChargement erreur={erreur} />
+  if (!adresse) return <p className="chargement">Chargement du document…</p>
+  if (type.startsWith('image/')) return <img className="fd-image" alt={document.nom} src={adresse} />
+  return <iframe className="fd-fichier" title={`${document.nom} reçu par ${destinataire.nom}`} src={adresse} />
+}
+
 // Fichier exact reçu, affiché dans la fenêtre : PDF ou image ; un Word importé est téléchargé tel quel
 function DocumentRecu({ sessionId, envoi, destinataire, document, onRetour }) {
   const [adresse, setAdresse] = useState(null)
@@ -15,28 +24,26 @@ function DocumentRecu({ sessionId, envoi, destinataire, document, onRetour }) {
   useEffect(() => {
     let actif = true
     let url = null
+    const afficher = (blob) => {
+      url = URL.createObjectURL(blob)
+      setType(blob.type)
+      setAdresse(url)
+    }
+    const telecharger = async () => {
+      await telechargerWord(adresseDocumentRecu(sessionId, envoi.id, destinataire.id, document.numero), document.nom,
+        'Le document n’a pas pu être téléchargé. Réessayez.')
+      if (actif) onRetour()
+    }
     lireDocumentRecu(sessionId, envoi.id, destinataire.id, document.numero)
-      .then(async (blob) => {
-        if (!actif) return
-        if (blob.type.startsWith('application/pdf') || blob.type.startsWith('image/')) {
-          url = URL.createObjectURL(blob)
-          setType(blob.type)
-          setAdresse(url)
-        } else {
-          await telechargerWord(adresseDocumentRecu(sessionId, envoi.id, destinataire.id, document.numero), document.nom,
-            'Le document n’a pas pu être téléchargé. Réessayez.')
-          if (actif) onRetour()
-        }
+      .then((blob) => {
+        if (!actif) return undefined
+        return affichable(blob.type) ? afficher(blob) : telecharger()
       })
       .catch((e) => { if (actif) setErreur(e) })
     return () => { actif = false; if (url) URL.revokeObjectURL(url) }
   }, [sessionId, envoi.id, destinataire.id, document, onRetour])
 
-  let contenu
-  if (erreur) contenu = <ErreurChargement erreur={erreur} />
-  else if (!adresse) contenu = <p className="chargement">Chargement du document…</p>
-  else if (type.startsWith('image/')) contenu = <img className="fd-image" alt={document.nom} src={adresse} />
-  else contenu = <iframe className="fd-fichier" title={`${document.nom} reçu par ${destinataire.nom}`} src={adresse} />
+  const contenu = apercu({ erreur, adresse, type, document, destinataire })
   return (
     <>
       <button type="button" className="fdd-retour" onClick={onRetour}>← Retour aux destinataires</button>

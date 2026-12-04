@@ -35,12 +35,37 @@ def _heure_paris(moment):
 
 
 def _etat(envoi):
-    """PROGRAMME (pas encore parti), ENVOYE, ECHEC (envoi « Non envoyé », raison de l'envoi)."""
-    if envoi.statut == Envoi.Statut.ENVOYE:
-        return 'ENVOYE'
+    """Envoi pas encore parti : PROGRAMME ; « Non envoyé » : ECHEC (raison de l'envoi)."""
     if envoi.statut == Envoi.Statut.NON_ENVOYE:
         return 'ECHEC'
     return 'PROGRAMME'
+
+
+def _ligne(d, etat, email='', envoye=None):
+    """Ligne d'un destinataire ; documents et questionnaires seulement une fois l'envoi parti."""
+    return {'id': d.id, 'categorie': d.categorie, 'nom': d.nom, 'interlocuteur': d.interlocuteur, 'etat': etat,
+            'email': email, 'envoye': envoye, 'documents': [], 'questionnaires': []}
+
+
+class _Recu:
+    """Ce que chaque destinataire d'un envoi parti a reçu : PDF figés, fichiers importés, réponses aux questionnaires.
+    `numero` d'un élément : sa place dans l'envoi, à partir de 1 (comme SCRUM-207)."""
+
+    def __init__(self, envoi):
+        self.envoi = envoi
+        self.elements = list(enumerate(envoi.elements.all(), start=1))
+        self.pdfs = set(DocumentEnvoye.objects.filter(envoi=envoi).values_list('destinataire_id', 'element_id'))
+        self.reponses = {(r.destinataire_id, r.element_id): r.date_reception
+                         for r in ReponseQuestionnaire.objects.filter(envoi=envoi)}
+
+    def ligne(self, d):
+        ligne = _ligne(d, 'ENVOYE', d.email, _heure_paris(d.date_envoi or self.envoi.date_envoi_reelle))
+        for numero, e in self.elements:
+            if e.type == Type.QUESTIONNAIRE:
+                ligne['questionnaires'].append({'nom': e.nom, 'repondu': _heure_paris(self.reponses.get((d.id, e.id)))})
+            elif e.type == Type.FICHIER or (d.id, e.id) in self.pdfs:
+                ligne['documents'].append({'numero': numero, 'nom': e.nom, 'importe': e.type == Type.FICHIER})
+        return ligne
 
 
 class DestinatairesEnvoiService:
@@ -54,26 +79,11 @@ class DestinatairesEnvoiService:
         """GET …/envois/<envoi>/destinataires/ : l'envoi (date, heure, statut, raison) et chaque destinataire, avec ce
         qu'il a reçu. `numero` d'un élément : sa place dans l'envoi, à partir de 1 (comme SCRUM-207)."""
         envoi = self._envoi(utilisateur, session_id, envoi_id)
-        elements = list(envoi.elements.all())
-        parti = envoi.statut == Envoi.Statut.ENVOYE
-        recus = set(DocumentEnvoye.objects.filter(envoi=envoi).values_list('destinataire_id', 'element_id'))
-        reponses = {(r.destinataire_id, r.element_id): r.date_reception
-                    for r in ReponseQuestionnaire.objects.filter(envoi=envoi).only('destinataire_id', 'element_id',
-                                                                                    'date_reception')}
-        destinataires = []
-        for d in envoi.destinataires.all():
-            ligne = {'id': d.id, 'categorie': d.categorie, 'nom': d.nom, 'interlocuteur': d.interlocuteur,
-                     'etat': _etat(envoi), 'email': d.email if parti else '',
-                     'envoye': _heure_paris(d.date_envoi or envoi.date_envoi_reelle) if parti else None,
-                     'documents': [], 'questionnaires': []}
-            if parti:
-                for numero, e in enumerate(elements, start=1):
-                    if e.type == Type.QUESTIONNAIRE:
-                        ligne['questionnaires'].append(
-                            {'nom': e.nom, 'repondu': _heure_paris(reponses.get((d.id, e.id)))})
-                    elif e.type == Type.FICHIER or (d.id, e.id) in recus:
-                        ligne['documents'].append({'numero': numero, 'nom': e.nom, 'importe': e.type == Type.FICHIER})
-            destinataires.append(ligne)
+        if envoi.statut == Envoi.Statut.ENVOYE:
+            recu = _Recu(envoi)
+            destinataires = [recu.ligne(d) for d in envoi.destinataires.all()]
+        else:
+            destinataires = [_ligne(d, _etat(envoi)) for d in envoi.destinataires.all()]
         return {'envoi': {'id': envoi.id, 'date': envoi.date_envoi.isoformat(),
                           'heure': envoi.heure_envoi.strftime('%H:%M'), 'statut': envoi.statut,
                           'motif_non_envoi': envoi.motif_non_envoi},
