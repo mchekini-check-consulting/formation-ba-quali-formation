@@ -19,9 +19,11 @@ SIGNATURE = {'signataires': ['entreprise', 'organisme'], 'ordre': 'libre', 'veri
 
 
 class ReglesSignatureTests(SimpleTestCase):
-    def test_documents_a_signer_les_6_de_la_fiche(self):
-        self.assertEqual(SIGNABLES, ('CONVENTION', 'CONTRAT', 'CONTRAT_SOUS_TRAITANCE', 'ATTESTATION_ASSIDUITE',
-                                     'ATTESTATION', 'CERTIFICAT'))
+    def test_documents_a_signer_rg_s01_sans_l_attestation_d_assiduite(self):
+        self.assertEqual(SIGNABLES, ('CONVENTION', 'CONTRAT', 'CONTRAT_SOUS_TRAITANCE', 'ATTESTATION', 'CERTIFICAT'))
+        for type_modele in ('ATTESTATION_ASSIDUITE', 'CONVOCATION', 'PROGRAMME', 'CGV'):
+            with self.assertRaises(SignatureRefusee):
+                controler(type_modele, SIGNATURE)
 
     def test_ordre_des_signataires_garde_tel_quel_sans_doublon(self):
         # SCRUM-249 (compléments) : liste ordonnée (« Qui signe en premier ? »)

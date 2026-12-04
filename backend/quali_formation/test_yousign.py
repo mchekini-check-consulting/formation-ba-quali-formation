@@ -2,14 +2,18 @@
 « Tester la connexion » (GET /yousign/, POST /yousign/test) ; pas de webhook (décision métier). Aucun appel réseau :
 l'ouverture de l'adresse est simulée. Clé de ces tests : valeur fictive."""
 
+import io
 import json
 import os
+import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 from unittest import mock
 from urllib.error import HTTPError, URLError
 
 from django.apps import apps
+from django.core.management import call_command
 from django.test import Client, SimpleTestCase, TestCase
 
 from config import env_local
@@ -175,3 +179,119 @@ class EtatConnexionTests(TestCase):
         # Décision métier : aucune route ouverte à Yousign (les statuts seront lus en interrogeant Yousign)
         with configuration():
             self.assertEqual(Client().post('/yousign/webhook', b'{}', content_type='application/json').status_code, 404)
+
+
+class FausseReponse:
+    """Réponse simulée de Yousign (corps JSON), utilisable avec « with »."""
+
+    def __init__(self, corps):
+        self.corps = corps
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *erreur):
+        return False
+
+    def read(self):
+        return self.corps
+
+
+DEMANDE = '8b1a3f0e-6c2d-4f51-9a7e-2d4c6b8e0f13'
+# Réponse de Yousign : le statut, mais aussi les signataires (données personnelles à ne jamais journaliser)
+REPONSE = json.dumps({'id': DEMANDE, 'status': 'ongoing', 'name': 'Convention Paul Garnier',
+                      'signers': [{'info': {'first_name': 'Paul', 'last_name': 'Garnier',
+                                            'email': 'paul.garnier@exemple.fr'}}]}).encode()
+
+
+class LireStatutTests(SimpleTestCase):
+    """CA5 : statut d'une demande de signature, sans rien de personnel dans les journaux (RG-S24 : pas de webhook)."""
+
+    def lire(self, ouvrir, demande=DEMANDE, **valeurs):
+        with configuration(**valeurs), self.assertLogs('quali_formation.metier', 'INFO') as logs:
+            resultat = yousign.ClientYousign(ouvrir=ouvrir).lire_statut(demande)
+        return resultat, logs
+
+    def test_ca5_statut_lu_appel_authentifie_rien_de_personnel_dans_les_journaux(self):
+        requetes = []
+
+        def ouvrir(requete, timeout):
+            requetes.append(requete)
+            return FausseReponse(REPONSE)
+        resultat, logs = self.lire(ouvrir)
+        self.assertEqual(resultat, {'statut': 'REUSSI', 'statut_demande': 'ongoing', 'motif': None})
+        self.assertEqual(requetes[0].full_url, f'{URL}/signature_requests/{DEMANDE}')
+        self.assertEqual(requetes[0].get_header('Authorization'), f'Bearer {CLE}')
+        self.assertEqual(requetes[0].get_method(), 'GET')
+        self.assertEqual(logs.records[-1].getMessage(), "Statut d'une demande Yousign lu : REUSSI")
+        self.assertEqual(getattr(logs.records[-1], 'resultat.statut_demande'), 'ongoing')
+        for secret_ou_personnel in (CLE, 'Paul', 'Garnier', 'paul.garnier@exemple.fr'):
+            self.assertNotIn(secret_ou_personnel, journal(logs))
+
+    def test_ca5_echecs_avec_leur_motif(self):
+        cas = (
+            (HTTPError(URL, 404, 'Not Found', {}, None), 'API_HTTP_404'),
+            (HTTPError(URL, 401, 'Unauthorized', {}, None), 'CLE_REFUSEE'),
+            (URLError(TimeoutError()), 'DELAI_DEPASSE'),
+            (URLError('refus'), 'API_INJOIGNABLE'),
+        )
+        for erreur, motif in cas:
+            with self.subTest(motif):
+                resultat, _ = self.lire(FauxYousign(erreur))
+                self.assertEqual(resultat, {'statut': 'ECHEC', 'statut_demande': None, 'motif': motif})
+
+    def test_reponse_sans_statut_ou_illisible(self):
+        for corps in (b'{"id": "x"}', b'pas du json', b'[]'):
+            with self.subTest(corps):
+                resultat, _ = self.lire(lambda requete, timeout, c=corps: FausseReponse(c))
+                self.assertEqual(resultat['motif'], 'REPONSE_INVALIDE')
+
+    def test_identifiant_invalide_aucun_appel(self):
+        faux = FauxYousign()
+        resultat, _ = self.lire(faux, demande='../workspaces?x=1')
+        self.assertEqual(resultat['motif'], 'IDENTIFIANT_INVALIDE')
+        self.assertEqual(faux.requetes, [])
+
+    def test_configuration_incomplete_aucun_appel(self):
+        faux = FauxYousign()
+        resultat, _ = self.lire(faux, YOUSIGN_API_KEY='')
+        self.assertEqual(resultat['motif'], 'CONFIGURATION_INCOMPLETE')
+        self.assertEqual(faux.requetes, [])
+
+    def test_commande_yousign_statut(self):
+        sortie = io.StringIO()
+        with configuration(), mock.patch.object(yousign.client_yousign, '_ouvrir',
+                                                lambda requete, timeout: FausseReponse(REPONSE)):
+            call_command('yousign_statut', DEMANDE, stdout=sortie)
+        self.assertIn('Statut de la demande : ongoing', sortie.getvalue())
+        self.assertNotIn('Garnier', sortie.getvalue())
+        sortie = io.StringIO()
+        with configuration():
+            call_command('yousign_statut', 'pas-un-identifiant', stdout=sortie)
+        self.assertIn('Lecture impossible : IDENTIFIANT_INVALIDE', sortie.getvalue())
+
+
+class CleHorsDuDepotTests(SimpleTestCase):
+    """CA3 : la clé API n'est dans aucun fichier suivi par Git, et .env n'est jamais suivi."""
+
+    racine = Path(__file__).resolve().parents[2]
+
+    def git(self, *arguments):
+        if shutil.which('git') is None or not (self.racine / '.git').exists():
+            self.skipTest('Git absent (image des tests) : vérifié sur le poste')
+        return subprocess.run(['git', *arguments], cwd=self.racine, capture_output=True, text=True, check=False)
+
+    def test_aucun_fichier_env_suivi_par_git(self):
+        suivis = self.git('ls-files').stdout.splitlines()
+        self.assertFalse([f for f in suivis if Path(f).name == '.env' or Path(f).name.startswith('.env.')
+                          and not f.endswith('.example')])
+
+    def test_la_cle_du_poste_n_est_dans_aucun_fichier_du_depot(self):
+        fichier = self.racine / 'backend' / '.env'
+        cles = [ligne.split('=', 1)[1].strip().strip('"') for ligne in
+                (fichier.read_text(encoding='utf-8').splitlines() if fichier.exists() else [])
+                if ligne.startswith('YOUSIGN_API_KEY=')]
+        if not cles or not cles[0]:
+            self.skipTest('Pas de clé dans backend/.env sur ce poste')
+        trouve = self.git('grep', '-l', '-F', '-e', cles[0], 'HEAD', '--')
+        self.assertEqual(trouve.stdout, '', 'la clé Yousign est dans un fichier du dépôt')  # jamais la clé elle-même
