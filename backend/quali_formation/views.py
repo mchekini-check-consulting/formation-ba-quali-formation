@@ -21,6 +21,7 @@ from quali_formation.envois_automatiques import envoyer_maintenant
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.logging.middleware import DEJA_ECRIT
 from quali_formation.models import Utilisateur
+from quali_formation.notifications import notification_service
 from quali_formation.parametres_emails import parametres_emails_service
 from quali_formation.reponses import reponse_service
 from quali_formation.serializers import (
@@ -354,6 +355,25 @@ def envoyer_envoi(request, utilisateur, pk, envoi):
         return Response(EnvoiSerializer(envoyer_maintenant(utilisateur, pk, envoi)).data)
     except ErreurMetier as e:
         return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def notifications(request, utilisateur):
+    """SCRUM-203 : GET /notifications/ -> {non_lues, notifications: [{id, texte, date, lue, session}]} : les 20
+    dernières notifications du compte connecté, récentes d'abord ; 401."""
+    return Response(notification_service.lister(utilisateur))
+
+
+@api_view(["POST"])
+@_connexion_requise
+def notification_lue(request, utilisateur, pk):
+    """SCRUM-203 : POST /notifications/<id>/lue -> 204 ; 401, 404 NOTIFICATION_INTROUVABLE (autre utilisateur)."""
+    try:
+        notification_service.marquer_lue(utilisateur, pk)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @api_view(["GET"])

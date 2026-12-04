@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { OngletApprenants } from './OngletApprenants'
@@ -19,7 +19,15 @@ function Retour() {
 function Fiche({ id }) {
   const [session, setSession] = useState(null)
   const [erreur, setErreur] = useState(null)
-  const [onglet, setOnglet] = useState('apercu')
+  // SCRUM-203 : une notification de la cloche ouvre directement l'onglet Documents (state.onglet)
+  const location = useLocation()
+  const [onglet, setOnglet] = useState(location.state?.onglet || 'apercu')
+  // Déjà sur cette fiche : la nouvelle demande (nouvelle entrée d'historique) change l'onglet affiché
+  const [entree, setEntree] = useState(location.key)
+  if (entree !== location.key) {
+    setEntree(location.key)
+    if (location.state?.onglet) setOnglet(location.state.onglet)
+  }
   // SCRUM-36 : panneau « Modifier la session » et message de confirmation après l'enregistrement
   const [modification, setModification] = useState(false)
   const [confirmation, setConfirmation] = useState(null)
