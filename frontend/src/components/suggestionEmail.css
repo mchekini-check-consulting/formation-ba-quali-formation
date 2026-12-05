@@ -1,0 +1,3 @@
+/* Complément SCRUM-208 : « Vouliez-vous dire … ? » sous un champ E-mail */
+.app-suggestion{font-size:13px;color:var(--c-aide)}
+.app-suggestion-lien{padding:0;border:0;background:none;font:inherit;font-weight:600;color:var(--brand-text, #0F766E);text-decoration:underline;cursor:pointer}
