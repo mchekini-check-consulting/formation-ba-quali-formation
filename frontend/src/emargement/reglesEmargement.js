@@ -29,6 +29,10 @@ export function joursDeLaPeriode(feuilles, periode, aujourdHui) {
   return periode === 'passees' ? jours.reverse() : jours
 }
 export const nombreDeJours = (feuilles, periode, aujourdHui) => joursDeLaPeriode(feuilles, periode, aujourdHui).length
+// « À venir » : le prochain jour d'abord, puis 3 jours de plus à chaque « Voir plus » ; « 1 jour sur 6 »
+export const JOURS_EN_PLUS = 3
+export const joursAffiches = (jours, nombre) => jours.slice(0, Math.max(1, nombre))
+export const texteJours = (affiches, total) => `${affiches} jour${affiches > 1 ? 's' : ''} sur ${total}`
 // Période ouverte au départ : aujourd'hui si la session a lieu aujourd'hui, sinon à venir, sinon passées
 export function periodeParDefaut(feuilles, aujourdHui) {
   return PERIODES.map((p) => p.cle).find((p) => nombreDeJours(feuilles, p, aujourdHui) > 0) || 'aujourdhui'

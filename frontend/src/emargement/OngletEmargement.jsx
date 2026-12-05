@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
-import { horaires, joursDeLaPeriode, jourLisible, nombreDeJours, pastille, periodeParDefaut, PERIODES } from './reglesEmargement'
+import {
+  horaires, joursAffiches, joursDeLaPeriode, jourLisible, JOURS_EN_PLUS, nombreDeJours, pastille, periodeParDefaut, PERIODES, texteJours,
+} from './reglesEmargement'
 import { feuillesSession } from './serviceEmargement'
 import './emargement.css'
 
@@ -34,19 +36,37 @@ function DemiJournee({ feuille, sessionId }) {
   )
 }
 
+// « À venir » (maquette prototype-sessions, em-more) : sous la liste, « 1 jour sur 6 » et « Voir plus » (3 jours de
+// plus à chaque clic) ; tout affiché : « Voir moins » revient au prochain jour
+function VoirPlus({ affiches, total, onChanger }) {
+  const plus = affiches < total
+  return (
+    <div className="em-plus">
+      <span className="em-plus-info">{texteJours(affiches, total)}</span>
+      <button type="button" className="em-plus-b" onClick={() => onChanger(plus ? affiches + JOURS_EN_PLUS : 1)}>
+        {plus ? 'Voir plus' : 'Voir moins'}
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+          strokeLinejoin="round" aria-hidden="true"><path d={plus ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'} /></svg>
+      </button>
+    </div>
+  )
+}
+
 // SCRUM-263 (RG-E47) : onglet Émargement de la session, juste après Planning : les feuilles (une par demi-journée)
-// rangées en trois périodes, Aujourd'hui, À venir, Passées
+// rangées en trois périodes, Aujourd'hui, À venir (le prochain jour d'abord, puis « Voir plus »), Passées
 export function OngletEmargement({ session }) {
   const [donnees, setDonnees] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [choix, setChoix] = useState(null)
+  const [nombreAVenir, setNombreAVenir] = useState(1)
   useEffect(() => { feuillesSession(session.id).then(setDonnees).catch(setErreur) }, [session.id])
 
   if (erreur) return <ErreurChargement erreur={erreur} />
   if (!donnees) return <p className="chargement">Chargement de l’émargement…</p>
   const { feuilles, aujourd_hui: aujourdHui } = donnees
   const periode = choix || periodeParDefaut(feuilles, aujourdHui)
-  const jours = joursDeLaPeriode(feuilles, periode, aujourdHui)
+  const tous = joursDeLaPeriode(feuilles, periode, aujourdHui)
+  const jours = periode === 'avenir' ? joursAffiches(tous, nombreAVenir) : tous
   return (
     <section className="card em-onglet" aria-label="Émargement de la session">
       <div className="em-periodes" role="tablist" aria-label="Période">
@@ -69,6 +89,9 @@ export function OngletEmargement({ session }) {
           </div>
         </div>
       ))}
+      {periode === 'avenir' && tous.length > 1 && (
+        <VoirPlus affiches={jours.length} total={tous.length} onChanger={setNombreAVenir} />
+      )}
     </section>
   )
 }
