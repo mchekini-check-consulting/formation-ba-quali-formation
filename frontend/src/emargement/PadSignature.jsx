@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 
-// SCRUM-252 (RG-E06) : signature au doigt ou à la souris dans un cadre. `onChange` reçoit l'image (PNG, data URL) dès
+// SCRUM-265 (RG-E06) : signature au doigt ou à la souris dans un cadre. `onChange` reçoit l'image (PNG, data URL) dès
 // qu'un trait est tracé, null après « Effacer ».
 export function PadSignature({ onChange, libelle = 'Cadre de signature' }) {
   const cadre = useRef(null)

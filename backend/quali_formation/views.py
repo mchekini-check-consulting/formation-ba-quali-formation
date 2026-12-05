@@ -1256,7 +1256,7 @@ def _entier(valeur):
     return int(texte) if texte.isdigit() and len(texte) < 19 else None
 
 
-# ---- Émargement, lot A (SCRUM-250, SCRUM-251, SCRUM-252) ----
+# ---- Émargement, lot A (SCRUM-263, SCRUM-264, SCRUM-265) ----
 
 def _corps(request):
     return request.data if isinstance(request.data, dict) else {}

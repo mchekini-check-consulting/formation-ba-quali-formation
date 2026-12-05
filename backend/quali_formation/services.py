@@ -415,7 +415,7 @@ class SessionService:
             raise ErreurMetier('PERSONNE_INTROUVABLE', 'Un formateur choisi n’existe pas dans votre centre.')
         deja = set(session.formateurs.values_list('pk', flat=True))
         session.formateurs.add(*trouves)
-        # SCRUM-251 (RG-E04) : chaque formateur ajouté reçoit son lien d'émargement (l'ajout n'en dépend pas)
+        # SCRUM-264 (RG-E04) : chaque formateur ajouté reçoit son lien d'émargement (l'ajout n'en dépend pas)
         from quali_formation.emargement import envoyer_liens
         envoyer_liens(session, [f for f in trouves if f.pk not in deja])
         return self._affectes(session)
@@ -653,7 +653,7 @@ class SessionService:
             session = Session.objects.create(statut=Session.Statut.PREVUE, **donnees)
             session.formateurs.set(formateurs)
             session.apprenants.set(apprenants)
-        # SCRUM-251 (RG-E04) : chaque formateur de la nouvelle session reçoit son lien d'émargement
+        # SCRUM-264 (RG-E04) : chaque formateur de la nouvelle session reçoit son lien d'émargement
         from quali_formation.emargement import envoyer_liens
         envoyer_liens(session, formateurs)
         return session

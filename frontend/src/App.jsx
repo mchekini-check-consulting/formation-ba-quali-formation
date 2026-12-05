@@ -37,7 +37,7 @@ export const routes = [
   { path: '/premiere-connexion', element: <PremiereConnexion /> },
   // Répondre à un questionnaire (SCRUM-204) : page publique ouverte par le lien personnel, sans compte ni menu
   { path: '/repondre/:lien', element: <RepondreQuestionnaire /> },
-  // Émargement (SCRUM-251, SCRUM-252) : écran du formateur par son lien personnel et QR code scanné par l'apprenant,
+  // Émargement (SCRUM-264, SCRUM-265) : écran du formateur par son lien personnel et QR code scanné par l'apprenant,
   // pages publiques sans compte ni menu
   { path: '/emargement/formateur/:lien', element: <PageLienFormateur /> },
   { path: '/emargement/formateur/:lien/:feuille', element: <PageFeuilleFormateur /> },
@@ -54,7 +54,7 @@ export const routes = [
       { path: '/sessions', element: <SessionsPlanning /> },
       // Fiche d'une session (SCRUM-168) : remplace la page de la SCRUM-220 (sessions/SessionDetail, plus affichée)
       { path: '/sessions/:id', element: <FicheSession /> },
-      // Émargement (SCRUM-250, SCRUM-252) : une feuille en consultation, l'écran formateur ouvert depuis le compte
+      // Émargement (SCRUM-263, SCRUM-265) : une feuille en consultation, l'écran formateur ouvert depuis le compte
       { path: '/sessions/:id/emargement/:feuille', element: <PageFeuille /> },
       { path: '/sessions/:id/emargement/:feuille/ecran', element: <PageEcranSession /> },
       { path: '/sessions/nouvelle', element: <><SessionsPlanning key="sous-panneau" /><NouvelleSession /></> }, // panneau par-dessus la liste (SCRUM-166) ; key : liste rechargée à la fermeture

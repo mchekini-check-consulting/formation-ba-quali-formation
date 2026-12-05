@@ -1,7 +1,7 @@
 import { MESSAGE_LIEN_COPIE, messageLienRenvoye } from './reglesEmargement'
 import { lienFormateur, renvoyerLienFormateur } from './serviceEmargement'
 
-// SCRUM-251 (RG-E04, point à valider n° 8) : sur la ligne d'un formateur de la session, « Renvoyer le lien » (par
+// SCRUM-264 (RG-E04, point à valider n° 8) : sur la ligne d'un formateur de la session, « Renvoyer le lien » (par
 // e-mail) et « Copier le lien » (à transmettre autrement) de son écran d'émargement. `onMessage` : le résultat.
 export function LienFormateur({ sessionId, formateur, onMessage }) {
   async function renvoyer() {

@@ -117,7 +117,7 @@ describe('Fiche d’une session (SCRUM-168)', () => {
     expect(screen.queryByRole('tab')).toBeNull()
   })
 
-  // SCRUM-250 : l'onglet Émargement est revenu, juste après Planning (RG-E47)
+  // SCRUM-263 : l'onglet Émargement est revenu, juste après Planning (RG-E47)
   it('CA7 : l’onglet Participants et la liste des documents de l’ancienne page n’apparaissent plus', async () => {
     afficher('/sessions/5')
     await screen.findByRole('heading', { level: 1, name: 'Excel avancé' })

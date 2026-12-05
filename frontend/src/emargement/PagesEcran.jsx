@@ -12,7 +12,7 @@ function Etat({ erreur, chargement }) {
   return <p className="chargement">{chargement}</p>
 }
 
-// SCRUM-252 : « Lancer » / « QR code » depuis l'onglet Émargement : l'écran formateur sur le poste du gestionnaire ;
+// SCRUM-265 : « Lancer » / « QR code » depuis l'onglet Émargement : l'écran formateur sur le poste du gestionnaire ;
 // le formateur signe dans le cadre (décision BA du 04/12/2026)
 export function PageEcranSession() {
   const { id, feuille: feuilleId } = useParams()
@@ -30,7 +30,7 @@ export function PageEcranSession() {
   )
 }
 
-// SCRUM-251 (RG-E04) : page du lien personnel du formateur, sans compte : ses demi-journées de la session
+// SCRUM-264 (RG-E04) : page du lien personnel du formateur, sans compte : ses demi-journées de la session
 export function PageLienFormateur() {
   const { lien } = useParams()
   const [ecran, setEcran] = useState(null)
@@ -68,7 +68,7 @@ export function PageLienFormateur() {
   )
 }
 
-// SCRUM-251, SCRUM-252 : écran d'une demi-journée par le lien du formateur
+// SCRUM-264, SCRUM-265 : écran d'une demi-journée par le lien du formateur
 export function PageFeuilleFormateur() {
   const { lien, feuille: feuilleId } = useParams()
   const [feuille, setFeuille] = useState(null)

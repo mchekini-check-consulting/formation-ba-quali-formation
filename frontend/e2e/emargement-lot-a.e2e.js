@@ -1,4 +1,4 @@
-// Parcours Émargement, lot A (SCRUM-250 à 252) : onglet Émargement de la session, feuille en consultation,
+// Parcours Émargement, lot A (SCRUM-263 à 265) : onglet Émargement de la session, feuille en consultation,
 // « Lancer » : signature du formateur puis QR code ; QR code scanné ; lien personnel du formateur ; Paramètres.
 // Pour lancer à toute heure, les horaires des demi-journées sont réglés de 0 h 00 à 23 h 59 (Paramètres) ; un samedi
 // ou un dimanche, il n'y a pas de feuille du jour (RG-E02) : le lancement n'est alors pas vérifié.
@@ -28,7 +28,7 @@ test('lancer la demi-journée : signature du formateur, QR code, page de l’app
     duree_heures: '7', modalite: 'PRESENTIEL', lieu: 'Lyon, salle A', nombre_places: 8, formateurs: [formateur.id],
     apprenants: [apprenant.id] })
 
-  // SCRUM-250 : onglet Émargement, juste après Planning
+  // SCRUM-263 : onglet Émargement, juste après Planning
   await page.goto(`/sessions/${session.id}`)
   await page.getByRole('tab', { name: 'Émargement' }).click()
   test.skip(!jourOuvre(), 'Samedi ou dimanche : pas de feuille aujourd’hui (RG-E02)')
@@ -42,7 +42,7 @@ test('lancer la demi-journée : signature du formateur, QR code, page de l’app
   await expect(page.getByRole('cell', { name: 'En salle · Lyon, salle A' })).toBeVisible()
   await page.getByRole('link', { name: /Émargement de la session/ }).click()
 
-  // SCRUM-252 : « Lancer » : la signature du formateur est obligatoire, puis le QR code s'affiche
+  // SCRUM-265 : « Lancer » : la signature du formateur est obligatoire, puis le QR code s'affiche
   await page.getByRole('article', { name: /^Matin/ }).getByRole('button', { name: '▶ Lancer' }).click()
   const ouvrir = page.getByRole('button', { name: 'Signer et ouvrir la demi-journée' })
   await ouvrir.click()
@@ -68,7 +68,7 @@ test('lancer la demi-journée : signature du formateur, QR code, page de l’app
   await page.goto('/emargement/scan/faux-jeton')
   await expect(page.getByRole('alert')).toContainText('Ce QR code n’est pas valable')
 
-  // SCRUM-251 : le lien personnel du formateur, sans compte : ses demi-journées, celle du matin « En cours »
+  // SCRUM-264 : le lien personnel du formateur, sans compte : ses demi-journées, celle du matin « En cours »
   const { chemin } = await (await page.request.get(`/api/sessions/${session.id}/formateurs/${formateur.id}/lien`)).json()
   await page.context().clearCookies()
   await page.goto(chemin)

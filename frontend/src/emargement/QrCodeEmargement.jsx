@@ -2,7 +2,7 @@ import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
 import { adresseScan } from './reglesEmargement'
 
-// SCRUM-252 (RG-E07) : QR code de la demi-journée, redemandé au serveur toutes les 5 secondes (un nouveau jeton
+// SCRUM-265 (RG-E07) : QR code de la demi-journée, redemandé au serveur toutes les 5 secondes (un nouveau jeton
 // signé à chaque fois, valable quelques secondes) ; « Nouveau code dans N s ». `charger` : () => Promise<{ jeton,
 // renouveler_dans }>.
 export function QrCodeEmargement({ charger }) {

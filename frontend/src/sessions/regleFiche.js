@@ -10,7 +10,7 @@ export const ONGLETS_FICHE = [
   { cle: 'formateurs', titre: 'Formateurs', nombre: (s) => s.nombre_formateurs },
   { cle: 'entreprises', titre: 'Entreprises', nombre: (s) => s.nombre_entreprises },
   { cle: 'planning', titre: 'Planning', nombre: (s) => `${s.nombre_jours} j` },
-  { cle: 'emargement', titre: 'Émargement' }, // SCRUM-250 : juste après Planning (RG-E47)
+  { cle: 'emargement', titre: 'Émargement' }, // SCRUM-263 : juste après Planning (RG-E47)
   { cle: 'documents', titre: 'Documents' },
   { cle: 'questionnaires', titre: 'Questionnaires' },
   { cle: 'quiz', titre: 'Quiz' },

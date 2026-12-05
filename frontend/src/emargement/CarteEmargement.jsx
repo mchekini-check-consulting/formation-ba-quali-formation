@@ -37,7 +37,7 @@ function Horaires({ titre, prefixe, parametres, onChanger }) {
   )
 }
 
-// SCRUM-250 : Paramètres › Émargement, pour toutes les sessions ; chaque changement est enregistré aussitôt.
+// SCRUM-263 : Paramètres › Émargement, pour toutes les sessions ; chaque changement est enregistré aussitôt.
 // « Prévenir l'apprenant de son absence » attend la décision du métier (SCRUM-260) : pas affiché.
 export function CarteEmargement() {
   const toast = useToast()

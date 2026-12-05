@@ -134,7 +134,7 @@ class Organisme(models.Model):
     email_envoi = models.EmailField(max_length=254, blank=True, default='')
     objet_email = models.CharField(max_length=255, default=OBJET_EMAIL_STANDARD)
     texte_email = models.TextField(default=TEXTE_EMAIL_STANDARD)
-    # SCRUM-250 (RG-E34) : paramètres d'émargement, pour toutes les sessions du centre (Paramètres › Émargement).
+    # SCRUM-263 (RG-E34) : paramètres d'émargement, pour toutes les sessions du centre (Paramètres › Émargement).
     # Rappel : 0 = pas de rappel. Horaires des demi-journées : par défaut, faute de planning par demi-journée
     # (décision BA du 04/12/2026) ; une demi-journée se change ensuite seule (RG-E50)
     emargement_retard_minutes = models.PositiveSmallIntegerField(default=15)
@@ -830,9 +830,9 @@ class DemandeSignature(models.Model):
 
 
 class FeuilleEmargement(models.Model):
-    """SCRUM-250 (RG-E02) : feuille d'émargement d'une demi-journée (matin ou après-midi), créée à partir des dates de
+    """SCRUM-263 (RG-E02) : feuille d'émargement d'une demi-journée (matin ou après-midi), créée à partir des dates de
     la session (emargement.py). Un seul formateur par feuille (RG-E03). « En cours » (ouverte) et « Clôturée » sont
-    enregistrés ; « À venir », « À lancer » et « Non émargée » se déduisent de l'heure (RG-E15). SCRUM-252 (RG-E06) :
+    enregistrés ; « À venir », « À lancer » et « Non émargée » se déduisent de l'heure (RG-E15). SCRUM-265 (RG-E06) :
     l'ouverture garde la signature du formateur (image PNG) et d'où elle a été faite (lien du formateur, ou écran
     formateur ouvert depuis le compte d'un gestionnaire, RG-E04)."""
 

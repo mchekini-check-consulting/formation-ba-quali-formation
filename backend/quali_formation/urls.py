@@ -139,7 +139,7 @@ urlpatterns = [
     path('yousign/', views.yousign),
     path('yousign/test', views.tester_yousign),
     # SCRUM-262 : envoyer un document pour signature depuis la Bibliothèque
-    # Émargement, lot A (SCRUM-250 à 252) ; écran du formateur et QR code : sans compte
+    # Émargement, lot A (SCRUM-263 à 265) ; écran du formateur et QR code : sans compte
     path('sessions/<int:pk>/emargement/', views.emargement_session),
     path('sessions/<int:pk>/emargement/<int:feuille>/', views.feuille_emargement),
     path('sessions/<int:pk>/emargement/<int:feuille>/lancer', views.lancer_feuille),

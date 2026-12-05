@@ -61,6 +61,6 @@ export const consigneQr = (f) => (f.distanciel ? 'Partagez cet écran dans la cl
 // RG-E07 : adresse codée dans le QR code (page de l'apprenant, sur ce même site)
 export const adresseScan = (jeton, origine = window.location.origin) => `${origine}/emargement/scan/${encodeURIComponent(jeton)}`
 
-// SCRUM-251 : « Renvoyer le lien » / « Copier le lien » sur la ligne d'un formateur de la session
+// SCRUM-264 : « Renvoyer le lien » / « Copier le lien » sur la ligne d'un formateur de la session
 export const messageLienRenvoye = (f) => `Lien d’émargement renvoyé à ${f.prenom} ${f.nom}.`
 export const MESSAGE_LIEN_COPIE = 'Lien d’émargement copié.'

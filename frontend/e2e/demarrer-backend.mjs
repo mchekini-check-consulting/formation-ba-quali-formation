@@ -27,7 +27,7 @@ const env = {
   YOUSIGN_BASE_URL: 'http://127.0.0.1:9/sandbox/v3', // « sandbox » dans l'adresse : environnement Sandbox
   // Complément SCRUM-208 : jamais d'interrogation de l'annuaire d'Internet (DNS) pendant les parcours
   VERIFICATION_DOMAINE_EMAIL: 'false',
-  // SCRUM-251 : clé fictive des liens d'émargement (jamais celle de backend/.env)
+  // SCRUM-264 : clé fictive des liens d'émargement (jamais celle de backend/.env)
   EMARGEMENT_CLE_LIENS: 'cle-fictive-e2e-emargement',
 }
 

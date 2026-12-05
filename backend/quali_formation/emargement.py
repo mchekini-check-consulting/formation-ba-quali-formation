@@ -1,13 +1,13 @@
 """Émargement d'une session, lot A (épic SCRUM-10, RG-E01 à RG-E08, RG-E15, RG-E34, RG-E35, RG-E46, RG-E47) :
 signature électronique simple faite dans Quali-formation, sans Yousign (RG-E01).
 
-- SCRUM-250 : une feuille par demi-journée (matin, après-midi), créée et tenue à jour à partir des dates de la session
+- SCRUM-263 : une feuille par demi-journée (matin, après-midi), créée et tenue à jour à partir des dates de la session
   (RG-E02, RG-E35), avec les horaires par défaut des Paramètres (décision BA du 04/12/2026 : pas de planning par
   demi-journée) et le premier formateur de la session par ordre alphabétique (RG-E03, décision BA du 04/12/2026).
   Pas de feuille le samedi ni le dimanche. Statuts : À venir, À lancer, En cours, Clôturée, Non émargée (RG-E15).
-- SCRUM-251 : lien personnel du formateur, sans compte, signé, valable de la veille du premier jour à la fin de la
+- SCRUM-264 : lien personnel du formateur, sans compte, signé, valable de la veille du premier jour à la fin de la
   session (RG-E04) ; envoyé par e-mail dès qu'il est ajouté à la session, et « Renvoyer le lien ».
-- SCRUM-252 : lancement par la signature du formateur, de 15 minutes avant le début jusqu'à l'heure de fin (RG-E06),
+- SCRUM-265 : lancement par la signature du formateur, de 15 minutes avant le début jusqu'à l'heure de fin (RG-E06),
   puis QR code qui change toutes les 5 secondes et ne vaut que pour cette demi-journée (RG-E07, RG-E08).
 
 Liens et QR codes signés avec EMARGEMENT_CLE_LIENS (backend/.env, secret de la plateforme). Journaux : jamais de
@@ -94,7 +94,7 @@ def organisme_de(session):
     return getattr(session.formation.proprietaire, 'organisme', None) or Organisme()
 
 
-# ---- Feuilles (SCRUM-250) ----
+# ---- Feuilles (SCRUM-263) ----
 
 def jours_de_formation(session):
     """RG-E02 : du premier au dernier jour de la session, sans le samedi ni le dimanche."""
@@ -216,7 +216,7 @@ def detail(feuille, a=None):
             'signature_formateur': feuille.signature_formateur or None, 'session_id': session.pk}
 
 
-# ---- Lien du formateur (SCRUM-251) ----
+# ---- Lien du formateur (SCRUM-264) ----
 
 def lien_formateur(session, formateur):
     return signing.dumps({'s': session.pk, 'f': formateur.pk}, key=_cle(), salt=SEL_FORMATEUR)
@@ -277,7 +277,7 @@ def envoyer_liens(session, formateurs):
     return sum(envoyer_lien(session, f) for f in formateurs)
 
 
-# ---- Lancement et QR code (SCRUM-252) ----
+# ---- Lancement et QR code (SCRUM-265) ----
 
 def controler_signature(signature):
     """RG-E06 : une signature dessinée (image PNG non vide) ; 400 SIGNATURE_VIDE sinon."""
@@ -371,7 +371,7 @@ class EmargementService:
         return feuille
 
     def lister(self, utilisateur, session_id):
-        """SCRUM-250 : les feuilles de la session, tenues à jour à partir des dates de la session (RG-E35)."""
+        """SCRUM-263 : les feuilles de la session, tenues à jour à partir des dates de la session (RG-E35)."""
         session = self._session(utilisateur, session_id)
         synchroniser(session)
         a = maintenant()
@@ -385,7 +385,7 @@ class EmargementService:
 
     @log_metier("service", champs=[CHAMP_ORGANISME, "session_id", "feuille_id"], message="Demi-journée ouverte")
     def lancer(self, utilisateur, session_id, feuille_id, signature):
-        """SCRUM-252 : « Lancer » depuis l'onglet : l'écran formateur s'ouvre sur le poste du gestionnaire et le formateur
+        """SCRUM-265 : « Lancer » depuis l'onglet : l'écran formateur s'ouvre sur le poste du gestionnaire et le formateur
         signe dans le cadre (décision BA du 04/12/2026)."""
         feuille = self._feuille(self._session(utilisateur, session_id), feuille_id)
         return detail(lancer(feuille.pk, signature, FeuilleEmargement.Ouverture.COMPTE, utilisateur))
@@ -417,7 +417,7 @@ class EmargementService:
 
 
 class EcranFormateurService:
-    """SCRUM-251 : écran du formateur, ouvert avec son lien personnel, sans compte."""
+    """SCRUM-264 : écran du formateur, ouvert avec son lien personnel, sans compte."""
 
     @staticmethod
     def _feuille(session, formateur, feuille_id):

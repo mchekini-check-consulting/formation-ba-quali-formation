@@ -1,5 +1,5 @@
-"""Émargement, lot A : SCRUM-250 (feuilles, statuts, consultation, paramètres), SCRUM-251 (lien et écran du formateur),
-SCRUM-252 (lancement avec signature du formateur, QR code). L'heure est simulée (emargement.maintenant)."""
+"""Émargement, lot A : SCRUM-263 (feuilles, statuts, consultation, paramètres), SCRUM-264 (lien et écran du formateur),
+SCRUM-265 (lancement avec signature du formateur, QR code). L'heure est simulée (emargement.maintenant)."""
 
 import base64
 import json

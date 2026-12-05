@@ -34,7 +34,7 @@ function DemiJournee({ feuille, sessionId }) {
   )
 }
 
-// SCRUM-250 (RG-E47) : onglet Émargement de la session, juste après Planning : les feuilles (une par demi-journée)
+// SCRUM-263 (RG-E47) : onglet Émargement de la session, juste après Planning : les feuilles (une par demi-journée)
 // rangées en trois périodes, Aujourd'hui, À venir, Passées
 export function OngletEmargement({ session }) {
   const [donnees, setDonnees] = useState(null)

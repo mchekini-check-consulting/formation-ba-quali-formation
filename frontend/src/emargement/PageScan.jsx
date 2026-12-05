@@ -4,7 +4,7 @@ import { heureLisible } from './reglesEmargement'
 import { scannerQr } from './serviceEmargement'
 import './emargement.css'
 
-// SCRUM-252 (RG-E07, RG-E08) : page ouverte en scannant le QR code, sur le téléphone de l'apprenant, sans compte.
+// SCRUM-265 (RG-E07, RG-E08) : page ouverte en scannant le QR code, sur le téléphone de l'apprenant, sans compte.
 // QR code valable : la demi-journée est reconnue (la signature de présence est le lot C, SCRUM-254) ; sinon le
 // message du serveur (« Ce QR code a expiré. Scannez celui affiché à l'écran. », « La demi-journée est terminée. »…).
 export function PageScan() {

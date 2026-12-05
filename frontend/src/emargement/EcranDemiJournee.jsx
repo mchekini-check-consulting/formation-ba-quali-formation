@@ -62,7 +62,7 @@ function DemiJourneeOuverte({ feuille, chargerQr }) {
   )
 }
 
-// SCRUM-251, SCRUM-252 : écran du formateur pour une demi-journée, ouvert par son lien personnel ou depuis l'onglet
+// SCRUM-264, SCRUM-265 : écran du formateur pour une demi-journée, ouvert par son lien personnel ou depuis l'onglet
 // Émargement (sur le poste du gestionnaire, le formateur signe dans le cadre). `onLancer(signature)` et `chargerQr()`
 // appellent le serveur selon le cas ; `retour` : le lien « ← Retour ».
 export function EcranDemiJournee({ feuille, onLancer, chargerQr, retour }) {

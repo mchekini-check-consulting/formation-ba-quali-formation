@@ -1,4 +1,4 @@
-// Émargement, lot A (SCRUM-250 à 252) : appels à l'API Django. Côté organisme : /sessions/<id>/emargement/... et
+// Émargement, lot A (SCRUM-263 à 265) : appels à l'API Django. Côté organisme : /sessions/<id>/emargement/... et
 // /organisme/emargement/ ; sans compte : /emargement/formateur/<lien>/... (écran du formateur) et
 // /emargement/scan/<jeton>/ (QR code scanné par l'apprenant).
 import { apiBase } from '../api'

@@ -6,7 +6,7 @@ import {
   adresseScan, aideLancement, dateCourte, heureLisible, joursDeLaPeriode, jourLisible, pastille, periodeParDefaut,
 } from './reglesEmargement'
 
-// Émargement, lot A (SCRUM-250 à 252) : onglet de la session, feuille, écran du formateur (compte et lien), QR code,
+// Émargement, lot A (SCRUM-263 à 265) : onglet de la session, feuille, écran du formateur (compte et lien), QR code,
 // page du QR code scanné, Paramètres › Émargement. API simulée ; QR code et dessin simulés (pas de canvas en test).
 vi.mock('qrcode', () => ({ default: { toDataURL: vi.fn(async (texte) => `data:image/png;base64,${btoa(texte)}`) } }))
 
@@ -81,7 +81,7 @@ const signer = (cadre) => {
   fireEvent.pointerUp(cadre, { pointerId: 1 })
 }
 
-describe('Onglet Émargement de la session (SCRUM-250)', () => {
+describe('Onglet Émargement de la session (SCRUM-263)', () => {
   it('juste après Planning ; Aujourd’hui par défaut ; matin et après-midi avec leur statut et leurs boutons', async () => {
     simulerBackend()
     afficher('/sessions/5', { onglet: 'emargement' })
@@ -125,7 +125,7 @@ describe('Onglet Émargement de la session (SCRUM-250)', () => {
   })
 })
 
-describe('Lancer une demi-journée (SCRUM-252)', () => {
+describe('Lancer une demi-journée (SCRUM-265)', () => {
   it('« Lancer » : écran formateur, signature obligatoire, puis QR code qui change toutes les 5 secondes', async () => {
     const fetchMock = simulerBackend()
     const router = afficher('/sessions/5', { onglet: 'emargement' })
@@ -179,7 +179,7 @@ describe('Lancer une demi-journée (SCRUM-252)', () => {
   })
 })
 
-describe('Lien du formateur (SCRUM-251)', () => {
+describe('Lien du formateur (SCRUM-264)', () => {
   it('sa page : ses demi-journées ; « Ouvrir l’écran » puis lancement par son lien', async () => {
     const fetchMock = simulerBackend()
     const router = afficher('/emargement/formateur/lien-nadia')
@@ -215,7 +215,7 @@ describe('Lien du formateur (SCRUM-251)', () => {
   })
 })
 
-describe('QR code scanné par l’apprenant (SCRUM-252)', () => {
+describe('QR code scanné par l’apprenant (SCRUM-265)', () => {
   it('QR code valable : la demi-journée est reconnue', async () => {
     simulerBackend()
     afficher('/emargement/scan/jeton-123')
@@ -230,7 +230,7 @@ describe('QR code scanné par l’apprenant (SCRUM-252)', () => {
   })
 })
 
-describe('Paramètres › Émargement (SCRUM-250, RG-E34)', () => {
+describe('Paramètres › Émargement (SCRUM-263, RG-E34)', () => {
   it('valeurs par défaut ; chaque changement est enregistré aussitôt', async () => {
     const fetchMock = simulerBackend()
     afficher('/parametres')
@@ -258,7 +258,7 @@ describe('Paramètres › Émargement (SCRUM-250, RG-E34)', () => {
   })
 })
 
-describe('Règles d’affichage (SCRUM-250)', () => {
+describe('Règles d’affichage (SCRUM-263)', () => {
   it('dates, heures, périodes et pastilles', () => {
     expect(heureLisible('9h00')).toBe('9 h 00')
     expect(jourLisible('2026-12-07')).toBe('Lundi 7 décembre')
