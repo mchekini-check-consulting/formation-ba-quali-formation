@@ -106,7 +106,9 @@ describe('Onglet Émargement de la session (SCRUM-263)', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Passées/ }))
     expect(screen.getByText('Clôturé · 2/2')).toBeTruthy()
     expect(screen.getByText('Non émargé')).toBeTruthy()
-    expect(within(screen.getByRole('article', { name: 'Matin 9 h 00 – 12 h 30' })).queryAllByRole('button')).toHaveLength(0)
+    // SCRUM-271 (RG-E21) : la feuille non émargée s'ouvre pour le commentaire du gestionnaire
+    expect(within(screen.getByRole('article', { name: 'Matin 9 h 00 – 12 h 30' })).getAllByRole('button').map((b) => b.textContent))
+      .toEqual(['Voir'])
   })
 
   it('« Ouvrir » affiche la feuille en pleine page, dans la présentation du PDF (RG-E47)', async () => {

@@ -74,6 +74,12 @@ export const departDepuisCompte = (id, f, apprenant, heure) =>
 export const departParLien = (l, f, apprenant, heure) =>
   appel(`${ecran(l)}feuilles/${encodeURIComponent(f)}/apprenants/${encodeURIComponent(apprenant)}/depart`,
     { methode: 'PUT', corps: { heure } })
+// SCRUM-271 : clôture ({ confirme } ; 409 CONFIRMATION_REQUISE avant l'heure de fin) et commentaire d'une feuille
+// non émargée (gestionnaire)
+export const cloturerDepuisCompte = (id, f, confirme) => appel(`${feuille(id, f)}cloturer`, { methode: 'POST', corps: { confirme } })
+export const cloturerParLien = (l, f, confirme) =>
+  appel(`${ecran(l)}feuilles/${encodeURIComponent(f)}/cloturer`, { methode: 'POST', corps: { confirme } })
+export const commenterFeuille = (id, f, commentaire) => appel(`${feuille(id, f)}commentaire`, { methode: 'PUT', corps: { commentaire } })
 export const envoyerLienParLien = (l, f, apprenant) =>
   appel(`${ecran(l)}feuilles/${encodeURIComponent(f)}/apprenants/${encodeURIComponent(apprenant)}/lien`, { methode: 'POST', corps: {} })
 

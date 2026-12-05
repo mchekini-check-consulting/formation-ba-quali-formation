@@ -879,6 +879,14 @@ class FeuilleEmargement(models.Model):
     # SCRUM-267 (RG-E50) : horaires et lieu changés pour cette seule demi-journée : la mise à jour automatique (session,
     # horaires des Paramètres) n'y touche plus
     horaires_modifies = models.BooleanField(default=False)
+    # SCRUM-271 (RG-E19, RG-E20) : clôture par le formateur ou le gestionnaire (cloturee_par : compte, vide pour le lien
+    # du formateur), ou automatique 30 minutes après l'heure de fin ; (RG-E21) commentaire du gestionnaire sur une
+    # feuille non émargée, seule action possible
+    cloture_auto = models.BooleanField(default=False)
+    cloturee_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    commentaire = models.TextField(blank=True, default='')
+    commentaire_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    commentaire_le = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = 'feuille_emargement'
@@ -907,6 +915,7 @@ class ModificationEmargement(models.Model):
         HORAIRES = 'HORAIRES', 'Horaires ou lieu modifiés pour cette demi-journée'
         DEPART = 'DEPART', 'Départ indiqué'  # SCRUM-270 (RG-E17)
         SANS_DEPART = 'SANS_DEPART', 'Départ retiré'
+        CLOTURE = 'CLOTURE', 'Demi-journée clôturée'  # SCRUM-271 (RG-E19, RG-E20)
 
     feuille = models.ForeignKey(FeuilleEmargement, on_delete=models.CASCADE, related_name='modifications')
     action = models.CharField(max_length=12, choices=Action.choices)

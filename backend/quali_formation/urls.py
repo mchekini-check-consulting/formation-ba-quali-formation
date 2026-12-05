@@ -168,6 +168,10 @@ urlpatterns = [
     # SCRUM-270 : départ anticipé et suivi en direct (gestionnaire, formateur)
     path('sessions/<int:pk>/emargement/<int:feuille>/apprenants/<int:apprenant>/depart', views.depart_apprenant),
     path('sessions/<int:pk>/emargement/<int:feuille>/suivi', views.suivi_feuille),
+    # SCRUM-271 (1/2) : clôture (gestionnaire, formateur) et commentaire d'une feuille non émargée
+    path('sessions/<int:pk>/emargement/<int:feuille>/cloturer', views.cloturer_feuille),
+    path('sessions/<int:pk>/emargement/<int:feuille>/commentaire', views.commentaire_feuille),
+    path('emargement/formateur/<str:lien>/feuilles/<int:feuille>/cloturer', views.cloturer_feuille_formateur),
     path('emargement/formateur/<str:lien>/feuilles/<int:feuille>/apprenants/<int:apprenant>/depart',
          views.depart_apprenant_formateur),
     path('emargement/formateur/<str:lien>/feuilles/<int:feuille>/suivi', views.suivi_feuille_formateur),

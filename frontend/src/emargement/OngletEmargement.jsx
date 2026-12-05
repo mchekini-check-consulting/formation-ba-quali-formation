@@ -30,7 +30,8 @@ function DemiJournee({ feuille, sessionId }) {
             <button type="button" className="btn btn-primary btn-sm" onClick={ecran}>QR code</button>
           </>
         )}
-        {feuille.statut === 'CLOTUREE' && <button type="button" className="btn btn-line btn-sm" onClick={ouvrir}>Voir</button>}
+        {/* SCRUM-271 (RG-E21) : non émargée : « Voir » pour le commentaire du gestionnaire */}
+        {['CLOTUREE', 'NON_EMARGEE'].includes(feuille.statut) && <button type="button" className="btn btn-line btn-sm" onClick={ouvrir}>Voir</button>}
       </div>
     </article>
   )

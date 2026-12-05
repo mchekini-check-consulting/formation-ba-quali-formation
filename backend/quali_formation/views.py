@@ -1463,6 +1463,39 @@ def depart_apprenant_formateur(request, lien, feuille, apprenant):
         return _erreur(e)
 
 
+# SCRUM-271 (1/2) : clôture (RG-E19) et commentaire d'une feuille non émargée (RG-E21)
+
+@api_view(["POST"])
+@_connexion_requise
+def cloturer_feuille(request, utilisateur, pk, feuille):
+    """POST /sessions/<id>/emargement/<feuille>/cloturer {confirme} : la feuille et le message ; 409
+    CONFIRMATION_REQUISE (avant l'heure de fin), DEJA_CLOTUREE ; 400 PAS_EN_COURS ; 401 ; 404."""
+    try:
+        return Response(emargement_service.cloturer(utilisateur, pk, feuille, _corps(request).get('confirme') is True))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+def cloturer_feuille_formateur(request, lien, feuille):
+    """POST /emargement/formateur/<lien>/feuilles/<feuille>/cloturer {confirme} : même chose par l'écran du formateur."""
+    try:
+        return Response(ecran_formateur_service.cloturer(lien, feuille, _corps(request).get('confirme') is True))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["PUT"])
+@_connexion_requise
+def commentaire_feuille(request, utilisateur, pk, feuille):
+    """PUT /sessions/<id>/emargement/<feuille>/commentaire {commentaire} : seulement une feuille non émargée ; 400
+    COMMENTAIRE_IMPOSSIBLE, COMMENTAIRE_TROP_LONG ; 401 ; 404."""
+    try:
+        return Response(emargement_service.commenter(utilisateur, pk, feuille, _corps(request).get('commentaire')))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
 @api_view(["GET"])
 @_connexion_requise
 def suivi_feuille(request, utilisateur, pk, feuille):

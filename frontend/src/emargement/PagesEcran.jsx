@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { EcranDemiJournee } from './EcranDemiJournee'
 import { horaires, jourLisible, pastille } from './reglesEmargement'
 import {
-  departDepuisCompte, departParLien, ecranFormateur, envoyerLienDepuisCompte, envoyerLienParLien, feuilleFormateur,
+  cloturerDepuisCompte, cloturerParLien, departDepuisCompte, departParLien, ecranFormateur, envoyerLienDepuisCompte, envoyerLienParLien, feuilleFormateur,
   feuilleSession, lancerDepuisCompte, lancerParLien, qrDepuisCompte, qrParLien, suiviDepuisCompte, suiviParLien,
 } from './serviceEmargement'
 import { useSuiviDirect } from './useSuiviDirect'
@@ -41,11 +41,12 @@ export function PageEcranSession() {
   const chargerSuivi = useCallback(() => suiviDepuisCompte(id, feuilleId), [id, feuilleId])
   useSuiviDirect(chargerSuivi, feuille?.statut === 'EN_COURS', setFeuille)
   const depart = async (a, heure) => setFeuille(await departDepuisCompte(id, feuilleId, a, heure))
+  const cloturer = async (confirme) => setFeuille(await cloturerDepuisCompte(id, feuilleId, confirme)) // SCRUM-271
   const retour = <Link className="fs-retour" to={`/sessions/${id}`} state={{ onglet: 'emargement' }}>‹ Émargement de la session</Link>
   if (!feuille) return <div className="wrap">{retour}<Etat erreur={erreur} chargement="Chargement de l’écran formateur…" /></div>
   return (
     <div className="wrap">
-      <EcranDemiJournee feuille={feuille} retour={retour} chargerQr={chargerQr} {...lien} depart={depart}
+      <EcranDemiJournee feuille={feuille} retour={retour} chargerQr={chargerQr} {...lien} depart={depart} cloturer={cloturer}
         onLancer={async (signature) => setFeuille(await lancerDepuisCompte(id, feuilleId, signature))} />
     </div>
   )
@@ -100,12 +101,13 @@ export function PageFeuilleFormateur() {
   const chargerSuivi = useCallback(() => suiviParLien(lien, feuilleId), [lien, feuilleId])
   useSuiviDirect(chargerSuivi, feuille?.statut === 'EN_COURS', setFeuille)
   const depart = async (a, heure) => setFeuille(await departParLien(lien, feuilleId, a, heure))
+  const cloturer = async (confirme) => setFeuille(await cloturerParLien(lien, feuilleId, confirme))
   const retour = <Link className="fs-retour" to={`/emargement/formateur/${encodeURIComponent(lien)}`}>‹ Mes demi-journées</Link>
   return (
     <main className="em-public">
       {!feuille && <>{retour}<Etat erreur={erreur} chargement="Chargement de l’écran formateur…" /></>}
       {feuille && (
-        <EcranDemiJournee feuille={feuille} retour={retour} chargerQr={chargerQr} {...envoi} depart={depart}
+        <EcranDemiJournee feuille={feuille} retour={retour} chargerQr={chargerQr} {...envoi} depart={depart} cloturer={cloturer}
           onLancer={async (signature) => setFeuille(await lancerParLien(lien, feuilleId, signature))} />
       )}
     </main>
