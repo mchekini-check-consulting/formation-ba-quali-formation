@@ -1,142 +1,130 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { OngletQuestionnaires } from './OngletQuestionnaires'
-import { choixDesFiltres, compteur, CRITERES_VIDES, filtreActif, filtrerLignes, nombreFiltres, texteRecu } from './regleQuestionnaires'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { routes } from '../App'
+import { compteur, MESSAGE_DOCUMENTS_LIES, messageContientAussi, pastilleReponses } from './regleQuestionnaires'
 
-// SCRUM-172 « Consulter les réponses aux questionnaires d'une session » : onglet Questionnaires de la fiche session
-// (GET /sessions/<id>/questionnaires/ et …/questionnaires/<réponse>/ simulés)
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
-
-const LEROY = { id: 7, nom: 'Atelier Leroy' }
-const ligne = (l) => ({ reponse: null, categorie: 'APPRENANT', apprenant: null, formateur: null, entreprise: null,
-  statut: 'EN_ATTENTE', recu: null, questionnaire: 'Satisfaction à chaud', ...l })
-const LIGNES = [
-  ligne({ id: '1-1', reponse: 31, nom: 'Sophie Leroy', apprenant: 1, entreprise: LEROY, statut: 'REPONDU', recu: { date: '2026-12-05', heure: '17:42' } }),
-  ligne({ id: '4-1', reponse: 32, nom: 'Nadia Haddad', categorie: 'FORMATEUR', formateur: 4, statut: 'REPONDU', recu: { date: '2026-12-03', heure: '09:05' } }),
-  ligne({ id: '2-1', nom: 'Paul Durand', apprenant: 2, entreprise: { id: 8, nom: 'Société Durand' } }),
-  ligne({ id: '1-2', nom: 'Sophie Leroy', apprenant: 1, entreprise: LEROY, questionnaire: 'Évaluation à froid' }),
-]
-const LISTE = { lignes: LIGNES, reponses: 2, total: 4 }
+// SCRUM-172 (demande de la BA) : l'onglet Questionnaires ne contient plus que la frise « Envois programmés » ; sur un
+// envoi parti, chaque questionnaire a son compteur de réponses et sa pastille, qui ouvrent la fenêtre « Destinataires »,
+// où « Répondu le … » ouvre la réponse en lecture seule (backend simulé)
+const EXCEL = {
+  id: 5, formation_intitule: 'Excel avancé', date_debut: '2026-12-03', date_fin: '2026-12-05', modalite: 'PRESENTIEL',
+  lieu: 'Lyon', nombre_places: 8, formateurs: [], entreprises: [], nombre_apprenants: 3, nombre_formateurs: 0,
+  nombre_entreprises: 0, nombre_jours: 3,
+}
+const personne = (id, nom) => ({ categorie: 'APPRENANT', id, nom, email: `${id}@exemple.fr` })
+const PARTI = {
+  id: 1, date: '2026-12-05', heure: '17:00', mode: 'AUTOMATIQUE', statut: 'ENVOYE', depart: { date: '2026-12-05', heure: '17:00' },
+  echecs: 0, destinataires: [personne(11, 'Sophie Leroy'), personne(12, 'Paul Durand'), personne(13, 'Thomas Petit')],
+  elements: [{ type: 'DOCUMENT', reference: 'ATTESTATION', nom: 'Attestation' },
+    { type: 'QUESTIONNAIRE', reference: 'origine-SAT', nom: 'Satisfaction à chaud', reponses: 2, attendus: 3 },
+    { type: 'QUESTIONNAIRE', reference: 'origine-POS', nom: 'Positionnement', reponses: 3, attendus: 3 }],
+}
+const PROGRAMME = { ...PARTI, id: 2, date: '2026-12-08', heure: '09:00', statut: 'PROGRAMME', depart: null,
+  elements: [{ type: 'QUESTIONNAIRE', reference: 'origine-FROID', nom: 'Évaluation à froid' }] }
+const DOCUMENTS = { ...PROGRAMME, id: 3, elements: [{ type: 'DOCUMENT', reference: 'CONVOCATION', nom: 'Convocation' }] }
+const recu = (id, nom, reponse) => ({
+  id, categorie: 'APPRENANT', nom, email: `${id}@exemple.fr`, etat: 'ENVOYE', envoye: { date: '2026-12-05', heure: '17:00' },
+  interlocuteur: '', documents: [],
+  questionnaires: [{ nom: 'Satisfaction à chaud', reponse, repondu: reponse ? { date: '2026-12-05', heure: '18:04' } : null }],
+})
+const DESTINATAIRES = {
+  envoi: { id: 1, date: '2026-12-05', heure: '17:00', statut: 'ENVOYE', motif_non_envoi: '' },
+  destinataires: [recu(101, 'Sophie Leroy', 31), recu(102, 'Paul Durand', null)],
+}
 const REPONSE = {
-  organisme: 'Cap Compétences', formation: 'Excel avancé', date_debut: '2026-12-03', date_fin: '2026-12-04',
-  nom: 'Satisfaction à chaud', destinataire: 'Sophie Leroy', recu: { date: '2026-12-05', heure: '17:42' },
-  questionnaire: { nom: 'Satisfaction à chaud', introduction: 'Merci de votre retour.', sections: [{ titre: 'Votre avis', questions: [
-    { type: 'echelle_1_5', texte: 'Note globale', obligatoire: true },
-    { type: 'texte_long', texte: 'Commentaire' },
-  ] }] },
-  reponses: { '0-0': 4, '0-1': 'Très bien' },
+  organisme: 'Cap Compétences', formation: 'Excel avancé', date_debut: '2026-12-03', date_fin: '2026-12-05',
+  nom: 'Satisfaction à chaud', destinataire: 'Sophie Leroy', recu: { date: '2026-12-05', heure: '18:04' }, reponses: { '0-0': 'Très bien' },
+  questionnaire: { nom: 'Satisfaction à chaud', introduction: 'Merci de votre retour.', sections: [{ titre: '', questions: [{ type: 'texte_long', texte: 'Commentaire' }] }] },
 }
-const json = (corps, status = 200) => Promise.resolve(new Response(JSON.stringify(corps), { status }))
+const ok = (json, status = 200) => ({ ok: status < 400, status, json: async () => json })
 
-function afficher(liste = LISTE) {
-  const fetch = vi.fn((url) => (url.endsWith('/sessions/5/questionnaires/') ? json(liste)
-    : url.endsWith('/sessions/5/questionnaires/31/') ? json(REPONSE) : json({ code: 'REPONSE_INTROUVABLE', detail: 'Réponse introuvable' }, 404)))
-  vi.stubGlobal('fetch', fetch)
-  render(<OngletQuestionnaires session={{ id: 5 }} />)
-  return fetch
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-06T10:00:00+01:00') }) })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
+
+async function ouvrirOnglet(envois = [PARTI, PROGRAMME, DOCUMENTS]) {
+  vi.stubGlobal('fetch', vi.fn(async (url) => {
+    if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
+    if (url.endsWith('/sessions/5/')) return ok(EXCEL)
+    if (url.endsWith('/organisme/emails/etat/')) return ok({ adresse_renseignee: true, gestionnaire: true })
+    if (url.endsWith('/sessions/5/envois/')) return ok({ envois })
+    if (url.endsWith('/sessions/5/envois/1/destinataires/')) return ok(DESTINATAIRES)
+    if (url.endsWith('/sessions/5/questionnaires/31/')) return ok(REPONSE)
+    return ok([])
+  }))
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/sessions/5'] })} />)
+  fireEvent.click(await screen.findByRole('tab', { name: 'Questionnaires' }))
 }
-const lignes = async () => within(await screen.findByRole('list', { name: 'Questionnaires envoyés' })).getAllByRole('listitem')
-const textes = async () => (await lignes()).map((l) => l.textContent)
-const filtrer = (nom, valeur) => fireEvent.change(screen.getByRole('combobox', { name: `Filtrer par ${nom}` }), { target: { value: valeur } })
+const frise = () => screen.findByRole('region', { name: /Envois programmés/ })
 
-describe('Onglet Questionnaires (SCRUM-172)', () => {
-  it('critère 1 : une ligne par questionnaire reçu, « Répondu » avec la date ou « En attente », compteur', async () => {
-    afficher()
-    expect(await textes()).toEqual([
-      'Satisfaction à chaud · Sophie Leroy · reçu le 05/12/2026 à 17 h 42Répondu',
-      'Satisfaction à chaud · Nadia Haddad · reçu le 03/12/2026 à 09 h 05Répondu',
-      'Satisfaction à chaud · Paul DurandEn attente',
-      'Évaluation à froid · Sophie LeroyEn attente',
-    ])
-    expect(screen.getByRole('status').textContent).toBe('2 réponses sur 4')
-  })
-
-  it('critères 2 et 4 : une ligne « Répondu » ouvre le questionnaire tel que vu, non modifiable ; « En attente » n’est pas cliquable', async () => {
-    const fetch = afficher()
-    const [sophie, , paul] = await lignes()
-    expect(within(paul).queryByRole('button')).toBeNull()
-    fireEvent.click(within(sophie).getByRole('button'))
-    const fenetre = await screen.findByRole('dialog', { name: 'Satisfaction à chaud' })
-    expect(await within(fenetre).findByText('Merci de votre retour.')).toBeTruthy()
-    expect(within(fenetre).getByText('Sophie Leroy · reçu le 05/12/2026 à 17 h 42 · lecture seule')).toBeTruthy()
-    expect(within(fenetre).getByText('Cap Compétences')).toBeTruthy()
-    const note = within(fenetre).getAllByRole('radio')
-    expect(note.map((r) => r.checked)).toEqual([false, false, false, true, false])
-    const commentaire = within(fenetre).getByRole('textbox')
-    expect(commentaire.value).toBe('Très bien')
-    expect(within(fenetre).getByRole('group', { name: 'Réponses (lecture seule)' }).disabled).toBe(true)
-    expect(within(fenetre).queryByRole('button', { name: /Envoyer/ })).toBeNull()
-    expect(fetch.mock.calls.some(([url]) => url.endsWith('/sessions/5/questionnaires/31/'))).toBe(true)
-    fireEvent.click(within(fenetre).getByRole('button', { name: 'Fermer' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
-  })
-
-  it('critère 3 : « Apprenant : Sophie Leroy » et « Statut : Répondu » -> seules ses réponses reçues', async () => {
-    afficher()
-    await lignes()
-    fireEvent.click(screen.getByRole('button', { name: /Filtrer/ }))
-    filtrer('apprenant', '1')
-    expect(await textes()).toHaveLength(2)
-    filtrer('statut', 'REPONDU')
-    expect(await textes()).toEqual(['Satisfaction à chaud · Sophie Leroy · reçu le 05/12/2026 à 17 h 42Répondu'])
-    expect(screen.getByRole('status').textContent).toBe('2 réponses sur 4') // compteur : toute la session
-    expect(screen.getByLabelText('2 filtres appliqués')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Effacer les filtres' }))
-    expect(await textes()).toHaveLength(4)
-  })
-
-  it('recherche par nom, entreprise (et ses salariés), questionnaire ; aucun résultat', async () => {
-    afficher()
-    await lignes()
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Rechercher par nom' }), { target: { value: 'durand' } })
-    expect(await textes()).toEqual(['Satisfaction à chaud · Paul DurandEn attente'])
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: /Filtrer/ }))
-    filtrer('entreprise', '7')
-    expect((await textes()).every((t) => t.includes('Sophie Leroy'))).toBe(true)
-    filtrer('questionnaire', 'Satisfaction à chaud')
-    filtrer('formateur', '4')
-    expect(await screen.findByText('Aucun questionnaire ne correspond à votre recherche.')).toBeTruthy()
-  })
-
-  it('sans questionnaire envoyé : message, ni compteur ni filtres', async () => {
-    afficher({ lignes: [], reponses: 0, total: 0 })
-    expect(await screen.findByText('Aucun questionnaire envoyé pour cette session.')).toBeTruthy()
-    expect(screen.queryByRole('status')).toBeNull()
+describe('Onglet Questionnaires : frise et réponses (SCRUM-172)', () => {
+  it('plus de liste ni de filtres : seulement la frise des envois de questionnaires', async () => {
+    await ouvrirOnglet()
+    const f = await frise()
+    expect(within(f).getByRole('heading', { name: 'Envois programmés · 2 envois' })).toBeTruthy()
+    expect(screen.queryByRole('searchbox')).toBeNull()
     expect(screen.queryByRole('button', { name: /Filtrer/ })).toBeNull()
+    expect(within(f).queryByText('Attestation')).toBeNull()
+    expect(within(f).queryByText('Convocation')).toBeNull()
   })
 
-  it('erreur de chargement de la liste ou d’une réponse : message', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => json({ code: 'SESSION_INTROUVABLE', detail: 'Session introuvable' }, 404)))
-    render(<OngletQuestionnaires session={{ id: 5 }} />)
-    await waitFor(() => expect(screen.queryByText('Chargement des questionnaires…')).toBeNull())
-    cleanup()
-    afficher({ ...LISTE, lignes: [{ ...LIGNES[0], reponse: 99 }] })
-    fireEvent.click(within((await lignes())[0]).getByRole('button'))
-    const fenetre = await screen.findByRole('dialog')
-    await waitFor(() => expect(within(fenetre).queryByText('Chargement du questionnaire…')).toBeNull())
+  it('envoi parti : compteur et pastille de chaque questionnaire ; envoi programmé : ni compteur ni pastille', async () => {
+    await ouvrirOnglet()
+    const f = await frise()
+    const reponses = within(f).getByRole('list', { name: 'Réponses aux questionnaires' })
+    expect(within(reponses).getAllByRole('listitem').map((l) => l.textContent)).toEqual([
+      'Satisfaction à chaud · 2 réponses sur 31 en attente',
+      'Positionnement · 3 réponses sur 3Toutes les réponses reçues',
+    ])
+    expect(within(f).getByRole('button', { name: '1 en attente' }).className).toContain('oq-attente')
+    expect(within(f).getByRole('button', { name: 'Toutes les réponses reçues' }).className).toContain('app-pastille-verte')
+    expect(within(f).getAllByRole('list', { name: 'Réponses aux questionnaires' })).toHaveLength(1)
+    expect(within(f).getByRole('button', { name: 'Évaluation à froid' })).toBeTruthy()
+  })
+
+  it('compteur ou pastille -> fenêtre « Destinataires » ; « Répondu le … » ouvre la réponse, « En attente » non', async () => {
+    await ouvrirOnglet()
+    const f = await frise()
+    for (const nom of ['2 réponses sur 3', '1 en attente']) {
+      fireEvent.click(within(f).getByRole('button', { name: nom }))
+      const fenetre = await screen.findByRole('dialog', { name: 'Destinataires' })
+      fireEvent.click(within(fenetre).getByRole('button', { name: 'Fermer' }))
+    }
+    fireEvent.click(within(f).getByRole('button', { name: '2 réponses sur 3' }))
+    const fenetre = await screen.findByRole('dialog', { name: 'Destinataires' })
+    const paul = (await within(fenetre).findByText('Paul Durand', { selector: 'b' })).closest('li')
+    expect(within(paul).queryByRole('button', { name: 'En attente' })).toBeNull()
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Répondu le 05/12/2026 à 18 h 04' }))
+    expect(await within(fenetre).findByText('Merci de votre retour.')).toBeTruthy()
+    expect(within(fenetre).getByRole('textbox').value).toBe('Très bien')
+    expect(within(fenetre).getByRole('group', { name: 'Réponses (lecture seule)' }).disabled).toBe(true)
+    fireEvent.click(within(fenetre).getByRole('button', { name: '← Retour aux destinataires' }))
+    expect(within(fenetre).getByText('Sophie Leroy', { selector: 'b' })).toBeTruthy()
+  })
+
+  it('sans envoi de questionnaire : message', async () => {
+    await ouvrirOnglet([DOCUMENTS])
+    expect(await screen.findByText('Aucun questionnaire envoyé ni programmé pour cette session.')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: /Envois programmés/ })).toBeNull()
+  })
+
+  it('erreur de chargement des envois : message', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url) => (url.endsWith('/sessions/5/envois/') ? ok({ detail: 'Erreur' }, 500)
+      : url.endsWith('/sessions/5/') ? ok(EXCEL) : ok({ id: 1, email: 'camille@organisme.fr' }))))
+    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/sessions/5'] })} />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Questionnaires' }))
+    await vi.waitFor(() => expect(screen.queryByText('Chargement des envois…')).toBeNull())
+    expect(screen.queryByRole('region', { name: /Envois programmés/ })).toBeNull()
   })
 })
 
 describe('Règles de l’onglet Questionnaires (SCRUM-172)', () => {
-  it('compteur, texte de réception, choix des filtres', () => {
-    expect([compteur({ reponses: 0, total: 3 }), compteur({ reponses: 1, total: 3 }), compteur({ reponses: 2, total: 3 })])
+  it('compteur, pastille, envoi mixte', () => {
+    expect([compteur({ reponses: 0, attendus: 3 }), compteur({ reponses: 1, attendus: 3 }), compteur({ reponses: 2, attendus: 3 })])
       .toEqual(['0 réponse sur 3', '1 réponse sur 3', '2 réponses sur 3'])
-    expect(texteRecu({ date: '2026-12-05', heure: '17:42' })).toBe('reçu le 05/12/2026 à 17 h 42')
-    expect(choixDesFiltres(LIGNES)).toEqual({
-      questionnaires: ['Évaluation à froid', 'Satisfaction à chaud'],
-      apprenants: [{ id: '2', nom: 'Paul Durand' }, { id: '1', nom: 'Sophie Leroy' }],
-      formateurs: [{ id: '4', nom: 'Nadia Haddad' }],
-      entreprises: [{ id: '7', nom: 'Atelier Leroy' }, { id: '8', nom: 'Société Durand' }],
-    })
-  })
-
-  it('date de réception : du … au …, « En attente » exclues', () => {
-    const noms = (c) => filtrerLignes(LIGNES, { ...CRITERES_VIDES, ...c }).map((l) => l.nom)
-    expect(noms({ du: '2026-12-04' })).toEqual(['Sophie Leroy'])
-    expect(noms({ au: '2026-12-04' })).toEqual(['Nadia Haddad'])
-    expect(noms({ du: '2026-12-01', au: '2026-12-31' })).toEqual(['Sophie Leroy', 'Nadia Haddad'])
-    expect(nombreFiltres({ ...CRITERES_VIDES, du: '2026-12-01', au: '2026-12-31', statut: 'REPONDU' })).toBe(2)
-    expect([filtreActif(CRITERES_VIDES), filtreActif({ ...CRITERES_VIDES, recherche: ' x ' })]).toEqual([false, true])
+    expect(pastilleReponses({ reponses: 1, attendus: 3 })).toEqual({ texte: '2 en attente', classe: 'oq-attente' })
+    expect(pastilleReponses({ reponses: 3, attendus: 3 })).toEqual({ texte: 'Toutes les réponses reçues', classe: 'app-pastille-verte' })
+    expect(messageContientAussi(PARTI)).toBe('Cet envoi contient aussi : Attestation.')
+    expect(MESSAGE_DOCUMENTS_LIES).toBe('La date, le mode et les destinataires s’appliquent aussi à ces documents.')
   })
 })

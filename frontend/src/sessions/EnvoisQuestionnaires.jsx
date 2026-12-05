@@ -1,0 +1,99 @@
+import { useCallback, useState } from 'react'
+import { ConfirmDialog } from '../components/Modal'
+import { FenetreDestinataires } from './FenetreDestinataires'
+import { FenetreDocumentEnvoi } from './FenetreDocumentEnvoi'
+import { FriseEnvois } from './FriseEnvois'
+import { PanneauEnvoi } from './PanneauEnvoi'
+import { libelleElements, messageEnvoye, MESSAGE_SUPPRIME, messageModifie, questionEnvoyer } from './regleEnvoi'
+import {
+  avecDocuments, corpsSansQuestionnaires, envoisAvecQuestionnaires, estQuestionnaire, messageContientAussi, MESSAGE_RETIRES,
+  numeroDansEnvoi, questionAnnuler,
+} from './regleQuestionnaires'
+import { dateFr, envoyerEnvoi, modifierEnvoi, supprimerEnvoi } from './serviceApi'
+
+// Demande de la BA : frise « Envois programmés » de l'onglet Questionnaires, même principe et même affichage que l'onglet
+// Documents (SCRUM-177, 173, 176, 174, 207), limitée aux questionnaires : envois qui contiennent au moins un
+// questionnaire (aussi ceux programmés depuis l'onglet Documents), chacun réduit à ses questionnaires. Pas encore
+// parti : « Envoyer », stylo (« Modifier l'envoi », questionnaires seulement) et corbeille (« Supprimer cet envoi ? » ;
+// envoi qui contient aussi des documents : « Retirer les questionnaires de cet envoi ? », les documents restent
+// programmés). Envoi parti : compteur et pastille des réponses de chaque questionnaire (FriseEnvois `reponses`), qui
+// ouvrent la fenêtre « Destinataires ». Envoi mixte : « Envoyer » cite les documents qui partiront aussi. `envois` : tous les envois de la session ; `onChange(envois)` après chaque action, `onMessage(texte)`.
+export function EnvoisQuestionnaires({ session, envois, onChange, onMessage }) {
+  const [enModification, setEnModification] = useState(null)
+  const [aSupprimer, setASupprimer] = useState(null)
+  const [aEnvoyer, setAEnvoyer] = useState(null)
+  const [lecture, setLecture] = useState(null)
+  const fermerLecture = useCallback(() => setLecture(null), [])
+  const [destinataires, setDestinataires] = useState(null)
+  const affiches = envoisAvecQuestionnaires(envois)
+  const complet = (e) => envois.find((x) => x.id === e.id) // envoi tel qu'enregistré (documents compris)
+  const remplacer = (envoi) => onChange(envois.map((e) => (e.id === envoi.id ? envoi : e)))
+
+  async function supprimer() {
+    const envoi = aSupprimer
+    setASupprimer(null)
+    try {
+      if (avecDocuments(envoi)) {
+        remplacer(await modifierEnvoi(session.id, envoi.id, corpsSansQuestionnaires(envoi)))
+        onMessage(MESSAGE_RETIRES)
+      } else {
+        await supprimerEnvoi(session.id, envoi.id)
+        onChange(envois.filter((e) => e.id !== envoi.id))
+        onMessage(MESSAGE_SUPPRIME)
+      }
+    } catch (e) {
+      onMessage(e.message)
+    }
+  }
+
+  async function envoyer() {
+    const envoi = aEnvoyer
+    setAEnvoyer(null)
+    try {
+      const parti = await envoyerEnvoi(session.id, envoi.id)
+      remplacer(parti)
+      onMessage(messageEnvoye(parti))
+    } catch (e) {
+      onMessage(e.message)
+    }
+  }
+
+  if (affiches.length === 0) return null
+  return (
+    <>
+      <FriseEnvois envois={affiches} session={session} reponses
+                   onModifier={(e) => { onMessage(null); setEnModification(complet(e)) }}
+                   onSupprimer={(e) => { onMessage(null); setASupprimer(complet(e)) }}
+                   onOuvrir={(e, numero) => setLecture({ envoi: complet(e), numero: numeroDansEnvoi(complet(e), numero) })}
+                   onEnvoyer={(e) => { onMessage(null); setAEnvoyer(complet(e)) }}
+                   onDestinataires={(e, categorie) => setDestinataires({ envoi: complet(e), categorie })} />
+      {enModification && (
+        <PanneauEnvoi session={session} envoi={enModification} questionnaires onFermer={() => setEnModification(null)}
+                      onProgramme={(modifie) => {
+                        setEnModification(null)
+                        onMessage(messageModifie({ ...modifie, elements: modifie.elements.filter(estQuestionnaire) }))
+                        remplacer(modifie)
+                      }} />
+      )}
+      {destinataires && (
+        <FenetreDestinataires sessionId={session.id} envoi={destinataires.envoi} categorie={destinataires.categorie}
+                              onFermer={() => setDestinataires(null)} onModifie={remplacer} />
+      )}
+      {lecture && <FenetreDocumentEnvoi sessionId={session.id} envoi={lecture.envoi} numero={lecture.numero} onFermer={fermerLecture} />}
+      {aEnvoyer && (
+        <ConfirmDialog titre={questionEnvoyer(aEnvoyer)} action="Envoyer" icone="check"
+          fondIcone="var(--brand-soft)" couleurIcone="var(--brand)"
+          texte={`${libelleElements(aEnvoyer.elements.filter(estQuestionnaire))} · prévu le ${dateFr(aEnvoyer.date)} à ${aEnvoyer.heure}${avecDocuments(aEnvoyer) ? `. ${messageContientAussi(aEnvoyer)}` : ''}`}
+          onAnnuler={() => setAEnvoyer(null)} onOk={envoyer} />
+      )}
+      {aSupprimer && (
+        <ConfirmDialog titre={questionAnnuler(aSupprimer)} action={avecDocuments(aSupprimer) ? 'Retirer' : 'Supprimer'} danger icone="trash"
+          fondIcone="var(--danger-soft)" couleurIcone="var(--danger)"
+          texte={avecDocuments(aSupprimer)
+            ? `${libelleElements(aSupprimer.elements.filter(estQuestionnaire))} · les documents (${libelleElements(aSupprimer.elements.filter((x) => !estQuestionnaire(x)))}) restent programmés le ${dateFr(aSupprimer.date)} à ${aSupprimer.heure}`
+            : `${libelleElements(aSupprimer.elements)} · ${dateFr(aSupprimer.date)} à ${aSupprimer.heure}`}
+          onAnnuler={() => setASupprimer(null)} onOk={supprimer} />
+      )}
+    </>
+  )
+}

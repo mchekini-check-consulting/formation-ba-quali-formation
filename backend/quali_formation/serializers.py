@@ -478,7 +478,18 @@ class EnvoiSerializer(serializers.ModelSerializer):
         return {'date': paris.date().isoformat(), 'heure': paris.strftime('%H:%M')}
 
     def get_elements(self, envoi):
-        return [{'type': e.type, 'reference': e.reference, 'nom': e.nom} for e in envoi.elements.all()]
+        return [self._element(envoi, e) for e in envoi.elements.all()]
+
+    @staticmethod
+    def _element(envoi, e):
+        """Demande de la BA (onglet Questionnaires) : questionnaire d'un envoi parti -> `reponses` sur `attendus`
+        (destinataires qui l'ont reçu, pas ceux en échec SCRUM-208)."""
+        element = {'type': e.type, 'reference': e.reference, 'nom': e.nom}
+        if e.type == EnvoiElement.Type.QUESTIONNAIRE and envoi.statut == Envoi.Statut.ENVOYE:
+            recus = {d.pk for d in envoi.destinataires.all() if d.statut != EnvoiDestinataire.Statut.ECHEC}
+            element['attendus'] = len(recus)
+            element['reponses'] = e.reponses.filter(destinataire_id__in=recus).count()
+        return element
 
     def get_destinataires(self, envoi):
         return [{'categorie': d.categorie, 'id': d.entreprise_id or d.apprenant_id or d.formateur_id, 'nom': d.nom,

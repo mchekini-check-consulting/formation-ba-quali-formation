@@ -1,5 +1,6 @@
-"""SCRUM-172 « Consulter les réponses aux questionnaires d'une session » : GET /sessions/<id>/questionnaires/ et
-GET /sessions/<id>/questionnaires/<réponse>/ (lecture seule)."""
+"""SCRUM-172 « Consulter les réponses aux questionnaires d'une session » : compteur de réponses de chaque questionnaire
+d'un envoi parti (GET /sessions/<id>/envois/, demande de la BA : frise de l'onglet Questionnaires) et
+GET /sessions/<id>/questionnaires/<réponse>/ (lecture seule, ouverte depuis la fenêtre « Destinataires »)."""
 
 from datetime import date, datetime, time
 from unittest import mock
@@ -52,65 +53,31 @@ class QuestionnairesSessionTests(EnvoisBase):
             return ReponseQuestionnaire.objects.create(envoi=element.envoi, destinataire=self.d[nom], element=element,
                                                        questionnaire=QUESTIONNAIRE, reponses={'0-0': 4})
 
-    def lister(self, client=None):
-        reponse = (client or self.client).get(f'/sessions/{self.session.pk}/questionnaires/')
-        self.assertEqual(reponse.status_code, 200, reponse.content)
-        return reponse.json()
+    def elements(self, envoi=None):
+        envois = self.client.get(f'/sessions/{self.session.pk}/envois/').json()['envois']
+        return next(e for e in envois if e['id'] == (envoi or self.parti).pk)['elements']
 
-    def test_critere1_une_ligne_par_personne_et_compteur(self):
+    def test_compteur_des_reponses_de_chaque_questionnaire(self):
+        positionnement = self.questionnaire_de(self.parti, 'Positionnement')
+        EnvoiElement.objects.create(envoi=self.parti, type=EnvoiElement.Type.DOCUMENT, reference='CONVOCATION',
+                                    nom='Convocation')
         self.repondre('Sophie Leroy', 5, 17, 42)
         self.repondre('Nadia Haddad', 6, 8, 5)
-        corps = self.lister()
-        self.assertEqual((corps['reponses'], corps['total']), (2, 4))
-        self.assertEqual([(ligne['nom'], ligne['questionnaire'], ligne['statut'], ligne['recu']) for ligne in corps['lignes']], [
-            ('Nadia Haddad', 'Satisfaction à chaud', 'REPONDU', {'date': '2026-12-06', 'heure': '08:05'}),
-            ('Sophie Leroy', 'Satisfaction à chaud', 'REPONDU', {'date': '2026-12-05', 'heure': '17:42'}),
-            ('Paul Durand', 'Satisfaction à chaud', 'EN_ATTENTE', None),
-            ('Atelier Leroy', 'Satisfaction à chaud', 'EN_ATTENTE', None)])
+        self.repondre('Paul Durand', 6, 9, 0, element=positionnement)
+        self.assertEqual([(e['nom'], e.get('reponses'), e.get('attendus')) for e in self.elements()], [
+            ('Satisfaction à chaud', 2, 4), ('Positionnement', 1, 4), ('Convocation', None, None)])
 
-    def test_informations_des_filtres(self):
-        reponse = self.repondre('Sophie Leroy', 5, 17, 42)
-        lignes = {ligne['nom']: ligne for ligne in self.lister()['lignes']}
-        sophie = lignes['Sophie Leroy']
-        self.assertEqual((sophie['reponse'], sophie['categorie'], sophie['apprenant'], sophie['formateur']),
-                         (reponse.pk, 'APPRENANT', self.sophie.pk, None))
-        # Filtre « Entreprise » (décision BA) : l'entreprise destinataire et l'entreprise de l'apprenant salarié
-        self.assertEqual(sophie['entreprise'], {'id': self.leroy.pk, 'nom': 'Atelier Leroy'})
-        self.assertEqual(lignes['Atelier Leroy']['entreprise'], {'id': self.leroy.pk, 'nom': 'Atelier Leroy'})
-        self.assertEqual(lignes['Paul Durand']['entreprise'], {'id': self.durand.pk, 'nom': 'Société Durand'})
-        self.assertEqual((lignes['Nadia Haddad']['formateur'], lignes['Nadia Haddad']['entreprise']), (self.nadia.pk, None))
-        self.assertIsNone(lignes['Paul Durand']['reponse'])
-
-    def test_recus_seulement_ni_programmes_ni_echecs(self):  # décision BA
-        programme = self.creer_envoi(Envoi.Statut.PROGRAMME, jour=9)
-        self.destinataire(programme, 'Thomas Petit', apprenant=self.thomas)
-        self.questionnaire_de(programme, 'Évaluation à froid')
-        non_envoye = self.creer_envoi(Envoi.Statut.NON_ENVOYE, jour=1)
-        self.destinataire(non_envoye, 'Thomas Petit', apprenant=self.thomas)
-        self.questionnaire_de(non_envoye, 'Positionnement')
+    def test_compteur_sans_les_destinataires_en_echec(self):  # décision BA : les envoyés seulement
+        self.repondre('Sophie Leroy', 5, 17, 42)
         EnvoiDestinataire.objects.filter(pk=self.d['Paul Durand'].pk).update(statut=EnvoiDestinataire.Statut.ECHEC)
-        documents = EnvoiElement.objects.create(envoi=self.parti, type=EnvoiElement.Type.DOCUMENT,
-                                                reference='CONVOCATION', nom='Convocation')
-        corps = self.lister()
-        self.assertEqual(sorted(ligne['nom'] for ligne in corps['lignes']), ['Atelier Leroy', 'Nadia Haddad', 'Sophie Leroy'])
-        self.assertNotIn(documents.nom, {ligne['questionnaire'] for ligne in corps['lignes']})
-        self.assertEqual(corps['total'], 3)
+        self.assertEqual((self.elements()[0]['reponses'], self.elements()[0]['attendus']), (1, 3))
 
-    def test_deux_questionnaires_et_deux_envois(self):
-        autre = self.questionnaire_de(self.parti, 'Positionnement')
-        envoi2 = self.creer_envoi(Envoi.Statut.ENVOYE, jour=4)
-        froid = self.questionnaire_de(envoi2, 'Évaluation à froid')
-        self.d['Sophie 2'] = self.destinataire(envoi2, 'Sophie Leroy', apprenant=self.sophie)
-        self.repondre('Sophie 2', 7, 10, 0, element=froid)
-        corps = self.lister()
-        self.assertEqual((corps['reponses'], corps['total']), (1, 9))
-        self.assertEqual(corps['lignes'][0]['questionnaire'], 'Évaluation à froid')
-        self.assertEqual([ligne['questionnaire'] for ligne in corps['lignes'] if ligne['nom'] == 'Paul Durand'],
-                         ['Satisfaction à chaud', autre.nom])
-
-    def test_aucun_questionnaire_envoye(self):
-        EnvoiElement.objects.all().delete()
-        self.assertEqual(self.lister(), {'lignes': [], 'total': 0, 'reponses': 0})
+    def test_pas_de_compteur_avant_le_depart(self):
+        for statut in (Envoi.Statut.PROGRAMME, Envoi.Statut.NON_ENVOYE):
+            with self.subTest(statut=statut):
+                envoi = self.creer_envoi(statut, jour=9)
+                self.questionnaire_de(envoi, 'Évaluation à froid')
+                self.assertNotIn('reponses', self.elements(envoi)[0])
 
     def test_critere2_questionnaire_tel_que_vu_avec_ses_reponses(self):
         reponse = self.repondre('Sophie Leroy', 5, 17, 42)
@@ -126,7 +93,6 @@ class QuestionnairesSessionTests(EnvoisBase):
         reponse = self.repondre('Sophie Leroy', 5, 17, 42)
         autre = Client()
         connecter(autre, email='autre@centre-b.fr')
-        self.assertEqual(autre.get(f'/sessions/{self.session.pk}/questionnaires/').status_code, 404)
         detail = autre.get(f'/sessions/{self.session.pk}/questionnaires/{reponse.pk}/')
         self.assertEqual((detail.status_code, detail.json()['code']), (404, 'SESSION_INTROUVABLE'))
 
@@ -141,5 +107,4 @@ class QuestionnairesSessionTests(EnvoisBase):
                 self.assertEqual((detail.status_code, detail.json()['code']), (404, 'REPONSE_INTROUVABLE'))
 
     def test_non_connecte(self):
-        self.assertEqual(Client().get(f'/sessions/{self.session.pk}/questionnaires/').status_code, 401)
         self.assertEqual(Client().get(f'/sessions/{self.session.pk}/questionnaires/1/').status_code, 401)
