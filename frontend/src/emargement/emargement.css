@@ -174,3 +174,13 @@
 .em-depart-corps{display:flex;flex-direction:column;gap:12px;padding:20px}
 .em-depart-corps h2{margin:0;font-size:17px}
 .em-depart-retirer{margin-right:auto}
+
+/* SCRUM-271 : « Clôturer » (confirmation avant l'heure de fin) et commentaire d'une feuille non émargée */
+.em-cloture-confirmer{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:10px;background:var(--warn-soft);color:var(--warn)}
+.em-cloture-confirmer p{margin:0;font-weight:600}
+.em-cloture-boutons{display:flex;flex-wrap:wrap;gap:8px}
+.em-commentaire{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.em-commentaire h3{margin:0;font-size:15px}
+.em-commentaire p{margin:0}
+.em-commentaire-form{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.em-commentaire-form textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}

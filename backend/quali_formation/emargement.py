@@ -15,6 +15,9 @@ signature électronique simple faite dans Quali-formation, sans Yousign (RG-E01)
   ligne de l'apprenant, « Envoyer le lien » et les liens envoyés au lancement d'une demi-journée à distance.
 - SCRUM-270 : statut de l'apprenant (une seule source, statut_apprenant), retard décidé à la signature (RG-E16),
   départ anticipé (RG-E17), suivi en direct de la feuille (RG-E29, route légère interrogée par l'écran).
+- SCRUM-271 (1/2) : clôture par le formateur ou le gestionnaire (RG-E19), automatique 30 minutes après l'heure de fin
+  (RG-E20), commentaire du gestionnaire sur une feuille non émargée (RG-E21) ; après la clôture, plus rien ne change
+  (RG-E22). La feuille PDF et les preuves viennent avec la PR 2/2.
 
 Liens et QR codes signés avec EMARGEMENT_CLE_LIENS (backend/.env, secret de la plateforme). Journaux : jamais de
 nom, d'e-mail, de lien ni de jeton."""
@@ -279,7 +282,8 @@ def decrire(feuille, a=None):
             'statut': etat, 'statut_libelle': LIBELLES_STATUTS[etat],
             'attendus': attendus, 'signes': len(signatures_de(feuille)), 'lancement_possible': lancement_possible(feuille, a),
             'lancement_a_partir_de': heure_fr(_debut_lancement(feuille)),
-            'ouverte_le': feuille.ouverte_le, 'horaires_modifies': feuille.horaires_modifies}
+            'ouverte_le': feuille.ouverte_le, 'horaires_modifies': feuille.horaires_modifies,
+            'cloturee_le': feuille.cloturee_le, 'cloture_auto': feuille.cloture_auto}
 
 
 def detail(feuille, a=None):
@@ -338,6 +342,8 @@ def modifiable(feuille, quoi, a=None):
 def _texte_modification(m):
     if m.action in (m.Action.MODELE, m.Action.HORAIRES):  # SCRUM-267 : modèle de la session ; horaires et lieu
         return f'{m.get_action_display()} : {m.precision}'
+    if m.action == m.Action.CLOTURE:  # SCRUM-271 : « Demi-journée clôturée (automatiquement) · 2 absents »
+        return m.get_action_display() + (f' {m.precision}' if m.precision else '')
     if m.action in (m.Action.DEPART, m.Action.SANS_DEPART):  # SCRUM-270 (RG-E17)
         personne = _personne(m.apprenant) or 'Une personne supprimée'
         return f'{personne} · {m.get_action_display().lower()}' + (f' : {m.precision}' if m.precision else '')
@@ -360,6 +366,11 @@ def detail_gestionnaire(feuille, a=None):
                      'heure_fin_saisie': feuille.heure_fin.strftime('%H:%M')}
     return {**detail(feuille, a), **decrire_modele(feuille), 'horaires_lieu': horaires_lieu, 'chemin_remplacant': remplacant,
             'modifiable': {quoi: modifiable(feuille, quoi, a) for quoi in MODIFIABLES},
+            # SCRUM-271 (RG-E21) : commentaire du gestionnaire, seulement sur une feuille non émargée
+            'commentaire': feuille.commentaire, 'commentaire_le': feuille.commentaire_le,
+            'commentaire_par': _personne(feuille.commentaire_par) or (feuille.commentaire_par.email
+                                                                       if feuille.commentaire_par else ''),
+            'commentable': statut(feuille, a) == NON_EMARGEE,
             'modifications': [{'texte': _texte_modification(m), 'par': _auteur(m), 'le': m.le}
                               for m in feuille.modifications.select_related('apprenant', 'formateur', 'par')]}
 
@@ -368,9 +379,93 @@ def _auteur(m):
     """Qui a fait la modification : le compte, sinon (SCRUM-270, départ indiqué par le lien du formateur) le formateur."""
     if m.par:
         return _personne(m.par) or m.par.email
-    if m.action in (m.Action.DEPART, m.Action.SANS_DEPART):
+    if m.action in (m.Action.DEPART, m.Action.SANS_DEPART, m.Action.CLOTURE):
         return f'{_personne(m.formateur)} (formateur)' if m.formateur else ''
     return ''
+
+
+# ---- Clôture (SCRUM-271, RG-E19 à RG-E22) ----
+
+CLOTURE_AUTO_APRES = timedelta(minutes=30)  # RG-E20
+COMMENTAIRE_MAX = 1000
+
+
+class ConfirmationRequise(ErreurMetier):
+    """409 : avant l'heure de fin, le formateur ou le gestionnaire confirme (RG-E19)."""
+
+    def __init__(self, feuille):
+        super().__init__('CONFIRMATION_REQUISE', f'La demi-journée n’est pas finie ({_lisible(feuille.heure_fin)}). '
+                                                 f'Clôturer quand même ? Les apprenants qui n’ont pas signé seront '
+                                                 f'notés absents.', 409)
+
+
+def _message_cloture(absents):
+    if not absents:
+        return 'Demi-journée clôturée. Tout le monde a signé.'
+    return f'Demi-journée clôturée. {absents} absent{"s" if absents > 1 else ""}.'
+
+
+@transaction.atomic
+def cloturer(feuille_id, confirme=False, utilisateur=None, auto=False, a=None):
+    """RG-E19 : clôture d'un clic, sans nouvelle signature ; avant l'heure de fin, seulement après confirmation. Les
+    apprenants qui n'ont pas signé passent Absent (statut_apprenant d'une feuille clôturée). RG-E20 : `auto`, par la
+    boucle de chaque minute. Tracé : le compte, sinon le formateur de la feuille (lien) ou « automatiquement ».
+    Renvoie (feuille, message)."""
+    feuille = (FeuilleEmargement.objects.select_for_update(of=('self',))
+               .select_related('session__formation', 'formateur').get(pk=feuille_id))
+    a = a or maintenant()
+    etat = statut(feuille, a)
+    if etat == CLOTUREE:
+        raise _refus('DEJA_CLOTUREE', 'Cette demi-journée est déjà clôturée.', 409)
+    if etat != EN_COURS:
+        raise _refus('PAS_EN_COURS', 'Seule une demi-journée en cours se clôture.')
+    if not auto and not confirme and a < _moment(feuille.date, feuille.heure_fin):
+        raise ConfirmationRequise(feuille)
+    feuille.cloturee_le, feuille.cloture_auto, feuille.cloturee_par = a, auto, utilisateur
+    feuille.save(update_fields=['cloturee_le', 'cloture_auto', 'cloturee_par'])
+    absents = apprenants_de(feuille).count() - len(signatures_de(feuille))
+    precision = ('(automatiquement)' if auto else '') + f' · {absents} absent{"s" if absents > 1 else ""}'
+    ModificationEmargement.objects.create(feuille=feuille, action=ModificationEmargement.Action.CLOTURE,
+                                          precision=precision.strip(), par=utilisateur,
+                                          formateur=None if (utilisateur or auto) else feuille.formateur)
+    return feuille, _message_cloture(absents)
+
+
+def cloturer_les_feuilles_dues(a=None):
+    """RG-E20 : appelé chaque minute par la boucle des envois automatiques : les feuilles ouvertes, pas clôturées, dont
+    l'heure de fin est passée de 30 minutes. Chaque feuille est verrouillée pendant son traitement (un autre serveur
+    passe à la suivante). Renvoie le nombre de feuilles clôturées."""
+    a = a or maintenant()
+    cloturees = 0
+    for feuille in FeuilleEmargement.objects.filter(ouverte_le__isnull=False, cloturee_le__isnull=True, date__lte=a.date()):
+        if a < _moment(feuille.date, feuille.heure_fin) + CLOTURE_AUTO_APRES:
+            continue
+        with transaction.atomic():
+            verrouillee = (FeuilleEmargement.objects.select_for_update(skip_locked=True, of=('self',))
+                           .filter(pk=feuille.pk, cloturee_le__isnull=True).first())
+            if verrouillee is not None:
+                _cloturer_automatiquement(verrouillee.pk, a)
+                cloturees += 1
+    return cloturees
+
+
+@log_metier("service", champs=["feuille_id"], message="Demi-journée clôturée automatiquement")
+def _cloturer_automatiquement(feuille_id, a):
+    return cloturer(feuille_id, auto=True, a=a)[1]
+
+
+def commenter(feuille, texte, utilisateur):
+    """RG-E21 : seul un commentaire du gestionnaire est possible sur une feuille non émargée (vide : retiré)."""
+    if statut(feuille) != NON_EMARGEE:
+        raise _refus('COMMENTAIRE_IMPOSSIBLE', 'Le commentaire s’ajoute seulement sur une demi-journée non émargée.')
+    texte = str(texte or '').strip()
+    if len(texte) > COMMENTAIRE_MAX:
+        raise _refus('COMMENTAIRE_TROP_LONG', f'Le commentaire ne peut pas dépasser {COMMENTAIRE_MAX} caractères.')
+    feuille.commentaire = texte
+    feuille.commentaire_par = utilisateur if texte else None
+    feuille.commentaire_le = maintenant() if texte else None
+    feuille.save(update_fields=['commentaire', 'commentaire_par', 'commentaire_le'])
+    return 'Commentaire enregistré.' if texte else 'Commentaire retiré.'
 
 
 # ---- Départ anticipé (SCRUM-270, RG-E17) ----
@@ -674,6 +769,23 @@ class EmargementService:
         message = indiquer_depart(feuille, apprenant_id, heure, utilisateur)
         return {**detail_gestionnaire(feuille), 'message': message}
 
+    @log_metier("service", champs=[CHAMP_ORGANISME, "session_id", "feuille_id"], message="Demi-journée clôturée")
+    def cloturer(self, utilisateur, session_id, feuille_id, confirme):
+        """SCRUM-271 (RG-E19) : « Clôturer » depuis l'onglet Émargement ; 409 CONFIRMATION_REQUISE avant l'heure de fin."""
+        feuille = self._feuille(self._session(utilisateur, session_id), feuille_id)
+        feuille, message = cloturer(feuille.pk, confirme, utilisateur)
+        return {**detail_gestionnaire(feuille), 'message': message}
+
+    @log_metier("service", champs=[CHAMP_ORGANISME, "session_id", "feuille_id"],
+                message="Commentaire sur une demi-journée non émargée")
+    def commenter(self, utilisateur, session_id, feuille_id, texte):
+        """SCRUM-271 (RG-E21) : commentaire du gestionnaire (jamais écrit dans les journaux)."""
+        session = self._session(utilisateur, session_id)
+        synchroniser(session)
+        feuille = self._feuille(session, feuille_id)
+        message = commenter(feuille, texte, utilisateur)
+        return {**detail_gestionnaire(feuille), 'message': message}
+
     def suivi(self, utilisateur, session_id, feuille_id):
         """SCRUM-270 (RG-E29) : suivi en direct (lecture, pas de log métier : appelé toutes les 5 secondes)."""
         return suivi(self._feuille(self._session(utilisateur, session_id), feuille_id))
@@ -755,6 +867,13 @@ class EcranFormateurService:
 
     def suivi(self, lien, feuille_id):
         return suivi(self._feuille(*ouvrir_lien(lien), feuille_id))
+
+    @log_metier("service", champs=["feuille_id"], message="Demi-journée clôturée par le formateur")
+    def cloturer(self, lien, feuille_id, confirme):
+        """SCRUM-271 (RG-E19) : « Clôturer » depuis l'écran du formateur."""
+        feuille = self._feuille(*ouvrir_lien(lien), feuille_id)
+        feuille, message = cloturer(feuille.pk, confirme)
+        return {**detail(feuille), 'message': message}
 
     def qr_code(self, lien, feuille_id):
         return qr_code(self._feuille(*ouvrir_lien(lien), feuille_id))

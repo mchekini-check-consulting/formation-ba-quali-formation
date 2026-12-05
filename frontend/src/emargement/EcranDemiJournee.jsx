@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { BoutonCloturer } from './Cloture'
 import { LienApprenant } from './LienApprenant'
 import { BoutonDepart, StatutApprenant } from './SuiviApprenant'
 import { PadSignature } from './PadSignature'
@@ -43,7 +44,8 @@ function SignatureFormateur({ feuille, onLancer }) {
 // signé (le retard vient avec SCRUM-270)
 // SCRUM-269 : « Envoyer le lien » sur la ligne d'un apprenant qui n'a pas signé (RG-E13, RG-E42)
 // SCRUM-270 : statuts (Présent, Retard · arrivé à…, Parti à…) et « Départ » (RG-E17), à jour toutes les 5 secondes
-function DemiJourneeOuverte({ feuille, chargerQr, envoyerLien, depart }) {
+// SCRUM-271 : « Clôturer la demi-journée » (RG-E19)
+function DemiJourneeOuverte({ feuille, chargerQr, envoyerLien, depart, cloturer }) {
   const [pleinEcran, setPleinEcran] = useState(false)
   return (
     <section className={`em-bloc em-ouverte${pleinEcran ? ' em-plein-ecran' : ''}`} aria-label="QR code de la demi-journée">
@@ -56,6 +58,7 @@ function DemiJourneeOuverte({ feuille, chargerQr, envoyerLien, depart }) {
       </div>
       <div className="em-suivi">
         <p className="em-compteur"><b>{feuille.signes}/{feuille.attendus}</b> signés</p>
+        <BoutonCloturer feuille={feuille} onCloturer={cloturer} />
         <p className="em-aide">Signature possible jusqu’à {heureLisible(feuille.heure_fin)}</p>
         <ul className="em-apprenants">
           {feuille.apprenants.map((a) => (
@@ -78,7 +81,7 @@ function DemiJourneeOuverte({ feuille, chargerQr, envoyerLien, depart }) {
 // Émargement (sur le poste du gestionnaire, le formateur signe dans le cadre). `onLancer(signature)` et `chargerQr()`
 // appellent le serveur selon le cas ; `retour` : le lien « ← Retour ». SCRUM-269 : `envoyerLien(apprenant)` ;
 // `feuille.message` : liens envoyés au lancement d'une demi-journée à distance, lien envoyé ou refus.
-export function EcranDemiJournee({ feuille, onLancer, chargerQr, retour, envoyerLien, erreurLien, depart }) {
+export function EcranDemiJournee({ feuille, onLancer, chargerQr, retour, envoyerLien, erreurLien, depart, cloturer }) {
   return (
     <div className="em-ecran">
       <header className="em-ecran-tete">
@@ -89,11 +92,16 @@ export function EcranDemiJournee({ feuille, onLancer, chargerQr, retour, envoyer
       {['A_VENIR', 'A_LANCER'].includes(feuille.statut) && <SignatureFormateur feuille={feuille} onLancer={onLancer} />}
       {feuille.message && <p className="em-message em-bloc" role="status">{feuille.message}</p>}
       {erreurLien && <p className="em-message em-message-ko em-bloc" role="alert">{erreurLien}</p>}
-      {feuille.statut === 'EN_COURS' && <DemiJourneeOuverte feuille={feuille} chargerQr={chargerQr} envoyerLien={envoyerLien} depart={depart} />}
+      {feuille.statut === 'EN_COURS' && <DemiJourneeOuverte feuille={feuille} chargerQr={chargerQr} envoyerLien={envoyerLien} depart={depart} cloturer={cloturer} />}
       {feuille.statut === 'NON_EMARGEE' && (
         <p className="em-bloc em-message">Cette demi-journée n’a pas été ouverte : elle ne peut plus être signée.</p>
       )}
-      {feuille.statut === 'CLOTUREE' && <p className="em-bloc em-message">Demi-journée clôturée.</p>}
+      {feuille.statut === 'CLOTUREE' && (
+        <p className="em-bloc em-message">
+          {feuille.cloture_auto ? 'Demi-journée clôturée automatiquement, 30 minutes après l’heure de fin.' : 'Demi-journée clôturée.'}
+          {' '}{feuille.signes}/{feuille.attendus} signés.
+        </p>
+      )}
     </div>
   )
 }

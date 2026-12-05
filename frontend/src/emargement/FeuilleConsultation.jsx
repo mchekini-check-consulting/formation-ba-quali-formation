@@ -5,13 +5,15 @@ import Icone from '../components/Icone'
 import { DocumentModele } from '../modeles/DocumentModele'
 import { ConfirmerRetrait, MenuLigne, Modifications, PanneauRecherche } from './EditionFeuille'
 import { FenetreHoraires } from './FenetreHoraires'
+import { BoutonCloturer, CommentaireFeuille } from './Cloture'
 import { LienApprenant } from './LienApprenant'
 import { BoutonDepart, StatutApprenant } from './SuiviApprenant'
 import { useSuiviDirect } from './useSuiviDirect'
 import { MenuImporter } from './MenuImporter'
 import { dateCourte, horaires, pastille } from './reglesEmargement'
 import {
-  ajouterApprenant, changerFormateur, chercherApprenants, chercherFormateurs, choisirModeleFeuille, departDepuisCompte,
+  ajouterApprenant, changerFormateur, chercherApprenants, chercherFormateurs, choisirModeleFeuille, cloturerDepuisCompte,
+  commenterFeuille, departDepuisCompte,
   envoyerLienDepuisCompte, feuilleSession, suiviDepuisCompte,
   importerModeleFeuille, modifierHoraires, retirerApprenant,
 } from './serviceEmargement'
@@ -136,6 +138,7 @@ export function FeuilleEmargement({ feuille, edition = null }) {
       <div className="em-feuille-outils">
         <span className={`pill ${classe}`}>{texte}</span>
         <span className="em-feuille-actions">
+          <BoutonCloturer feuille={feuille} onCloturer={edition?.cloturer} />
           {edition && feuille.modifiable?.horaires && (
             <button type="button" className="btn btn-line btn-sm" onClick={() => setPanneau('horaires')}>Modifier horaires et lieu</button>
           )}
@@ -146,6 +149,8 @@ export function FeuilleEmargement({ feuille, edition = null }) {
         </span>
       </div>
       {feuille.horaires_modifies && <p className="em-horaires-note">Horaires ou lieu modifiés pour cette demi-journée</p>}
+      {feuille.cloture_auto && <p className="em-aide">Clôturée automatiquement, 30 minutes après l’heure de fin.</p>}
+      <CommentaireFeuille feuille={feuille} onEnregistrer={edition?.commenter} />
       {panneau === 'horaires' && <FenetreHoraires feuille={feuille} onEnregistrer={edition.modifierHoraires} onFermer={fermer} />}
       {feuille.presentation
         ? <DocumentModele contenu={feuille.presentation.avant} nom="Haut de la feuille (modèle)" />
@@ -215,6 +220,18 @@ export function PageFeuille() {
     modifierHoraires: (corps) => appliquer(() => modifierHoraires(id, feuilleId, corps)),
     envoyerLien: (a) => appliquer(() => envoyerLienDepuisCompte(id, feuilleId, a.id)).catch(() => {}), // SCRUM-269
     depart: (a, heure) => appliquer(() => departDepuisCompte(id, feuilleId, a.id, heure)), // SCRUM-270 (RG-E17)
+    // SCRUM-271 : la demande de confirmation s'affiche à côté du bouton, pas dans le bandeau
+    cloturer: async (confirme) => {
+      try {
+        await appliquer(() => cloturerDepuisCompte(id, feuilleId, confirme))
+      } catch (e) {
+        if (e.code === 'CONFIRMATION_REQUISE') {
+          setMessage(null)
+          throw e
+        }
+      }
+    },
+    commenter: (texte) => appliquer(() => commenterFeuille(id, feuilleId, texte)).catch(() => {}),
   }
   return (
     <div className="wrap em-page">
