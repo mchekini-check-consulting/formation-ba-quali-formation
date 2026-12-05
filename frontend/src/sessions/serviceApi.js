@@ -180,7 +180,7 @@ export function creerSession(s, formateurs, apprenants) {
     formation: Number(s.formation), date_debut: s.debut, date_fin: s.fin,
     duree_heures: s.duree.replaceAll(',', '.'), modalite: s.modalite,
     lieu: demandeLieu(s.modalite) ? s.lieu.trim() : '', lien_classe_virtuelle: demandeLien(s.modalite) ? s.lien.trim() : '',
-    nombre_places: Number(s.places), formateurs, apprenants,
+    cofinancee_fse: Boolean(s.fse), nombre_places: Number(s.places), formateurs, apprenants,
   })
 }
 
@@ -218,7 +218,7 @@ export async function valeursSession(id) {
   return {
     formation: String(s.formation), debut: s.date_debut, fin: s.date_fin,
     duree: s.duree_heures === null ? '' : String(Number(s.duree_heures)), places: String(s.nombre_places),
-    modalite: s.modalite, lieu: s.lieu || '', lien: s.lien_classe_virtuelle || '',
+    modalite: s.modalite, lieu: s.lieu || '', lien: s.lien_classe_virtuelle || '', fse: Boolean(s.cofinancee_fse),
   }
 }
 
@@ -228,7 +228,7 @@ export function modifierSession(id, s) {
     formation: Number(s.formation), date_debut: s.debut, date_fin: s.fin,
     duree_heures: s.duree.replaceAll(',', '.'), modalite: s.modalite,
     lieu: demandeLieu(s.modalite) ? s.lieu.trim() : '', lien_classe_virtuelle: demandeLien(s.modalite) ? s.lien.trim() : '',
-    nombre_places: Number(s.places),
+    cofinancee_fse: Boolean(s.fse), nombre_places: Number(s.places),
   }, 'PUT')
 }
 

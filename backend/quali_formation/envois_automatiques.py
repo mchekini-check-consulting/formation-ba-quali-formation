@@ -37,6 +37,7 @@ from quali_formation.emargement import cloturer_les_feuilles_dues
 from quali_formation.emargement_lien import (
     envoyer_les_rappels as envoyer_les_rappels_emargement,
 )
+from quali_formation.emargement_pdf import produire_les_manquants
 from quali_formation.envois import (
     TYPES_MIME,
     envoi_service,
@@ -446,6 +447,7 @@ def _boucle():
             creer_les_rappels()  # SCRUM-203 : notifications des envois « Me le rappeler »
             envoyer_les_rappels_emargement()  # SCRUM-269 (RG-E14) : rappel aux apprenants qui n'ont pas signé
             cloturer_les_feuilles_dues()  # SCRUM-271 (RG-E20) : clôture automatique 30 minutes après la fin
+            produire_les_manquants()  # SCRUM-271 (2/2) : PDF et preuves des feuilles clôturées qui n'en ont pas
         except Exception as e:  # noqa: BLE001 : la boucle ne doit jamais s'arrêter
             erreur = type(e).__name__
         finally:

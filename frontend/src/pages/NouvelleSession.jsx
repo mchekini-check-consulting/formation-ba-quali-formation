@@ -18,7 +18,7 @@ import '../sessions/sessions.css'
 // et sa modalité (modifiables).
 // Pas d'heure de début ni de fin : seules les heures d'envoi des documents sont gérées (plan d'envoi).
 const ETAPES = ['Informations', 'Formateurs', 'Apprenants']
-const VIDE = { formation: '', debut: '', fin: '', duree: '', places: '', modalite: PRESENTIEL, lieu: '', lien: '' }
+const VIDE = { formation: '', debut: '', fin: '', duree: '', places: '', modalite: PRESENTIEL, lieu: '', lien: '', fse: false }
 function Champ({ id, label, erreur, children }) {
   return (
     <div className="field">
@@ -122,6 +122,11 @@ export function EtapeInformations({ s, erreurs, saisie, formations, changer }) {
       <div className="ns-grille">
         <Champ id="ns-places" label="Nombre de places" erreur={erreurs.places}><input type="number" min="1" step="1" {...saisie('places')} /></Champ>
       </div>
+      {/* SCRUM-271 (RG-E23) : emblème « Cofinancé par l'Union européenne » sur les feuilles d'émargement PDF */}
+      <label className="ns-case" htmlFor="ns-fse">
+        <input id="ns-fse" type="checkbox" checked={Boolean(s.fse)} onChange={(e) => changer({ fse: e.target.checked })} />
+        <span>Session cofinancée par le FSE+ <small>(emblème « Cofinancé par l’Union européenne » sur les feuilles d’émargement)</small></span>
+      </label>
     </>
   )
 }

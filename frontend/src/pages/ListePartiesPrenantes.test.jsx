@@ -46,10 +46,10 @@ describe('Liste des apprenants (SCRUM-112)', () => {
     installerFauxBackend()
     afficher()
     const [camille, hugo, lea, yanis] = await lignes()
-    expect(camille.textContent).toBe('CMCamille Martincamille.martin@acme.fr07 45 21 36 98SalariéAcmeCheffe de projet2 sessions')
-    expect(hugo.textContent).toBe('HBHugo Bernardhugo.bernard@acme.fr——Acme—1 session')
+    expect(camille.textContent).toBe('CMCamille Martincamille.martin@acme.fr07 45 21 36 98SalariéAcmeCheffe de projet2 sessionsPrésences')
+    expect(hugo.textContent).toBe('HBHugo Bernardhugo.bernard@acme.fr——Acme—1 sessionPrésences')
     expect(lea.textContent).toBe('LMLéa Moreaulea.moreau@gmail.com—Demandeur d’emploi—0 session')
-    expect(yanis.textContent).toBe('YPYanis Petityanis.petit@marine.fr06 12 34 56 78ParticulierGlobex—1 session')
+    expect(yanis.textContent).toBe('YPYanis Petityanis.petit@marine.fr06 12 34 56 78ParticulierGlobex—1 sessionPrésences')
     // Statut dans une pastille verte, bulle d'initiales en couleur
     expect(within(camille).getByText('Salarié').className).toBe('app-pastille app-pastille-verte')
     expect(camille.querySelector('.bulle').className).toBe('bulle bulle-1')

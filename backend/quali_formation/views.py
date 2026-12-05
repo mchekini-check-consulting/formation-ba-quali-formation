@@ -27,6 +27,7 @@ from quali_formation.emargement_feuille import modification_feuille_service
 from quali_formation.emargement_horaires import horaires_feuille_service
 from quali_formation.emargement_lien import lien_apprenant_service
 from quali_formation.emargement_modele import modele_feuille_service
+from quali_formation.emargement_pdf import presences_service
 from quali_formation.entreprises import (
     RechercheTropCourte,
     ServiceEntreprisesIndisponible,
@@ -89,6 +90,8 @@ from quali_formation.yousign import etat as yousign_etat
 
 # SCRUM-242 : modèle Excel à télécharger
 XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+# Documents PDF (documents de session, fichiers reçus, feuilles d'émargement et preuves)
+PDF_MIME = 'application/pdf'
 
 
 @api_view(["GET"])
@@ -505,7 +508,7 @@ def _fichier(lire, *args):
     except ErreurMetier as e:
         return _erreur(e)
     reponse = HttpResponse(contenu, content_type=type_mime)
-    a_telecharger = not type_mime.startswith(('application/pdf', 'image/'))
+    a_telecharger = not type_mime.startswith((PDF_MIME, 'image/'))
     reponse['Content-Disposition'] = content_disposition_header(a_telecharger, nom)
     return reponse
 
@@ -1058,7 +1061,7 @@ def pdf_document_session(request, utilisateur, pk, document):
         fichier, nom = document_session_service.pdf(utilisateur, pk, document)
     except ErreurMetier as e:
         return _erreur(e)
-    reponse = HttpResponse(fichier, content_type='application/pdf')
+    reponse = HttpResponse(fichier, content_type=PDF_MIME)
     reponse['Content-Disposition'] = content_disposition_header(True, nom)
     reponse['Cache-Control'] = 'no-store'
     return reponse
@@ -1472,6 +1475,45 @@ def cloturer_feuille(request, utilisateur, pk, feuille):
     CONFIRMATION_REQUISE (avant l'heure de fin), DEJA_CLOTUREE ; 400 PAS_EN_COURS ; 401 ; 404."""
     try:
         return Response(emargement_service.cloturer(utilisateur, pk, feuille, _corps(request).get('confirme') is True))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+# SCRUM-271 (2/2) : feuille PDF et preuves (gestionnaire seulement), présences d'un apprenant
+
+def _fichier_feuille(utilisateur, pk, feuille, quoi):
+    try:
+        contenu, nom = emargement_service.fichier(utilisateur, pk, feuille, quoi)
+    except ErreurMetier as e:
+        return _erreur(e)
+    reponse = HttpResponse(contenu, content_type=PDF_MIME)
+    reponse['Content-Disposition'] = content_disposition_header(quoi == 'preuves', nom)
+    reponse['Cache-Control'] = 'no-store'
+    return reponse
+
+
+@api_view(["GET"])
+@_connexion_requise
+def pdf_feuille(request, utilisateur, pk, feuille):
+    """GET /sessions/<id>/emargement/<feuille>/feuille.pdf : la feuille PDF figée à la clôture (affichée) ; 409
+    PAS_CLOTUREE ; 401 ; 404."""
+    return _fichier_feuille(utilisateur, pk, feuille, 'pdf')
+
+
+@api_view(["GET"])
+@_connexion_requise
+def preuves_feuille(request, utilisateur, pk, feuille):
+    """GET /sessions/<id>/emargement/<feuille>/preuves.pdf : le fichier de preuves (téléchargé) ; 409 PAS_CLOTUREE ;
+    401 ; 404. Données personnelles : gestionnaire seulement, jamais par le lien du formateur."""
+    return _fichier_feuille(utilisateur, pk, feuille, 'preuves')
+
+
+@api_view(["GET"])
+@_connexion_requise
+def presences_apprenant(request, utilisateur, pk):
+    """GET /apprenants/<id>/presences : ses demi-journées et son statut (fiche de l'apprenant, RG-E25) ; 401, 404."""
+    try:
+        return Response(presences_service.presences(utilisateur, pk))
     except ErreurMetier as e:
         return _erreur(e)
 

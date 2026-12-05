@@ -15,7 +15,8 @@ describe('service Sessions', () => {
     expect(url).toBe('/api/sessions/')
     expect(JSON.parse(options.body)).toEqual({
       formation: 2, date_debut: '2026-11-18', date_fin: '2026-11-20', duree_heures: '21.5',
-      modalite: 'PRESENTIEL', lieu: 'Lyon', lien_classe_virtuelle: '', nombre_places: 10, formateurs: [4], apprenants: [1, 2],
+      modalite: 'PRESENTIEL', lieu: 'Lyon', lien_classe_virtuelle: '', cofinancee_fse: false, nombre_places: 10, formateurs: [4],
+      apprenants: [1, 2],
     })
   })
 
