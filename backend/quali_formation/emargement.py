@@ -118,9 +118,9 @@ def _valeurs_feuille(session, organisme, periode):
 
 
 def _mettre_a_jour(feuille, valeurs, formateurs, defaut):
-    """Feuille pas encore lancée : elle suit la session. Elle garde son formateur tant qu'il est affecté à la session
-    (remplaçant choisi pour la demi-journée, lot B) ; sinon, le formateur par défaut (RG-E35)."""
-    if feuille.formateur_id not in formateurs:
+    """Feuille pas encore lancée : elle suit la session. Elle garde son formateur tant qu'il est affecté à la session,
+    ou s'il remplace le formateur prévu pour cette demi-journée (RG-E48) ; sinon, le formateur par défaut (RG-E35)."""
+    if not feuille.formateur_remplacant and feuille.formateur_id not in formateurs:
         valeurs = {**valeurs, 'formateur': defaut}
     if any(getattr(feuille, champ) != valeur for champ, valeur in valeurs.items()):
         for champ, valeur in valeurs.items():
@@ -185,20 +185,30 @@ def _personne(p):
     return f'{p.prenom} {p.nom}'.strip() if p else ''
 
 
-def _apprenants(session):
-    return [_personne(a) for a in session.apprenants.order_by('nom', 'prenom', 'id')]
+def apprenants_de(feuille):
+    """RG-E43, RG-E44 : les apprenants attendus sur la feuille : les inscrits à la session, moins ceux retirés de cette
+    feuille. Seule source de la liste (rappel, PDF, heures des lots suivants)."""
+    return (feuille.session.apprenants.exclude(pk__in=feuille.apprenants_retires.values('pk'))
+            .select_related('entreprise_cliente').order_by('nom', 'prenom', 'id'))
+
+
+def a_signe(feuille, apprenant):
+    """RG-E44 : un apprenant qui a signé ne se retire plus. La signature des apprenants est le lot C (SCRUM-254) :
+    personne n'a encore pu signer."""
+    return False
 
 
 def decrire(feuille, a=None):
     """Une feuille dans l'onglet Émargement et sur l'écran formateur."""
     a = a or maintenant()
     etat = statut(feuille, a)
-    attendus = feuille.session.apprenants.count()
+    attendus = apprenants_de(feuille).count()
     return {'id': feuille.pk, 'date': feuille.date, 'periode': feuille.periode,
             'periode_libelle': feuille.get_periode_display(), 'heure_debut': heure_fr(feuille.heure_debut),
             'heure_fin': heure_fr(feuille.heure_fin), 'lieu': lieu_affiche(feuille),
             'distanciel': feuille.modalite == Session.Modalite.DISTANCIEL,
-            'formateur': _personne(feuille.formateur), 'statut': etat, 'statut_libelle': LIBELLES_STATUTS[etat],
+            'formateur': _personne(feuille.formateur), 'remplacant': feuille.formateur_remplacant,
+            'statut': etat, 'statut_libelle': LIBELLES_STATUTS[etat],
             'attendus': attendus, 'signes': 0, 'lancement_possible': lancement_possible(feuille, a),
             'lancement_a_partir_de': heure_fr(_debut_lancement(feuille)),
             'ouverte_le': feuille.ouverte_le}
@@ -212,14 +222,47 @@ def detail(feuille, a=None):
     return {**decrire(feuille, a), 'formation': session.formation.intitule, 'date_libelle': date_fr(feuille.date),
             'organisme': {'nom': organisme.raison_sociale, 'nda': organisme.numero_declaration_activite,
                           'adresse': organisme.adresse},
-            'apprenants': [{'nom': nom, 'signature': None} for nom in _apprenants(session)],
+            'apprenants': [{'id': ap.pk, 'nom': _personne(ap), 'signature': None} for ap in apprenants_de(feuille)],
             'signature_formateur': feuille.signature_formateur or None, 'session_id': session.pk}
+
+
+# ---- Modifier la feuille (SCRUM-266) ----
+
+MODIFIABLES = {'apprenants': (A_VENIR, A_LANCER, EN_COURS), 'formateur': (A_VENIR, A_LANCER)}  # RG-E43, RG-E47
+
+
+def modifiable(feuille, quoi, a=None):
+    """RG-E43 : à venir ou à lancer : apprenants et formateur ; en cours : les apprenants ; clôturée ou non émargée :
+    rien (décision BA du 05/12/2026 pour la non émargée)."""
+    return statut(feuille, a) in MODIFIABLES[quoi]
+
+
+def _texte_modification(m):
+    personne = _personne(m.apprenant or m.formateur) or 'Une personne supprimée'
+    return f'{personne} · {m.get_action_display().lower()}'
+
+
+def detail_gestionnaire(feuille, a=None):
+    """La feuille ouverte depuis l'onglet Émargement : ce qui peut s'y modifier et le suivi des modifications (RG-E43,
+    qui et quand). Jamais sur l'écran du formateur (CA11)."""
+    remplacant = None
+    if feuille.formateur_remplacant and feuille.formateur and settings.EMARGEMENT_CLE_LIENS:
+        remplacant = chemin_formateur(lien_formateur(feuille.session, feuille.formateur, feuille))
+    return {**detail(feuille, a), 'chemin_remplacant': remplacant,
+            'modifiable': {quoi: modifiable(feuille, quoi, a) for quoi in MODIFIABLES},
+            'modifications': [{'texte': _texte_modification(m), 'par': _personne(m.par) or (m.par.email if m.par else ''),
+                               'le': m.le}
+                              for m in feuille.modifications.select_related('apprenant', 'formateur', 'par')]}
 
 
 # ---- Lien du formateur (SCRUM-264) ----
 
-def lien_formateur(session, formateur):
-    return signing.dumps({'s': session.pk, 'f': formateur.pk}, key=_cle(), salt=SEL_FORMATEUR)
+def lien_formateur(session, formateur, feuille=None):
+    """RG-E04 : lien du formateur pour la session ; RG-E48 : lien d'un remplaçant, pour cette seule demi-journée."""
+    contenu = {'s': session.pk, 'f': formateur.pk}
+    if feuille is not None:
+        contenu['d'] = feuille.pk
+    return signing.dumps(contenu, key=_cle(), salt=SEL_FORMATEUR)
 
 
 def chemin_formateur(lien):
@@ -232,36 +275,65 @@ def lien_valable(session, jour=None):
     return session.date_debut - timedelta(days=1) <= jour <= session.date_fin
 
 
+def _verifier_periode(debut, fin):
+    """Lien utilisable du jour `debut` au jour `fin` : avant, « sera valable à partir du … » ; après, plus valable."""
+    jour = maintenant().date()
+    if jour < debut:
+        raise _refus('LIEN_PAS_ENCORE_VALABLE', f'Ce lien sera valable à partir du {date_fr(debut)}.', 404)
+    if jour > fin:
+        raise lien_invalide()
+
+
+def _lien_remplacant(session, formateur, feuille_id):
+    """RG-E48 : le remplaçant ouvre seulement sa demi-journée, de la veille au soir de ce jour, tant qu'il en est le
+    formateur ; 404 LIEN_INVALIDE sinon."""
+    feuille = session.feuilles_emargement.filter(pk=feuille_id, formateur_id=formateur).first()
+    if feuille is None:
+        raise lien_invalide()
+    _verifier_periode(feuille.date - timedelta(days=1), feuille.date)
+    return Formateur.objects.get(pk=formateur), feuille.pk
+
+
 def ouvrir_lien(lien):
-    """(session, formateur) d'un lien encore valable et toujours affecté à la session ; 404 LIEN_INVALIDE sinon."""
+    """(session, formateur, demi-journée) d'un lien encore valable : formateur toujours affecté à la session (lien de
+    la session, demi-journée None) ou remplaçant d'une demi-journée (RG-E48) ; 404 LIEN_INVALIDE sinon."""
     try:
         contenu = signing.loads(lien, key=_cle(), salt=SEL_FORMATEUR)
         session = Session.objects.select_related('formation').get(pk=contenu['s'])
-        formateur = session.formateurs.get(pk=contenu['f'])
+        if 'd' in contenu:
+            formateur, demi = _lien_remplacant(session, contenu['f'], contenu['d'])
+        else:
+            formateur, demi = session.formateurs.get(pk=contenu['f']), None
     except (signing.BadSignature, KeyError, TypeError, ValueError, Session.DoesNotExist, Formateur.DoesNotExist):
         raise lien_invalide() from None
-    if not lien_valable(session):
-        raise lien_invalide()
-    return session, formateur
+    _verifier_periode(session.date_debut - timedelta(days=1), session.date_fin)
+    return session, formateur, demi
 
 
-def _texte_lien(session, formateur, adresse):
-    debut, fin = date_fr(session.date_debut - timedelta(days=1)), date_fr(session.date_fin)
+def _texte_lien(session, formateur, adresse, feuille=None):
+    if feuille is not None:  # RG-E48 : remplaçant pour une demi-journée
+        objet = (f'pour remplacer le formateur prévu le {date_fr(feuille.date)} '
+                 f'({feuille.get_periode_display().lower()}, {heure_fr(feuille.heure_debut)} – {heure_fr(feuille.heure_fin)})')
+        validite = f'Il ne vaut que pour cette demi-journée, jusqu’au {date_fr(feuille.date)}.'
+    else:
+        objet = f'({date_fr(session.date_debut)} – {date_fr(session.date_fin)})'
+        validite = (f'Il est valable du {date_fr(session.date_debut - timedelta(days=1))} au '
+                    f'{date_fr(session.date_fin)}.')
     return (f'Bonjour {formateur.prenom},\n\nVoici votre lien personnel pour l’émargement de la formation '
-            f'« {session.formation.intitule} » ({date_fr(session.date_debut)} – {date_fr(session.date_fin)}) :\n\n'
-            f'{adresse}\n\nIl vous permet d’ouvrir chaque demi-journée en signant, puis d’afficher le QR code que les '
-            f'apprenants scannent pour signer leur présence. Il est valable du {debut} au {fin}. Ne le transmettez '
-            f'pas : il est à votre nom.\n\n{organisme_de(session).raison_sociale}')
+            f'« {session.formation.intitule} » {objet} :\n\n{adresse}\n\nIl vous permet d’ouvrir la demi-journée en '
+            f'signant, puis d’afficher le QR code que les apprenants scannent pour signer leur présence. {validite} Ne le '
+            f'transmettez pas : il est à votre nom.\n\n{organisme_de(session).raison_sociale}')
 
 
-def envoyer_lien(session, formateur):
-    """Envoie au formateur son lien personnel par e-mail (adresse du centre, SCRUM-206). False si l'e-mail ne peut pas
-    partir (adresse du centre vide, serveur d'e-mails absent, adresse de l'écran inconnue)."""
+def envoyer_lien(session, formateur, feuille=None):
+    """Envoie au formateur son lien personnel par e-mail (adresse du centre, SCRUM-206) ; `feuille` : lien du remplaçant
+    pour cette demi-journée (RG-E48). False si l'e-mail ne peut pas partir (adresse du centre vide, serveur d'e-mails
+    absent, adresse de l'écran inconnue)."""
     organisme = organisme_de(session)
     if not (organisme.email_envoi and settings.ENVOI_EMAILS_ACTIF and settings.ADRESSE_FRONTEND and formateur.email):
         return False
-    adresse = f'{settings.ADRESSE_FRONTEND}{chemin_formateur(lien_formateur(session, formateur))}'
-    email = EmailMessage(f'Émargement · {session.formation.intitule}', _texte_lien(session, formateur, adresse),
+    adresse = f'{settings.ADRESSE_FRONTEND}{chemin_formateur(lien_formateur(session, formateur, feuille))}'
+    email = EmailMessage(f'Émargement · {session.formation.intitule}', _texte_lien(session, formateur, adresse, feuille),
                          from_email=organisme.email_envoi, to=[formateur.email], reply_to=[organisme.email_envoi])
     try:
         email.send()
@@ -381,14 +453,14 @@ class EmargementService:
     def obtenir(self, utilisateur, session_id, feuille_id):
         session = self._session(utilisateur, session_id)
         synchroniser(session)
-        return detail(self._feuille(session, feuille_id))
+        return detail_gestionnaire(self._feuille(session, feuille_id))
 
     @log_metier("service", champs=[CHAMP_ORGANISME, "session_id", "feuille_id"], message="Demi-journée ouverte")
     def lancer(self, utilisateur, session_id, feuille_id, signature):
         """SCRUM-265 : « Lancer » depuis l'onglet : l'écran formateur s'ouvre sur le poste du gestionnaire et le formateur
         signe dans le cadre (décision BA du 04/12/2026)."""
         feuille = self._feuille(self._session(utilisateur, session_id), feuille_id)
-        return detail(lancer(feuille.pk, signature, FeuilleEmargement.Ouverture.COMPTE, utilisateur))
+        return detail_gestionnaire(lancer(feuille.pk, signature, FeuilleEmargement.Ouverture.COMPTE, utilisateur))
 
     def qr_code(self, utilisateur, session_id, feuille_id):
         return qr_code(self._feuille(self._session(utilisateur, session_id), feuille_id))
@@ -417,39 +489,39 @@ class EmargementService:
 
 
 class EcranFormateurService:
-    """SCRUM-264 : écran du formateur, ouvert avec son lien personnel, sans compte."""
+    """SCRUM-264 : écran du formateur, ouvert avec son lien personnel, sans compte. SCRUM-266 (RG-E48) : le lien d'un
+    remplaçant n'ouvre que sa demi-journée ; aucune modification de la feuille ici (CA11)."""
 
     @staticmethod
-    def _feuille(session, formateur, feuille_id):
-        feuille = (session.feuilles_emargement.select_related('session__formation', 'formateur')
-                   .filter(pk=feuille_id, formateur=formateur).first())
+    def _feuilles(session, formateur, demi):
+        feuilles = session.feuilles_emargement.filter(formateur=formateur).select_related('session__formation', 'formateur')
+        return feuilles.filter(pk=demi) if demi is not None else feuilles
+
+    def _feuille(self, session, formateur, demi, feuille_id):
+        feuille = self._feuilles(session, formateur, demi).filter(pk=feuille_id).first()
         if feuille is None:
             raise _refus('FEUILLE_INTROUVABLE', 'Feuille d’émargement introuvable', 404)
         return feuille
 
     def ecran(self, lien):
         """Ses demi-journées de la session (seulement celles où il est le formateur de la feuille)."""
-        session, formateur = ouvrir_lien(lien)
+        session, formateur, demi = ouvrir_lien(lien)
         synchroniser(session)
         a = maintenant()
         return {'formation': session.formation.intitule, 'formateur': _personne(formateur),
                 'date_debut': session.date_debut, 'date_fin': session.date_fin, 'aujourd_hui': a.date(),
-                'feuilles': [decrire(f, a) for f in session.feuilles_emargement.filter(formateur=formateur)
-                             .select_related('session', 'formateur')]}
+                'feuilles': [decrire(f, a) for f in self._feuilles(session, formateur, demi)]}
 
     def feuille(self, lien, feuille_id):
-        session, formateur = ouvrir_lien(lien)
-        return detail(self._feuille(session, formateur, feuille_id))
+        return detail(self._feuille(*ouvrir_lien(lien), feuille_id))
 
     @log_metier("service", champs=["feuille_id"], message="Demi-journée ouverte par le formateur")
     def lancer(self, lien, feuille_id, signature):
-        session, formateur = ouvrir_lien(lien)
-        feuille = self._feuille(session, formateur, feuille_id)
+        feuille = self._feuille(*ouvrir_lien(lien), feuille_id)
         return detail(lancer(feuille.pk, signature, FeuilleEmargement.Ouverture.LIEN))
 
     def qr_code(self, lien, feuille_id):
-        session, formateur = ouvrir_lien(lien)
-        return qr_code(self._feuille(session, formateur, feuille_id))
+        return qr_code(self._feuille(*ouvrir_lien(lien), feuille_id))
 
 
 # ---- Paramètres › Émargement (RG-E34) ----

@@ -16,6 +16,7 @@ from quali_formation.emargement import (
     parametres_emargement_service,
     scanner,
 )
+from quali_formation.emargement_feuille import modification_feuille_service
 from quali_formation.entreprises import (
     RechercheTropCourte,
     ServiceEntreprisesIndisponible,
@@ -1369,5 +1370,46 @@ def scanner_qr(request, jeton):
     404 QR_INVALIDE (RG-E07, RG-E08). La signature de l'apprenant est le lot C."""
     try:
         return Response(scanner(jeton))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+# ---- SCRUM-266 : modifier la feuille d'émargement (gestionnaire seulement) ----
+
+@api_view(["POST"])
+@_connexion_requise
+def retirer_apprenant_feuille(request, utilisateur, pk, feuille, apprenant):
+    """POST /sessions/<id>/emargement/<feuille>/apprenants/<apprenant>/retirer (RG-E44) ; 400 DEJA_SIGNE,
+    DERNIER_APPRENANT, FEUILLE_NON_MODIFIABLE ; 401 ; 404."""
+    try:
+        return Response(modification_feuille_service.retirer(utilisateur, pk, feuille, apprenant))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET", "POST"])
+@_connexion_requise
+def apprenants_feuille(request, utilisateur, pk, feuille):
+    """GET ?q= : apprenants du centre qui ne sont pas sur la feuille ; POST {apprenant} ou {creer: {nom_complet, email,
+    entreprise}} : ajouter (RG-E45) ; 400 SESSION_COMPLETE, EMAIL_INVALIDE, NOM_INCOMPLET ; 409 ; 401 ; 404."""
+    try:
+        if request.method == 'POST':
+            return Response(modification_feuille_service.ajouter(utilisateur, pk, feuille, _corps(request)))
+        return Response(modification_feuille_service.candidats_apprenants(utilisateur, pk, feuille,
+                                                                          request.query_params.get('q')))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET", "POST"])
+@_connexion_requise
+def formateur_feuille(request, utilisateur, pk, feuille):
+    """GET ?q= : formateurs du centre ; POST {formateur} ou {creer: {nom_complet, email}} : changer de formateur pour
+    cette demi-journée (RG-E48) ; 400 FEUILLE_NON_MODIFIABLE, EMAIL_INVALIDE ; 409 MEME_FORMATEUR ; 401 ; 404."""
+    try:
+        if request.method == 'POST':
+            return Response(modification_feuille_service.changer_formateur(utilisateur, pk, feuille, _corps(request)))
+        return Response(modification_feuille_service.candidats_formateurs(utilisateur, pk, feuille,
+                                                                          request.query_params.get('q')))
     except ErreurMetier as e:
         return _erreur(e)

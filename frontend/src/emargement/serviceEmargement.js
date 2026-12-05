@@ -51,3 +51,12 @@ export const qrParLien = (l, f) => appel(`${ecran(l)}feuilles/${encodeURICompone
 
 // QR code scanné par l'apprenant
 export const scannerQr = (jeton) => appel(`/emargement/scan/${encodeURIComponent(jeton)}/`)
+
+// SCRUM-266 : modifier la feuille (gestionnaire) : retirer, chercher et ajouter un apprenant, changer de formateur
+export const retirerApprenant = (id, f, apprenant) =>
+  appel(`${feuille(id, f)}apprenants/${encodeURIComponent(apprenant)}/retirer`, { methode: 'POST', corps: {} })
+export const chercherApprenants = (id, f, q) => appel(`${feuille(id, f)}apprenants/?q=${encodeURIComponent(q)}`)
+export const ajouterApprenant = (id, f, corps) => appel(`${feuille(id, f)}apprenants/`, { methode: 'POST', corps })
+export const chercherFormateurs = (id, f, q) => appel(`${feuille(id, f)}formateur/?q=${encodeURIComponent(q)}`)
+export const changerFormateur = (id, f, corps) => appel(`${feuille(id, f)}formateur/`, { methode: 'POST', corps })
+export const listerEntreprisesCentre = () => appel('/entreprises/')

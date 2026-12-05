@@ -858,6 +858,10 @@ class FeuilleEmargement(models.Model):
     ouverture = models.CharField(max_length=10, choices=Ouverture.choices, blank=True, default='')
     ouverte_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     cloturee_le = models.DateTimeField(null=True, blank=True)
+    # SCRUM-266 (RG-E44) : apprenants inscrits à la session mais retirés de cette feuille (la feuille montre les inscrits,
+    # moins ceux-là) ; (RG-E48) formateur changé pour cette seule demi-journée : la mise à jour automatique n'y touche plus
+    apprenants_retires = models.ManyToManyField(Apprenant, blank=True, related_name='+')
+    formateur_remplacant = models.BooleanField(default=False)
 
     class Meta:
         db_table = 'feuille_emargement'
@@ -870,3 +874,29 @@ class FeuilleEmargement(models.Model):
     @property
     def lancee(self):
         return self.ouverte_le is not None
+
+
+class ModificationEmargement(models.Model):
+    """SCRUM-266 (RG-E44, RG-E45, RG-E48) : suivi de chaque modification d'une feuille d'émargement (qui, quand).
+    Aucune donnée personnelle copiée : seulement les liens vers les fiches."""
+
+    class Action(models.TextChoices):
+        RETRAIT = 'RETRAIT', 'Retiré de la feuille'
+        AJOUT = 'AJOUT', 'Remis sur la feuille'
+        INSCRIPTION = 'INSCRIPTION', 'Inscrit à la session et ajouté à la feuille'
+        CREATION = 'CREATION', 'Créé, inscrit à la session et ajouté à la feuille'
+        FORMATEUR = 'FORMATEUR', 'Formateur changé pour cette demi-journée'
+
+    feuille = models.ForeignKey(FeuilleEmargement, on_delete=models.CASCADE, related_name='modifications')
+    action = models.CharField(max_length=12, choices=Action.choices)
+    apprenant = models.ForeignKey(Apprenant, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    formateur = models.ForeignKey(Formateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'modification_emargement'
+        ordering = ('le', 'id')
+
+    def __str__(self):
+        return f'{self.action} ({self.feuille_id})'
