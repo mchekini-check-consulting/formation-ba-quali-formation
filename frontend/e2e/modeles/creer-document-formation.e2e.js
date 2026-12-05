@@ -1,5 +1,5 @@
 // Parcours « Bibliothèque – Créer un document pour une formation » (RG-M30 à RG-M35, critères 1 à 13) : accueil
-// (« ← Retour », carte « Créer un document »), fenêtre, dossier de la formation (vide puis avec ses documents),
+// (sans « ← Retour » depuis SCRUM-275, carte « Créer un document »), fenêtre, dossier de la formation (vide puis avec ses documents),
 // document à signer créé à partir de zéro, questionnaire à partir de zéro, « À partir de la Bibliothèque »
 import { expect, test } from '@playwright/test'
 import { creerCompteParApi, creerFormationBrouillon, emailUnique } from '../outils'
@@ -10,12 +10,11 @@ test('créer un document à signer et un questionnaire pour une formation, depui
   await creerCompteParApi(page.request)
   await creerFormationBrouillon(page, 'Excel intermédiaire')
 
-  // CA1, CA2 : « ← Retour » à la place du titre, plus de libellé « Formations », première carte « Créer un document »
+  // CA2 : première carte « Créer un document » ; SCRUM-275 : accueil sans « ← Retour », titres visibles
   await page.goto('/bibliotheque')
-  await expect(page.getByRole('button', { name: '← Retour' })).toBeVisible()
-  // Titres gardés pour les lecteurs d'écran, masqués à l'écran
-  await expect(page.getByRole('heading', { level: 1, name: 'Bibliothèque' })).toHaveClass('sr-only')
-  await expect(page.getByRole('heading', { name: 'Formations' })).toHaveClass('sr-only')
+  await expect(page.getByRole('heading', { level: 1, name: 'Bibliothèque' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '← Retour' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Formations' })).toBeVisible()
   const premiere = page.locator('.bib-tuiles > *').first()
   await expect(premiere).toHaveText('Créer un documentpour une formation')
   await expect(premiere).toHaveCSS('border-top-style', 'dashed')

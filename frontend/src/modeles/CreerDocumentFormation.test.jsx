@@ -72,23 +72,7 @@ async function ouvrirDepuisDossier(id = 7) {
 const depart = (nom) => within(fenetre()).getByRole('radio', { name: new RegExp(nom) })
 
 describe('Accueil de la Bibliothèque (critères 1 et 2)', () => {
-  it('CA1 : « ← Retour » à la place du titre (gardé pour les lecteurs d’écran) ; « Formations » n’est plus affiché', async () => {
-    simulerBackend()
-    const router = createMemoryRouter(routes, { initialEntries: ['/tableau-de-bord', '/bibliotheque'], initialIndex: 1 })
-    render(<RouterProvider router={router} />)
-    expect((await screen.findByRole('heading', { level: 1, name: 'Bibliothèque' })).className).toBe('sr-only')
-    expect(screen.getByRole('heading', { level: 2, name: 'Formations' }).className).toBe('sr-only')
-    fireEvent.click(screen.getByRole('button', { name: '← Retour' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/tableau-de-bord'))
-  })
-
-  it('CA1 : ouverte directement, « ← Retour » ramène à l’accueil', async () => {
-    simulerBackend()
-    const router = afficher('/bibliotheque')
-    fireEvent.click(await screen.findByRole('button', { name: '← Retour' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
-  })
-
+  // CA1 (« ← Retour », titre caché) : remplacé par SCRUM-275, voir Bibliotheque.test.jsx
   it('CA2 : la première carte de la grille est « Créer un document — pour une formation », en pointillés', async () => {
     simulerBackend()
     afficher('/bibliotheque')

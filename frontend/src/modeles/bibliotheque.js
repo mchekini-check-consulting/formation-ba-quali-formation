@@ -61,3 +61,6 @@ export function filtrerFormations(formations, recherche) {
 export const lienNouveauDocumentFormation = (formation) => `${lienDossier(formation)}/documents/nouveau`
 export const lienDocumentFormation = (formation, id) => `${lienDossier(formation)}/documents/${id}`
 export const lienNouveauFormulaireFormation = (formation, type) => `${lienDossier(formation)}/${type === 'QUIZ' ? 'quiz' : 'questionnaires'}/nouveau`
+
+// SCRUM-275 : nombre d'une tuile de l'accueil : « 1 modèle », « 9 modèles », « 0 quiz »
+export const texteNombre = (nombre, [singulier, pluriel]) => `${nombre} ${nombre === 1 ? singulier : pluriel}`
