@@ -16,6 +16,12 @@
 .em-periode.actif{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0 / 8%)}
 .em-periode:disabled{opacity:.45;cursor:default}
 .em-jour h3{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:16px}
+/* « À venir » : « 1 jour sur 6 » et « Voir plus » sous la liste (maquette prototype-sessions, em-more) */
+.em-plus{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:14px;padding-top:12px;border-top:1px solid var(--line)}
+.em-plus-info{font-size:12.5px;color:var(--ink-3)}
+.em-plus-b{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--brand-text);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
+.em-plus-b:hover{background:var(--brand-soft);border-color:var(--brand)}
+.em-plus-b:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .em-demis{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
 .em-demi{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 .em-demi p{margin:0}
