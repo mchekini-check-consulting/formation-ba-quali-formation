@@ -1,15 +1,82 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
+import Icone from '../components/Icone'
+import { ConfirmerRetrait, MenuLigne, Modifications, PanneauRecherche } from './EditionFeuille'
 import { dateCourte, horaires, pastille } from './reglesEmargement'
-import { feuilleSession } from './serviceEmargement'
+import {
+  ajouterApprenant, changerFormateur, chercherApprenants, chercherFormateurs, feuilleSession, retirerApprenant,
+} from './serviceEmargement'
 import './emargement.css'
+
+// Lignes des apprenants ; SCRUM-266 (RG-E44) : menu ⋯ « Retirer de la feuille » si la feuille le permet
+function TableApprenants({ feuille, edition }) {
+  const [aRetirer, setARetirer] = useState(null)
+  const retirable = edition && feuille.modifiable?.apprenants
+  return (
+    <table className="em-table">
+      <thead>
+        <tr><th scope="col">Apprenant</th><th scope="col">Signature</th>{retirable && <th scope="col" aria-label="Actions" />}</tr>
+      </thead>
+      <tbody>
+        {feuille.apprenants.map((a) => (aRetirer === a.id
+          ? (
+            <tr key={a.id}>
+              <td colSpan={3}>
+                <ConfirmerRetrait nom={a.nom} onAnnuler={() => setARetirer(null)}
+                  onRetirer={() => { setARetirer(null); edition.retirer(a) }} />
+              </td>
+            </tr>
+          )
+          : (
+            <tr key={a.id ?? a.nom}>
+              <td>{a.nom}</td>
+              <td className="em-case" />
+              {retirable && (
+                <td className="em-actions">
+                  <MenuLigne libelle={`Actions pour ${a.nom}`} choix="Retirer de la feuille" onChoisir={() => setARetirer(a.id)} />
+                </td>
+              )}
+            </tr>
+          )))}
+      </tbody>
+    </table>
+  )
+}
+
+// Tableau du formateur ; SCRUM-266 (RG-E48) : menu ⋯ « Changer de formateur » sur une feuille à venir ou à lancer
+function TableFormateur({ feuille, edition, onChanger }) {
+  const changeable = edition && feuille.modifiable?.formateur
+  return (
+    <table className="em-table">
+      <thead><tr><th scope="col">Formateur</th><th scope="col">Signature</th>{edition && <th scope="col" aria-label="Actions" />}</tr></thead>
+      <tbody>
+        <tr>
+          <td>{feuille.formateur || 'Aucun formateur'}{feuille.remplacant && <span className="em-remplacant">Remplaçant</span>}</td>
+          <td className="em-case">
+            {feuille.signature_formateur && <img src={feuille.signature_formateur} alt={`Signature de ${feuille.formateur}`} />}
+          </td>
+          {edition && (
+            <td className="em-actions">
+              {changeable
+                ? <MenuLigne libelle="Actions pour le formateur" choix="Changer de formateur" onChoisir={onChanger} />
+                : <span className="em-aide" title="La feuille est lancée : le formateur ne peut plus changer">—</span>}
+            </td>
+          )}
+        </tr>
+      </tbody>
+    </table>
+  )
+}
 
 // RG-E47 : la feuille dans la présentation du PDF (en pleine largeur, comme un écran normal) : en-tête de
 // l'organisme, Formation / Date / Horaires / Lieu, les apprenants et le formateur avec leur case de signature
-// (vide tant que personne n'a signé). Lot A : consultation seulement (modifications : lot B).
-export function FeuilleEmargement({ feuille }) {
+// (vide tant que personne n'a signé). SCRUM-266 : `edition` (feuille ouverte par le gestionnaire) ajoute les
+// modifications permises par le statut de la feuille ; sans `edition`, consultation seule (écran formateur).
+export function FeuilleEmargement({ feuille, edition = null }) {
   const { texte, classe } = pastille(feuille)
+  const [panneau, setPanneau] = useState(null) // 'apprenant' | 'formateur'
+  const fermer = () => setPanneau(null)
   return (
     <article className="em-feuille" aria-label={`Feuille d’émargement · ${dateCourte(feuille.date)} ${feuille.periode_libelle}`}>
       <div className="em-feuille-tete">
@@ -29,40 +96,72 @@ export function FeuilleEmargement({ feuille }) {
           <tr><th scope="row">Lieu</th><td>{feuille.lieu}</td></tr>
         </tbody>
       </table>
-      <p className="em-sous-titre">Apprenants <span className="em-nombre">{feuille.apprenants.length}</span></p>
-      <table className="em-table">
-        <thead><tr><th scope="col">Apprenant</th><th scope="col">Signature</th></tr></thead>
-        <tbody>
-          {feuille.apprenants.map((a) => <tr key={a.nom}><td>{a.nom}</td><td className="em-case" /></tr>)}
-        </tbody>
-      </table>
-      <table className="em-table">
-        <thead><tr><th scope="col">Formateur</th><th scope="col">Signature</th></tr></thead>
-        <tbody>
-          <tr>
-            <td>{feuille.formateur || 'Aucun formateur'}</td>
-            <td className="em-case">
-              {feuille.signature_formateur && <img src={feuille.signature_formateur} alt={`Signature de ${feuille.formateur}`} />}
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div className="em-barre">
+        <p className="em-sous-titre">Apprenants <span className="em-nombre">{feuille.apprenants.length}</span></p>
+        {edition && feuille.modifiable?.apprenants && (
+          <button type="button" className="btn btn-line btn-sm" aria-expanded={panneau === 'apprenant'}
+            onClick={() => setPanneau(panneau === 'apprenant' ? null : 'apprenant')}>+ Ajouter un apprenant</button>
+        )}
+      </div>
+      {panneau === 'apprenant' && (
+        <PanneauRecherche titre="Ajouter un apprenant" placeholder="Nom et prénom, ex. Julie Martin" apprenant
+          chercher={edition.chercherApprenants} onFermer={fermer}
+          onChoisir={(id) => edition.ajouter({ apprenant: id }).then(fermer)}
+          onCreer={(creer) => edition.ajouter({ creer }).then(fermer)} />
+      )}
+      <TableApprenants feuille={feuille} edition={edition} />
+      <TableFormateur feuille={feuille} edition={edition} onChanger={() => setPanneau('formateur')} />
+      {panneau === 'formateur' && (
+        <PanneauRecherche titre="Changer de formateur pour cette demi-journée" placeholder="Nom et prénom du remplaçant"
+          apprenant={false} chercher={edition.chercherFormateurs} onFermer={fermer}
+          onChoisir={(id) => edition.changerFormateur({ formateur: id }).then(fermer)}
+          onCreer={(creer) => edition.changerFormateur({ creer }).then(fermer)} />
+      )}
+      {edition && <Modifications modifications={feuille.modifications} />}
     </article>
   )
 }
 
-// Page « Ouvrir » / « Voir la feuille » de l'onglet Émargement
+// Page « Ouvrir » / « Voir la feuille » de l'onglet Émargement (gestionnaire) ; SCRUM-266 : modifications
 export function PageFeuille() {
   const { id, feuille: feuilleId } = useParams()
   const [feuille, setFeuille] = useState(null)
   const [erreur, setErreur] = useState(null)
+  const [message, setMessage] = useState(null)
   useEffect(() => { feuilleSession(id, feuilleId).then(setFeuille).catch(setErreur) }, [id, feuilleId])
+
+  // Après une modification réussie : la feuille renvoyée par le serveur et son message ; un refus : son message
+  const appliquer = useCallback(async (action) => {
+    try {
+      const resultat = await action()
+      setFeuille(resultat)
+      setMessage({ texte: resultat.message, ok: true })
+    } catch (e) {
+      setMessage({ texte: e.message, ok: false })
+      throw e
+    }
+  }, [])
+  const chercherA = useCallback((q) => chercherApprenants(id, feuilleId, q).then((r) => r.apprenants), [id, feuilleId])
+  const chercherF = useCallback((q) => chercherFormateurs(id, feuilleId, q).then((r) => r.formateurs), [id, feuilleId])
+  const edition = {
+    retirer: (a) => appliquer(() => retirerApprenant(id, feuilleId, a.id)).catch(() => {}),
+    ajouter: (corps) => appliquer(() => ajouterApprenant(id, feuilleId, corps)),
+    changerFormateur: (corps) => appliquer(() => changerFormateur(id, feuilleId, corps)),
+    chercherApprenants: chercherA,
+    chercherFormateurs: chercherF,
+  }
   return (
     <div className="wrap em-page">
       <Link className="fs-retour" to={`/sessions/${id}`} state={{ onglet: 'emargement' }}>‹ Émargement de la session</Link>
       {erreur && <ErreurChargement erreur={erreur} />}
       {!erreur && !feuille && <p className="chargement">Chargement de la feuille…</p>}
-      {feuille && <FeuilleEmargement feuille={feuille} />}
+      {message && (
+        <div className={`sp-bandeau ${message.ok ? '' : 'em-bandeau-ko'}`} role={message.ok ? 'status' : 'alert'}>
+          {message.ok && <Icone nom="check" taille={18} epaisseur={2.4} />}<span>{message.texte}</span>
+          <button type="button" className="sp-fermer" aria-label="Fermer le message" onClick={() => setMessage(null)}><Icone nom="x" taille={18} /></button>
+        </div>
+      )}
+      {feuille && <FeuilleEmargement feuille={feuille} edition={edition} />}
     </div>
   )
 }

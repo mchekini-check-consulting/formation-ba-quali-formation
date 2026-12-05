@@ -72,3 +72,32 @@
 .em-horaires legend{font-weight:600;font-size:13px;padding:0 4px}
 .em-horaires label{display:flex;align-items:center;gap:6px}
 .em-lien-formateur{display:inline-flex;gap:6px;margin-right:6px;vertical-align:middle}
+
+/* SCRUM-266 : modifier la feuille (gestionnaire) */
+.em-barre{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.em-actions{width:48px;text-align:center}
+.em-menu{position:relative;display:inline-block}
+.em-points{border:0;background:none;padding:4px 8px;border-radius:8px;font-size:16px;line-height:1;cursor:pointer;color:var(--ink-2)}
+.em-points:hover,.em-points[aria-expanded="true"]{background:var(--surface-2)}
+.em-menu-liste{position:absolute;right:0;top:100%;z-index:5;min-width:200px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
+.em-menu-liste button{display:block;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;text-align:left;font:inherit;cursor:pointer;color:var(--ink)}
+.em-menu-liste button:hover{background:var(--surface-2)}
+.em-confirmer{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.em-confirmer span{flex:1}
+.em-remplacant{display:block;font-size:12px;font-weight:700;color:var(--warn)}
+.em-panneau{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.em-panneau-tete{display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.em-panneau input,.em-panneau select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.em-suggestions{display:flex;flex-direction:column;gap:4px}
+.em-suggestion{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font:inherit;text-align:left;cursor:pointer;color:var(--ink)}
+.em-suggestion:hover{border-color:var(--brand)}
+.em-initiales{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--brand-soft);color:var(--brand-text);font-size:12px;font-weight:700;flex:none}
+.em-nouveau{display:flex;flex-direction:column;gap:8px}
+.em-nouveau-champs{display:flex;flex-wrap:wrap;gap:8px}
+.em-champ-email{display:flex;flex-direction:column;gap:4px;flex:1 1 220px}
+.em-nouveau-actions{display:flex;gap:8px}
+.em-modifications h3{margin:0 0 6px;font-size:15px}
+.em-modifications ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.em-bandeau-ko{background:var(--warn-soft) !important;color:var(--warn) !important}
+.em-suggestions-liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.em-suggestion{width:100%}

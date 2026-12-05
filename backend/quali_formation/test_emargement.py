@@ -125,8 +125,8 @@ class FeuillesTests(Base):
         detail = self.client.get(f'/sessions/{self.session.pk}/emargement/{feuille.pk}/').json()
         self.assertEqual((detail['formation'], detail['date_libelle'], detail['organisme']['nda']),
                          ('Excel intermédiaire', '07/12/2026', '11755555555'))
-        self.assertEqual(detail['apprenants'], [{'nom': 'Paul Garnier', 'signature': None},
-                                                {'nom': 'Inès Moreau', 'signature': None}])
+        self.assertEqual([(a['nom'], a['signature']) for a in detail['apprenants']],
+                         [('Paul Garnier', None), ('Inès Moreau', None)])
         self.assertIsNone(detail['signature_formateur'])
 
     def test_securite_401_404(self):
@@ -189,6 +189,9 @@ class LienFormateurTests(Base):
 
     def test_rg_e04_lien_valable_de_la_veille_a_la_fin_de_la_session(self):
         lien = self.lien()
+        with mock.patch.object(emargement, 'maintenant', return_value=timezone.localtime(a(date(2026, 12, 4), 8))):
+            self.assertEqual(Client().get(f'/emargement/formateur/{lien}/').json()['detail'],
+                             'Ce lien sera valable à partir du 06/12/2026.')
         for moment, statut in ((a(date(2026, 12, 6), 8), 200), (a(date(2026, 12, 5), 23), 404),
                                (a(date(2026, 12, 14), 20), 200), (a(date(2026, 12, 15), 8), 404)):
             with self.subTest(moment),                     mock.patch.object(emargement, 'maintenant', return_value=timezone.localtime(moment)):

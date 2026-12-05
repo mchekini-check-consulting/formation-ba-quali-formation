@@ -144,6 +144,10 @@ urlpatterns = [
     path('sessions/<int:pk>/emargement/<int:feuille>/', views.feuille_emargement),
     path('sessions/<int:pk>/emargement/<int:feuille>/lancer', views.lancer_feuille),
     path('sessions/<int:pk>/emargement/<int:feuille>/qr', views.qr_feuille),
+    # SCRUM-266 : modifier la feuille (retirer, ajouter un apprenant, changer de formateur)
+    path('sessions/<int:pk>/emargement/<int:feuille>/apprenants/<int:apprenant>/retirer', views.retirer_apprenant_feuille),
+    path('sessions/<int:pk>/emargement/<int:feuille>/apprenants/', views.apprenants_feuille),
+    path('sessions/<int:pk>/emargement/<int:feuille>/formateur/', views.formateur_feuille),
     path('sessions/<int:pk>/formateurs/<int:formateur>/lien', views.lien_formateur),
     path('organisme/emargement/', views.parametres_emargement),
     path('emargement/formateur/<str:lien>/', views.ecran_formateur),
