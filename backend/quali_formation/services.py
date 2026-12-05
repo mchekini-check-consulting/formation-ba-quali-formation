@@ -951,22 +951,28 @@ class ModeleService:
 
     @log_metier("service", champs=[CHAMP_ORGANISME, "formation_id", CHAMP_TYPE_MODELE],
                 message="Modèle de la formation créé")
-    def creer_modele_formation(self, utilisateur, formation_id, type_modele, contenu, nom_fichier_importe=None):
+    def creer_modele_formation(self, utilisateur, formation_id, type_modele, contenu, nom_fichier_importe=None,
+                               signature=GARDER_SIGNATURE):
         """SCRUM-218 : « Enregistrer » le nouveau modèle de la formation (RG8 : rien n'est créé avant). RG17 : le
         contenu envoyé part du modèle générique, puis il est indépendant. RG16 : 409 si la formation a déjà le sien.
         404 : formation d'un autre organisme ou document inconnu. SCRUM-249 : la copie garde la signature du document
-        type (son bloc de signature est dans le contenu envoyé)."""
+        type (son bloc de signature est dans le contenu envoyé) ; signature des modèles de la formation : `signature`
+        réglée dans l'éditeur de la copie (null = sans signature), sinon celle du document type."""
         formation, origine = self._formation_et_origine(utilisateur, formation_id, type_modele)
         if formation.statut == Formation.Statut.ARCHIVEE:
             raise FormationArchivee()
         _verifier_contenu(contenu, nom_fichier_importe)
+        if signature is GARDER_SIGNATURE:
+            signature = self._signature_generique(utilisateur, origine)
+        else:
+            signature = _signature_a_enregistrer(origine.type, signature, None)
         if ModeleFormation.objects.filter(formation=formation, type=origine.type).exists():
             raise ModeleFormationExistant()
         try:
             with transaction.atomic():
                 modele = ModeleFormation.objects.create(formation=formation, type=origine.type, contenu=contenu,
                                                         nom_fichier_importe=nom_fichier_importe[:255] if nom_fichier_importe else None,
-                                                        signature=self._signature_generique(utilisateur, origine))
+                                                        signature=signature)
         except IntegrityError as exc:  # deux créations en même temps : la contrainte d'unicité tranche (RG16)
             raise ModeleFormationExistant() from exc
         return self._decrire_formation(utilisateur, origine, modele, dictionnaire_variables())
@@ -1050,11 +1056,15 @@ class ModeleService:
 
     @log_metier("service", champs=[CHAMP_ORGANISME, "formation_id", CHAMP_TYPE_MODELE],
                 message="Modèle de la formation modifié")
-    def modifier_modele_formation(self, utilisateur, formation_id, type_modele, contenu, nom_fichier_importe=None):
+    def modifier_modele_formation(self, utilisateur, formation_id, type_modele, contenu, nom_fichier_importe=None,
+                                  signature=GARDER_SIGNATURE):
         """SCRUM-219 : « Enregistrer » dans l'éditeur d'un modèle de la formation (RG8). Après un import Word, le nom
-        du nouveau fichier ; sinon celui déjà enregistré est gardé. Le modèle générique n'est jamais touché."""
+        du nouveau fichier ; sinon celui déjà enregistré est gardé. Le modèle générique n'est jamais touché.
+        Signature des modèles de la formation (évolution SCRUM-249/262) : `signature` enregistrée avec le modèle de la
+        formation, mêmes contrôles que le document type (null = retirée ; absente = inchangée)."""
         _, origine, modele = self._modele_formation(utilisateur, formation_id, type_modele)
         _verifier_contenu(contenu, nom_fichier_importe)
+        modele.signature = _signature_a_enregistrer(origine.type, signature, modele)
         modele.contenu = contenu
         if nom_fichier_importe:
             modele.nom_fichier_importe = nom_fichier_importe[:255]

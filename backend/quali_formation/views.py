@@ -941,17 +941,22 @@ def dossier_formation(request, utilisateur, pk):
 def modele_formation(request, utilisateur, pk, type_modele):
     """Un modèle de la formation : /formations/<id>/modeles/<type>/
     - GET (SCRUM-219) : le modèle pour l'éditeur ; 401, 404.
-    - POST (SCRUM-218) {contenu, nom_fichier_importe?} : 201 le modèle créé ; 400 CONTENU_INVALIDE /
+    - POST (SCRUM-218) {contenu, nom_fichier_importe?, signature?} : 201 le modèle créé ; 400 CONTENU_INVALIDE /
       FORMATION_ARCHIVEE, 401, 404, 409 MODELE_FORMATION_EXISTANT.
-    - PUT (SCRUM-219) {contenu, nom_fichier_importe?} : 200 le modèle enregistré ; 400, 401, 404.
+    - PUT (SCRUM-219) {contenu, nom_fichier_importe?, signature?} : 200 le modèle enregistré ; 400, 401, 404.
+    `signature` (signature des modèles de la formation) : null = sans signature ; absente = inchangée (PUT) ou celle
+    du document type (POST) ; 400 DOCUMENT_NON_SIGNABLE, SIGNATURE_SANS_SIGNATAIRE, SIGNATURE_INVALIDE.
     Créations, modifications et suppressions journalisées par le service (jamais le contenu)."""
-    contenu, nom_fichier = request.data.get('contenu'), request.data.get('nom_fichier_importe')
+    donnees = request.data if isinstance(request.data, dict) else {}
+    contenu, nom_fichier = donnees.get('contenu'), donnees.get('nom_fichier_importe')
+    signature = donnees.get('signature', GARDER_SIGNATURE)
     try:
         if request.method == 'POST':
-            modele = modele_service.creer_modele_formation(utilisateur, pk, type_modele, contenu, nom_fichier)
+            modele = modele_service.creer_modele_formation(utilisateur, pk, type_modele, contenu, nom_fichier, signature)
             return Response(modele, status=status.HTTP_201_CREATED)
         if request.method == 'PUT':
-            return Response(modele_service.modifier_modele_formation(utilisateur, pk, type_modele, contenu, nom_fichier))
+            return Response(modele_service.modifier_modele_formation(utilisateur, pk, type_modele, contenu, nom_fichier,
+                                                                     signature))
         return Response(modele_service.obtenir_modele_formation(utilisateur, pk, type_modele))
     except ErreurMetier as e:
         return _erreur(e)
