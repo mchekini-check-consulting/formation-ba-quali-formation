@@ -110,7 +110,10 @@ test('dupliquer pour une formation une convention avec signature : la copie gard
   await fenetre.getByRole('button', { name: 'Créer le modèle de la formation' }).click()
   const copie = page.getByRole('textbox', { name: 'Convention de formation' })
   await expect(zones(copie)).toHaveText(['Pour l’entreprise', 'Pour l’organisme'])
-  await expect(page.getByRole('region', { name: 'Signature électronique' })).toHaveCount(0) // hors de cette US
+  // Évolution SCRUM-249/262 : la copie pour une formation a aussi sa carte, avec la signature du document type
+  const carteCopie = page.getByRole('region', { name: 'Signature électronique' })
+  await expect(carteCopie.getByRole('checkbox', { name: /L’entreprise cliente/ })).toBeChecked()
+  await expect(carteCopie.getByRole('button', { name: 'Retirer la signature' })).toBeVisible()
   const creation = page.waitForResponse((r) => r.request().method() === 'POST' && /\/formations\/\d+\/modeles\/CONVENTION\/$/.test(r.url()))
   await page.getByRole('button', { name: 'Enregistrer' }).click()
   const reponse = await creation

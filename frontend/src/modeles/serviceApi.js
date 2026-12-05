@@ -124,12 +124,14 @@ export const MESSAGE_RETABLI = 'Modèle d’origine rétabli. Les modèles de la
 // SCRUM-218 : GET /modeles/<type>/formations -> { disponibles, deja_crees : [{ id, intitule }] } (hors archivées)
 export const formationsPourDuplication = (type) => lire(`/modeles/${encodeURIComponent(type)}/formations`)
 
-// SCRUM-218 : POST /formations/<id>/modeles/<type>/ { contenu, nom_fichier_importe? } -> 201 le modèle de la formation ;
-// 409 MODELE_FORMATION_EXISTANT si elle a déjà le sien (RG16)
-export const creerModeleFormation = (formation, type, contenu, nomFichierImporte = null) => lire(
+// SCRUM-218 : POST /formations/<id>/modeles/<type>/ { contenu, nom_fichier_importe?, signature? } -> 201 le modèle de
+// la formation ; 409 MODELE_FORMATION_EXISTANT si elle a déjà le sien (RG16). Signature des modèles de la formation :
+// `undefined` = champ non envoyé (la copie prend la signature du document type)
+export const creerModeleFormation = (formation, type, contenu, nomFichierImporte = null, signature = undefined) => lire(
   `/formations/${encodeURIComponent(formation)}/modeles/${encodeURIComponent(type)}/`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(nomFichierImporte ? { contenu, nom_fichier_importe: nomFichierImporte } : { contenu }),
+    body: JSON.stringify({ contenu, ...(nomFichierImporte ? { nom_fichier_importe: nomFichierImporte } : {}),
+      ...(signature === undefined ? {} : { signature }) }),
   })
 export const messageCreationFormation = (intitule) => `Modèle de la formation « ${intitule} » créé.`
 
@@ -166,11 +168,14 @@ const adresseModeleFormation = (formation, type) => `/formations/${encodeURIComp
 // SCRUM-219 : GET /formations/<id>/modeles/<type>/ -> le modèle de la formation (formation, contenu, variables…)
 export const obtenirModeleFormation = (formation, type) => lire(adresseModeleFormation(formation, type))
 
-// SCRUM-219 : PUT /formations/<id>/modeles/<type>/ { contenu, nom_fichier_importe? } -> le modèle enregistré
-export const enregistrerModeleFormation = (formation, type, contenu, nomFichierImporte = null) => lire(adresseModeleFormation(formation, type), {
-  method: 'PUT', headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify(nomFichierImporte ? { contenu, nom_fichier_importe: nomFichierImporte } : { contenu }),
-})
+// SCRUM-219 : PUT /formations/<id>/modeles/<type>/ { contenu, nom_fichier_importe?, signature? } -> le modèle
+// enregistré ; signature des modèles de la formation : null = retirée, `undefined` = champ non envoyé (gardée)
+export const enregistrerModeleFormation = (formation, type, contenu, nomFichierImporte = null, signature = undefined) => lire(
+  adresseModeleFormation(formation, type), {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ contenu, ...(nomFichierImporte ? { nom_fichier_importe: nomFichierImporte } : {}),
+      ...(signature === undefined ? {} : { signature }) }),
+  })
 export const messageEnregistrementFormation = (intitule) => `Document enregistré pour la formation « ${intitule} ».`
 
 // SCRUM-219 : POST /formations/<id>/modeles/<type>/reinitialiser -> le modèle de la formation, dont le contenu est

@@ -805,10 +805,11 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
   // SCRUM-247 (RG39, RG18 bis) : « Rétablir le document type » dans la fenêtre si le document affiché en diffère
   const [confirmerRetablir, setConfirmerRetablir] = useState(false)
   const differentDuGenerique = nonEnregistre || enregistre.identique_generique === false
-  // SCRUM-249 : carte « Signature électronique » sur un document type à signer (pas sur les modèles de la formation) ;
-  // { reglage, actif } : actif = zones dans le document ; enregistré avec « Enregistrer » (champ signature)
+  // SCRUM-249 : carte « Signature électronique » sur un document à signer : document type et, depuis l'évolution
+  // SCRUM-249/262, modèle de la formation (nouvelle copie comprise) ; { reglage, actif } : actif = zones dans le
+  // document ; enregistré avec « Enregistrer » (champ signature), sans toucher au document type.
   // RG-M32 : document créé avec « Ce document doit être signé » (il a alors une signature)
-  const signable = (!formation && estSignable(modele.type)) || (cree && Boolean(modele.signature))
+  const signable = (!cree && estSignable(modele.type)) || (cree && Boolean(modele.signature))
   const [signature, setSignature] = useState(() => ({ reglage: reglageInitial(modele.type, modele.signature),
     actif: Boolean(modele.signature) }))
   // SCRUM-262 : « Ajouter la signature » de la fenêtre « Envoyer pour signature » ouvre la carte du document
@@ -857,14 +858,16 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
       if (nouveau) {
         // RG17 : le modèle de la formation part du document affiché (document type, « Mon document » compris) ;
         // RG35 : retour sur la Bibliothèque, où la tuile de la formation apparaît
-        await creerModeleFormation(formation.id, modele.type, contenu.current, fichierImporte)
+        await creerModeleFormation(formation.id, modele.type, contenu.current, fichierImporte,
+          signable ? aEnregistrer : undefined)
         toast(messageCreationFormation(formation.intitule))
         autoriser()
         navigate(LIEN_BIBLIOTHEQUE)
         return
       }
       if (deLaFormation) {
-        setEnregistre(await enregistrerModeleFormation(formation.id, modele.type, contenu.current, importAEnregistrer))
+        setEnregistre(await enregistrerModeleFormation(formation.id, modele.type, contenu.current, importAEnregistrer,
+          signable ? aEnregistrer : undefined))
         toast(messageEnregistrementFormation(formation.intitule))
         setImportAEnregistrer(null)
         setNonEnregistre(false)
