@@ -184,3 +184,13 @@
 .em-commentaire p{margin:0}
 .em-commentaire-form{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .em-commentaire-form textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+
+/* SCRUM-271 (2/2) : feuille PDF, preuves, présences de l'apprenant */
+.em-fenetre-pdf{width:min(900px,calc(100vw - 32px));display:flex;flex-direction:column;gap:10px;padding:16px}
+.em-fenetre-pdf-tete{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.em-fenetre-pdf-tete h2{margin:0;font-size:17px}
+.em-pdf{width:100%;height:70vh;border:1px solid var(--line);border-radius:8px}
+.em-presences{width:min(720px,calc(100vw - 32px));display:flex;flex-direction:column;gap:10px;padding:16px;max-height:85vh;overflow:auto}
+.ns-case{display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-size:14px}
+.ns-case small{display:block;color:var(--ink-3)}
+.app-sessions .btn{margin-left:8px}

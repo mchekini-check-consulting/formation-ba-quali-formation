@@ -306,6 +306,9 @@ class Session(models.Model):
     modalite = models.CharField(max_length=20, choices=Modalite.choices, default=Modalite.PRESENTIEL)
     lieu = models.CharField(max_length=255, blank=True)
     lien_classe_virtuelle = models.CharField(max_length=500, blank=True)
+    # SCRUM-271 (RG-E23) : session cofinancée par le FSE+ : emblème « Cofinancé par l'Union européenne » sur les
+    # feuilles d'émargement PDF (décision BA du 05/12/2026 : une case sur la session)
+    cofinancee_fse = models.BooleanField(default=False)
     nombre_places = models.PositiveIntegerField(null=True, blank=True)
     statut = models.CharField(max_length=10, choices=Statut.choices, default=Statut.PREVUE)
     formateurs = models.ManyToManyField(Formateur, related_name='sessions', blank=True)
@@ -887,6 +890,12 @@ class FeuilleEmargement(models.Model):
     commentaire = models.TextField(blank=True, default='')
     commentaire_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     commentaire_le = models.DateTimeField(null=True, blank=True)
+    # SCRUM-271 (2/2, RG-E23, RG-E24) : feuille PDF et fichier de preuves (PDF), produits une seule fois à la clôture
+    # et jamais régénérés ; données personnelles : servis seulement au gestionnaire ; conservés avec la feuille
+    pdf = models.BinaryField(null=True, blank=True)
+    pdf_le = models.DateTimeField(null=True, blank=True)
+    preuves = models.BinaryField(null=True, blank=True)
+    preuves_le = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = 'feuille_emargement'

@@ -451,7 +451,17 @@ def cloturer_les_feuilles_dues(a=None):
 
 @log_metier("service", champs=["feuille_id"], message="Demi-journée clôturée automatiquement")
 def _cloturer_automatiquement(feuille_id, a):
-    return cloturer(feuille_id, auto=True, a=a)[1]
+    feuille, message = cloturer(feuille_id, auto=True, a=a)
+    _produire_documents(feuille)
+    return message
+
+
+def _produire_documents(feuille):
+    """SCRUM-271 (2/2) : feuille PDF et preuves produites juste après la clôture."""
+    from quali_formation.emargement_pdf import (
+        apres_cloture,  # import ici : emargement_pdf importe ce module
+    )
+    apres_cloture(feuille)
 
 
 def commenter(feuille, texte, utilisateur):
@@ -774,7 +784,17 @@ class EmargementService:
         """SCRUM-271 (RG-E19) : « Clôturer » depuis l'onglet Émargement ; 409 CONFIRMATION_REQUISE avant l'heure de fin."""
         feuille = self._feuille(self._session(utilisateur, session_id), feuille_id)
         feuille, message = cloturer(feuille.pk, confirme, utilisateur)
+        _produire_documents(feuille)
         return {**detail_gestionnaire(feuille), 'message': message}
+
+    @log_metier("service", champs=[CHAMP_ORGANISME, "session_id", "feuille_id", "quoi"],
+                message="Feuille d'émargement ou preuves téléchargées")
+    def fichier(self, utilisateur, session_id, feuille_id, quoi):
+        """SCRUM-271 (2/2, RG-E23 à RG-E25) : feuille PDF (`pdf`) ou preuves (`preuves`), gestionnaire seulement."""
+        from quali_formation.emargement_pdf import (
+            fichier,  # import ici : emargement_pdf importe ce module
+        )
+        return fichier(self._feuille(self._session(utilisateur, session_id), feuille_id), quoi)
 
     @log_metier("service", champs=[CHAMP_ORGANISME, "session_id", "feuille_id"],
                 message="Commentaire sur une demi-journée non émargée")
@@ -873,6 +893,7 @@ class EcranFormateurService:
         """SCRUM-271 (RG-E19) : « Clôturer » depuis l'écran du formateur."""
         feuille = self._feuille(*ouvrir_lien(lien), feuille_id)
         feuille, message = cloturer(feuille.pk, confirme)
+        _produire_documents(feuille)
         return {**detail(feuille), 'message': message}
 
     def qr_code(self, lien, feuille_id):

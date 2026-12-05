@@ -4,6 +4,7 @@ import ErreurChargement from '../components/ErreurChargement'
 import {
   horaires, joursAffiches, joursDeLaPeriode, jourLisible, JOURS_EN_PLUS, nombreDeJours, pastille, periodeParDefaut, PERIODES, texteJours,
 } from './reglesEmargement'
+import { FichiersFeuille } from './FichiersFeuille'
 import { feuillesSession } from './serviceEmargement'
 import './emargement.css'
 
@@ -30,8 +31,11 @@ function DemiJournee({ feuille, sessionId }) {
             <button type="button" className="btn btn-primary btn-sm" onClick={ecran}>QR code</button>
           </>
         )}
-        {/* SCRUM-271 (RG-E21) : non émargée : « Voir » pour le commentaire du gestionnaire */}
-        {['CLOTUREE', 'NON_EMARGEE'].includes(feuille.statut) && <button type="button" className="btn btn-line btn-sm" onClick={ouvrir}>Voir</button>}
+        {/* SCRUM-271 : clôturée : feuille PDF et preuves (RG-E25), puis le détail ; non émargée : « Voir » pour le
+            commentaire du gestionnaire (RG-E21) */}
+        {feuille.statut === 'CLOTUREE' && <FichiersFeuille sessionId={sessionId} feuille={feuille} />}
+        {feuille.statut === 'CLOTUREE' && <button type="button" className="btn btn-line btn-sm" onClick={ouvrir}>Détail</button>}
+        {feuille.statut === 'NON_EMARGEE' && <button type="button" className="btn btn-line btn-sm" onClick={ouvrir}>Voir</button>}
       </div>
     </article>
   )

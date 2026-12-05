@@ -3,6 +3,7 @@ import {
   classeBulle, libelleStatut, telephoneFr, texteSessions, VIDE,
 } from '../apprenants/apprenants'
 import ErreurChargement from '../components/ErreurChargement'
+import { BoutonPresences } from '../emargement/PresencesApprenant'
 import OngletEntreprises from '../entreprises/OngletEntreprises'
 import { messageFichiersNonEnregistres } from '../formateurs/formateurs'
 import '../formateurs/formateurs.css'
@@ -115,7 +116,10 @@ function Apprenants({ total, onTotal }) {
                 <b>{a.entreprise || VIDE}</b>
                 {(a.entreprise || a.poste) && <small>{a.poste || VIDE}</small>}
               </span>
-              <span className="app-col app-sessions">{texteSessions(a.nombre_sessions)}</span>
+              <span className="app-col app-sessions">
+                {texteSessions(a.nombre_sessions)}
+                {a.nombre_sessions > 0 && <BoutonPresences apprenant={a} />}
+              </span>
             </li>
           ))}
         </ul>

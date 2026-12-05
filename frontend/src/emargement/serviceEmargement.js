@@ -80,6 +80,21 @@ export const cloturerDepuisCompte = (id, f, confirme) => appel(`${feuille(id, f)
 export const cloturerParLien = (l, f, confirme) =>
   appel(`${ecran(l)}feuilles/${encodeURIComponent(f)}/cloturer`, { methode: 'POST', corps: { confirme } })
 export const commenterFeuille = (id, f, commentaire) => appel(`${feuille(id, f)}commentaire`, { methode: 'PUT', corps: { commentaire } })
+// SCRUM-271 (2/2) : feuille PDF (affichée) et preuves (téléchargées), gestionnaire seulement ; présences d'un apprenant
+export async function fichierFeuille(id, f, quoi) {
+  let reponse
+  try {
+    reponse = await fetch(`${apiBase()}${feuille(id, f)}${quoi === 'preuves' ? 'preuves.pdf' : 'feuille.pdf'}`, { credentials: 'include' })
+  } catch {
+    throw new ErreurEmargement('RESEAU', 'Le serveur ne répond pas : vérifiez votre connexion.')
+  }
+  if (!reponse.ok) {
+    const json = await reponse.json().catch(() => null)
+    throw new ErreurEmargement(json?.code || 'ERREUR', json?.detail || 'Le fichier n’a pas pu être ouvert. Réessayez.')
+  }
+  return reponse.blob()
+}
+export const presencesApprenant = (apprenant) => appel(`/apprenants/${encodeURIComponent(apprenant)}/presences`)
 export const envoyerLienParLien = (l, f, apprenant) =>
   appel(`${ecran(l)}feuilles/${encodeURIComponent(f)}/apprenants/${encodeURIComponent(apprenant)}/lien`, { methode: 'POST', corps: {} })
 

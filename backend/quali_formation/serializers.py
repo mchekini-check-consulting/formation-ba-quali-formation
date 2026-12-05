@@ -317,7 +317,7 @@ class SessionPlanningSerializer(serializers.ModelSerializer):
     class Meta:
         model = Session
         fields = ('id', 'formation', 'formation_intitule', 'date_debut', 'date_fin', 'heure_debut', 'heure_fin',
-                  'duree_heures', 'modalite', 'lieu', 'lien_classe_virtuelle', 'nombre_places', 'statut',
+                  'duree_heures', 'modalite', 'lieu', 'lien_classe_virtuelle', 'cofinancee_fse', 'nombre_places', 'statut',
                   'formateurs', 'formateurs_noms', 'apprenants', 'nombre_apprenants')
 
     def get_nombre_apprenants(self, session):
@@ -382,6 +382,7 @@ class SessionCreationSerializer(serializers.Serializer):
     modalite = serializers.ChoiceField(choices=Session.Modalite.choices)
     lieu = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
     lien_classe_virtuelle = serializers.CharField(max_length=500, required=False, allow_blank=True, default='')
+    cofinancee_fse = serializers.BooleanField(required=False, default=False)  # SCRUM-271 (RG-E23) : emblème FSE+
     nombre_places = serializers.IntegerField(min_value=1)
     formateurs = serializers.PrimaryKeyRelatedField(queryset=Formateur.objects.all(), many=True, required=False, default=list)
     apprenants = serializers.PrimaryKeyRelatedField(queryset=Apprenant.objects.all(), many=True, required=False, default=list)
