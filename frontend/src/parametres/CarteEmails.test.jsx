@@ -14,8 +14,9 @@ const ETIQUETTES = ['[Prénom]', '[Documents]', '[Formation]', '[Début]', '[Fin
 const PARAMETRES = { email_envoi: '', ...STANDARD, standard: STANDARD, etiquettes: ETIQUETTES }
 const ok = (json, status = 200) => ({ ok: status < 400, status, json: async () => json })
 
-function simulerBackend({ role = 'GESTIONNAIRE', parametres = PARAMETRES, enregistrement = null, lecture = null } = {}) {
+function simulerBackend({ role = 'GESTIONNAIRE', parametres = PARAMETRES, enregistrement = null, lecture = null, verifications = {} } = {}) {
   const fetchMock = vi.fn(async (url, options = {}) => {
+    if (url.endsWith('/emails/verification')) return ok(verifications[JSON.parse(options.body).email] || { erreur: null, suggestion: null })
     if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr', role, organisme: { id: 1, raison_sociale: 'Cap' } })
     if (url.endsWith('/organisme/emails/') && options.method === 'PUT') {
       return enregistrement ? enregistrement(JSON.parse(options.body)) : ok({ ...PARAMETRES, ...JSON.parse(options.body) })
@@ -137,5 +138,40 @@ describe('règles du bloc E-mails', () => {
     expect(insererEtiquette('Bonjour !', '[Prénom]', 8)).toEqual({ texte: 'Bonjour [Prénom]!', curseur: 16 })
     expect(insererEtiquette('Bonjour X', '[Prénom]', 8, 9)).toEqual({ texte: 'Bonjour [Prénom]', curseur: 16 })
     expect(insererEtiquette('Fin', '[Fin]')).toEqual({ texte: 'Fin[Fin]', curseur: 8 })
+  })
+})
+
+// SCRUM-200 critère 7 : adresse du centre vérifiée comme celle des fiches (complément SCRUM-208)
+describe('Paramètres : vérification du domaine de l’adresse du centre (SCRUM-200 critère 7)', () => {
+  const BLOQUE = 'Le domaine « domaine-inexistant.fr » n’existe pas. Vérifiez l’adresse.'
+
+  it('en quittant le champ : message à côté du champ ; suggestion cliquable en cas de faute de frappe', async () => {
+    const { carte, fetchMock } = await afficher({ verifications: {
+      'contact@domaine-inexistant.fr': { erreur: BLOQUE, suggestion: null },
+      'contact@gmial.com': { erreur: null, suggestion: 'contact@gmail.com' },
+    } })
+    const adresse = within(carte).getByLabelText(/Adresse e-mail du centre/)
+    fireEvent.change(adresse, { target: { value: 'contact@domaine-inexistant.fr' } })
+    fireEvent.blur(adresse)
+    expect(await within(carte).findByText(BLOQUE)).toBeTruthy()
+    expect(adresse.getAttribute('aria-invalid')).toBe('true')
+    fireEvent.change(adresse, { target: { value: 'contact@gmial.com' } })
+    expect(within(carte).queryByText(BLOQUE)).toBeNull()
+    fireEvent.blur(adresse)
+    fireEvent.click(await within(carte).findByRole('button', { name: 'contact@gmail.com' }))
+    expect(adresse.value).toBe('contact@gmail.com')
+    expect(appelsPut(fetchMock)).toHaveLength(0)
+  })
+
+  it('refus du serveur : message à côté du champ, saisie et ancienne adresse conservées', async () => {
+    const refus = () => ok({ code: 'DOMAINE_INEXISTANT', champ: 'email_envoi', detail: BLOQUE,
+      erreurs: [{ champ: 'email_envoi', code: 'DOMAINE_INEXISTANT', message: BLOQUE }] }, 400)
+    const { carte } = await afficher({ parametres: { ...PARAMETRES, email_envoi: 'contact@cap.fr' }, enregistrement: refus })
+    const adresse = within(carte).getByLabelText(/Adresse e-mail du centre/)
+    fireEvent.change(adresse, { target: { value: 'contact@domaine-inexistant.fr' } })
+    fireEvent.click(within(carte).getByRole('button', { name: 'Enregistrer' }))
+    expect(await within(carte).findByText(BLOQUE)).toBeTruthy()
+    expect(adresse.value).toBe('contact@domaine-inexistant.fr')
+    expect(screen.queryByText('Paramètres enregistrés.')).toBeNull()
   })
 })

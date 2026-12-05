@@ -12,6 +12,7 @@ from quali_formation.models import (
     Utilisateur,
 )
 from quali_formation.services import DonneesInvalides, ErreurMetier, _erreur_champ
+from quali_formation.verification_email import probleme_domaine
 
 # Étiquettes insérées dans le texte d'un clic, dans l'ordre de l'US
 ETIQUETTES = ('[Prénom]', '[Documents]', '[Formation]', '[Début]', '[Fin]', '[Questionnaire]', '[Organisme]')
@@ -23,17 +24,24 @@ def _texte(donnees, champ):
     return valeur.strip() if isinstance(valeur, str) else ''
 
 
+def _erreur_email(email):
+    """Adresse obligatoire, au format e-mail (critère 2), d'un domaine qui existe et reçoit des e-mails (SCRUM-200
+    critère 7, même vérification que les fiches) ; None si elle est bonne."""
+    if not email:
+        return _erreur_champ('email_envoi', 'EMAIL_REQUIS', 'L’adresse e-mail du centre est obligatoire.')
+    try:
+        validate_email(email)
+    except ValidationError:
+        return _erreur_champ('email_envoi', 'EMAIL_INVALIDE',
+                             'L’adresse e-mail n’est pas au bon format (ex. contact@organisme.fr).')
+    probleme = probleme_domaine(email)
+    return _erreur_champ('email_envoi', 'DOMAINE_INEXISTANT', probleme) if probleme else None
+
+
 def _erreurs(valeurs):
-    """Adresse obligatoire et au format e-mail (critère 2) ; objet et texte obligatoires, objet 255 caractères au plus."""
-    erreurs = []
-    if not valeurs['email_envoi']:
-        erreurs.append(_erreur_champ('email_envoi', 'EMAIL_REQUIS', 'L’adresse e-mail du centre est obligatoire.'))
-    else:
-        try:
-            validate_email(valeurs['email_envoi'])
-        except ValidationError:
-            erreurs.append(_erreur_champ('email_envoi', 'EMAIL_INVALIDE',
-                                         'L’adresse e-mail n’est pas au bon format (ex. contact@organisme.fr).'))
+    """Adresse du centre vérifiée (_erreur_email) ; objet et texte obligatoires, objet 255 caractères au plus."""
+    erreur_email = _erreur_email(valeurs['email_envoi'])
+    erreurs = [erreur_email] if erreur_email else []
     if not valeurs['objet_email']:
         erreurs.append(_erreur_champ('objet_email', 'CHAMP_REQUIS', 'L’objet est obligatoire.'))
     elif len(valeurs['objet_email']) > LONGUEUR_OBJET:
