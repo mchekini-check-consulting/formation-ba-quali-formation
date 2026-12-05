@@ -9,7 +9,8 @@ import { aujourdhuiParis } from './listeSessions'
 // ouvre un calendrier : 1er clic sur un jour = début, 2e clic = fin (la période s'applique et le calendrier se ferme).
 // « Appliquer » garde un début seul (« À partir du … ») ; « Effacer » retire la période. Échap ou un clic à côté ferment
 // le calendrier sans rien changer.
-export function ChoixPeriode({ du, au, onChoisir, aujourdhui = aujourdhuiParis() }) {
+// `libelle` : nom du filtre (« Période » par défaut ; SCRUM-172 : « Date de réception »)
+export function ChoixPeriode({ du, au, onChoisir, aujourdhui = aujourdhuiParis(), libelle = 'Période' }) {
   const [ouvert, setOuvert] = useState(false)
   const [choix, setChoix] = useState({ du, au })
   const [mois, setMois] = useState(moisDe(du || aujourdhui))
@@ -35,13 +36,13 @@ export function ChoixPeriode({ du, au, onChoisir, aujourdhui = aujourdhuiParis()
   const cases = casesMois(mois)
   return (
     <span className="sr-filtre sr-periode" ref={zone}>
-      <span aria-hidden="true">Période</span>
-      <button type="button" className={`app-inp sr-periode-bouton${du || au ? ' actif' : ''}`} aria-label={`Filtrer par période : ${libellePeriode({ du, au })}`}
+      <span aria-hidden="true">{libelle}</span>
+      <button type="button" className={`app-inp sr-periode-bouton${du || au ? ' actif' : ''}`} aria-label={`Filtrer par ${libelle.toLowerCase()} : ${libellePeriode({ du, au })}`}
               aria-haspopup="dialog" aria-expanded={ouvert} onClick={() => (ouvert ? setOuvert(false) : ouvrir())}>
         <Icone nom="cal" taille={16} /><span>{libellePeriode({ du, au })}</span>
       </button>
       {ouvert && (
-        <div className="sr-calendrier" role="dialog" aria-label="Choisir la période">
+        <div className="sr-calendrier" role="dialog" aria-label={`Choisir la ${libelle.toLowerCase()}`}>
           <div className="sr-cal-tete">
             <button type="button" className="sr-cal-nav" aria-label="Mois précédent" onClick={() => setMois(moisVoisin(mois, -1))}>‹</button>
             <b aria-live="polite">{titreMois(mois)}</b>

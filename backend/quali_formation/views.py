@@ -23,6 +23,7 @@ from quali_formation.logging.middleware import DEJA_ECRIT
 from quali_formation.models import Utilisateur
 from quali_formation.notifications import notification_service
 from quali_formation.parametres_emails import parametres_emails_service
+from quali_formation.questionnaires_session import questionnaires_session_service
 from quali_formation.reponses import reponse_service
 from quali_formation.serializers import (
     AjoutApprenantsSerializer,
@@ -405,6 +406,28 @@ def renvoyer_envoi(request, utilisateur, pk, envoi):
     401, 404, 409 AUCUN_ECHEC."""
     try:
         return Response(EnvoiSerializer(renvoyer(utilisateur, pk, envoi)).data)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def questionnaires_session(request, utilisateur, pk):
+    """SCRUM-172 : GET /sessions/<id>/questionnaires/ -> {lignes, reponses, total} (questionnaires reçus, répondus ou
+    en attente) ; 401, 404 SESSION_INTROUVABLE (autre centre)."""
+    try:
+        return Response(questionnaires_session_service.lister(utilisateur, pk))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def reponse_questionnaire_session(request, utilisateur, pk, reponse):
+    """SCRUM-172 : GET /sessions/<id>/questionnaires/<réponse>/ -> questionnaire tel que vu et réponses, en lecture
+    seule ; 401, 404 SESSION_INTROUVABLE / REPONSE_INTROUVABLE."""
+    try:
+        return Response(questionnaires_session_service.reponse(utilisateur, pk, reponse))
     except ErreurMetier as e:
         return _erreur(e)
 
