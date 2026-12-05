@@ -905,6 +905,8 @@ class ModificationEmargement(models.Model):
         FORMATEUR = 'FORMATEUR', 'Formateur changé pour cette demi-journée'
         MODELE = 'MODELE', 'Modèle de la feuille changé pour la session'
         HORAIRES = 'HORAIRES', 'Horaires ou lieu modifiés pour cette demi-journée'
+        DEPART = 'DEPART', 'Départ indiqué'  # SCRUM-270 (RG-E17)
+        SANS_DEPART = 'SANS_DEPART', 'Départ retiré'
 
     feuille = models.ForeignKey(FeuilleEmargement, on_delete=models.CASCADE, related_name='modifications')
     action = models.CharField(max_length=12, choices=Action.choices)
@@ -975,6 +977,10 @@ class SignatureApprenant(models.Model):
     appareil = models.CharField(max_length=120, blank=True, default='')  # « iOS 17.2 · Safari »
     navigateur_brut = models.CharField(max_length=500, blank=True, default='')  # texte envoyé par le navigateur
     adresse_ip = models.GenericIPAddressField(null=True, blank=True)
+    # SCRUM-270 (RG-E16) : retard décidé à la signature avec le seuil des Paramètres d'alors (décision BA du
+    # 05/12/2026 : changer le seuil ensuite ne modifie pas les signatures faites) ; (RG-E17) heure de départ anticipé
+    en_retard = models.BooleanField(default=False)
+    depart = models.TimeField(null=True, blank=True)
 
     class Meta:
         db_table = 'signature_apprenant'

@@ -1440,6 +1440,47 @@ def envoyer_lien_apprenant(request, utilisateur, pk, feuille, apprenant):
         return _erreur(e)
 
 
+# SCRUM-270 : départ anticipé (RG-E17) et suivi en direct (RG-E29)
+
+@api_view(["PUT"])
+@_connexion_requise
+def depart_apprenant(request, utilisateur, pk, feuille, apprenant):
+    """PUT /sessions/<id>/emargement/<feuille>/apprenants/<apprenant>/depart {heure: "15:30" | null} : la feuille et le
+    message ; 400 DEPART_IMPOSSIBLE, PAS_SIGNE, HEURE_INVALIDE ; 401 ; 404."""
+    try:
+        return Response(emargement_service.depart(utilisateur, pk, feuille, apprenant, _corps(request).get('heure')))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["PUT"])
+def depart_apprenant_formateur(request, lien, feuille, apprenant):
+    """PUT /emargement/formateur/<lien>/feuilles/<feuille>/apprenants/<apprenant>/depart : même chose par l'écran du
+    formateur."""
+    try:
+        return Response(ecran_formateur_service.depart(lien, feuille, apprenant, _corps(request).get('heure')))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def suivi_feuille(request, utilisateur, pk, feuille):
+    """GET /sessions/<id>/emargement/<feuille>/suivi : statut, « x/y signés », lignes des apprenants ; 401, 404."""
+    try:
+        return Response(emargement_service.suivi(utilisateur, pk, feuille))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+def suivi_feuille_formateur(request, lien, feuille):
+    try:
+        return Response(ecran_formateur_service.suivi(lien, feuille))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
 @api_view(["POST"])
 def envoyer_lien_apprenant_formateur(request, lien, feuille, apprenant):
     """POST /emargement/formateur/<lien>/feuilles/<feuille>/apprenants/<apprenant>/lien : même chose par l'écran du

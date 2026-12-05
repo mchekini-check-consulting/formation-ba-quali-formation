@@ -66,6 +66,14 @@ export const lienApprenant = (l) => appel(lienPerso(l))
 export const signerParLien = (l, signature) => appel(`${lienPerso(l)}signer`, { methode: 'POST', corps: { signature } })
 export const envoyerLienDepuisCompte = (id, f, apprenant) =>
   appel(`${feuille(id, f)}apprenants/${encodeURIComponent(apprenant)}/lien`, { methode: 'POST', corps: {} })
+// SCRUM-270 : suivi en direct (toutes les 5 secondes) et départ anticipé ({ heure: "15:30" } ; null : retiré)
+export const suiviDepuisCompte = (id, f) => appel(`${feuille(id, f)}suivi`)
+export const suiviParLien = (l, f) => appel(`${ecran(l)}feuilles/${encodeURIComponent(f)}/suivi`)
+export const departDepuisCompte = (id, f, apprenant, heure) =>
+  appel(`${feuille(id, f)}apprenants/${encodeURIComponent(apprenant)}/depart`, { methode: 'PUT', corps: { heure } })
+export const departParLien = (l, f, apprenant, heure) =>
+  appel(`${ecran(l)}feuilles/${encodeURIComponent(f)}/apprenants/${encodeURIComponent(apprenant)}/depart`,
+    { methode: 'PUT', corps: { heure } })
 export const envoyerLienParLien = (l, f, apprenant) =>
   appel(`${ecran(l)}feuilles/${encodeURIComponent(f)}/apprenants/${encodeURIComponent(apprenant)}/lien`, { methode: 'POST', corps: {} })
 

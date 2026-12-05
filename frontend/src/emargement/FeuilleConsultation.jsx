@@ -6,10 +6,13 @@ import { DocumentModele } from '../modeles/DocumentModele'
 import { ConfirmerRetrait, MenuLigne, Modifications, PanneauRecherche } from './EditionFeuille'
 import { FenetreHoraires } from './FenetreHoraires'
 import { LienApprenant } from './LienApprenant'
+import { BoutonDepart, StatutApprenant } from './SuiviApprenant'
+import { useSuiviDirect } from './useSuiviDirect'
 import { MenuImporter } from './MenuImporter'
-import { dateCourte, heureLisible, horaires, pastille } from './reglesEmargement'
+import { dateCourte, horaires, pastille } from './reglesEmargement'
 import {
-  ajouterApprenant, changerFormateur, chercherApprenants, chercherFormateurs, choisirModeleFeuille, envoyerLienDepuisCompte, feuilleSession,
+  ajouterApprenant, changerFormateur, chercherApprenants, chercherFormateurs, choisirModeleFeuille, departDepuisCompte,
+  envoyerLienDepuisCompte, feuilleSession, suiviDepuisCompte,
   importerModeleFeuille, modifierHoraires, retirerApprenant,
 } from './serviceEmargement'
 import './emargement.css'
@@ -39,16 +42,22 @@ function TableApprenants({ feuille, edition }) {
               <td>
                 <span className="em-nom-ligne">{a.nom}</span>
                 <LienApprenant apprenant={a} feuille={feuille} onEnvoyer={edition?.envoyerLien && (() => edition.envoyerLien(a))} />
+                <BoutonDepart apprenant={a} feuille={feuille} onDepart={edition?.depart && ((heure) => edition.depart(a, heure))} />
               </td>
               <td className="em-case">
                 {a.signature
                   ? (
                     <span className="em-signee">
                       <img src={a.signature} alt={`Signature de ${a.nom}`} />
-                      <span className="em-aide">{a.statut_libelle} · {heureLisible(a.signe_a)}</span>
+                      <StatutApprenant apprenant={a} />
                     </span>
                   )
-                  : <span className="em-case-vide" aria-hidden="true" />}
+                  : (
+                    <>
+                      <span className="em-case-vide" aria-hidden="true" />
+                      <StatutApprenant apprenant={a} />
+                    </>
+                  )}
               </td>
               {retirable && (
                 <td className="em-actions">
@@ -177,6 +186,9 @@ export function PageFeuille() {
   const [erreur, setErreur] = useState(null)
   const [message, setMessage] = useState(null)
   useEffect(() => { feuilleSession(id, feuilleId).then(setFeuille).catch(setErreur) }, [id, feuilleId])
+  // SCRUM-270 (RG-E29) : « x/y signés » et statuts à jour sans recharger la page
+  const chargerSuivi = useCallback(() => suiviDepuisCompte(id, feuilleId), [id, feuilleId])
+  useSuiviDirect(chargerSuivi, feuille?.statut === 'EN_COURS', setFeuille)
 
   // Après une modification réussie : la feuille renvoyée par le serveur et son message ; un refus : son message
   const appliquer = useCallback(async (action) => {
@@ -202,6 +214,7 @@ export function PageFeuille() {
     importerModele: (fichier) => appliquer(() => importerModeleFeuille(id, feuilleId, fichier)).catch(() => {}),
     modifierHoraires: (corps) => appliquer(() => modifierHoraires(id, feuilleId, corps)),
     envoyerLien: (a) => appliquer(() => envoyerLienDepuisCompte(id, feuilleId, a.id)).catch(() => {}), // SCRUM-269
+    depart: (a, heure) => appliquer(() => departDepuisCompte(id, feuilleId, a.id, heure)), // SCRUM-270 (RG-E17)
   }
   return (
     <div className="wrap em-page">
