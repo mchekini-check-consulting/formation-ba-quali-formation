@@ -13,7 +13,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: a295f47
-      qualif: af5775d
+      qualif: a295f47
       preprod: ""
       prod: ""
     containerPort: 8000
@@ -113,7 +113,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: a295f47
-      qualif: 51454da
+      qualif: a295f47
       preprod: ""
       prod: ""
     containerPort: 8080
