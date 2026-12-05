@@ -59,6 +59,8 @@ export const chercherApprenants = (id, f, q) => appel(`${feuille(id, f)}apprenan
 export const ajouterApprenant = (id, f, corps) => appel(`${feuille(id, f)}apprenants/`, { methode: 'POST', corps })
 export const chercherFormateurs = (id, f, q) => appel(`${feuille(id, f)}formateur/?q=${encodeURIComponent(q)}`)
 export const changerFormateur = (id, f, corps) => appel(`${feuille(id, f)}formateur/`, { methode: 'POST', corps })
+// SCRUM-267 (RG-E50) : horaires et lieu d'une demi-journée
+export const modifierHoraires = (id, f, corps) => appel(`${feuille(id, f)}horaires`, { methode: 'POST', corps })
 export const listerEntreprisesCentre = () => appel('/entreprises/')
 
 // SCRUM-267 (RG-E49) : modèle de la feuille pour la session : { source: FORMATION, modele } ou { source: DEFAUT } ;

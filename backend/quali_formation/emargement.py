@@ -117,9 +117,16 @@ def _valeurs_feuille(session, organisme, periode):
             'lien_classe_virtuelle': session.lien_classe_virtuelle or ''}
 
 
+# SCRUM-267 (RG-E50) : ce que « Modifier horaires et lieu » change pour une seule demi-journée
+CHAMPS_HORAIRES_LIEU = ('heure_debut', 'heure_fin', 'modalite', 'lieu', 'lien_classe_virtuelle')
+
+
 def _mettre_a_jour(feuille, valeurs, formateurs, defaut):
     """Feuille pas encore lancée : elle suit la session. Elle garde son formateur tant qu'il est affecté à la session,
-    ou s'il remplace le formateur prévu pour cette demi-journée (RG-E48) ; sinon, le formateur par défaut (RG-E35)."""
+    ou s'il remplace le formateur prévu pour cette demi-journée (RG-E48) ; sinon, le formateur par défaut (RG-E35).
+    Elle garde ses horaires et son lieu s'ils ont été modifiés pour elle (RG-E50)."""
+    if feuille.horaires_modifies:
+        valeurs = {champ: valeur for champ, valeur in valeurs.items() if champ not in CHAMPS_HORAIRES_LIEU}
     if not feuille.formateur_remplacant and feuille.formateur_id not in formateurs:
         valeurs = {**valeurs, 'formateur': defaut}
     if any(getattr(feuille, champ) != valeur for champ, valeur in valeurs.items()):
@@ -175,9 +182,12 @@ def _debut_lancement(feuille):
 
 
 def lieu_affiche(feuille):
-    """RG-E46 : « En salle · (lieu) » ou « À distance (classe virtuelle) »."""
+    """RG-E46 : « En salle · (lieu) » ou « À distance (classe virtuelle) » ; SCRUM-267 (RG-E50) : « En salle ou à
+    distance · (lieu) »."""
     if feuille.modalite == Session.Modalite.DISTANCIEL:
         return 'À distance (classe virtuelle)'
+    if feuille.modalite == Session.Modalite.MIXTE:
+        return f'En salle ou à distance · {feuille.lieu}' if feuille.lieu else 'En salle ou à distance'
     return f'En salle · {feuille.lieu}' if feuille.lieu else 'En salle'
 
 
@@ -211,7 +221,7 @@ def decrire(feuille, a=None):
             'statut': etat, 'statut_libelle': LIBELLES_STATUTS[etat],
             'attendus': attendus, 'signes': 0, 'lancement_possible': lancement_possible(feuille, a),
             'lancement_a_partir_de': heure_fr(_debut_lancement(feuille)),
-            'ouverte_le': feuille.ouverte_le}
+            'ouverte_le': feuille.ouverte_le, 'horaires_modifies': feuille.horaires_modifies}
 
 
 def detail(feuille, a=None):
@@ -229,7 +239,8 @@ def detail(feuille, a=None):
 # ---- Modifier la feuille (SCRUM-266) ----
 
 # RG-E43, RG-E47 ; SCRUM-267 (RG-E49) : le modèle de la feuille aussi, seulement avant le lancement
-MODIFIABLES = {'apprenants': (A_VENIR, A_LANCER, EN_COURS), 'formateur': (A_VENIR, A_LANCER), 'modele': (A_VENIR, A_LANCER)}
+MODIFIABLES = {'apprenants': (A_VENIR, A_LANCER, EN_COURS), 'formateur': (A_VENIR, A_LANCER), 'modele': (A_VENIR, A_LANCER),
+               'horaires': (A_VENIR, A_LANCER)}  # SCRUM-267 (RG-E50)
 
 
 def modifiable(feuille, quoi, a=None):
@@ -239,7 +250,7 @@ def modifiable(feuille, quoi, a=None):
 
 
 def _texte_modification(m):
-    if m.action == m.Action.MODELE:  # SCRUM-267 : changement de modèle, pour toute la session
+    if m.action in (m.Action.MODELE, m.Action.HORAIRES):  # SCRUM-267 : modèle de la session ; horaires et lieu
         return f'{m.get_action_display()} : {m.precision}'
     personne = _personne(m.apprenant or m.formateur) or 'Une personne supprimée'
     return f'{personne} · {m.get_action_display().lower()}'
@@ -254,7 +265,11 @@ def detail_gestionnaire(feuille, a=None):
     remplacant = None
     if feuille.formateur_remplacant and feuille.formateur and settings.EMARGEMENT_CLE_LIENS:
         remplacant = chemin_formateur(lien_formateur(feuille.session, feuille.formateur, feuille))
-    return {**detail(feuille, a), **decrire_modele(feuille), 'chemin_remplacant': remplacant,
+    # SCRUM-267 (RG-E50) : valeurs actuelles, pour préremplir « Modifier horaires et lieu »
+    horaires_lieu = {'modalite': feuille.modalite, 'salle': feuille.lieu, 'lien_classe_virtuelle': feuille.lien_classe_virtuelle,
+                     'heure_debut_saisie': feuille.heure_debut.strftime('%H:%M'),
+                     'heure_fin_saisie': feuille.heure_fin.strftime('%H:%M')}
+    return {**detail(feuille, a), **decrire_modele(feuille), 'horaires_lieu': horaires_lieu, 'chemin_remplacant': remplacant,
             'modifiable': {quoi: modifiable(feuille, quoi, a) for quoi in MODIFIABLES},
             'modifications': [{'texte': _texte_modification(m), 'par': _personne(m.par) or (m.par.email if m.par else ''),
                                'le': m.le}

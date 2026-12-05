@@ -876,6 +876,9 @@ class FeuilleEmargement(models.Model):
     # même si le modèle de la session change ensuite
     modele_nom = models.CharField(max_length=255, blank=True, default='')
     modele_contenu = models.TextField(blank=True, default='')
+    # SCRUM-267 (RG-E50) : horaires et lieu changés pour cette seule demi-journée : la mise à jour automatique (session,
+    # horaires des Paramètres) n'y touche plus
+    horaires_modifies = models.BooleanField(default=False)
 
     class Meta:
         db_table = 'feuille_emargement'
@@ -901,6 +904,7 @@ class ModificationEmargement(models.Model):
         CREATION = 'CREATION', 'Créé, inscrit à la session et ajouté à la feuille'
         FORMATEUR = 'FORMATEUR', 'Formateur changé pour cette demi-journée'
         MODELE = 'MODELE', 'Modèle de la feuille changé pour la session'
+        HORAIRES = 'HORAIRES', 'Horaires ou lieu modifiés pour cette demi-journée'
 
     feuille = models.ForeignKey(FeuilleEmargement, on_delete=models.CASCADE, related_name='modifications')
     action = models.CharField(max_length=12, choices=Action.choices)

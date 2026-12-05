@@ -151,6 +151,7 @@ urlpatterns = [
     # SCRUM-267 : modèle de la feuille (« Importer ▾ »)
     path('sessions/<int:pk>/emargement/<int:feuille>/modele', views.modele_feuille),
     path('sessions/<int:pk>/emargement/<int:feuille>/modele/import', views.importer_modele_feuille),
+    path('sessions/<int:pk>/emargement/<int:feuille>/horaires', views.horaires_feuille),  # SCRUM-267 (RG-E50)
     path('sessions/<int:pk>/formateurs/<int:formateur>/lien', views.lien_formateur),
     path('organisme/emargement/', views.parametres_emargement),
     path('emargement/formateur/<str:lien>/', views.ecran_formateur),

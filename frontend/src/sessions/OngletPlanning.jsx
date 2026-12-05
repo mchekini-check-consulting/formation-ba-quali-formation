@@ -9,8 +9,12 @@ const JOURS_SEMAINE = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 // (jours de session en vert clair, aujourd'hui en vert plein) ; à droite, une carte par jour, week-ends compris
 // (« Jour N · Vendredi 27 nov. », formateurs et apprenants, horaires s'ils existent). Le jour en cours est mis en
 // évidence (cadre vert et « Aujourd'hui »), les jours passés sont grisés.
+// SCRUM-267 (RG-E50) : sous chaque jour de semaine, le matin et l'après-midi avec leurs horaires, lus sur les feuilles
+// d'émargement ; une demi-journée modifiée porte « Modifié » et son lieu.
 export function OngletPlanning({ session, aujourdhui = aujourdhuiParis() }) {
   const jours = joursPlanning(session, aujourdhui)
+  const demiJournees = {}
+  for (const d of session.demi_journees || []) (demiJournees[d.date] ??= []).push(d)
   const lieu = datesEtLieu(session).split(' · ').slice(1).join(' · ') // « Présentiel · Lyon » ou « Distanciel »
   const intervenants = intervenantsDuJour(session)
   const heures = horaires(session)
@@ -55,14 +59,28 @@ export function OngletPlanning({ session, aujourdhui = aujourdhuiParis() }) {
               <div>
                 <p className="op-titre">{j.titre}</p>
                 <p className="op-qui"><Icone nom="personne" taille={14} />{intervenants}</p>
+                {demiJournees[j.date] && <DemiJournees demis={demiJournees[j.date]} />}
               </div>
-              {j.etat === 'aujourdhui'
-                ? <span className="op-auj">Aujourd’hui</span>
-                : heures && <span className="op-heures">{heures}</span>}
+              {j.etat === 'aujourdhui' && <span className="op-auj">Aujourd’hui</span>}
+              {j.etat !== 'aujourdhui' && !demiJournees[j.date] && heures && <span className="op-heures">{heures}</span>}
             </li>
           ))}
         </ol>
       </div>
     </section>
+  )
+}
+
+function DemiJournees({ demis }) {
+  return (
+    <ul className="op-demis" aria-label="Demi-journées">
+      {demis.map((d) => (
+        <li key={d.periode}>
+          <span className="op-periode">{d.periode_libelle}</span>
+          <span className="op-heures">{d.heure_debut} – {d.heure_fin}</span>
+          {d.modifiee && <><span className="op-modifie">Modifié</span><span className="op-lieu-demi">{d.lieu}</span></>}
+        </li>
+      ))}
+    </ul>
   )
 }

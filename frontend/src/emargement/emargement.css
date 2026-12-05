@@ -108,3 +108,12 @@
 .em-menu-liste button:disabled{color:var(--ink-3);cursor:default}
 .em-sous-choix{padding-left:22px !important}
 .em-feuille .doc-feuille{padding:0;border:0;box-shadow:none;background:none;min-height:0}
+
+/* SCRUM-267 (RG-E50) : « Modifier horaires et lieu » */
+.em-feuille-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.em-horaires-note{margin:8px 0 0;padding:6px 10px;border-radius:8px;background:#fef3c7;color:#92400e;font-size:13px;font-weight:600}
+.em-horaires{width:min(520px,calc(100vw - 32px))}
+.em-horaires-heures{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.em-horaires-lieu{border:0;padding:0;margin:0 0 12px;display:flex;flex-wrap:wrap;gap:6px 16px}
+.em-horaires-lieu legend{font-weight:600;margin-bottom:6px;font-size:13px}
+.em-horaires-prevenir{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:14px}

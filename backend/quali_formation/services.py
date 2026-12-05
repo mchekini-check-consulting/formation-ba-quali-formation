@@ -503,7 +503,23 @@ class SessionService:
             'nombre_entreprises': len(entreprises),
             # Planning : nombre de jours, du premier au dernier inclus
             'nombre_jours': (session.date_fin - session.date_debut).days + 1,
+            'demi_journees': self._demi_journees(session),
         }
+
+    @staticmethod
+    def _demi_journees(session):
+        """SCRUM-267 (RG-E50) : horaires et lieu de chaque demi-journée, lus sur les feuilles d'émargement (mêmes
+        valeurs que la feuille, y compris après « Modifier horaires et lieu ») pour le Planning."""
+        from quali_formation.emargement import (  # import ici : emargement importe ce module
+            heure_fr,
+            lieu_affiche,
+            synchroniser,
+        )
+        synchroniser(session)
+        return [{'date': f.date, 'periode': f.periode, 'periode_libelle': f.get_periode_display(),
+                 'heure_debut': heure_fr(f.heure_debut), 'heure_fin': heure_fr(f.heure_fin), 'lieu': lieu_affiche(f),
+                 'modifiee': f.horaires_modifies}
+                for f in session.feuilles_emargement.all()]
 
     @log_metier("service", champs=["resultat.taille"])
     def lister_formateurs(self, utilisateur, recherche=''):

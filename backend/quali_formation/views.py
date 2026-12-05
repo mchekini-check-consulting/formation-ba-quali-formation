@@ -17,6 +17,7 @@ from quali_formation.emargement import (
     scanner,
 )
 from quali_formation.emargement_feuille import modification_feuille_service
+from quali_formation.emargement_horaires import horaires_feuille_service
 from quali_formation.emargement_modele import modele_feuille_service
 from quali_formation.entreprises import (
     RechercheTropCourte,
@@ -1425,6 +1426,18 @@ def modele_feuille(request, utilisateur, pk, feuille):
     400 FEUILLE_LANCEE, SOURCE_INVALIDE ; 401 ; 404."""
     try:
         return Response(modele_feuille_service.choisir(utilisateur, pk, feuille, _corps(request)))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def horaires_feuille(request, utilisateur, pk, feuille):
+    """POST /sessions/<id>/emargement/<feuille>/horaires {heure_debut, heure_fin, modalite, salle,
+    lien_classe_virtuelle, prevenir} (SCRUM-267, RG-E50) ; 400 FEUILLE_NON_MODIFIABLE, FIN_AVANT_DEBUT,
+    SALLE_OBLIGATOIRE, LIEN_OBLIGATOIRE… ; 409 RIEN_CHANGE ; 401 ; 404."""
+    try:
+        return Response(horaires_feuille_service.modifier(utilisateur, pk, feuille, _corps(request)))
     except ErreurMetier as e:
         return _erreur(e)
 
