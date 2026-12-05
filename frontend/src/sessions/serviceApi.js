@@ -88,6 +88,10 @@ export const adresseFichierElement = (id, envoi, numero) => `${urlEnvoi(id, envo
 export const lireFichierElement = (id, envoi, numero) => lireFichier(adresseFichierElement(id, envoi, numero))
 // SCRUM-174 : fenêtre « Destinataires » d'un envoi -> { envoi: { id, date, heure, statut, motif_non_envoi },
 // destinataires: [{ id, categorie, nom, interlocuteur, etat, email, envoye, documents, questionnaires }] }
+// SCRUM-172 : onglet Questionnaires : { lignes, reponses, total } ; un questionnaire répondu, tel que vu, en lecture seule
+export const questionnairesSession = (id) => appel(`/sessions/${encodeURIComponent(id)}/questionnaires/`)
+export const reponseQuestionnaireSession = (id, reponse) =>
+  appel(`/sessions/${encodeURIComponent(id)}/questionnaires/${encodeURIComponent(reponse)}/`)
 export const destinatairesEnvoi = (id, envoi) => appel(`${urlEnvoi(id, envoi)}destinataires/`)
 // Fichier exact reçu par un destinataire (PDF à son nom, fichier importé tel quel)
 export const adresseDocumentRecu = (id, envoi, destinataire, numero) =>

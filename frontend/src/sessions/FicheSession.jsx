@@ -4,6 +4,7 @@ import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { OngletApprenants } from './OngletApprenants'
 import { OngletDocuments } from './OngletDocuments'
+import { OngletQuestionnaires } from './OngletQuestionnaires'
 import { OngletEntreprises } from './OngletEntreprises'
 import { OngletFormateurs } from './OngletFormateurs'
 import { OngletPlanning } from './OngletPlanning'
@@ -89,7 +90,8 @@ function Fiche({ id }) {
         {onglet === 'entreprises' && <OngletEntreprises session={session} />}
         {onglet === 'planning' && <OngletPlanning session={session} />}
         {onglet === 'documents' && <OngletDocuments session={session} />}
-        {!['apprenants', 'formateurs', 'entreprises', 'planning', 'documents'].includes(onglet) && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
+        {onglet === 'questionnaires' && <OngletQuestionnaires session={session} />}
+        {!['apprenants', 'formateurs', 'entreprises', 'planning', 'documents', 'questionnaires'].includes(onglet) && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
       </div>
       {/* SCRUM-36 : la fiche renvoyée par l'enregistrement remplace l'ancienne : en-tête, nombre de jours de l'onglet
           Planning et planning à jour sans recharger la page */}

@@ -483,3 +483,15 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .sig-st-ko{background:var(--danger-soft);color:var(--danger)}
 .sig-st-annulee{background:var(--surface-2);color:var(--ink-3)}
 @media (max-width:640px){.sig-table thead{display:none}.sig-table td{display:block;border:0;padding:2px 0}.sig-table tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}}
+/* SCRUM-172 : onglet Questionnaires (réponses reçues, en lecture seule) */
+.oq-compteur{margin:0;font-size:14px;font-weight:600;color:var(--fs-secondaire)}
+.oq-zone{margin:12px 0 4px}
+.oq-liste{list-style:none;margin:8px 0 12px;padding:0}
+.oq-ligne+.oq-ligne{border-top:1px solid var(--line)}
+.oq-bouton{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:12px 8px;border:0;background:none;font:inherit;font-size:14px;line-height:20px;color:var(--ink);text-align:left;border-radius:8px}
+button.oq-bouton{cursor:pointer}
+button.oq-bouton:hover,button.oq-bouton:focus-visible{background:var(--bg)}
+.oq-texte b{font-weight:600}
+.oq-attente{background:var(--c-pastille-orange-fond);color:var(--c-pastille-orange)}
+.oq-vide{padding:28px 16px;margin:0;text-align:center;color:var(--fs-secondaire)}
+.oq-fenetre .rq-entete h1{font-size:20px}
