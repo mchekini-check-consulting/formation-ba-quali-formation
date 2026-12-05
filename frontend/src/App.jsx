@@ -18,7 +18,7 @@ import LandingPage from './landing/LandingPage'
 import RepondreQuestionnaire from './reponses/RepondreQuestionnaire'
 import { PageFeuille } from './emargement/FeuilleConsultation'
 import { PageEcranSession, PageFeuilleFormateur, PageLienFormateur } from './emargement/PagesEcran'
-import { PageScan } from './emargement/PageScan'
+import { PageLien, PageScan } from './emargement/PageScan'
 import {
   AncienneAdresseModeles, Bibliotheque, DossierFormation, ModeleFormationNouveau, ModeleFormationOuvert, ModeleOuvert, ModelesGeneriques,
   FormulaireOuvert, NouveauFormulaire, NouvelleCopie, RubriqueQuestionnaires, RubriqueQuiz,
@@ -42,6 +42,7 @@ export const routes = [
   { path: '/emargement/formateur/:lien', element: <PageLienFormateur /> },
   { path: '/emargement/formateur/:lien/:feuille', element: <PageFeuilleFormateur /> },
   { path: '/emargement/scan/:jeton', element: <PageScan /> },
+  { path: '/emargement/lien/:lien', element: <PageLien /> }, // SCRUM-269 : lien personnel de l'apprenant
   {
     element: <Layout />,
     children: [

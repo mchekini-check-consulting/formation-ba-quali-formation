@@ -983,3 +983,28 @@ class SignatureApprenant(models.Model):
 
     def __str__(self):
         return f'Signature {self.pk}'
+
+
+class LienEmargement(models.Model):
+    """SCRUM-269 (RG-E13, RG-E14, RG-E41) : lien personnel envoyé à un apprenant pour une demi-journée (le lien
+    lui-même n'est jamais gardé : il est signé et vérifié avec EMARGEMENT_CLE_LIENS). Sert à afficher « lien envoyé »
+    et à n'envoyer qu'un seul rappel automatique par apprenant et par feuille."""
+
+    class Motif(models.TextChoices):
+        MANUEL = 'MANUEL', 'Envoyé par le formateur ou le gestionnaire'
+        RAPPEL = 'RAPPEL', 'Rappel automatique'
+        DISTANCE = 'DISTANCE', 'Demi-journée à distance'
+
+    feuille = models.ForeignKey(FeuilleEmargement, on_delete=models.CASCADE, related_name='liens')
+    apprenant = models.ForeignKey(Apprenant, on_delete=models.CASCADE, related_name='+')
+    envoye_le = models.DateTimeField()
+    motif = models.CharField(max_length=10, choices=Motif.choices)
+
+    class Meta:
+        db_table = 'lien_emargement'
+        ordering = ('envoye_le', 'id')
+        constraints = (models.UniqueConstraint(fields=('feuille', 'apprenant'), condition=models.Q(motif='RAPPEL'),
+                                               name='un_rappel_par_apprenant_et_feuille'),)
+
+    def __str__(self):
+        return f'Lien {self.pk}'

@@ -3,9 +3,24 @@ import { Link, useParams } from 'react-router-dom'
 import { EcranDemiJournee } from './EcranDemiJournee'
 import { horaires, jourLisible, pastille } from './reglesEmargement'
 import {
-  ecranFormateur, feuilleFormateur, feuilleSession, lancerDepuisCompte, lancerParLien, qrDepuisCompte, qrParLien,
+  ecranFormateur, envoyerLienDepuisCompte, envoyerLienParLien, feuilleFormateur, feuilleSession, lancerDepuisCompte,
+  lancerParLien, qrDepuisCompte, qrParLien,
 } from './serviceEmargement'
 import './emargement.css'
+
+// SCRUM-269 : « Envoyer le lien » : la feuille renvoyée (avec son message) ou le refus du serveur
+function useEnvoiLien(envoyer, setFeuille) {
+  const [erreurLien, setErreurLien] = useState(null)
+  const envoyerLien = async (apprenant) => {
+    setErreurLien(null)
+    try {
+      setFeuille(await envoyer(apprenant))
+    } catch (e) {
+      setErreurLien(e.message)
+    }
+  }
+  return { envoyerLien, erreurLien }
+}
 
 function Etat({ erreur, chargement }) {
   if (erreur) return <p className="mod-erreur em-bloc" role="alert">{erreur.message}</p>
@@ -20,11 +35,12 @@ export function PageEcranSession() {
   const [erreur, setErreur] = useState(null)
   useEffect(() => { feuilleSession(id, feuilleId).then(setFeuille).catch(setErreur) }, [id, feuilleId])
   const chargerQr = useCallback(() => qrDepuisCompte(id, feuilleId), [id, feuilleId])
+  const lien = useEnvoiLien((a) => envoyerLienDepuisCompte(id, feuilleId, a), setFeuille)
   const retour = <Link className="fs-retour" to={`/sessions/${id}`} state={{ onglet: 'emargement' }}>‹ Émargement de la session</Link>
   if (!feuille) return <div className="wrap">{retour}<Etat erreur={erreur} chargement="Chargement de l’écran formateur…" /></div>
   return (
     <div className="wrap">
-      <EcranDemiJournee feuille={feuille} retour={retour} chargerQr={chargerQr}
+      <EcranDemiJournee feuille={feuille} retour={retour} chargerQr={chargerQr} {...lien}
         onLancer={async (signature) => setFeuille(await lancerDepuisCompte(id, feuilleId, signature))} />
     </div>
   )
@@ -75,12 +91,13 @@ export function PageFeuilleFormateur() {
   const [erreur, setErreur] = useState(null)
   useEffect(() => { feuilleFormateur(lien, feuilleId).then(setFeuille).catch(setErreur) }, [lien, feuilleId])
   const chargerQr = useCallback(() => qrParLien(lien, feuilleId), [lien, feuilleId])
+  const envoi = useEnvoiLien((a) => envoyerLienParLien(lien, feuilleId, a), setFeuille)
   const retour = <Link className="fs-retour" to={`/emargement/formateur/${encodeURIComponent(lien)}`}>‹ Mes demi-journées</Link>
   return (
     <main className="em-public">
       {!feuille && <>{retour}<Etat erreur={erreur} chargement="Chargement de l’écran formateur…" /></>}
       {feuille && (
-        <EcranDemiJournee feuille={feuille} retour={retour} chargerQr={chargerQr}
+        <EcranDemiJournee feuille={feuille} retour={retour} chargerQr={chargerQr} {...envoi}
           onLancer={async (signature) => setFeuille(await lancerParLien(lien, feuilleId, signature))} />
       )}
     </main>

@@ -57,6 +57,10 @@ test('lancer la demi-journée : signature du formateur, QR code, page de l’app
   await expect(page.getByRole('img', { name: 'QR code à scanner pour signer sa présence' })).toBeVisible()
   await expect(page.getByText(/Nouveau code dans \d s/)).toBeVisible()
   await expect(page.getByText('0/1 signés')).toBeVisible()
+  // SCRUM-269 (RG-E13) : « Envoyer le lien » sur la ligne de l'apprenant qui n'a pas signé (pas de serveur d'e-mails
+  // pendant les tests : le refus s'affiche)
+  await page.getByRole('button', { name: 'Envoyer le lien à Paul Garnier' }).click()
+  await expect(page.getByRole('alert')).toContainText('Le lien n’a pas pu être envoyé')
 
   // RG-E07 ; SCRUM-268 : le QR code scanné ouvre la page de l'apprenant, sans compte : « Qui êtes-vous ? », puis le
   // code par e-mail (pas de serveur d'e-mails pendant les tests : « Le code n'a pas pu être envoyé »)

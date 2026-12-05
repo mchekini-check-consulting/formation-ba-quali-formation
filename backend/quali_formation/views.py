@@ -25,6 +25,7 @@ from quali_formation.emargement_apprenant import (
 )
 from quali_formation.emargement_feuille import modification_feuille_service
 from quali_formation.emargement_horaires import horaires_feuille_service
+from quali_formation.emargement_lien import lien_apprenant_service
 from quali_formation.emargement_modele import modele_feuille_service
 from quali_formation.entreprises import (
     RechercheTropCourte,
@@ -1403,6 +1404,48 @@ def scanner_qr(request, jeton):
     RG-E08)."""
     try:
         return Response(presence_service.scanner(jeton, _numero_telephone(request, jeton=jeton)))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+# SCRUM-269 (RG-E13) : lien personnel de l'apprenant (sans code ni cookie) et « Envoyer le lien »
+
+@api_view(["GET"])
+def lien_apprenant(request, lien):
+    """GET /emargement/lien/<lien>/ : l'étape (signer, déjà signé) ; 404 LIEN_INVALIDE, 409 PAS_OUVERTE, 410 TERMINEE."""
+    try:
+        return Response(lien_apprenant_service.etat(lien))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+def signer_par_lien(request, lien):
+    """POST /emargement/lien/<lien>/signer {signature} : mêmes règles que le QR code, preuve en mode « lien » (RG-E24)."""
+    preuves = {'navigateur': request.META.get('HTTP_USER_AGENT', ''), 'ip': adresse_ip(request)}
+    try:
+        return Response(lien_apprenant_service.signer(lien, _corps(request).get('signature'), preuves))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def envoyer_lien_apprenant(request, utilisateur, pk, feuille, apprenant):
+    """POST /sessions/<id>/emargement/<feuille>/apprenants/<apprenant>/lien : la feuille et le message ; 400
+    PAS_EN_COURS, SANS_EMAIL, ENVOI_IMPOSSIBLE ; 409 DEJA_SIGNE ; 410 TERMINEE ; 401 ; 404."""
+    try:
+        return Response(emargement_service.envoyer_lien(utilisateur, pk, feuille, apprenant))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+def envoyer_lien_apprenant_formateur(request, lien, feuille, apprenant):
+    """POST /emargement/formateur/<lien>/feuilles/<feuille>/apprenants/<apprenant>/lien : même chose par l'écran du
+    formateur."""
+    try:
+        return Response(ecran_formateur_service.envoyer_lien(lien, feuille, apprenant))
     except ErreurMetier as e:
         return _erreur(e)
 

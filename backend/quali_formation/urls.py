@@ -159,6 +159,12 @@ urlpatterns = [
     path('emargement/formateur/<str:lien>/feuilles/<int:feuille>/lancer', views.lancer_feuille_formateur),
     path('emargement/formateur/<str:lien>/feuilles/<int:feuille>/qr', views.qr_feuille_formateur),
     path('emargement/scan/<str:jeton>/', views.scanner_qr),
+    # SCRUM-269 : lien personnel de l'apprenant ; « Envoyer le lien » (gestionnaire, formateur)
+    path('emargement/lien/<str:lien>/', views.lien_apprenant),
+    path('emargement/lien/<str:lien>/signer', views.signer_par_lien),
+    path('sessions/<int:pk>/emargement/<int:feuille>/apprenants/<int:apprenant>/lien', views.envoyer_lien_apprenant),
+    path('emargement/formateur/<str:lien>/feuilles/<int:feuille>/apprenants/<int:apprenant>/lien',
+         views.envoyer_lien_apprenant_formateur),
     # SCRUM-268 : téléphone de l'apprenant (laissez-passer donné par le scan)
     path('emargement/presence/<str:acces>/', views.presence_apprenant),
     path('emargement/presence/<str:acces>/code', views.code_apprenant),

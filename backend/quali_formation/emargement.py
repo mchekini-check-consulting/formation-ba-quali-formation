@@ -11,6 +11,8 @@ signature électronique simple faite dans Quali-formation, sans Yousign (RG-E01)
   puis QR code qui change toutes les 5 secondes et ne vaut que pour cette demi-journée (RG-E07, RG-E08).
 - SCRUM-268 (lot C) : signature des apprenants depuis leur téléphone (emargement_apprenant.py) ; ici, la feuille
   montre leurs signatures et le nombre de signés.
+- SCRUM-269 : lien personnel et rappel (emargement_lien.py) ; ici, « lien envoyé » et « Pas d'adresse e-mail » sur la
+  ligne de l'apprenant, « Envoyer le lien » et les liens envoyés au lancement d'une demi-journée à distance.
 
 Liens et QR codes signés avec EMARGEMENT_CLE_LIENS (backend/.env, secret de la plateforme). Journaux : jamais de
 nom, d'e-mail, de lien ni de jeton."""
@@ -243,18 +245,23 @@ def detail(feuille, a=None):
     session = feuille.session
     organisme = organisme_de(session)
     signatures = signatures_de(feuille)
+    liens = set(feuille.liens.values_list('apprenant_id', flat=True))  # SCRUM-269
     return {**decrire(feuille, a), 'formation': session.formation.intitule, 'date_libelle': date_fr(feuille.date),
             'organisme': {'nom': organisme.raison_sociale, 'nda': organisme.numero_declaration_activite,
                           'adresse': organisme.adresse},
-            'apprenants': [_apprenant_feuille(ap, signatures.get(ap.pk)) for ap in apprenants_de(feuille)],
+            'apprenants': [_apprenant_feuille(ap, signatures.get(ap.pk), ap.pk in liens) for ap in apprenants_de(feuille)],
             'signature_formateur': feuille.signature_formateur or None, 'session_id': session.pk}
 
 
-def _apprenant_feuille(apprenant, signature):
+def _apprenant_feuille(apprenant, signature, lien_envoye=False):
+    """SCRUM-269 : `sans_email` (« Pas d'adresse e-mail », jamais l'adresse elle-même) et `lien_envoye` (« Renvoyer le
+    lien »)."""
+    ligne = {'id': apprenant.pk, 'nom': _personne(apprenant), 'signature': None, 'sans_email': not apprenant.email,
+             'lien_envoye': lien_envoye}
     if signature is None:
-        return {'id': apprenant.pk, 'nom': _personne(apprenant), 'signature': None}
-    return {'id': apprenant.pk, 'nom': _personne(apprenant), 'signature': signature.signature,
-            'signe_a': heure_signature(signature), 'statut': 'PRESENT', 'statut_libelle': 'Présent'}
+        return ligne
+    return {**ligne, 'signature': signature.signature, 'signe_a': heure_signature(signature), 'statut': 'PRESENT',
+            'statut_libelle': 'Présent'}
 
 
 # ---- Modifier la feuille (SCRUM-266) ----
@@ -481,6 +488,15 @@ def scanner(jeton, a=None):
 
 # ---- Services ----
 
+def _apres_lancement(feuille, decrire_feuille):
+    """SCRUM-269 (RG-E41) : demi-journée à distance : chaque apprenant reçoit son lien dès le lancement ; le message le
+    dit (rien de plus en salle ni en mixte, RG-E42)."""
+    from quali_formation.emargement_lien import envoyer_a_distance, message_distance
+    message = message_distance(feuille, envoyer_a_distance(feuille))
+    resultat = decrire_feuille(feuille)
+    return {**resultat, 'message': message} if message else resultat
+
+
 class EmargementService:
     """Côté organisme (compte connecté) : onglet Émargement, feuilles, lancement depuis l'onglet."""
 
@@ -514,7 +530,18 @@ class EmargementService:
         """SCRUM-265 : « Lancer » depuis l'onglet : l'écran formateur s'ouvre sur le poste du gestionnaire et le formateur
         signe dans le cadre (décision BA du 04/12/2026)."""
         feuille = self._feuille(self._session(utilisateur, session_id), feuille_id)
-        return detail_gestionnaire(lancer(feuille.pk, signature, FeuilleEmargement.Ouverture.COMPTE, utilisateur))
+        return _apres_lancement(lancer(feuille.pk, signature, FeuilleEmargement.Ouverture.COMPTE, utilisateur),
+                                detail_gestionnaire)
+
+    @log_metier("service", champs=[CHAMP_ORGANISME, "session_id", "feuille_id"], message="Lien personnel envoyé")
+    def envoyer_lien(self, utilisateur, session_id, feuille_id, apprenant_id):
+        """SCRUM-269 (RG-E13) : « Envoyer le lien » sur la ligne d'un apprenant, depuis l'onglet Émargement."""
+        from quali_formation.emargement_lien import (
+            envoyer_lien,  # import ici : emargement_lien importe ce module
+        )
+        feuille = self._feuille(self._session(utilisateur, session_id), feuille_id)
+        message = envoyer_lien(feuille, apprenant_id)
+        return {**detail_gestionnaire(feuille), 'message': message}
 
     def qr_code(self, utilisateur, session_id, feuille_id):
         return qr_code(self._feuille(self._session(utilisateur, session_id), feuille_id))
@@ -572,7 +599,17 @@ class EcranFormateurService:
     @log_metier("service", champs=["feuille_id"], message="Demi-journée ouverte par le formateur")
     def lancer(self, lien, feuille_id, signature):
         feuille = self._feuille(*ouvrir_lien(lien), feuille_id)
-        return detail(lancer(feuille.pk, signature, FeuilleEmargement.Ouverture.LIEN))
+        return _apres_lancement(lancer(feuille.pk, signature, FeuilleEmargement.Ouverture.LIEN), detail)
+
+    @log_metier("service", champs=["feuille_id"], message="Lien personnel envoyé par le formateur")
+    def envoyer_lien(self, lien, feuille_id, apprenant_id):
+        """SCRUM-269 (RG-E13, RG-E42) : « Envoyer le lien » depuis l'écran du formateur."""
+        from quali_formation.emargement_lien import (
+            envoyer_lien,  # import ici : emargement_lien importe ce module
+        )
+        feuille = self._feuille(*ouvrir_lien(lien), feuille_id)
+        message = envoyer_lien(feuille, apprenant_id)
+        return {**detail(feuille), 'message': message}
 
     def qr_code(self, lien, feuille_id):
         return qr_code(self._feuille(*ouvrir_lien(lien), feuille_id))
