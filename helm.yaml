@@ -88,6 +88,10 @@ applications:
     envFrom:
       - secret: yousign
         optional: true
+      # Émargement (SCRUM-264, 265) : EMARGEMENT_CLE_LIENS lue dans le Secret « emargement », créé par la plateforme,
+      # jamais dans Git ; optional : le pod démarre même si le Secret est absent.
+      - secret: emargement
+        optional: true
   - name: gateway
     type: gateway
     # Pas d'image/tag : fourni par la plateforme (petit Traefik autonome),
