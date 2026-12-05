@@ -60,8 +60,7 @@ class _Recu:
         self.envoi = envoi
         self.elements = list(enumerate(envoi.elements.all(), start=1))
         self.pdfs = set(DocumentEnvoye.objects.filter(envoi=envoi).values_list('destinataire_id', 'element_id'))
-        self.reponses = {(r.destinataire_id, r.element_id): r.date_reception
-                         for r in ReponseQuestionnaire.objects.filter(envoi=envoi)}
+        self.reponses = {(r.destinataire_id, r.element_id): r for r in ReponseQuestionnaire.objects.filter(envoi=envoi)}
 
     def ligne(self, d):
         if d.statut == EnvoiDestinataire.Statut.ECHEC:  # SCRUM-208 : adresse utilisée et motif, rien de reçu
@@ -69,7 +68,9 @@ class _Recu:
         ligne = _ligne(d, 'ENVOYE', d.email, _heure_paris(d.date_envoi or self.envoi.date_envoi_reelle))
         for numero, e in self.elements:
             if e.type == Type.QUESTIONNAIRE:
-                ligne['questionnaires'].append({'nom': e.nom, 'repondu': _heure_paris(self.reponses.get((d.id, e.id)))})
+                reponse = self.reponses.get((d.id, e.id))  # `reponse` : à ouvrir en lecture seule (SCRUM-172)
+                ligne['questionnaires'].append({'nom': e.nom, 'reponse': reponse.pk if reponse else None,
+                                                'repondu': _heure_paris(reponse.date_reception) if reponse else None})
             elif e.type == Type.FICHIER or (d.id, e.id) in self.pdfs:
                 ligne['documents'].append({'numero': numero, 'nom': e.nom, 'importe': e.type == Type.FICHIER})
         return ligne

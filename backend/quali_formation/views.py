@@ -412,17 +412,6 @@ def renvoyer_envoi(request, utilisateur, pk, envoi):
 
 @api_view(["GET"])
 @_connexion_requise
-def questionnaires_session(request, utilisateur, pk):
-    """SCRUM-172 : GET /sessions/<id>/questionnaires/ -> {lignes, reponses, total} (questionnaires reçus, répondus ou
-    en attente) ; 401, 404 SESSION_INTROUVABLE (autre centre)."""
-    try:
-        return Response(questionnaires_session_service.lister(utilisateur, pk))
-    except ErreurMetier as e:
-        return _erreur(e)
-
-
-@api_view(["GET"])
-@_connexion_requise
 def reponse_questionnaire_session(request, utilisateur, pk, reponse):
     """SCRUM-172 : GET /sessions/<id>/questionnaires/<réponse>/ -> questionnaire tel que vu et réponses, en lecture
     seule ; 401, 404 SESSION_INTROUVABLE / REPONSE_INTROUVABLE."""

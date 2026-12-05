@@ -23,18 +23,24 @@ const ENVOI = {
 const recu = (d) => ({
   etat: 'ENVOYE', envoye: { date: '2026-12-02', heure: '09:00' }, interlocuteur: '',
   documents: [{ numero: 1, nom: 'Convocation', importe: false }, { numero: 2, nom: 'reglement.pdf', importe: true }],
-  questionnaires: [{ nom: 'Satisfaction', repondu: null }], ...d,
+  questionnaires: [{ nom: 'Satisfaction', reponse: null, repondu: null }], ...d,
 })
 const DESTINATAIRES = {
   envoi: { id: 1, date: '2026-12-02', heure: '09:00', statut: 'ENVOYE', motif_non_envoi: '' },
   destinataires: [
     recu({ id: 101, categorie: 'APPRENANT', nom: 'Sophie Leroy', email: 'sophie@exemple.fr',
-      questionnaires: [{ nom: 'Satisfaction', repondu: { date: '2026-12-05', heure: '17:42' } }] }),
+      questionnaires: [{ nom: 'Satisfaction', reponse: 31, repondu: { date: '2026-12-05', heure: '17:42' } }] }),
     recu({ id: 102, categorie: 'APPRENANT', nom: 'Paul Durand', email: 'paul@exemple.fr' }),
     recu({ id: 103, categorie: 'APPRENANT', nom: 'Thomas Petit', email: 'thomas@exemple.fr' }),
     recu({ id: 104, categorie: 'FORMATEUR', nom: 'Nadia Haddad', email: 'nadia@exemple.fr' }),
     recu({ id: 105, categorie: 'ENTREPRISE', nom: 'Atelier Leroy', email: 'rh@leroy.fr', interlocuteur: 'Marc Leroy' }),
   ],
+}
+// SCRUM-172 : réponse de Sophie Leroy, telle que vue, en lecture seule
+const REPONSE = {
+  organisme: 'Cap Compétences', formation: 'Excel avancé', date_debut: '2026-12-03', date_fin: '2026-12-05',
+  nom: 'Satisfaction', destinataire: 'Sophie Leroy', recu: { date: '2026-12-05', heure: '17:42' }, reponses: { '0-0': 'Très bien' },
+  questionnaire: { nom: 'Satisfaction', introduction: 'Merci de votre retour.', sections: [{ titre: '', questions: [{ type: 'texte_long', texte: 'Commentaire' }] }] },
 }
 const ok = (json, status = 200) => ({ ok: status < 400, status, json: async () => json })
 const fichier = (type) => ({ ok: true, status: 200, blob: async () => new Blob(['contenu'], { type }) })
@@ -51,6 +57,7 @@ async function ouvrir({ destinataires = DESTINATAIRES, document = () => fichier(
     if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
     if (url.endsWith('/sessions/5/')) return ok(EXCEL)
     if (url.endsWith('/sessions/5/envois/')) return ok({ envois: [ENVOI] })
+    if (url.endsWith('/sessions/5/questionnaires/31/')) return ok(REPONSE)
     if (url.endsWith('/sessions/5/envois/1/destinataires/')) return typeof destinataires === 'function' ? destinataires() : ok(destinataires)
     const m = url.match(/\/destinataires\/(\d+)\/documents\/(\d+)$/)
     if (m) return document(Number(m[1]), Number(m[2]))
@@ -139,6 +146,19 @@ describe('Fenêtre « Destinataires » (SCRUM-174)', () => {
     const f = await fenetre('Apprenants (3)')
     expect(within(ligne(f, 'Sophie Leroy')).getByText('Répondu le 05/12/2026 à 17 h 42')).toBeTruthy()
     expect(within(ligne(f, 'Paul Durand')).getByText('En attente')).toBeTruthy()
+  })
+
+  it('« Répondu le … » ouvre la réponse en lecture seule dans la fenêtre ; « En attente » n’est pas cliquable', async () => {
+    await ouvrir()
+    const f = await fenetre('Apprenants (3)')
+    expect(within(ligne(f, 'Paul Durand')).queryByRole('button', { name: 'En attente' })).toBeNull()
+    fireEvent.click(within(ligne(f, 'Sophie Leroy')).getByRole('button', { name: 'Répondu le 05/12/2026 à 17 h 42' }))
+    expect(await within(f).findByText('Merci de votre retour.')).toBeTruthy()
+    expect(within(f).getByText('Satisfaction · Sophie Leroy · Répondu le 05/12/2026 à 17 h 42 · lecture seule')).toBeTruthy()
+    expect(within(f).getByRole('textbox').value).toBe('Très bien')
+    expect(within(f).getByRole('group', { name: 'Réponses (lecture seule)' }).disabled).toBe(true)
+    fireEvent.click(within(f).getByRole('button', { name: '← Retour aux destinataires' }))
+    expect(within(f).getByText('Sophie Leroy', { selector: 'b' })).toBeTruthy()
   })
 
   it('avant l’envoi : « Programmé le 02/12 à 09 h 00 », sans adresse ni document', async () => {

@@ -9,6 +9,7 @@ import {
   dateHeurePassee, maintenantParis, MESSAGE_DATE_PASSEE, saisieDepuisEnvoi, sousTitreEnvoi, suggestionPassee, suggestionsDates,
   messageRefus, refusFichier, TYPES_ELEMENT,
 } from './regleEnvoi'
+import { MESSAGE_DOCUMENTS_LIES } from './regleQuestionnaires'
 import { FenetreChoixModeles } from './FenetreChoixModeles'
 import {
   apprenantsSession, dateFr, entreprisesSession, formateursSession, importerFichierEnvoi, modifierEnvoi, programmerEnvoi,
@@ -19,17 +20,27 @@ const msgIncomplet = (verbe) => `Complétez les 4 étapes avant ${verbe === 'enr
 
 // Étape 1 : recherche d'un document ou questionnaire de la Bibliothèque. Demande de la BA : la liste ne s'affiche qu'à
 // partir d'un caractère tapé (ni à l'ouverture ni au clic dans le champ) et disparaît quand le champ est vidé.
-function RechercheElement({ elements, choisis, onChoisir }) {
+// Complément SCRUM-172 (`textes` = TEXTES_QUESTIONNAIRES) : la liste ne propose que des questionnaires.
+const TEXTES_TOUS = {
+  recherche: 'Rechercher un document ou un questionnaire', liste: 'Documents et questionnaires de la Bibliothèque',
+  aucun: 'Aucun document ni questionnaire ne correspond.', autre: '+ Ajouter un autre document ou questionnaire',
+}
+const TEXTES_QUESTIONNAIRES = {
+  recherche: 'Rechercher un questionnaire', liste: 'Questionnaires de la Bibliothèque',
+  aucun: 'Aucun questionnaire ne correspond.', autre: '+ Ajouter un autre questionnaire',
+}
+
+function RechercheElement({ elements, choisis, onChoisir, textes }) {
   const [recherche, setRecherche] = useState('')
   const proposes = filtrerElements(elements, recherche, choisis)
   return (
     <div className="pe-recherche">
-      <input type="search" className="inp" placeholder="Rechercher un document ou un questionnaire" autoComplete="off"
-             aria-label="Rechercher un document ou un questionnaire" aria-describedby="pe-aide-recherche" value={recherche}
+      <input type="search" className="inp" placeholder={textes.recherche} autoComplete="off"
+             aria-label={textes.recherche} aria-describedby="pe-aide-recherche" value={recherche}
              onChange={(e) => setRecherche(e.target.value)} />
       <p className="pe-aide" id="pe-aide-recherche">La recherche s’effectue dans votre Bibliothèque.</p>
       {recherche.trim() && (
-        <ul className="pe-propositions" aria-label="Documents et questionnaires de la Bibliothèque">
+        <ul className="pe-propositions" aria-label={textes.liste}>
           {proposes.map((e) => (
             <li key={cleElement(e)}>
               <button type="button" onClick={() => onChoisir(e)}>
@@ -37,7 +48,7 @@ function RechercheElement({ elements, choisis, onChoisir }) {
               </button>
             </li>
           ))}
-          {proposes.length === 0 && <li className="ns-vide">Aucun document ni questionnaire ne correspond.</li>}
+          {proposes.length === 0 && <li className="ns-vide">{textes.aucun}</li>}
         </ul>
       )}
     </div>
@@ -88,11 +99,22 @@ function ListeInscrits({ categorie, personnes, choisis, onBasculer, onToutSelect
 // n'a pas d'adresse e-mail. `onProgramme(envoi)` : après l'enregistrement.
 // SCRUM-173 : avec `envoi` (stylo de la frise), le panneau « Modifier l'envoi » s'ouvre avec les 4 étapes déjà remplies et
 // « Enregistrer » remplace l'envoi (PUT) ; « Annuler » le laisse inchangé.
-export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
+// Complément SCRUM-172 : `questionnaires` (« + Ajouter un questionnaire » de l'onglet Questionnaires) : mêmes étapes,
+// contrôles et messages ; à l'étape « Quoi », seuls des questionnaires peuvent être ajoutés : la recherche ne propose
+// qu'eux, « Choisir dans mes modèles » n'a que l'onglet Questionnaires (demande de la BA) et « Importer un document »
+// n'est pas proposé. Modification (stylo de la frise de l'onglet Questionnaires) d'un envoi qui contient aussi des
+// documents : seuls ses questionnaires sont affichés et modifiables, ses documents sont gardés tels quels, et le
+// panneau le dit en haut (« Cet envoi contient aussi : Convocation. La date, le mode et les destinataires s'appliquent
+// aussi à ces documents. », demande de la BA).
+export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, questionnaires = false }) {
+  const textes = questionnaires ? TEXTES_QUESTIONNAIRES : TEXTES_TOUS
+  // Éléments proposés (recherche et « Choisir dans mes modèles ») : seulement les questionnaires depuis l'onglet Questionnaires
+  const proposables = (liste) => (questionnaires ? liste.filter((e) => e.type === 'QUESTIONNAIRE') : liste)
   const [initiale] = useState(() => (envoi ? saisieDepuisEnvoi(envoi) : null))
   const [donnees, setDonnees] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
-  const [elements, setElements] = useState(initiale?.elements || [])
+  const [gardes] = useState(() => (questionnaires ? (initiale?.elements || []).filter((e) => e.type !== 'QUESTIONNAIRE') : []))
+  const [elements, setElements] = useState(() => (initiale?.elements || []).filter((e) => !questionnaires || e.type === 'QUESTIONNAIRE'))
   const [ajoutElement, setAjoutElement] = useState(!initiale)
   const [categories, setCategories] = useState(initiale?.categories || [])
   const [destinataires, setDestinataires] = useState(initiale?.destinataires || [])
@@ -122,6 +144,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
   }, [session.id, session.formation_id])
 
   const saisie = { elements, destinataires, date, heure, mode }
+  const complete = { ...saisie, elements: [...gardes, ...elements] } // ce qui est enregistré (documents gardés compris)
   const etapes = etapesVisibles(saisie)
   const verbe = envoi ? 'enregistrer' : 'programmer'
   // Date et heure à venir (heure de Paris), en création comme en modification, quel que soit le mode
@@ -129,7 +152,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
   const passee = dateHeurePassee(date, heure, maintenant)
   const sansEmail = messageSansEmail(destinataires.filter((d) => !d.email).map((d) => d.nom), verbe)
   // Convention pour les entreprises, contrat de formation pour les particuliers (aussi contrôlé par le serveur)
-  const blocage = blocageConventionContrat(saisie)
+  const blocage = blocageConventionContrat(complete)
 
   function choisirElement(e) {
     setErreur(null)
@@ -161,7 +184,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
 
   function ajouterElements(nouveaux) {
     setErreur(null)
-    setElements((liste) => [...liste, ...nouveaux.filter((n) => !liste.some((e) => cleElement(e) === cleElement(n)))])
+    setElements((liste) => [...liste, ...proposables(nouveaux).filter((n) => !liste.some((e) => cleElement(e) === cleElement(n)))])
     setAjoutElement(false)
     setChoixModeles(false)
   }
@@ -200,7 +223,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
       return // rien n'est enregistré, quel que soit le mode
     }
     // Contrat pour des salariés : avertissement à confirmer ; « Annuler » revient au panneau, saisie intacte
-    const message = avertissementContrat(saisie, envoi ? 'Enregistrer' : 'Programmer')
+    const message = avertissementContrat(complete, envoi ? 'Enregistrer' : 'Programmer')
     if (message) setAvertissement(message)
     else enregistrer()
   }
@@ -210,7 +233,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
     setEnvoiEnCours(true)
     setErreur(null)
     try {
-      const corps = corpsEnvoi(saisie)
+      const corps = corpsEnvoi(complete)
       onProgramme(await (envoi ? modifierEnvoi(session.id, envoi.id, corps) : programmerEnvoi(session.id, corps)))
     } catch (e) {
       setErreur(e.message)
@@ -229,6 +252,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
           <button type="button" className="pa-croix ns-croix" aria-label="Fermer" onClick={onFermer}><Icone nom="x" taille={18} /></button>
         </div>
         <div className="pa-corps">
+          {gardes.length > 0 && <p className="pe-aussi" role="note">Cet envoi contient aussi : {gardes.map((e) => e.nom).join(' + ')}. {MESSAGE_DOCUMENTS_LIES}</p>}
           {!donnees
             ? (erreurChargement ? <ErreurChargement erreur={erreurChargement} /> : <p className="chargement">Chargement…</p>)
             : (
@@ -248,19 +272,24 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
                     </ul>
                   )}
                   {ajoutElement
-                    ? <RechercheElement elements={donnees.bibliotheque} choisis={elements} onChoisir={choisirElement} />
+                    ? <RechercheElement elements={proposables(donnees.bibliotheque)}
+                                        choisis={elements} onChoisir={choisirElement} textes={textes} />
                     : (
                       <button type="button" className="pe-lien" onClick={() => setAjoutElement(true)}>
-                        + Ajouter un autre document ou questionnaire
+                        {textes.autre}
                       </button>
                     )}
                   <div className="pe-autres">
                     <button type="button" className="btn od-bouton" onClick={() => setChoixModeles(true)}>Choisir dans mes modèles</button>
-                    <button type="button" className="btn od-bouton" disabled={importEnCours} onClick={() => selecteur.current?.click()}>
-                      {importEnCours ? 'Import en cours…' : 'Importer un document'}
-                    </button>
-                    <input ref={selecteur} type="file" multiple accept={ACCEPT_IMPORT} hidden data-testid="pe-fichiers"
-                           onChange={(e) => { const liste = [...e.target.files]; e.target.value = ''; if (liste.length) importer(liste) }} />
+                    {!questionnaires && (
+                      <>
+                        <button type="button" className="btn od-bouton" disabled={importEnCours} onClick={() => selecteur.current?.click()}>
+                          {importEnCours ? 'Import en cours…' : 'Importer un document'}
+                        </button>
+                        <input ref={selecteur} type="file" multiple accept={ACCEPT_IMPORT} hidden data-testid="pe-fichiers"
+                               onChange={(e) => { const liste = [...e.target.files]; e.target.value = ''; if (liste.length) importer(liste) }} />
+                      </>
+                    )}
                   </div>
                   {refus.length > 0 && (
                     <div className="errtxt ns-erreur pe-refus" role="alert">{refus.map((m) => <p key={m}>{m}</p>)}</div>
@@ -333,7 +362,8 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme }) {
         </div>
       </dialog>
       {choixModeles && donnees && (
-        <FenetreChoixModeles bibliotheque={donnees.bibliotheque} choisis={elements} onAjouter={ajouterElements}
+        <FenetreChoixModeles bibliotheque={proposables(donnees.bibliotheque)} choisis={elements} onAjouter={ajouterElements}
+                             types={questionnaires ? ['QUESTIONNAIRE'] : undefined}
                              onFermer={() => setChoixModeles(false)} />
       )}
       {avertissement && (

@@ -63,7 +63,6 @@ urlpatterns = [
     path('sessions/<int:pk>/envois/<int:envoi>/envoyer', views.envoyer_envoi),  # SCRUM-176
     # SCRUM-174 : fenêtre « Destinataires » d'un envoi, document exact reçu par un destinataire
     # SCRUM-172 : onglet Questionnaires (réponses reçues, en lecture seule)
-    path('sessions/<int:pk>/questionnaires/', views.questionnaires_session),
     path('sessions/<int:pk>/questionnaires/<int:reponse>/', views.reponse_questionnaire_session),
     path('sessions/<int:pk>/envois/<int:envoi>/destinataires/', views.destinataires_envoi),
     path('sessions/<int:pk>/envois/<int:envoi>/destinataires/<int:destinataire>/documents/<int:numero>',
