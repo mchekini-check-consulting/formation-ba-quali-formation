@@ -9,7 +9,7 @@ import { useToast } from '../components/toastContext'
 import {
   adresseBibliotheque, couleurTuile, filtrerFormations, initiales, LIEN_BIBLIOTHEQUE, LIEN_DOCUMENTS_TYPES, lienDocumentType,
   LIEN_QUESTIONNAIRES, LIEN_QUIZ, lienCopieFormulaire, lienDocumentFormation, lienDossier, lienFormulaire, lienModeleFormation,
-  lienNouvelleCopie, SEUIL_RECHERCHE,
+  lienNouvelleCopie, SEUIL_RECHERCHE, FEUILLE_EMARGEMENT,
 } from './bibliotheque'
 import { DocumentModele } from './DocumentModele'
 import { FenetreCreerDocument } from './FenetreCreerDocument'
@@ -873,7 +873,9 @@ function EditeurModeleGenerique({ modele, catalogue, formation = null, nouveau =
   // ensuite, il est enregistré avec sa signature (RG-M32)
   async function enregistrerDocumentCree(aEnregistrer) {
     if (nouveau) {
-      await creerElementFormation(formation.id, { type: 'DOCUMENT', depart: 'ZERO', nom: modele.nom, contenu: contenu.current,
+      // SCRUM-267 : copie nommée de la feuille d'émargement (« À partir de la Bibliothèque »)
+      const depart = modele.type === FEUILLE_EMARGEMENT ? { depart: 'BIBLIOTHEQUE', modele: FEUILLE_EMARGEMENT } : { depart: 'ZERO' }
+      await creerElementFormation(formation.id, { type: 'DOCUMENT', ...depart, nom: modele.nom, contenu: contenu.current,
         signature: signable ? aEnregistrer : null, nom_fichier_importe: fichierImporte })
       toast(messageElementCree(modele.nom, formation.intitule))
       autoriser()
@@ -1257,7 +1259,10 @@ function brouillonDocument(nom, signe, formation) {
 function useBrouillonFormation() {
   const { formation: id } = useParams()
   const { state } = useLocation()
-  const charger = useCallback(() => Promise.all([listerVariables(), dossierFormation(id)]), [id])
+  // SCRUM-267 : une copie de la feuille d'émargement part du modèle des Documents types
+  const feuille = Boolean(state?.feuille)
+  const charger = useCallback(() => Promise.all([listerVariables(), dossierFormation(id),
+    feuille ? obtenirModele(FEUILLE_EMARGEMENT.toLowerCase()) : null]), [id, feuille])
   const { donnee, erreur } = useChargement(charger)
   return { id, state, donnee, erreur }
 }
@@ -1266,9 +1271,11 @@ export function DocumentFormationNouveau() {
   const { id, state, donnee, erreur } = useBrouillonFormation()
   if (!state?.nom) return <Navigate to={lienDossier(id)} replace />
   if (!donnee) return <PageEnChargement erreur={erreur} texte="Chargement…" />
-  const [catalogue, { formation }] = donnee
-  return <EditeurModeleGenerique key={`cree-${formation.id}`} modele={brouillonDocument(state.nom, state.signe, formation)}
-    catalogue={catalogue} formation={formation} nouveau />
+  const [catalogue, { formation }, feuille] = donnee
+  const brouillon = feuille
+    ? { ...brouillonDocument(state.nom, false, formation), type: FEUILLE_EMARGEMENT, contenu: feuille.contenu }
+    : brouillonDocument(state.nom, state.signe, formation)
+  return <EditeurModeleGenerique key={`cree-${formation.id}`} modele={brouillon} catalogue={catalogue} formation={formation} nouveau />
 }
 
 export function NouveauFormulaireFormation({ type }) {

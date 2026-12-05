@@ -88,8 +88,9 @@ def document_cree(session, reference):
     numero = str(reference).removeprefix(PREFIXE_CREE)
     if not str(reference).startswith(PREFIXE_CREE) or not numero.isdigit() or len(numero) > 18:
         return None
-    return ModeleFormation.objects.filter(pk=int(numero), formation_id=session.formation_id,
-                                          origine=ModeleFormation.Origine.CREE).first()
+    return (ModeleFormation.objects.filter(pk=int(numero), formation_id=session.formation_id,
+                                           origine=ModeleFormation.Origine.CREE)
+            .exclude(type=TypeModele.EMARGEMENT).first())  # SCRUM-267 (RG-M35) : pas les feuilles d'émargement
 
 
 def document_introuvable():
@@ -124,7 +125,8 @@ class EnvoiService:
         cree = document_cree(session, reference) if session is not None else None
         if cree is not None:
             return f'{PREFIXE_CREE}{cree.pk}', cree.nom
-        modele = ModeleOrigine.objects.filter(type=reference).first()
+        # SCRUM-267 (RG-M35) : la feuille d'émargement n'est pas dans les documents de la session (onglet Émargement)
+        modele = ModeleOrigine.objects.filter(type=reference).exclude(type=TypeModele.EMARGEMENT).first()
         return (modele.type, modele.nom) if modele is not None else None
 
     @staticmethod

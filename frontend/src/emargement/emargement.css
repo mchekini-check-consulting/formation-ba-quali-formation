@@ -101,3 +101,10 @@
 .em-bandeau-ko{background:var(--warn-soft) !important;color:var(--warn) !important}
 .em-suggestions-liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .em-suggestion{width:100%}
+
+/* SCRUM-267 : « Importer ▾ » et haut de page du modèle de la feuille */
+.em-feuille-outils{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.em-importer .em-menu-liste{min-width:300px}
+.em-menu-liste button:disabled{color:var(--ink-3);cursor:default}
+.em-sous-choix{padding-left:22px !important}
+.em-feuille .doc-feuille{padding:0;border:0;box-shadow:none;background:none;min-height:0}

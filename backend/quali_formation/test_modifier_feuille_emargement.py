@@ -73,7 +73,7 @@ class RetirerTests(ModifierBase):
         self.assertEqual(self.retirer(feuille, self.paul).json()['code'], 'FEUILLE_NON_MODIFIABLE')
         self.assertEqual(self.ajouter(feuille, apprenant=self.paul.pk).json()['code'], 'FEUILLE_NON_MODIFIABLE')
         self.assertEqual(self.changer(feuille, formateur=self.zoe.pk).json()['code'], 'FEUILLE_NON_MODIFIABLE')
-        self.assertEqual(self.detail(feuille)['modifiable'], {'apprenants': False, 'formateur': False})
+        self.assertEqual(self.detail(feuille)['modifiable'], {'apprenants': False, 'formateur': False, 'modele': False})
         self.heure(a(LUNDI, 12, 30))
         non_emargee = self.feuille()
         FeuilleEmargement.objects.filter(pk=non_emargee.pk).update(ouverte_le=None, cloturee_le=None)
@@ -161,9 +161,9 @@ class AjouterTests(ModifierBase):
 class FormateurTests(ModifierBase):
     def test_ca6_ca8_changer_de_formateur_seulement_a_venir_ou_a_lancer(self):
         feuille = self.feuille()
-        self.assertEqual(self.detail(feuille)['modifiable'], {'apprenants': True, 'formateur': True})
+        self.assertEqual(self.detail(feuille)['modifiable'], {'apprenants': True, 'formateur': True, 'modele': True})
         self.lancer_feuille(feuille)
-        self.assertEqual(self.detail(feuille)['modifiable'], {'apprenants': True, 'formateur': False})
+        self.assertEqual(self.detail(feuille)['modifiable'], {'apprenants': True, 'formateur': False, 'modele': False})
         self.assertEqual(self.changer(feuille, formateur=self.zoe.pk).json()['code'], 'FEUILLE_NON_MODIFIABLE')
         self.assertEqual(self.client.get(self.url(feuille, 'formateur/'), {'q': 'zo'}).status_code, 400)
         # CA8 : en cours, on retire et on ajoute encore un apprenant

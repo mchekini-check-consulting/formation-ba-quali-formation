@@ -17,6 +17,7 @@ from quali_formation.models import (
     ModeleFormation,
     ModeleOrigine,
     TypeFormulaire,
+    TypeModele,
 )
 from quali_formation.services import (
     CHAMP_ORGANISME,
@@ -108,6 +109,8 @@ class DocumentFormationService:
         if type_element == DOCUMENT:
             if not ModeleOrigine.objects.filter(type=str(modele).upper()).exists():
                 raise invalide
+            if str(modele).upper() == TypeModele.EMARGEMENT:
+                return DocumentFormationService._feuille_emargement(formation, donnees)
             return modele_service.creer_modele_formation(utilisateur, formation.pk, modele, donnees.get(CONTENU),
                                                          donnees.get('nom_fichier_importe'))
         try:
@@ -118,6 +121,24 @@ class DocumentFormationService:
             raise invalide
         return formulaire_service.creer_copie(utilisateur, formation.pk, modele, donnees.get(CONTENU),
                                               donnees.get('parametres'))
+
+    @staticmethod
+    def _feuille_emargement(formation, donnees):
+        """SCRUM-267 (RG-M23, RG-M30) : une formation peut avoir plusieurs modèles de feuille d'émargement, chacun avec
+        un nom ; ils ne remplacent pas le modèle des Documents types : on les choisit dans la session (RG-E49).
+        Enregistrés comme documents de la formation (ouverts par leur numéro), de type EMARGEMENT, jamais signés ni
+        envoyés (RG-M35)."""
+        nom = _chaine(donnees.get('nom'))
+        if not nom:
+            raise _refus('NOM_OBLIGATOIRE', 'Donnez un nom à ce modèle de feuille d’émargement.')
+        if len(nom) > TAILLE_MAX_NOM:
+            raise _refus('NOM_TROP_LONG', f'Le nom ne doit pas dépasser {TAILLE_MAX_NOM} caractères.')
+        contenu, nom_fichier = donnees.get(CONTENU), donnees.get('nom_fichier_importe')
+        _verifier_contenu(contenu, nom_fichier)
+        modele = ModeleFormation.objects.create(
+            formation=formation, type=TypeModele.EMARGEMENT, origine=ModeleFormation.Origine.CREE, nom=nom,
+            contenu=contenu, nom_fichier_importe=nom_fichier[:255] if nom_fichier else None)
+        return decrire_document_cree(modele, dictionnaire_variables())
 
     @staticmethod
     def _document_cree(formation, nom, donnees):

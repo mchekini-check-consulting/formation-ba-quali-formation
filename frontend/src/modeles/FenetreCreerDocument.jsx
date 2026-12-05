@@ -4,6 +4,7 @@ import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
 import { destinationCreation, EXEMPLES, modelesLibres, motDuType, refusCreation, TYPES_ELEMENT } from './reglesCreerDocument'
 import { listerFormationsActives } from './serviceApi'
+import { FEUILLE_EMARGEMENT } from './bibliotheque'
 
 // Bibliothèque « Créer un document » (maquette prototype-bibliotheque, fenêtre crModal ; RG-M30) : depuis l'accueil
 // (champ Formation) ou depuis le dossier d'une formation (formation déjà choisie, son nom dans le titre).
@@ -79,6 +80,18 @@ function ChampModele({ libres, modele, erreur, onChoisir }) {
 }
 
 // « À partir de zéro » : nom (le curseur y est à l'ouverture, critère 12) et, pour un document, la case signature
+// SCRUM-267 (RG-M30) : une copie de la feuille d'émargement a un nom (une formation peut en avoir plusieurs)
+function ChampNomFeuille({ nom, erreur, onNom }) {
+  return (
+    <div className="field">
+      <label htmlFor="crd-nom-feuille">Nom de ce modèle de feuille</label>
+      <input id="crd-nom-feuille" value={nom} placeholder="Ex. Feuille salle de Lyon" maxLength={150}
+        aria-invalid={Boolean(erreur)} onChange={(e) => onNom(e.target.value)} />
+      {erreur && <p className="mod-erreur" role="alert">{erreur}</p>}
+    </div>
+  )
+}
+
 function ChampsZero({ type, nom, signe, erreur, onNom, onSigne }) {
   return (
     <>
@@ -179,9 +192,13 @@ export function FenetreCreerDocument({ formation = null, onFermer }) {
             <ChoixType type={type} onChoisir={changer(setType)} />
           </div>
           <ChoixDepart type={type} depart={depart} libres={libres} onChoisir={changer(setDepart)} />
-          {depart === 'BIBLIOTHEQUE'
-            ? <ChampModele libres={libres} modele={modele} erreur={erreurs.modele} onChoisir={changer(setModele)} />
-            : <ChampsZero type={type} nom={nom} signe={signe} erreur={erreurs.nom} onNom={changer(setNom)} onSigne={setSigne} />}
+          {depart === 'BIBLIOTHEQUE' && <ChampModele libres={libres} modele={modele} erreur={erreurs.modele} onChoisir={changer(setModele)} />}
+          {depart === 'BIBLIOTHEQUE' && modele === FEUILLE_EMARGEMENT && (
+            <ChampNomFeuille nom={nom} erreur={erreurs.nom} onNom={changer(setNom)} />
+          )}
+          {depart !== 'BIBLIOTHEQUE' && (
+            <ChampsZero type={type} nom={nom} signe={signe} erreur={erreurs.nom} onNom={changer(setNom)} onSigne={setSigne} />
+          )}
         </div>
         <footer className="mod-fenetre-pied">
           <button type="button" className="btn btn-line btn-sm" onClick={onFermer}>Annuler</button>

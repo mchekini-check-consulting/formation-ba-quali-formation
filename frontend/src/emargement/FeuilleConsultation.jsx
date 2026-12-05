@@ -2,10 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
+import { DocumentModele } from '../modeles/DocumentModele'
 import { ConfirmerRetrait, MenuLigne, Modifications, PanneauRecherche } from './EditionFeuille'
+import { MenuImporter } from './MenuImporter'
 import { dateCourte, horaires, pastille } from './reglesEmargement'
 import {
-  ajouterApprenant, changerFormateur, chercherApprenants, chercherFormateurs, feuilleSession, retirerApprenant,
+  ajouterApprenant, changerFormateur, chercherApprenants, chercherFormateurs, choisirModeleFeuille, feuilleSession,
+  importerModeleFeuille, retirerApprenant,
 } from './serviceEmargement'
 import './emargement.css'
 
@@ -69,23 +72,16 @@ function TableFormateur({ feuille, edition, onChanger }) {
   )
 }
 
-// RG-E47 : la feuille dans la présentation du PDF (en pleine largeur, comme un écran normal) : en-tête de
-// l'organisme, Formation / Date / Horaires / Lieu, les apprenants et le formateur avec leur case de signature
-// (vide tant que personne n'a signé). SCRUM-266 : `edition` (feuille ouverte par le gestionnaire) ajoute les
-// modifications permises par le statut de la feuille ; sans `edition`, consultation seule (écran formateur).
-export function FeuilleEmargement({ feuille, edition = null }) {
-  const { texte, classe } = pastille(feuille)
-  const [panneau, setPanneau] = useState(null) // 'apprenant' | 'formateur'
-  const fermer = () => setPanneau(null)
+// Présentation fixe du haut de la feuille, quand le serveur n'envoie pas celle du modèle
+function EnTeteFixe({ feuille }) {
   return (
-    <article className="em-feuille" aria-label={`Feuille d’émargement · ${dateCourte(feuille.date)} ${feuille.periode_libelle}`}>
+    <>
       <div className="em-feuille-tete">
         <div>
           <b>{feuille.organisme.nom}</b>
           {feuille.organisme.nda && <span className="em-aide">Déclaration d’activité n° {feuille.organisme.nda}</span>}
           <span className="em-aide">{feuille.organisme.adresse}</span>
         </div>
-        <span className={`pill ${classe}`}>{texte}</span>
       </div>
       <h2 className="em-feuille-titre">FEUILLE D’ÉMARGEMENT</h2>
       <table className="em-infos">
@@ -96,6 +92,31 @@ export function FeuilleEmargement({ feuille, edition = null }) {
           <tr><th scope="row">Lieu</th><td>{feuille.lieu}</td></tr>
         </tbody>
       </table>
+    </>
+  )
+}
+
+// RG-E47 : la feuille dans la présentation du PDF (en pleine largeur, comme un écran normal) : en-tête de
+// l'organisme, Formation / Date / Horaires / Lieu, les apprenants et le formateur avec leur case de signature
+// (vide tant que personne n'a signé). SCRUM-266 : `edition` (feuille ouverte par le gestionnaire) ajoute les
+// modifications permises par le statut de la feuille ; sans `edition`, consultation seule (écran formateur).
+export function FeuilleEmargement({ feuille, edition = null }) {
+  const { texte, classe } = pastille(feuille)
+  const [panneau, setPanneau] = useState(null) // 'apprenant' | 'formateur'
+  const fermer = () => setPanneau(null)
+  const importable = edition && feuille.modifiable?.modele
+  return (
+    <article className="em-feuille" aria-label={`Feuille d’émargement · ${dateCourte(feuille.date)} ${feuille.periode_libelle}`}>
+      <div className="em-feuille-outils">
+        <span className={`pill ${classe}`}>{texte}</span>
+        {importable && (
+          <MenuImporter modele={feuille.modele} modelesFormation={feuille.modeles_formation}
+            onChoisir={edition.choisirModele} onImporter={edition.importerModele} />
+        )}
+      </div>
+      {feuille.presentation
+        ? <DocumentModele contenu={feuille.presentation.avant} nom="Haut de la feuille (modèle)" />
+        : <EnTeteFixe feuille={feuille} />}
       <div className="em-barre">
         <p className="em-sous-titre">Apprenants <span className="em-nombre">{feuille.apprenants.length}</span></p>
         {edition && feuille.modifiable?.apprenants && (
@@ -117,6 +138,7 @@ export function FeuilleEmargement({ feuille, edition = null }) {
           onChoisir={(id) => edition.changerFormateur({ formateur: id }).then(fermer)}
           onCreer={(creer) => edition.changerFormateur({ creer }).then(fermer)} />
       )}
+      {feuille.presentation?.apres && <DocumentModele contenu={feuille.presentation.apres} nom="Bas de la feuille (modèle)" />}
       {edition && <Modifications modifications={feuille.modifications} />}
     </article>
   )
@@ -135,7 +157,8 @@ export function PageFeuille() {
     try {
       const resultat = await action()
       setFeuille(resultat)
-      setMessage({ texte: resultat.message, ok: true })
+      const avertissements = resultat.avertissements || []
+      setMessage({ texte: [resultat.message, ...avertissements].join(' '), ok: avertissements.length === 0 })
     } catch (e) {
       setMessage({ texte: e.message, ok: false })
       throw e
@@ -149,6 +172,8 @@ export function PageFeuille() {
     changerFormateur: (corps) => appliquer(() => changerFormateur(id, feuilleId, corps)),
     chercherApprenants: chercherA,
     chercherFormateurs: chercherF,
+    choisirModele: (corps) => appliquer(() => choisirModeleFeuille(id, feuilleId, corps)).catch(() => {}),
+    importerModele: (fichier) => appliquer(() => importerModeleFeuille(id, feuilleId, fichier)).catch(() => {}),
   }
   return (
     <div className="wrap em-page">

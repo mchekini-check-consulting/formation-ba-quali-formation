@@ -48,7 +48,8 @@ class NouveauxModelesOrigineTests(TestCase):
         self.assertTrue(all(m['statut'] == 'ORIGINE' for m in modeles))
 
     def test_ca2_textes_charges_tels_quels_depuis_le_fichier(self):
-        for modele in NOUVEAUX:
+        # SCRUM-267 : la feuille d'émargement a son nouveau modèle d'origine (test_modele_feuille_emargement.py)
+        for modele in [m for m in NOUVEAUX if m['type'] != 'EMARGEMENT']:
             with self.subTest(modele['type']):
                 origine = ModeleOrigine.objects.get(type=modele['type'])
                 self.assertEqual((origine.contenu, origine.version), (modele['contenu_html'], modele['version']))
@@ -100,8 +101,10 @@ class NouvellesVariablesTests(TestCase):
         self.assertEqual(formation[0], 'formation_intitule')
 
     def test_tableau_d_emargement_a_la_fin_de_la_categorie_session_rg10(self):
-        session = [v for v in self.variables if v['categorie'] == 'Session']
-        self.assertEqual((session[-1]['code'], session[-1]['libelle']), ('emargement_tableau', "Tableau d'émargement"))
+        # SCRUM-267 : puis les 3 variables de la demi-journée
+        session = [v['code'] for v in self.variables if v['categorie'] == 'Session']
+        self.assertEqual(session[-4:], ['emargement_tableau', 'demi_journee_date', 'demi_journee_horaires',
+                                        'demi_journee_lieu'])
         categories = list(dict.fromkeys(v['categorie'] for v in self.variables))
         self.assertEqual(categories[:2], ['Session', 'Formation'])
 
@@ -116,6 +119,8 @@ class NouvellesVariablesTests(TestCase):
                              (v['libelle'], v['categorie'], v['exemple']))
 
     def test_migration_rejouee_deux_fois_sans_doublon(self):
+        # Base telle qu'à l'époque de cette migration : sans les variables de la demi-journée (SCRUM-267, ajoutées après)
+        Variable.objects.filter(code__startswith='demi_journee_').delete()
         avant = (ModeleOrigine.objects.count(), Variable.objects.count(),
                  list(Variable.objects.order_by('code').values_list('code', 'ordre')))
         MIGRATION.charger(apps, None)

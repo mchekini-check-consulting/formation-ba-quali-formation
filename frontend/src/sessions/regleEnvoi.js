@@ -24,9 +24,11 @@ export const cleDestinataire = (d) => `${d.categorie}-${d.id}`
 // RG-M35 : `documentsFormation` : documents créés à partir de zéro pour la formation de la session (dossier de la
 // formation, référence « formation-<n°> »). Critère 13 : « À signer » (`aSigner`) sur ceux qui ont une signature
 export function elementsBibliotheque(modeles, formulaires, documentsFormation = []) {
+  // SCRUM-267 (RG-M35) : la feuille d'émargement n'est pas un document de la session (onglet Émargement)
+  const pasFeuille = (m) => m.type !== 'EMARGEMENT'
   return [
-    ...modeles.map((m) => ({ type: 'DOCUMENT', reference: m.type, nom: m.nom, statut: STATUTS[m.statut] || '', aSigner: Boolean(m.signature) })),
-    ...documentsFormation.filter((d) => d.origine === 'CREE').map((d) => ({
+    ...modeles.filter(pasFeuille).map((m) => ({ type: 'DOCUMENT', reference: m.type, nom: m.nom, statut: STATUTS[m.statut] || '', aSigner: Boolean(m.signature) })),
+    ...documentsFormation.filter((d) => d.origine === 'CREE' && pasFeuille(d)).map((d) => ({
       type: 'DOCUMENT', reference: `formation-${d.id}`, nom: d.nom, statut: 'Créé pour la formation', aSigner: Boolean(d.signature),
     })),
     ...formulaires.map((f) => ({
