@@ -13,7 +13,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: 189b240
-      qualif: 9e01f19
+      qualif: 189b240
       preprod: ""
       prod: ""
     containerPort: 8000
@@ -109,7 +109,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: 189b240
-      qualif: 9e01f19
+      qualif: 189b240
       preprod: ""
       prod: ""
     containerPort: 8080
