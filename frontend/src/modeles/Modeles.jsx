@@ -9,7 +9,7 @@ import { useToast } from '../components/toastContext'
 import {
   adresseBibliotheque, couleurTuile, filtrerFormations, initiales, LIEN_BIBLIOTHEQUE, LIEN_DOCUMENTS_TYPES, lienDocumentType,
   LIEN_QUESTIONNAIRES, LIEN_QUIZ, lienCopieFormulaire, lienDocumentFormation, lienDossier, lienFormulaire, lienModeleFormation,
-  lienNouvelleCopie, SEUIL_RECHERCHE, FEUILLE_EMARGEMENT,
+  lienNouvelleCopie, SEUIL_RECHERCHE, FEUILLE_EMARGEMENT, texteNombre,
 } from './bibliotheque'
 import { DocumentModele } from './DocumentModele'
 import { FenetreCreerDocument } from './FenetreCreerDocument'
@@ -75,11 +75,19 @@ function FilAriane({ retour, etapes }) {
 const BIBLIOTHEQUE = { libelle: 'Bibliothèque', lien: LIEN_BIBLIOTHEQUE }
 const DOCUMENTS_TYPES = { libelle: 'Documents types', lien: LIEN_DOCUMENTS_TYPES }
 // Rubriques de la Bibliothèque (RG29) : rectangles compacts, sans flèche ni texte
+// SCRUM-275 : `nombre` : le mot du nombre (singulier, pluriel) ; `couleur` : carré de l'icône (vert, bleu, orange)
 const RUBRIQUES = [
-  { ...DOCUMENTS_TYPES, icone: 'doc' },
-  { libelle: 'Questionnaires', lien: `${LIEN_BIBLIOTHEQUE}/questionnaires`, icone: 'questionnaire' },
-  { libelle: 'Quiz', lien: `${LIEN_BIBLIOTHEQUE}/quiz`, icone: 'quiz' },
+  { ...DOCUMENTS_TYPES, icone: 'doc', mot: ['modèle', 'modèles'], couleur: 'vert' },
+  { libelle: 'Questionnaires', lien: `${LIEN_BIBLIOTHEQUE}/questionnaires`, icone: 'questionnaire', mot: ['questionnaire', 'questionnaires'], couleur: 'bleu' },
+  { libelle: 'Quiz', lien: `${LIEN_BIBLIOTHEQUE}/quiz`, icone: 'quiz', mot: ['quiz', 'quiz'], couleur: 'orange' },
 ]
+// SCRUM-275 : nombres des tuiles, lus dans les mêmes listes que les rubriques (le nombre est ce qu'on trouve en
+// ouvrant la tuile) ; une liste qui ne se charge pas : tuile sans nombre
+const chargerNombres = () => Promise.allSettled([listerModeles(), listerFormulaires('QUESTIONNAIRE'), listerFormulaires('QUIZ')])
+  .then(([documents, questionnaires, quiz]) => [
+    documents.status === 'fulfilled' ? documents.value.modeles.length : null,
+    ...[questionnaires, quiz].map((r) => (r.status === 'fulfilled' ? r.value.formulaires.length : null)),
+  ])
 const chargerBibliotheque = () => listerBibliotheque()
 const chargerListe = () => listerModeles()
 
@@ -106,7 +114,7 @@ function FormationsBibliotheque({ formations }) {
   return (
     <section className="bib-formations" aria-labelledby="bib-formations-titre">
       <div className="bib-formations-tete">
-        <h2 id="bib-formations-titre" className="sr-only">Formations</h2>
+        <h2 id="bib-formations-titre">Formations</h2>
         {formations.length > SEUIL_RECHERCHE && (
           <input type="search" className="bib-recherche" placeholder="Rechercher une formation" aria-label="Rechercher une formation"
             value={recherche} onChange={(e) => setRecherche(e.target.value)} />
@@ -129,25 +137,31 @@ function FormationsBibliotheque({ formations }) {
 
 // SCRUM-234 (maquette SCRUM-234-1) : la Bibliothèque remplace « Modèles » : 3 rubriques, puis les formations en tuiles.
 // Plus de message « Pensez à remplir… » (RG13 : le rappel passera sur le tableau de bord).
-// « Créer un document » (maquette prototype-bibliotheque) : « ← Retour » (page précédente) à la place du titre, gardé
-// pour les lecteurs d'écran
+// SCRUM-275 : entrée du menu principal, donc sans « ← Retour » (gardé sur les pages intérieures) ; petit titre et une
+// phrase ; 3 grandes tuiles (icône, nom, nombre, rien d'autre), toute la tuile ouvre la rubrique.
 export function Bibliotheque() {
   const { donnee, erreur } = useChargement(chargerBibliotheque)
-  const navigate = useNavigate()
-  const { key } = useLocation()
+  const { donnee: nombres } = useChargement(chargerNombres)
   return (
     <div className="wrap modeles">
-      <div className="mod-fil bib-retour">
-        <button type="button" className="btn btn-line btn-sm" onClick={() => (key === 'default' ? navigate('/') : navigate(-1))}>← Retour</button>
-        <h1 className="sr-only">Bibliothèque</h1>
-      </div>
+      <header className="bib-entete">
+        <h1>Bibliothèque</h1>
+        <p>Vos modèles, prêts à être utilisés dans chaque session.</p>
+      </header>
       <nav className="bib-rubriques" aria-label="Rubriques de la Bibliothèque">
-        {RUBRIQUES.map((r) => (
-          <Link key={r.lien} className="bib-rubrique" to={r.lien}>
-            <span className="bib-rubrique-ic" aria-hidden="true"><Icone nom={r.icone} taille={20} /></span>
-            <b>{r.libelle}</b>
-          </Link>
-        ))}
+        {RUBRIQUES.map((r, i) => {
+          const nombre = nombres?.[i]
+          const texte = typeof nombre === 'number' ? texteNombre(nombre, r.mot) : null
+          return (
+            <Link key={r.lien} className="bib-rubrique" to={r.lien} aria-label={texte ? `${r.libelle}, ${texte}` : r.libelle}>
+              <span className={`bib-rubrique-ic bib-ic-${r.couleur}`} aria-hidden="true"><Icone nom={r.icone} taille={22} /></span>
+              <span className="bib-rubrique-bas" aria-hidden="true">
+                <b>{r.libelle}</b>
+                <span className="bib-rubrique-nombre">{nombres ? texte : '…'}</span>
+              </span>
+            </Link>
+          )
+        })}
       </nav>
       {donnee
         ? <FormationsBibliotheque formations={donnee.formations} />
