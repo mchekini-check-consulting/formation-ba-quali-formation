@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { LienApprenant } from './LienApprenant'
 import { PadSignature } from './PadSignature'
 import { QrCodeEmargement } from './QrCodeEmargement'
 import { aideLancement, consigneQr, dateCourte, heureLisible, horaires } from './reglesEmargement'
@@ -39,7 +40,8 @@ function SignatureFormateur({ feuille, onLancer }) {
 
 // RG-E07, RG-E08, RG-E29 : QR code, compteur, liste des apprenants ; SCRUM-268 : « Présent · 9 h 04 » quand il a
 // signé (le retard vient avec SCRUM-270)
-function DemiJourneeOuverte({ feuille, chargerQr }) {
+// SCRUM-269 : « Envoyer le lien » sur la ligne d'un apprenant qui n'a pas signé (RG-E13, RG-E42)
+function DemiJourneeOuverte({ feuille, chargerQr, envoyerLien }) {
   const [pleinEcran, setPleinEcran] = useState(false)
   return (
     <section className={`em-bloc em-ouverte${pleinEcran ? ' em-plein-ecran' : ''}`} aria-label="QR code de la demi-journée">
@@ -57,9 +59,12 @@ function DemiJourneeOuverte({ feuille, chargerQr }) {
           {feuille.apprenants.map((a) => (
             <li key={a.nom}>
               <span>{a.nom}</span>
-              {a.signature
-                ? <span className="pill em-p-ok">{a.statut_libelle} · {heureLisible(a.signe_a)}</span>
-                : <span className="pill em-p-gris">En attente</span>}
+              <span className="em-ligne-droite">
+                <LienApprenant apprenant={a} feuille={feuille} onEnvoyer={envoyerLien && (() => envoyerLien(a.id))} />
+                {a.signature
+                  ? <span className="pill em-p-ok">{a.statut_libelle} · {heureLisible(a.signe_a)}</span>
+                  : <span className="pill em-p-gris">En attente</span>}
+              </span>
             </li>
           ))}
         </ul>
@@ -70,8 +75,9 @@ function DemiJourneeOuverte({ feuille, chargerQr }) {
 
 // SCRUM-264, SCRUM-265 : écran du formateur pour une demi-journée, ouvert par son lien personnel ou depuis l'onglet
 // Émargement (sur le poste du gestionnaire, le formateur signe dans le cadre). `onLancer(signature)` et `chargerQr()`
-// appellent le serveur selon le cas ; `retour` : le lien « ← Retour ».
-export function EcranDemiJournee({ feuille, onLancer, chargerQr, retour }) {
+// appellent le serveur selon le cas ; `retour` : le lien « ← Retour ». SCRUM-269 : `envoyerLien(apprenant)` ;
+// `feuille.message` : liens envoyés au lancement d'une demi-journée à distance, lien envoyé ou refus.
+export function EcranDemiJournee({ feuille, onLancer, chargerQr, retour, envoyerLien, erreurLien }) {
   return (
     <div className="em-ecran">
       <header className="em-ecran-tete">
@@ -80,7 +86,9 @@ export function EcranDemiJournee({ feuille, onLancer, chargerQr, retour }) {
         <p className="em-aide">{feuille.formation} · {horaires(feuille)} · {feuille.lieu} · {feuille.formateur}</p>
       </header>
       {['A_VENIR', 'A_LANCER'].includes(feuille.statut) && <SignatureFormateur feuille={feuille} onLancer={onLancer} />}
-      {feuille.statut === 'EN_COURS' && <DemiJourneeOuverte feuille={feuille} chargerQr={chargerQr} />}
+      {feuille.message && <p className="em-message em-bloc" role="status">{feuille.message}</p>}
+      {erreurLien && <p className="em-message em-message-ko em-bloc" role="alert">{erreurLien}</p>}
+      {feuille.statut === 'EN_COURS' && <DemiJourneeOuverte feuille={feuille} chargerQr={chargerQr} envoyerLien={envoyerLien} />}
       {feuille.statut === 'NON_EMARGEE' && (
         <p className="em-bloc em-message">Cette demi-journée n’a pas été ouverte : elle ne peut plus être signée.</p>
       )}

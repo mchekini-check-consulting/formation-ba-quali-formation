@@ -183,6 +183,11 @@ class ModificationFeuilleService:
         self._tracer(feuille, action, utilisateur, apprenant=apprenant)
         message = (f'{_personne(apprenant)} a été ajouté à la feuille.' if action == Action.AJOUT
                    else f'{_personne(apprenant)} a été inscrit à la session et ajouté à la feuille.')
+        # SCRUM-269 (RG-E41) : feuille à distance déjà ouverte : il reçoit son lien personnel
+        from quali_formation.emargement_lien import (
+            ajoute_a_distance,  # import ici : il importe emargement
+        )
+        message += ajoute_a_distance(feuille, apprenant)
         return {**self._resultat(feuille, message), 'action_faite': action}
 
     # ---- Changer de formateur (RG-E48) ----

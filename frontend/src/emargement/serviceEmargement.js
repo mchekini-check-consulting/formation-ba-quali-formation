@@ -60,6 +60,15 @@ export const verifierCode = (acces, apprenant, code) =>
 export const pasMoi = (acces) => appel(`${presence(acces)}pas-moi`, { methode: 'POST', corps: {} })
 export const signerPresence = (acces, signature) => appel(`${presence(acces)}signer`, { methode: 'POST', corps: { signature } })
 
+// SCRUM-269 (RG-E13) : lien personnel de l'apprenant (sans code ni cookie) et « Envoyer le lien » (gestionnaire, formateur)
+const lienPerso = (l) => `/emargement/lien/${encodeURIComponent(l)}/`
+export const lienApprenant = (l) => appel(lienPerso(l))
+export const signerParLien = (l, signature) => appel(`${lienPerso(l)}signer`, { methode: 'POST', corps: { signature } })
+export const envoyerLienDepuisCompte = (id, f, apprenant) =>
+  appel(`${feuille(id, f)}apprenants/${encodeURIComponent(apprenant)}/lien`, { methode: 'POST', corps: {} })
+export const envoyerLienParLien = (l, f, apprenant) =>
+  appel(`${ecran(l)}feuilles/${encodeURIComponent(f)}/apprenants/${encodeURIComponent(apprenant)}/lien`, { methode: 'POST', corps: {} })
+
 // SCRUM-266 : modifier la feuille (gestionnaire) : retirer, chercher et ajouter un apprenant, changer de formateur
 export const retirerApprenant = (id, f, apprenant) =>
   appel(`${feuille(id, f)}apprenants/${encodeURIComponent(apprenant)}/retirer`, { methode: 'POST', corps: {} })

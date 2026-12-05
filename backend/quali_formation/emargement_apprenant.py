@@ -278,9 +278,9 @@ def _deja_signe(feuille, apprenant):
     return _refus('DEJA_SIGNE', f'Vous avez déjà signé à {_heure_lisible(existante)}.', 409)
 
 
-def signer(feuille, tel, signature, preuves, a=None):
+def signer(feuille, tel, signature, preuves, a=None, mode=SignatureApprenant.Mode.QR):
     """RG-E11 : signature non vide ; RG-E12 : une seule fois ; RG-E24 : preuves ; RG-E18 : seulement pour l'apprenant
-    du téléphone reconnu."""
+    du téléphone reconnu. SCRUM-269 : `tel` peut aussi être l'apprenant du lien personnel (mode LIEN)."""
     a = a or emargement.maintenant()
     if tel is None:
         raise _refus('NON_IDENTIFIE', 'Identifiez-vous avant de signer : scannez à nouveau le QR code.', 401)
@@ -295,7 +295,7 @@ def signer(feuille, tel, signature, preuves, a=None):
     try:
         with transaction.atomic():
             faite = SignatureApprenant.objects.create(
-                feuille=feuille, apprenant=tel.apprenant, signature=image, signee_le=a, mode=SignatureApprenant.Mode.QR,
+                feuille=feuille, apprenant=tel.apprenant, signature=image, signee_le=a, mode=mode,
                 appareil=appareil(navigateur_brut)[:120], navigateur_brut=navigateur_brut, adresse_ip=preuves.get('ip'))
     except IntegrityError:  # deux envois en même temps : la première signature compte
         raise _deja_signe(feuille, tel.apprenant) from None

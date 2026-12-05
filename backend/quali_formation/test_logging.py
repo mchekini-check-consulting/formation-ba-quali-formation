@@ -6,7 +6,7 @@ from django.http import HttpResponse
 from django.test import RequestFactory, SimpleTestCase
 
 from quali_formation.logging import db
-from quali_formation.logging.formatter import JsonFormatter
+from quali_formation.logging.formatter import JsonFormatter, masquer
 from quali_formation.logging.loggable import loggable
 from quali_formation.logging.middleware import DEJA_ECRIT, RequestLoggingMiddleware
 
@@ -45,6 +45,8 @@ class JsonFormatterTests(SimpleTestCase):
         self.assertNotIn("eyJ", ligne)
         self.assertIn("Gone: /emargement/presence/***/signer", ligne)
         self.assertIn("/emargement/formateur/***/", ligne)
+        # SCRUM-269 : lien personnel de l'apprenant
+        self.assertEqual(masquer("Gone: /emargement/lien/eyJmIjo0fQ:1x:k/signer"), "Gone: /emargement/lien/***/signer")
 
     def test_log_sans_layer_nest_pas_perdu(self):
         logger = logging.getLogger("quali_formation.test.formatter")

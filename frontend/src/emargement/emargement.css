@@ -158,3 +158,10 @@
 .em-horaires-lieu{border:0;padding:0;margin:0 0 12px;display:flex;flex-wrap:wrap;gap:6px 16px}
 .em-horaires-lieu legend{font-weight:600;margin-bottom:6px;font-size:13px}
 .em-horaires-prevenir{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:14px}
+
+/* SCRUM-269 : « Envoyer le lien » / « Pas d'adresse e-mail » sur la ligne d'un apprenant */
+.em-nom-ligne{display:block}
+.em-lien-ligne{display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:4px}
+.em-sans-email{font-size:12.5px;color:var(--warn)}
+.em-ligne-droite{display:inline-flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.em-apprenants .em-lien-ligne{margin-top:0}

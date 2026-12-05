@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { PadSignature } from './PadSignature'
 import { heureLisible } from './reglesEmargement'
-import { demanderCode, etatPresence, pasMoi, scannerQr, signerPresence, verifierCode } from './serviceEmargement'
+import {
+  demanderCode, etatPresence, lienApprenant, pasMoi, scannerQr, signerParLien, signerPresence, verifierCode,
+} from './serviceEmargement'
 import './emargement.css'
 
 // SCRUM-265 (RG-E07, RG-E08) : page ouverte en scannant le QR code, sur le téléphone de l'apprenant, sans compte.
@@ -110,7 +112,9 @@ function Code({ page, envoye, onReconnu, onRetour, onNouveauCode }) {
   )
 }
 
-function Signer({ page, onSigne, onPasMoi }) {
+// `signer(signature)` : par le téléphone reconnu (QR code) ou par le lien personnel (SCRUM-269, sans « Ce n'est pas
+// moi » : le lien est déjà au nom de l'apprenant)
+function Signer({ page, signer, onSigne, onPasMoi, lien = false }) {
   const [signature, setSignature] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [envoi, setEnvoi] = useState(false)
@@ -118,7 +122,7 @@ function Signer({ page, onSigne, onPasMoi }) {
     if (!signature) { setErreur('Signez avec le doigt dans le cadre pour confirmer votre présence.'); return }
     setEnvoi(true)
     try {
-      onSigne(await signerPresence(page.acces, signature))
+      onSigne(await signer(signature))
     } catch (e) {
       setErreur(e.message)
       setEnvoi(false)
@@ -127,13 +131,15 @@ function Signer({ page, onSigne, onPasMoi }) {
   return (
     <section className="em-tel-etape" aria-labelledby="em-tel-bonjour">
       <h2 id="em-tel-bonjour">Bonjour {page.prenom}</h2>
-      <p>Signez avec le doigt pour confirmer votre présence.</p>
+      <p>Signez avec le doigt pour confirmer votre présence{lien ? ' (lien personnel)' : ''}.</p>
       <PadSignature onChange={(s) => { setSignature(s); setErreur(null) }} libelle="Votre signature" />
       {erreur && <p className="em-message em-message-ko" role="alert">{erreur}</p>}
       <button type="button" className="btn btn-primary" disabled={envoi} onClick={valider}>
         {envoi ? 'Enregistrement…' : 'Valider ma présence'}
       </button>
-      <span className="em-tel-liens"><button type="button" className="em-lien" onClick={onPasMoi}>Ce n’est pas moi</button></span>
+      {onPasMoi && (
+        <span className="em-tel-liens"><button type="button" className="em-lien" onClick={onPasMoi}>Ce n’est pas moi</button></span>
+      )}
     </section>
   )
 }
@@ -172,11 +178,7 @@ export function PageScan() {
   } else if (page?.etape === 'CHOISIR') {
     etape = <Choisir page={page} onCode={setEnvoye} />
   } else if (page?.etape === 'SIGNER') {
-    etape = <Signer page={page} onSigne={suivante} onPasMoi={retirerLien} />
-  } else if (page?.etape === 'SIGNE') {
-    etape = <Fin titre={`Présence enregistrée à ${heureLisible(page.signe_a)} ✓`} texte={`Merci ${page.prenom}, bonne formation !`} />
-  } else if (page?.etape === 'DEJA_SIGNE') {
-    etape = <Fin titre={`Vous avez déjà signé à ${heureLisible(page.signe_a)}.`} texte="Une seule signature par demi-journée." />
+    etape = <Signer page={page} signer={(s) => signerPresence(page.acces, s)} onSigne={suivante} onPasMoi={retirerLien} />
   } else if (page?.etape === 'AUTRE_GROUPE') {
     etape = (
       <section className="em-tel-etape" role="status">
@@ -186,10 +188,25 @@ export function PageScan() {
       </section>
     )
   }
+  return <Telephone page={page} erreur={erreur} etape={etape || <Terminee page={page} />} chargement="Vérification du QR code…" />
+}
+
+// Signé ou déjà signé (RG-E11, RG-E12) : QR code ou lien personnel
+function Terminee({ page }) {
+  if (page?.etape === 'SIGNE') {
+    return <Fin titre={`Présence enregistrée à ${heureLisible(page.signe_a)} ✓`} texte={`Merci ${page.prenom}, bonne formation !`} />
+  }
+  if (page?.etape === 'DEJA_SIGNE') {
+    return <Fin titre={`Vous avez déjà signé à ${heureLisible(page.signe_a)}.`} texte="Une seule signature par demi-journée." />
+  }
+  return null
+}
+
+function Telephone({ page, erreur, etape, chargement }) {
   return (
     <main className="em-public em-telephone">
       <h1>Émargement</h1>
-      {!page && !erreur && <p className="chargement">Vérification du QR code…</p>}
+      {!page && !erreur && <p className="chargement">{chargement}</p>}
       {erreur && <p className="em-message em-message-ko" role="alert">{erreur.message}</p>}
       {page && !erreur && (
         <>
@@ -202,4 +219,17 @@ export function PageScan() {
       )}
     </main>
   )
+}
+
+// SCRUM-269 (RG-E13) : lien personnel de secours reçu par e-mail : la signature directement, au nom de l'apprenant,
+// sans code ni choix du nom ; refusé avant l'ouverture et après l'heure de fin (message du serveur)
+export function PageLien() {
+  const { lien } = useParams()
+  const [page, setPage] = useState(null)
+  const [erreur, setErreur] = useState(null)
+  useEffect(() => { lienApprenant(lien).then(setPage).catch(setErreur) }, [lien])
+  const etape = page?.etape === 'SIGNER'
+    ? <Signer page={page} signer={(s) => signerParLien(lien, s)} onSigne={setPage} lien />
+    : <Terminee page={page} />
+  return <Telephone page={page} erreur={erreur} etape={etape} chargement="Vérification du lien…" />
 }

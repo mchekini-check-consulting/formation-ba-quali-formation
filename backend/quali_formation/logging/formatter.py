@@ -7,9 +7,9 @@ from datetime import UTC, datetime
 # le reste vient de extra={...} (layer, durationMs...) et doit être recopié
 # tel quel dans la ligne JSON.
 _DEFAULT_RECORD_ATTRS = set(logging.makeLogRecord({}).__dict__) | {"message"}
-# Émargement (SCRUM-264, 265, 268) : lien du formateur, QR code et laissez-passer de l'apprenant sont dans l'adresse ;
+# Émargement (SCRUM-264, 265, 268, 269) : lien du formateur, QR code, laissez-passer et lien de l'apprenant sont dans l'adresse ;
 # Django l'écrit dans ses avertissements (« Not Found: /emargement/scan/<jeton>/ ») : remplacés par « *** »
-_JETON_EMARGEMENT = re.compile(r"(/emargement/(?:formateur|scan|presence)/)[^/\s'\"]+")
+_JETON_EMARGEMENT = re.compile(r"(/emargement/(?:formateur|scan|presence|lien)/)[^/\s'\"]+")
 
 
 def masquer(texte: str) -> str:

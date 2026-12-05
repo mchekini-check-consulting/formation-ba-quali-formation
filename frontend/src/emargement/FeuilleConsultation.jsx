@@ -5,10 +5,11 @@ import Icone from '../components/Icone'
 import { DocumentModele } from '../modeles/DocumentModele'
 import { ConfirmerRetrait, MenuLigne, Modifications, PanneauRecherche } from './EditionFeuille'
 import { FenetreHoraires } from './FenetreHoraires'
+import { LienApprenant } from './LienApprenant'
 import { MenuImporter } from './MenuImporter'
 import { dateCourte, heureLisible, horaires, pastille } from './reglesEmargement'
 import {
-  ajouterApprenant, changerFormateur, chercherApprenants, chercherFormateurs, choisirModeleFeuille, feuilleSession,
+  ajouterApprenant, changerFormateur, chercherApprenants, chercherFormateurs, choisirModeleFeuille, envoyerLienDepuisCompte, feuilleSession,
   importerModeleFeuille, modifierHoraires, retirerApprenant,
 } from './serviceEmargement'
 import './emargement.css'
@@ -35,7 +36,10 @@ function TableApprenants({ feuille, edition }) {
           )
           : (
             <tr key={a.id ?? a.nom}>
-              <td>{a.nom}</td>
+              <td>
+                <span className="em-nom-ligne">{a.nom}</span>
+                <LienApprenant apprenant={a} feuille={feuille} onEnvoyer={edition?.envoyerLien && (() => edition.envoyerLien(a))} />
+              </td>
               <td className="em-case">
                 {a.signature
                   ? (
@@ -197,6 +201,7 @@ export function PageFeuille() {
     choisirModele: (corps) => appliquer(() => choisirModeleFeuille(id, feuilleId, corps)).catch(() => {}),
     importerModele: (fichier) => appliquer(() => importerModeleFeuille(id, feuilleId, fichier)).catch(() => {}),
     modifierHoraires: (corps) => appliquer(() => modifierHoraires(id, feuilleId, corps)),
+    envoyerLien: (a) => appliquer(() => envoyerLienDepuisCompte(id, feuilleId, a.id)).catch(() => {}), // SCRUM-269
   }
   return (
     <div className="wrap em-page">
