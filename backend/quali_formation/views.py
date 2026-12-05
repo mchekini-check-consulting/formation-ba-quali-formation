@@ -10,6 +10,12 @@ from rest_framework.response import Response
 from quali_formation.destinataires_envoi import destinataires_envoi_service
 from quali_formation.documents_formation import document_formation_service
 from quali_formation.documents_session import document_session_service
+from quali_formation.emargement import (
+    ecran_formateur_service,
+    emargement_service,
+    parametres_emargement_service,
+    scanner,
+)
 from quali_formation.entreprises import (
     RechercheTropCourte,
     ServiceEntreprisesIndisponible,
@@ -1248,3 +1254,120 @@ def signatures_session(request, utilisateur, pk):
 def _entier(valeur):
     texte = str(valeur or '')
     return int(texte) if texte.isdigit() and len(texte) < 19 else None
+
+
+# ---- Émargement, lot A (SCRUM-263, SCRUM-264, SCRUM-265) ----
+
+def _corps(request):
+    return request.data if isinstance(request.data, dict) else {}
+
+
+@api_view(["GET"])
+@_connexion_requise
+def emargement_session(request, utilisateur, pk):
+    """GET /sessions/<id>/emargement/ : les feuilles de la session (une par demi-journée), tenues à jour ; 401, 404."""
+    try:
+        return Response(emargement_service.lister(utilisateur, pk))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def feuille_emargement(request, utilisateur, pk, feuille):
+    """GET /sessions/<id>/emargement/<feuille>/ : la feuille en consultation (RG-E47) ; 401, 404."""
+    try:
+        return Response(emargement_service.obtenir(utilisateur, pk, feuille))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def lancer_feuille(request, utilisateur, pk, feuille):
+    """POST /sessions/<id>/emargement/<feuille>/lancer {signature} : le formateur signe sur l'écran ouvert depuis le
+    compte (RG-E04, RG-E06) ; 400 SIGNATURE_VIDE, LANCEMENT_TROP_TOT, LANCEMENT_TERMINE, 409 DEJA_OUVERTE, 401, 404."""
+    try:
+        return Response(emargement_service.lancer(utilisateur, pk, feuille, _corps(request).get('signature')))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def qr_feuille(request, utilisateur, pk, feuille):
+    """GET /sessions/<id>/emargement/<feuille>/qr : le QR code du moment (RG-E07) ; 400 PAS_OUVERTE, 401, 404."""
+    try:
+        return Response(emargement_service.qr_code(utilisateur, pk, feuille))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET", "POST"])
+@_connexion_requise
+def lien_formateur(request, utilisateur, pk, formateur):
+    """GET /sessions/<id>/formateurs/<formateur>/lien : adresse de son écran ; POST : « Renvoyer le lien » par e-mail
+    (RG-E04) ; 400 ENVOI_IMPOSSIBLE, 401, 404, 503 EMARGEMENT_NON_CONFIGURE."""
+    try:
+        if request.method == 'POST':
+            return Response(emargement_service.renvoyer_lien(utilisateur, pk, formateur))
+        return Response(emargement_service.lien(utilisateur, pk, formateur))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET", "PUT"])
+@_connexion_requise
+def parametres_emargement(request, utilisateur):
+    """GET/PUT /organisme/emargement/ : Paramètres › Émargement (RG-E34) ; PUT réservé au gestionnaire (403) ; 400."""
+    try:
+        if request.method == 'PUT':
+            return Response(parametres_emargement_service.enregistrer(utilisateur, request.data))
+        return Response(parametres_emargement_service.lire(utilisateur))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+# Pages publiques, sans compte : le lien signé du formateur, le QR code scanné par l'apprenant
+
+@api_view(["GET"])
+def ecran_formateur(request, lien):
+    """GET /emargement/formateur/<lien>/ : l'écran du formateur (ses demi-journées) ; 404 LIEN_INVALIDE."""
+    try:
+        return Response(ecran_formateur_service.ecran(lien))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+def feuille_formateur(request, lien, feuille):
+    try:
+        return Response(ecran_formateur_service.feuille(lien, feuille))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+def lancer_feuille_formateur(request, lien, feuille):
+    try:
+        return Response(ecran_formateur_service.lancer(lien, feuille, _corps(request).get('signature')))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+def qr_feuille_formateur(request, lien, feuille):
+    try:
+        return Response(ecran_formateur_service.qr_code(lien, feuille))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+def scanner_qr(request, jeton):
+    """GET /emargement/scan/<jeton>/ : la demi-journée du QR code scanné, ou 410 QR_EXPIRE / TERMINEE, 409 PAS_OUVERTE,
+    404 QR_INVALIDE (RG-E07, RG-E08). La signature de l'apprenant est le lot C."""
+    try:
+        return Response(scanner(jeton))
+    except ErreurMetier as e:
+        return _erreur(e)

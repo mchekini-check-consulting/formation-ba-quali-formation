@@ -1,0 +1,74 @@
+/* Émargement, lot A (SCRUM-263 à 265) : onglet de la session, feuille en pleine largeur, écran du formateur,
+   page du QR code scanné, Paramètres › Émargement (maquette : prototype-sessions) */
+.em-aide{font-size:13px;color:var(--ink-3)}
+.em-lien{border:0;background:none;padding:0;color:var(--brand-text);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.em-nombre{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--surface-2);font-size:12px;font-weight:700;color:var(--ink-2)}
+.em-p-gris{background:var(--surface-2);color:var(--ink-3)}
+.em-p-attention{background:var(--warn-soft);color:var(--warn)}
+.em-p-info{background:var(--info-soft);color:var(--info)}
+.em-p-ok{background:var(--ok-soft);color:var(--ok)}
+.em-p-ko{background:var(--danger-soft);color:var(--danger)}
+
+/* Onglet Émargement */
+.em-onglet{display:flex;flex-direction:column;gap:16px}
+.em-periodes{display:inline-flex;align-self:flex-start;gap:4px;padding:4px;border-radius:12px;background:var(--surface-2)}
+.em-periode{border:0;background:none;padding:7px 14px;border-radius:9px;font:inherit;font-weight:600;color:var(--ink-2);cursor:pointer}
+.em-periode.actif{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0 / 8%)}
+.em-periode:disabled{opacity:.45;cursor:default}
+.em-jour h3{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:16px}
+.em-demis{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.em-demi{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.em-demi p{margin:0}
+.em-demi-actions{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Feuille en consultation : pleine largeur, présentation du PDF */
+.em-page{display:flex;flex-direction:column;gap:14px}
+.em-feuille{display:flex;flex-direction:column;gap:14px;padding:24px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.em-feuille-tete{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.em-feuille-tete div{display:flex;flex-direction:column;gap:2px}
+.em-feuille-titre{margin:0;text-align:center;font-size:20px;letter-spacing:.04em}
+.em-infos,.em-table{width:100%;border-collapse:collapse}
+.em-infos th,.em-infos td,.em-table th,.em-table td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+.em-infos th{width:160px;background:var(--surface-2);font-weight:600}
+.em-table th{background:var(--surface-2);font-size:13px}
+.em-case{height:54px;width:45%}
+.em-case img{max-height:50px;max-width:100%}
+.em-sous-titre{margin:0;font-weight:700}
+
+/* Écran du formateur */
+.em-public{max-width:1100px;margin:0 auto;padding:20px 16px;display:flex;flex-direction:column;gap:16px;color:var(--ink);background:var(--bg);min-height:100vh}
+.em-ecran{display:flex;flex-direction:column;gap:16px}
+.em-ecran-tete h1{margin:6px 0 4px;font-size:22px}
+.em-ecran-tete p{margin:0}
+.em-bloc{display:flex;flex-direction:column;gap:12px;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.em-bloc h2{margin:0;font-size:18px}
+.em-bloc p{margin:0}
+.em-message{display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:14px;background:var(--brand-soft)}
+.em-message-ko{background:var(--warn-soft);color:var(--warn)}
+.em-pad{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.em-pad-cadre{width:min(520px,100%);height:auto;aspect-ratio:520/170;border:1.5px dashed var(--line-strong,var(--line));border-radius:12px;background:var(--surface-2);touch-action:none;cursor:crosshair}
+.em-ouverte{flex-direction:row;flex-wrap:wrap;align-items:flex-start;gap:24px}
+.em-qr-zone{display:flex;flex-direction:column;align-items:center;gap:8px;flex:1 1 320px}
+.em-qr{margin:0;display:flex;flex-direction:column;align-items:center;gap:6px}
+.em-qr img{width:min(320px,80vw);height:auto;background:#fff;padding:8px;border-radius:12px}
+.em-qr figcaption{font-size:13px;color:var(--ink-3)}
+.em-suivi{display:flex;flex-direction:column;gap:8px;flex:1 1 280px}
+.em-compteur{font-size:18px}
+.em-apprenants{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.em-apprenants li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.em-plein-ecran{position:fixed;inset:0;z-index:50;border-radius:0;overflow:auto}
+.em-plein-ecran .em-qr img{width:min(70vh,90vw)}
+.em-liste-formateur{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.em-liste-formateur li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.em-du-jour{border-color:var(--brand) !important}
+.em-telephone{max-width:480px}
+
+/* Paramètres › Émargement */
+.em-parametres{display:flex;flex-direction:column;gap:12px;margin-top:20px}
+.em-parametres h2{margin:0}
+.em-parametres-champs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 18px}
+.em-case-a-cocher{display:flex;align-items:center;gap:8px;grid-column:1/-1}
+.em-horaires{display:flex;flex-wrap:wrap;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.em-horaires legend{font-weight:600;font-size:13px;padding:0 4px}
+.em-horaires label{display:flex;align-items:center;gap:6px}
+.em-lien-formateur{display:inline-flex;gap:6px;margin-right:6px;vertical-align:middle}

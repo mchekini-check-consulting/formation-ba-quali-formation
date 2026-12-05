@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { OngletApprenants } from './OngletApprenants'
+import { OngletEmargement } from '../emargement/OngletEmargement'
 import { OngletDocuments } from './OngletDocuments'
 import { OngletQuestionnaires } from './OngletQuestionnaires'
 import { OngletEntreprises } from './OngletEntreprises'
@@ -89,9 +90,10 @@ function Fiche({ id }) {
         {onglet === 'formateurs' && <OngletFormateurs session={session} onModifie={relire} />}
         {onglet === 'entreprises' && <OngletEntreprises session={session} />}
         {onglet === 'planning' && <OngletPlanning session={session} />}
+        {onglet === 'emargement' && <OngletEmargement session={session} />}
         {onglet === 'documents' && <OngletDocuments session={session} />}
         {onglet === 'questionnaires' && <OngletQuestionnaires session={session} />}
-        {!['apprenants', 'formateurs', 'entreprises', 'planning', 'documents', 'questionnaires'].includes(onglet) && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
+        {!['apprenants', 'formateurs', 'entreprises', 'planning', 'emargement', 'documents', 'questionnaires'].includes(onglet) && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
       </div>
       {/* SCRUM-36 : la fiche renvoyée par l'enregistrement remplace l'ancienne : en-tête, nombre de jours de l'onglet
           Planning et planning à jour sans recharger la page */}

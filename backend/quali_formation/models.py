@@ -1,3 +1,5 @@
+from datetime import time
+
 from django.db import models
 
 
@@ -132,6 +134,18 @@ class Organisme(models.Model):
     email_envoi = models.EmailField(max_length=254, blank=True, default='')
     objet_email = models.CharField(max_length=255, default=OBJET_EMAIL_STANDARD)
     texte_email = models.TextField(default=TEXTE_EMAIL_STANDARD)
+    # SCRUM-263 (RG-E34) : paramètres d'émargement, pour toutes les sessions du centre (Paramètres › Émargement).
+    # Rappel : 0 = pas de rappel. Horaires des demi-journées : par défaut, faute de planning par demi-journée
+    # (décision BA du 04/12/2026) ; une demi-journée se change ensuite seule (RG-E50)
+    emargement_retard_minutes = models.PositiveSmallIntegerField(default=15)
+    emargement_rappel_minutes = models.PositiveSmallIntegerField(default=10)
+    emargement_alerte_absences = models.PositiveSmallIntegerField(default=2)
+    emargement_avis_absence = models.BooleanField(default=True)
+    emargement_prevenir_entreprise = models.BooleanField(default=False)
+    emargement_matin_debut = models.TimeField(default=time(9, 0))
+    emargement_matin_fin = models.TimeField(default=time(12, 30))
+    emargement_apres_midi_debut = models.TimeField(default=time(13, 30))
+    emargement_apres_midi_fin = models.TimeField(default=time(17, 0))
 
     class Meta:
         db_table = 'organisme'
@@ -813,3 +827,46 @@ class DemandeSignature(models.Model):
 
     def __str__(self):
         return f'{self.reference} ({self.statut})'
+
+
+class FeuilleEmargement(models.Model):
+    """SCRUM-263 (RG-E02) : feuille d'émargement d'une demi-journée (matin ou après-midi), créée à partir des dates de
+    la session (emargement.py). Un seul formateur par feuille (RG-E03). « En cours » (ouverte) et « Clôturée » sont
+    enregistrés ; « À venir », « À lancer » et « Non émargée » se déduisent de l'heure (RG-E15). SCRUM-265 (RG-E06) :
+    l'ouverture garde la signature du formateur (image PNG) et d'où elle a été faite (lien du formateur, ou écran
+    formateur ouvert depuis le compte d'un gestionnaire, RG-E04)."""
+
+    class Periode(models.TextChoices):
+        MATIN = 'MATIN', 'Matin'
+        APRES_MIDI = 'APRES_MIDI', 'Après-midi'
+
+    class Ouverture(models.TextChoices):
+        LIEN = 'LIEN', 'Lien du formateur'
+        COMPTE = 'COMPTE', 'Compte du gestionnaire'
+
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='feuilles_emargement')
+    date = models.DateField()
+    periode = models.CharField(max_length=10, choices=Periode.choices)
+    heure_debut = models.TimeField()
+    heure_fin = models.TimeField()
+    modalite = models.CharField(max_length=20, choices=Session.Modalite.choices)
+    lieu = models.CharField(max_length=255, blank=True, default='')
+    lien_classe_virtuelle = models.CharField(max_length=500, blank=True, default='')
+    formateur = models.ForeignKey(Formateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    ouverte_le = models.DateTimeField(null=True, blank=True)
+    signature_formateur = models.TextField(blank=True, default='')  # image PNG (data URL) : preuve d'ouverture
+    ouverture = models.CharField(max_length=10, choices=Ouverture.choices, blank=True, default='')
+    ouverte_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    cloturee_le = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'feuille_emargement'
+        ordering = ('date', '-periode', 'id')  # le matin (MATIN) avant l'après-midi (APRES_MIDI)
+        constraints = (models.UniqueConstraint(fields=('session', 'date', 'periode'), name='feuille_une_par_demi_journee'),)
+
+    def __str__(self):
+        return f'{self.date} {self.periode}'
+
+    @property
+    def lancee(self):
+        return self.ouverte_le is not None

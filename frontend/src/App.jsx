@@ -16,6 +16,9 @@ import ListePartiesPrenantes from './pages/ListePartiesPrenantes'
 import Parametres from './parametres/Parametres'
 import LandingPage from './landing/LandingPage'
 import RepondreQuestionnaire from './reponses/RepondreQuestionnaire'
+import { PageFeuille } from './emargement/FeuilleConsultation'
+import { PageEcranSession, PageFeuilleFormateur, PageLienFormateur } from './emargement/PagesEcran'
+import { PageScan } from './emargement/PageScan'
 import {
   AncienneAdresseModeles, Bibliotheque, DossierFormation, ModeleFormationNouveau, ModeleFormationOuvert, ModeleOuvert, ModelesGeneriques,
   FormulaireOuvert, NouveauFormulaire, NouvelleCopie, RubriqueQuestionnaires, RubriqueQuiz,
@@ -34,6 +37,11 @@ export const routes = [
   { path: '/premiere-connexion', element: <PremiereConnexion /> },
   // Répondre à un questionnaire (SCRUM-204) : page publique ouverte par le lien personnel, sans compte ni menu
   { path: '/repondre/:lien', element: <RepondreQuestionnaire /> },
+  // Émargement (SCRUM-264, SCRUM-265) : écran du formateur par son lien personnel et QR code scanné par l'apprenant,
+  // pages publiques sans compte ni menu
+  { path: '/emargement/formateur/:lien', element: <PageLienFormateur /> },
+  { path: '/emargement/formateur/:lien/:feuille', element: <PageFeuilleFormateur /> },
+  { path: '/emargement/scan/:jeton', element: <PageScan /> },
   {
     element: <Layout />,
     children: [
@@ -46,6 +54,9 @@ export const routes = [
       { path: '/sessions', element: <SessionsPlanning /> },
       // Fiche d'une session (SCRUM-168) : remplace la page de la SCRUM-220 (sessions/SessionDetail, plus affichée)
       { path: '/sessions/:id', element: <FicheSession /> },
+      // Émargement (SCRUM-263, SCRUM-265) : une feuille en consultation, l'écran formateur ouvert depuis le compte
+      { path: '/sessions/:id/emargement/:feuille', element: <PageFeuille /> },
+      { path: '/sessions/:id/emargement/:feuille/ecran', element: <PageEcranSession /> },
       { path: '/sessions/nouvelle', element: <><SessionsPlanning key="sous-panneau" /><NouvelleSession /></> }, // panneau par-dessus la liste (SCRUM-166) ; key : liste rechargée à la fermeture
       { path: '/parties-prenantes', element: <ListePartiesPrenantes /> }, // SCRUM-209
       // Bibliothèque (SCRUM-234, ancien menu « Modèles » de l'épic SCRUM-125) : rubriques et dossiers des formations

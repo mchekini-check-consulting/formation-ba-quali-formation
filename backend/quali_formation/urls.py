@@ -139,6 +139,18 @@ urlpatterns = [
     path('yousign/', views.yousign),
     path('yousign/test', views.tester_yousign),
     # SCRUM-262 : envoyer un document pour signature depuis la Bibliothèque
+    # Émargement, lot A (SCRUM-263 à 265) ; écran du formateur et QR code : sans compte
+    path('sessions/<int:pk>/emargement/', views.emargement_session),
+    path('sessions/<int:pk>/emargement/<int:feuille>/', views.feuille_emargement),
+    path('sessions/<int:pk>/emargement/<int:feuille>/lancer', views.lancer_feuille),
+    path('sessions/<int:pk>/emargement/<int:feuille>/qr', views.qr_feuille),
+    path('sessions/<int:pk>/formateurs/<int:formateur>/lien', views.lien_formateur),
+    path('organisme/emargement/', views.parametres_emargement),
+    path('emargement/formateur/<str:lien>/', views.ecran_formateur),
+    path('emargement/formateur/<str:lien>/feuilles/<int:feuille>/', views.feuille_formateur),
+    path('emargement/formateur/<str:lien>/feuilles/<int:feuille>/lancer', views.lancer_feuille_formateur),
+    path('emargement/formateur/<str:lien>/feuilles/<int:feuille>/qr', views.qr_feuille_formateur),
+    path('emargement/scan/<str:jeton>/', views.scanner_qr),
     path('signatures/preparer', views.preparer_signature),
     path('signatures/', views.envoyer_signature),
     path('signatures/personnes/<str:cle>/', views.completer_personne),

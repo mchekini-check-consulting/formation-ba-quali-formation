@@ -1,0 +1,53 @@
+// Émargement, lot A (SCRUM-263 à 265) : appels à l'API Django. Côté organisme : /sessions/<id>/emargement/... et
+// /organisme/emargement/ ; sans compte : /emargement/formateur/<lien>/... (écran du formateur) et
+// /emargement/scan/<jeton>/ (QR code scanné par l'apprenant).
+import { apiBase } from '../api'
+
+export class ErreurEmargement extends Error {
+  constructor(code, message) {
+    super(message)
+    this.code = code
+  }
+}
+
+async function appel(chemin, { methode = 'GET', corps } = {}) {
+  const options = { method: methode, credentials: 'include' }
+  if (corps !== undefined) {
+    options.headers = { 'Content-Type': 'application/json' }
+    options.body = JSON.stringify(corps)
+  }
+  let reponse
+  try {
+    reponse = await fetch(`${apiBase()}${chemin}`, options)
+  } catch {
+    throw new ErreurEmargement('RESEAU', 'Le serveur ne répond pas : vérifiez votre connexion.')
+  }
+  const json = await reponse.json().catch(() => null)
+  if (!reponse.ok) throw new ErreurEmargement(json?.code || 'ERREUR', json?.detail || 'Une erreur est survenue. Réessayez.')
+  return json
+}
+
+const session = (id) => `/sessions/${encodeURIComponent(id)}/emargement/`
+const feuille = (id, f) => `${session(id)}${encodeURIComponent(f)}/`
+
+// Côté organisme
+export const feuillesSession = (id) => appel(session(id))
+export const feuilleSession = (id, f) => appel(feuille(id, f))
+export const lancerDepuisCompte = (id, f, signature) => appel(`${feuille(id, f)}lancer`, { methode: 'POST', corps: { signature } })
+export const qrDepuisCompte = (id, f) => appel(`${feuille(id, f)}qr`)
+const lien = (id, formateur) => `/sessions/${encodeURIComponent(id)}/formateurs/${encodeURIComponent(formateur)}/lien`
+export const lienFormateur = (id, formateur) => appel(lien(id, formateur))
+export const renvoyerLienFormateur = (id, formateur) => appel(lien(id, formateur), { methode: 'POST', corps: {} })
+export const lireParametres = () => appel('/organisme/emargement/')
+export const enregistrerParametres = (modifs) => appel('/organisme/emargement/', { methode: 'PUT', corps: modifs })
+
+// Écran du formateur, par son lien personnel (sans compte)
+const ecran = (l) => `/emargement/formateur/${encodeURIComponent(l)}/`
+export const ecranFormateur = (l) => appel(ecran(l))
+export const feuilleFormateur = (l, f) => appel(`${ecran(l)}feuilles/${encodeURIComponent(f)}/`)
+export const lancerParLien = (l, f, signature) => appel(`${ecran(l)}feuilles/${encodeURIComponent(f)}/lancer`,
+  { methode: 'POST', corps: { signature } })
+export const qrParLien = (l, f) => appel(`${ecran(l)}feuilles/${encodeURIComponent(f)}/qr`)
+
+// QR code scanné par l'apprenant
+export const scannerQr = (jeton) => appel(`/emargement/scan/${encodeURIComponent(jeton)}/`)

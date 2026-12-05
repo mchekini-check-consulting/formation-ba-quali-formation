@@ -66,7 +66,8 @@ describe('Onglet Formateurs de la fiche session (SCRUM-180)', () => {
     await ouvrirOnglet()
     expect(screen.getByRole('heading', { level: 2, name: /Formateurs/ }).textContent).toBe('Formateurs · 1')
     expect(within(screen.getByRole('table')).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['', 'Nom', 'Intervient', ''])
-    expect(lignes().map((r) => r.textContent)).toEqual(['NHNadia Haddadnadia@exemple.fr3 joursdu 03/12 au 05/12/2026'])
+    // SCRUM-264 : « Renvoyer le lien » et « Copier le lien » d'émargement sur la ligne
+    expect(lignes().map((r) => r.textContent)).toEqual(['NHNadia Haddadnadia@exemple.fr3 joursdu 03/12 au 05/12/2026Renvoyer le lienCopier le lien'])
   })
 
   it('session d’un jour : « 1 jour » et « le 03/12/2026 »', async () => {

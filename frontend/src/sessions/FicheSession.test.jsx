@@ -71,7 +71,7 @@ describe('Fiche d’une session (SCRUM-168)', () => {
     for (const texte of ['3 / 8 inscrits', 'Formateur : Nadia Haddad', 'Atelier Leroy, Société Durand']) {
       expect(screen.getByText(texte)).toBeTruthy()
     }
-    expect(onglets()).toEqual(['Aperçu', 'Apprenants3', 'Formateurs1', 'Entreprises2', 'Planning3 j',
+    expect(onglets()).toEqual(['Aperçu', 'Apprenants3', 'Formateurs1', 'Entreprises2', 'Planning3 j', 'Émargement',
       'Documents', 'Questionnaires', 'Quiz', 'Suivi des envois'])
     expect(screen.getByRole('tabpanel').textContent).toBe('Bientôt disponible')
   })
@@ -117,11 +117,11 @@ describe('Fiche d’une session (SCRUM-168)', () => {
     expect(screen.queryByRole('tab')).toBeNull()
   })
 
-  it('CA7 : les onglets Participants et Émargement et la liste des documents de l’ancienne page n’apparaissent plus', async () => {
+  // SCRUM-263 : l'onglet Émargement est revenu, juste après Planning (RG-E47)
+  it('CA7 : l’onglet Participants et la liste des documents de l’ancienne page n’apparaissent plus', async () => {
     afficher('/sessions/5')
     await screen.findByRole('heading', { level: 1, name: 'Excel avancé' })
     expect(screen.queryByRole('tab', { name: 'Participants' })).toBeNull()
-    expect(screen.queryByRole('tab', { name: 'Émargement' })).toBeNull()
     expect(screen.queryByRole('table', { name: 'Documents de la session' })).toBeNull()
     expect(screen.queryByText('Modèle utilisé')).toBeNull()
     expect(fetch.mock.calls.some(([u]) => u.includes('/documents/'))).toBe(false)

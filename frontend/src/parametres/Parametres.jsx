@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import './carteYousign.css'
 import { CarteEmails } from './CarteEmails'
+import { CarteEmargement } from '../emargement/CarteEmargement'
 import { lireConnexionYousign, resultatDuTest, testerConnexionYousign } from './serviceYousign'
 
 // Lignes de la carte, comme la maquette ; « Dernier test » : résultat et date du test (CA4)
@@ -82,6 +83,7 @@ function Parametres() {
       <div className="page-head"><h1>Paramètres</h1></div>
       <CarteEmails />
       <CarteYousign />
+      <CarteEmargement />
     </div>
   )
 }

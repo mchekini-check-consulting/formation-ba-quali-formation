@@ -1,0 +1,84 @@
+import { useState } from 'react'
+import { PadSignature } from './PadSignature'
+import { QrCodeEmargement } from './QrCodeEmargement'
+import { aideLancement, consigneQr, dateCourte, heureLisible, horaires } from './reglesEmargement'
+
+const SIGNEZ = 'Signez dans le cadre pour ouvrir la demi-journée.'
+
+// RG-E06 : signature du formateur, puis « Signer et ouvrir la demi-journée »
+function SignatureFormateur({ feuille, onLancer }) {
+  const [signature, setSignature] = useState(null)
+  const [erreur, setErreur] = useState(null)
+  const [envoi, setEnvoi] = useState(false)
+  const aide = aideLancement(feuille)
+
+  async function ouvrir() {
+    if (!signature) { setErreur(SIGNEZ); return }
+    setEnvoi(true)
+    setErreur(null)
+    try {
+      await onLancer(signature)
+    } catch (e) {
+      setErreur(e.message)
+      setEnvoi(false)
+    }
+  }
+  return (
+    <section className="em-bloc" aria-labelledby="em-signature-titre">
+      <h2 id="em-signature-titre">Signature du formateur</h2>
+      <p className="em-aide">{feuille.formateur} · {feuille.attendus} apprenant{feuille.attendus > 1 ? 's' : ''} attendu{feuille.attendus > 1 ? 's' : ''}</p>
+      <PadSignature onChange={(s) => { setSignature(s); setErreur(null) }} libelle="Signature du formateur" />
+      {aide && <p className="em-aide" role="status">{aide}</p>}
+      {erreur && <p className="mod-erreur" role="alert">{erreur}</p>}
+      <button type="button" className="btn btn-primary" disabled={!feuille.lancement_possible || envoi} onClick={ouvrir}>
+        {envoi ? 'Ouverture…' : 'Signer et ouvrir la demi-journée'}
+      </button>
+    </section>
+  )
+}
+
+// RG-E07, RG-E08, RG-E29 : QR code, compteur, liste des apprenants (leur signature est le lot C)
+function DemiJourneeOuverte({ feuille, chargerQr }) {
+  const [pleinEcran, setPleinEcran] = useState(false)
+  return (
+    <section className={`em-bloc em-ouverte${pleinEcran ? ' em-plein-ecran' : ''}`} aria-label="QR code de la demi-journée">
+      <div className="em-qr-zone">
+        <QrCodeEmargement charger={chargerQr} />
+        <p className="em-aide">{consigneQr(feuille)}</p>
+        <button type="button" className="btn btn-line btn-sm" onClick={() => setPleinEcran(!pleinEcran)}>
+          {pleinEcran ? 'Quitter le plein écran' : 'Plein écran'}
+        </button>
+      </div>
+      <div className="em-suivi">
+        <p className="em-compteur"><b>{feuille.signes}/{feuille.attendus}</b> signés</p>
+        <p className="em-aide">Signature possible jusqu’à {heureLisible(feuille.heure_fin)}</p>
+        <ul className="em-apprenants">
+          {feuille.apprenants.map((a) => (
+            <li key={a.nom}><span>{a.nom}</span><span className="pill em-p-gris">En attente</span></li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
+// SCRUM-264, SCRUM-265 : écran du formateur pour une demi-journée, ouvert par son lien personnel ou depuis l'onglet
+// Émargement (sur le poste du gestionnaire, le formateur signe dans le cadre). `onLancer(signature)` et `chargerQr()`
+// appellent le serveur selon le cas ; `retour` : le lien « ← Retour ».
+export function EcranDemiJournee({ feuille, onLancer, chargerQr, retour }) {
+  return (
+    <div className="em-ecran">
+      <header className="em-ecran-tete">
+        {retour}
+        <h1>Écran formateur · {dateCourte(feuille.date)} · {feuille.periode_libelle}</h1>
+        <p className="em-aide">{feuille.formation} · {horaires(feuille)} · {feuille.lieu} · {feuille.formateur}</p>
+      </header>
+      {['A_VENIR', 'A_LANCER'].includes(feuille.statut) && <SignatureFormateur feuille={feuille} onLancer={onLancer} />}
+      {feuille.statut === 'EN_COURS' && <DemiJourneeOuverte feuille={feuille} chargerQr={chargerQr} />}
+      {feuille.statut === 'NON_EMARGEE' && (
+        <p className="em-bloc em-message">Cette demi-journée n’a pas été ouverte : elle ne peut plus être signée.</p>
+      )}
+      {feuille.statut === 'CLOTUREE' && <p className="em-bloc em-message">Demi-journée clôturée.</p>}
+    </div>
+  )
+}
