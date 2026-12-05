@@ -310,6 +310,13 @@ class Session(models.Model):
     statut = models.CharField(max_length=10, choices=Statut.choices, default=Statut.PREVUE)
     formateurs = models.ManyToManyField(Formateur, related_name='sessions', blank=True)
     apprenants = models.ManyToManyField(Apprenant, related_name='sessions', blank=True)
+    # SCRUM-267 (RG-E49) : modèle de la feuille d'émargement pour toute la session : par défaut celui des Documents
+    # types ; sinon un modèle de feuille de la formation, ou un .docx importé (propre à la session, pas dans la
+    # Bibliothèque). Il s'applique aux feuilles pas encore lancées.
+    emargement_modele = models.ForeignKey('ModeleFormation', on_delete=models.SET_NULL, null=True, blank=True,
+                                          related_name='+')
+    emargement_import_nom = models.CharField(max_length=255, blank=True, default='')
+    emargement_import_contenu = models.TextField(blank=True, default='')
 
     class Meta:
         ordering = ('date_debut', 'id')
@@ -465,7 +472,10 @@ class ModeleFormation(models.Model):
 
     class Meta:
         db_table = 'modele_formation'
-        constraints = (models.UniqueConstraint(fields=('formation', 'type'), name='modele_formation_formation_type'),)
+        # SCRUM-267 (RG-M23) : une copie par document type, sauf la feuille d'émargement (plusieurs modèles nommés,
+        # enregistrés comme documents de la formation, origine CREE)
+        constraints = (models.UniqueConstraint(fields=('formation', 'type'), condition=models.Q(origine='COPIE'),
+                                               name='modele_formation_formation_type'),)
 
     def __str__(self):
         return f'{self.type} ({self.formation_id})'
@@ -862,6 +872,10 @@ class FeuilleEmargement(models.Model):
     # moins ceux-là) ; (RG-E48) formateur changé pour cette seule demi-journée : la mise à jour automatique n'y touche plus
     apprenants_retires = models.ManyToManyField(Apprenant, blank=True, related_name='+')
     formateur_remplacant = models.BooleanField(default=False)
+    # SCRUM-267 (RG-E49, RG-E23) : modèle de la feuille au lancement (nom et contenu) ; le PDF de clôture l'utilisera,
+    # même si le modèle de la session change ensuite
+    modele_nom = models.CharField(max_length=255, blank=True, default='')
+    modele_contenu = models.TextField(blank=True, default='')
 
     class Meta:
         db_table = 'feuille_emargement'
@@ -886,6 +900,7 @@ class ModificationEmargement(models.Model):
         INSCRIPTION = 'INSCRIPTION', 'Inscrit à la session et ajouté à la feuille'
         CREATION = 'CREATION', 'Créé, inscrit à la session et ajouté à la feuille'
         FORMATEUR = 'FORMATEUR', 'Formateur changé pour cette demi-journée'
+        MODELE = 'MODELE', 'Modèle de la feuille changé pour la session'
 
     feuille = models.ForeignKey(FeuilleEmargement, on_delete=models.CASCADE, related_name='modifications')
     action = models.CharField(max_length=12, choices=Action.choices)
@@ -893,6 +908,7 @@ class ModificationEmargement(models.Model):
     formateur = models.ForeignKey(Formateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     le = models.DateTimeField(auto_now_add=True)
+    precision = models.CharField(max_length=255, blank=True, default='')  # SCRUM-267 : nom du modèle choisi
 
     class Meta:
         db_table = 'modification_emargement'

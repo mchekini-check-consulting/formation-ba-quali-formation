@@ -60,3 +60,20 @@ export const ajouterApprenant = (id, f, corps) => appel(`${feuille(id, f)}appren
 export const chercherFormateurs = (id, f, q) => appel(`${feuille(id, f)}formateur/?q=${encodeURIComponent(q)}`)
 export const changerFormateur = (id, f, corps) => appel(`${feuille(id, f)}formateur/`, { methode: 'POST', corps })
 export const listerEntreprisesCentre = () => appel('/entreprises/')
+
+// SCRUM-267 (RG-E49) : modèle de la feuille pour la session : { source: FORMATION, modele } ou { source: DEFAUT } ;
+// import d'un .docx (multipart, champ « fichier »)
+export const choisirModeleFeuille = (id, f, corps) => appel(`${feuille(id, f)}modele`, { methode: 'POST', corps })
+export async function importerModeleFeuille(id, f, fichier) {
+  const donnees = new FormData()
+  donnees.append('fichier', fichier)
+  let reponse
+  try {
+    reponse = await fetch(`${apiBase()}${feuille(id, f)}modele/import`, { method: 'POST', credentials: 'include', body: donnees })
+  } catch {
+    throw new ErreurEmargement('RESEAU', 'Le serveur ne répond pas : vérifiez votre connexion.')
+  }
+  const json = await reponse.json().catch(() => null)
+  if (!reponse.ok) throw new ErreurEmargement(json?.code || 'ERREUR', json?.detail || 'Le fichier n’a pas pu être importé.')
+  return json
+}

@@ -748,7 +748,7 @@ def decrire_document_cree(modele, dictionnaire):
     """RG-M31 : un document créé à partir de zéro pour une formation : son nom, pas de type de document (donc pas de
     document type à comparer ni à rétablir), sa signature (RG-M32 : null sans « Ce document doit être signé »)."""
     return {'id': modele.pk, 'formation': {'id': modele.formation_id, 'intitule': modele.formation.intitule},
-            'type': None, 'origine': ModeleFormation.Origine.CREE, 'nom': modele.nom, 'statut': 'FORMATION',
+            'type': modele.type, 'origine': ModeleFormation.Origine.CREE, 'nom': modele.nom, 'statut': 'FORMATION',
             'contenu': modele.contenu, 'nom_fichier_importe': modele.nom_fichier_importe,
             'date_creation': modele.date_creation, 'date_maj': modele.date_maj, 'signature': modele.signature,
             'identique_generique': None,
@@ -926,6 +926,8 @@ class ModeleService:
         formations = formations_visibles(utilisateur).exclude(statut=Formation.Statut.ARCHIVEE).order_by('intitule', 'id')
         avec_modele = set(ModeleFormation.objects.filter(formation__in=formations, type=origine.type)
                           .values_list('formation_id', flat=True))
+        if origine.type == TypeModele.EMARGEMENT:  # SCRUM-267 (RG-M23) : plusieurs modèles de feuille par formation
+            avec_modele = set()
         resultat = {'disponibles': [], 'deja_crees': []}
         for f in formations:
             resultat['deja_crees' if f.pk in avec_modele else 'disponibles'].append({'id': f.pk, 'intitule': f.intitule})

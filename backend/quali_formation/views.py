@@ -17,6 +17,7 @@ from quali_formation.emargement import (
     scanner,
 )
 from quali_formation.emargement_feuille import modification_feuille_service
+from quali_formation.emargement_modele import modele_feuille_service
 from quali_formation.entreprises import (
     RechercheTropCourte,
     ServiceEntreprisesIndisponible,
@@ -1411,5 +1412,33 @@ def formateur_feuille(request, utilisateur, pk, feuille):
             return Response(modification_feuille_service.changer_formateur(utilisateur, pk, feuille, _corps(request)))
         return Response(modification_feuille_service.candidats_formateurs(utilisateur, pk, feuille,
                                                                           request.query_params.get('q')))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+# ---- SCRUM-267 : modèle de la feuille d'émargement (gestionnaire, feuille pas encore lancée) ----
+
+@api_view(["POST"])
+@_connexion_requise
+def modele_feuille(request, utilisateur, pk, feuille):
+    """POST /sessions/<id>/emargement/<feuille>/modele {source: FORMATION, modele} ou {source: DEFAUT} (RG-E49) ;
+    400 FEUILLE_LANCEE, SOURCE_INVALIDE ; 401 ; 404."""
+    try:
+        return Response(modele_feuille_service.choisir(utilisateur, pk, feuille, _corps(request)))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def importer_modele_feuille(request, utilisateur, pk, feuille):
+    """POST /sessions/<id>/emargement/<feuille>/modele/import (multipart, champ « fichier ») : .docx avec
+    {emargement_tableau} (RG-E49) ; avertissements si une mention manque ; 400 FORMAT_INVALIDE, SANS_TABLEAU,
+    FICHIER_TROP_VOLUMINEUX, FICHIER_ILLISIBLE, FEUILLE_LANCEE ; 401 ; 404."""
+    fichier = request.FILES.get('fichier')
+    nom = fichier.name if fichier is not None else ''
+    try:
+        return Response(modele_feuille_service.importer(utilisateur, pk, feuille, fichier, Path(nom).suffix.lower(),
+                                                        fichier.size if fichier is not None else 0, nom))
     except ErreurMetier as e:
         return _erreur(e)

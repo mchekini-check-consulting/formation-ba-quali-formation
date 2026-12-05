@@ -46,6 +46,15 @@ class MemeDocumentTests(SimpleTestCase):
         self.assertTrue(meme_document('', None))
         self.assertFalse(meme_document('', '<p>x</p>'))
 
+    def test_largeurs_de_colonnes_ajoutees_par_l_editeur(self):
+        # SCRUM-267 : tableau de la feuille d'émargement ouvert puis enregistré sans changement
+        modele = '<table><tbody><tr><th><p>Date</p></th><td><p>{{demi_journee_date}}</p></td></tr></tbody></table>'
+        reecrit = ('<table style="min-width: 50px;"><colgroup><col style="min-width: 25px;"><col style="min-width: 25px;">'
+                   '</colgroup><tbody><tr><th><p>Date</p></th><td><p>{{demi_journee_date}}</p></td></tr></tbody></table>')
+        self.assertTrue(meme_document(modele, reecrit))
+        self.assertFalse(meme_document(modele, reecrit.replace('Date</p></th>', 'Jour</p></th>')))
+        self.assertFalse(meme_document(modele, modele.replace('<td>', '<td colspan="2">')))
+
 
 class ModelesReecritsParLEditeurTests(TestCase):
     def test_les_8_modeles_d_origine_reecrits_par_l_editeur_restent_le_meme_document(self):

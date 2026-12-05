@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Modal } from '../components/Modal'
-import { lienModeleFormation } from './bibliotheque'
+import { FEUILLE_EMARGEMENT, lienModeleFormation, lienNouveauDocumentFormation } from './bibliotheque'
+import { MESSAGE_NOM_FEUILLE } from './reglesCreerDocument'
 import { formationsPourDuplication } from './serviceApi'
 
 // SCRUM-218 (maquette SCRUM-218-1, prototype dupModal) : fenêtre « Dupliquer « <Document> » » ouverte depuis la carte
@@ -14,6 +15,10 @@ export function FenetreDupliquer({ modele, onFermer, charger = null, lienCreatio
   const [formations, setFormations] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [choisie, setChoisie] = useState('')
+  // SCRUM-267 (RG-M23) : la feuille d'émargement se copie plusieurs fois, chaque copie avec un nom
+  const feuille = modele.type === FEUILLE_EMARGEMENT
+  const [nom, setNom] = useState('')
+  const [erreurNom, setErreurNom] = useState(null)
 
   useEffect(() => {
     let actif = true
@@ -26,7 +31,12 @@ export function FenetreDupliquer({ modele, onFermer, charger = null, lienCreatio
   }, [modele.type, charger])
 
   function creer() {
-    navigate(lienCreation ? lienCreation(choisie) : `${lienModeleFormation(choisie, modele.type)}/nouveau`)
+    if (feuille) {
+      if (!nom.trim()) { setErreurNom(MESSAGE_NOM_FEUILLE); return }
+      void navigate(lienNouveauDocumentFormation(choisie), { state: { nom: nom.trim(), signe: false, feuille: true } })
+      return
+    }
+    void navigate(lienCreation ? lienCreation(choisie) : `${lienModeleFormation(choisie, modele.type)}/nouveau`)
   }
   const element = mot === 'document type' ? 'ce document' : `ce ${mot}`
 
@@ -50,6 +60,14 @@ export function FenetreDupliquer({ modele, onFermer, charger = null, lienCreatio
             {formations.disponibles.map((f) => <option key={f.id} value={f.id}>{f.intitule}</option>)}
           </select>
         </div>
+        {feuille && (
+          <div className="field">
+            <label htmlFor="mod-dup-nom">Nom de ce modèle de feuille</label>
+            <input id="mod-dup-nom" value={nom} placeholder="Ex. Feuille salle de Lyon" maxLength={150}
+              onChange={(e) => { setNom(e.target.value); setErreurNom(null) }} />
+            {erreurNom && <p className="mod-erreur" role="alert">{erreurNom}</p>}
+          </div>
+        )}
         {formations.deja_crees.length > 0 && (
           <p className="mod-dup-note">
             Modèle de la formation déjà créé pour : {formations.deja_crees.map((f) => f.intitule).join(', ')}. Une formation ne peut avoir qu’un seul modèle pour {element} : pour le modifier, ouvrez-le dans le dossier de la formation.

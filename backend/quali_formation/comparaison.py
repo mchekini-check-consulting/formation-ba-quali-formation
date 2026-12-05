@@ -2,7 +2,8 @@
 Comparaison du texte « nettoyé », pour qu'un modèle ouvert puis enregistré sans changement visible reste
 « Identique au modèle générique » : l'éditeur réécrit le HTML (styles « text-align: center; », <b> en <strong>,
 paragraphe dans chaque puce de liste). Sont ignorés : espaces en trop, balises sans contenu, attributs vides,
-ordre et écriture des règles de style et des classes."""
+ordre et écriture des règles de style et des classes ; SCRUM-267 : largeurs de colonnes que l'éditeur ajoute aux
+tableaux (<colgroup>, « min-width »)."""
 import re
 from html.parser import HTMLParser
 
@@ -11,12 +12,15 @@ SYNONYMES = {'b': 'strong', 'i': 'em', 'strike': 's', 'del': 's'}
 VIDES = {'br', 'img', 'hr', 'wbr', 'input', 'col', 'source', 'meta', 'link'}
 IGNOREES = {'script', 'style', 'template', 'noscript', 'head', 'title'}
 ESPACES = re.compile(r'\s+')
+# SCRUM-267 : largeurs des colonnes d'un tableau, écrites par l'éditeur, sans effet sur le document imprimé
+LARGEURS = {'colgroup', 'col'}
 
 
 def _style(valeur):
     # « text-align:center » et « text-align: center; » : la même règle
     regles = (r.split(':', 1) for r in valeur.split(';') if ':' in r)
-    propres = sorted(f'{cle.strip().lower()}:{ESPACES.sub(" ", val.strip()).lower()}' for cle, val in regles if val.strip())
+    propres = sorted(f'{cle.strip().lower()}:{ESPACES.sub(" ", val.strip()).lower()}' for cle, val in regles
+                     if val.strip() and cle.strip().lower() != 'min-width')
     return ';'.join(propres)
 
 
@@ -50,6 +54,8 @@ class _Lecteur(HTMLParser):
         self.ignore = 0
 
     def handle_starttag(self, tag, attrs):
+        if tag in LARGEURS:
+            return
         if tag in IGNOREES:
             self.ignore += 1
             return
@@ -59,6 +65,8 @@ class _Lecteur(HTMLParser):
             self.pile.append(noeud)
 
     def handle_endtag(self, tag):
+        if tag in LARGEURS:
+            return
         if tag in IGNOREES:
             self.ignore = max(0, self.ignore - 1)
             return

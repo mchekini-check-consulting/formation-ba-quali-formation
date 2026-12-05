@@ -14,6 +14,8 @@ export const LIEN_BIBLIOTHEQUE = '/bibliotheque'
 export const LIEN_DOCUMENTS_TYPES = `${LIEN_BIBLIOTHEQUE}/documents-types`
 export const lienDocumentType = (type) => `${LIEN_DOCUMENTS_TYPES}/${type.toLowerCase()}`
 export const lienDossier = (formation) => `${LIEN_BIBLIOTHEQUE}/formations/${formation}`
+// SCRUM-267 (RG-M23) : la feuille d'émargement, seul document type qu'une formation peut copier plusieurs fois
+export const FEUILLE_EMARGEMENT = 'EMARGEMENT'
 export const lienModeleFormation = (formation, type) => `${lienDossier(formation)}/${type.toLowerCase()}`
 // SCRUM-236 : page d'un questionnaire ou d'un quiz (`id` : « origine-CODE » ou identifiant)
 export const LIEN_QUESTIONNAIRES = `${LIEN_BIBLIOTHEQUE}/questionnaires`

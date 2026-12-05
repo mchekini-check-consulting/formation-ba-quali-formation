@@ -1,6 +1,7 @@
 // SCRUM-213 : blocs TipTap propres aux modèles de documents, pour qu'un modèle d'origine ouvert puis enregistré
 // garde sa mise en page : variables {{code}}, en-tête (LOGO + coordonnées de l'organisme), texte conditionnel,
 // marge haute des paragraphes. Rien n'est injecté en HTML : l'affichage passe par createElement / textContent.
+import { TableKit } from '@tiptap/extension-table'
 import { Extension, Mark, Node } from '@tiptap/react'
 import { TextAlign } from '@tiptap/extension-text-align'
 import { Color, TextStyle } from '@tiptap/extension-text-style'
@@ -214,6 +215,61 @@ export function appliquerSignature(editor, reglage) {
   editor.view.dispatch(tr.setMeta(SIGNATURE, true).setMeta('addToHistory', false))
 }
 
+// SCRUM-267 (RG-E49) : tableau des signatures de la feuille d'émargement (<div class="emtab">{{emargement_tableau}}</div>),
+// bloc protégé : le logiciel y met toujours lui-même le tableau des apprenants et celui du formateur ; dans l'éditeur,
+// un exemple de ces deux tableaux. Il ne peut pas être supprimé en modifiant le texte.
+function nombreDeNoeuds(doc, nom) {
+  let nombre = 0
+  doc.descendants((n) => {
+    if (n.type.name === nom) nombre += 1
+    return n.type.name !== nom
+  })
+  return nombre
+}
+
+function tableauExemple(titre, lignes) {
+  const table = document.createElement('table')
+  const tete = table.insertRow()
+  for (const texte of [titre, 'Signature']) {
+    const th = document.createElement('th')
+    th.textContent = texte
+    tete.append(th)
+  }
+  for (let i = 0; i < lignes; i += 1) {
+    const ligne = table.insertRow()
+    ligne.insertCell().textContent = 'Nom Prénom'
+    ligne.insertCell()
+  }
+  return table
+}
+
+export const TableauEmargement = Node.create({
+  name: 'tableauEmargement',
+  group: 'block',
+  atom: true,
+  selectable: false,
+  draggable: false,
+  parseHTML: () => [{ tag: 'div.emtab' }],
+  renderHTML: () => ['div', { class: 'emtab' }, ['p', {}, '{{emargement_tableau}}']],
+  addNodeView() {
+    return () => {
+      const dom = document.createElement('div')
+      dom.className = 'doc-emtab'
+      dom.setAttribute('contenteditable', 'false')
+      dom.setAttribute('aria-label', 'Tableau d’émargement, rempli automatiquement à chaque demi-journée')
+      const tete = document.createElement('p')
+      tete.className = 'doc-emtab-h'
+      tete.textContent = 'Tableau d’émargement · rempli automatiquement à chaque demi-journée'
+      dom.append(tete, tableauExemple('Apprenant', 2), tableauExemple('Formateur', 1))
+      return { dom }
+    }
+  },
+  addProseMirrorPlugins: () => [new Plugin({
+    filterTransaction: (tr, etat) => !tr.docChanged
+      || nombreDeNoeuds(tr.doc, 'tableauEmargement') >= nombreDeNoeuds(etat.doc, 'tableauEmargement'),
+  })],
+})
+
 // L'éditeur (même éditeur pour un modèle générique et un modèle de la formation, SCRUM-219) :
 // Titre 1 = grand titre du document (h1), Titre 2 = titres des articles (h3)
 export const extensionsEditeur = (libelles = {}) => [
@@ -228,6 +284,8 @@ export const extensionsEditeur = (libelles = {}) => [
   ZonesSignature.configure({ libelles }),
   Conditionnel,
   MargeHaute,
+  TableKit, // SCRUM-267 : tableaux (Formation / Date / Horaires / Lieu de la feuille d'émargement)
+  TableauEmargement,
 ]
 
 // Contenu enregistré -> éditeur : chaque {{code}} du texte devient une variable (élément span[data-variable])

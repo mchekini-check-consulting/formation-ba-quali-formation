@@ -424,3 +424,12 @@
 .ens-reglages-champs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px}
 .ens-reglages-champs .ens-aide,.ens-reglages-champs .sig-avertissement{grid-column:1/-1;margin:0}
 .ens-blocage{margin:0}
+
+/* SCRUM-267 : tableaux des modèles (feuille d'émargement) et bloc protégé du tableau d'émargement */
+.doc-feuille table,.edt-feuille table{width:100%;border-collapse:collapse;margin:8px 0}
+.doc-feuille th,.doc-feuille td,.edt-feuille th,.edt-feuille td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;vertical-align:top}
+.doc-feuille th,.edt-feuille th{background:#f1f5f9;font-weight:600;width:110px}
+.doc-feuille td p,.doc-feuille th p,.edt-feuille td p,.edt-feuille th p{margin:0}
+.doc-emtab{margin:12px 0;padding:10px;border:1.5px dashed #94a3b8;border-radius:10px;background:#f8fafc;user-select:none}
+.doc-emtab-h{margin:0 0 6px;font-size:12px;font-weight:700;color:#475569}
+.doc-emtab table{margin:6px 0}

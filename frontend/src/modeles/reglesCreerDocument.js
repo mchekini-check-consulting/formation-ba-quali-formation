@@ -1,5 +1,7 @@
 // Bibliothèque « Créer un document » pour une formation (RG-M30) : choix de la fenêtre et modèles proposés
-import { lienModeleFormation, lienNouveauDocumentFormation, lienNouveauFormulaireFormation, lienNouvelleCopie } from './bibliotheque'
+import {
+  FEUILLE_EMARGEMENT, lienModeleFormation, lienNouveauDocumentFormation, lienNouveauFormulaireFormation, lienNouvelleCopie,
+} from './bibliotheque'
 import { dossierFormation, formulairesDeLaFormation, listerFormulaires, listerModeles } from './serviceApi'
 
 export const TYPES_ELEMENT = [
@@ -9,6 +11,7 @@ export const TYPES_ELEMENT = [
 ]
 export const EXEMPLES = { DOCUMENT: 'Ex. Règlement intérieur', QUESTIONNAIRE: 'Ex. Questionnaire de satisfaction', QUIZ: 'Ex. Quiz de fin de module' }
 export const MESSAGE_MODELE = 'Choisissez un modèle.'
+export const MESSAGE_NOM_FEUILLE = 'Donnez un nom à ce modèle de feuille d’émargement.'
 export const motDuType = (type) => TYPES_ELEMENT.find((t) => t.valeur === type).mot
 export const messageNom = (type) => `Donnez un nom au ${motDuType(type)}.`
 
@@ -17,7 +20,8 @@ export const messageNom = (type) => `Donnez un nom au ${motDuType(type)}.`
 export async function modelesLibres(formation, type) {
   if (type === 'DOCUMENT') {
     const [{ modeles }, { modeles: siens }] = await Promise.all([listerModeles(), dossierFormation(formation)])
-    const pris = new Set(siens.filter((m) => m.origine !== 'CREE').map((m) => m.type))
+    // SCRUM-267 (RG-M30) : la feuille d'émargement peut être copiée plusieurs fois
+    const pris = new Set(siens.filter((m) => m.origine !== 'CREE' && m.type !== FEUILLE_EMARGEMENT).map((m) => m.type))
     return modeles.filter((m) => !pris.has(m.type)).map((m) => ({ valeur: m.type, nom: m.nom }))
   }
   const [{ formulaires }, { formulaires: copies }] = await Promise.all([listerFormulaires(type), formulairesDeLaFormation(formation)])
@@ -29,6 +33,7 @@ export async function modelesLibres(formation, type) {
 export function refusCreation({ depart, nom, modele, type }) {
   if (depart === 'ZERO' && !nom.trim()) return { nom: messageNom(type) }
   if (depart === 'BIBLIOTHEQUE' && !modele) return { modele: MESSAGE_MODELE }
+  if (depart === 'BIBLIOTHEQUE' && modele === FEUILLE_EMARGEMENT && !nom.trim()) return { nom: MESSAGE_NOM_FEUILLE }
   return null
 }
 
@@ -37,6 +42,10 @@ export function refusCreation({ depart, nom, modele, type }) {
 // « Ce document doit être signé » (`etat`)
 export function destinationCreation({ formation, type, depart, modele, nom, signe }) {
   const document = type === 'DOCUMENT'
+  // SCRUM-267 : copie nommée de la feuille d'émargement : un document de la formation, parti du modèle des Documents types
+  if (document && depart === 'BIBLIOTHEQUE' && modele === FEUILLE_EMARGEMENT) {
+    return { lien: lienNouveauDocumentFormation(formation.id), etat: { nom: nom.trim(), signe: false, formation, feuille: true } }
+  }
   if (depart === 'BIBLIOTHEQUE') {
     return { lien: document ? `${lienModeleFormation(formation.id, modele)}/nouveau` : lienNouvelleCopie(formation.id, modele), etat: null }
   }

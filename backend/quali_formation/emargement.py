@@ -228,7 +228,8 @@ def detail(feuille, a=None):
 
 # ---- Modifier la feuille (SCRUM-266) ----
 
-MODIFIABLES = {'apprenants': (A_VENIR, A_LANCER, EN_COURS), 'formateur': (A_VENIR, A_LANCER)}  # RG-E43, RG-E47
+# RG-E43, RG-E47 ; SCRUM-267 (RG-E49) : le modèle de la feuille aussi, seulement avant le lancement
+MODIFIABLES = {'apprenants': (A_VENIR, A_LANCER, EN_COURS), 'formateur': (A_VENIR, A_LANCER), 'modele': (A_VENIR, A_LANCER)}
 
 
 def modifiable(feuille, quoi, a=None):
@@ -238,6 +239,8 @@ def modifiable(feuille, quoi, a=None):
 
 
 def _texte_modification(m):
+    if m.action == m.Action.MODELE:  # SCRUM-267 : changement de modèle, pour toute la session
+        return f'{m.get_action_display()} : {m.precision}'
     personne = _personne(m.apprenant or m.formateur) or 'Une personne supprimée'
     return f'{personne} · {m.get_action_display().lower()}'
 
@@ -245,10 +248,13 @@ def _texte_modification(m):
 def detail_gestionnaire(feuille, a=None):
     """La feuille ouverte depuis l'onglet Émargement : ce qui peut s'y modifier et le suivi des modifications (RG-E43,
     qui et quand). Jamais sur l'écran du formateur (CA11)."""
+    from quali_formation.emargement_modele import (
+        decrire_modele,  # import ici : emargement_modele importe ce module
+    )
     remplacant = None
     if feuille.formateur_remplacant and feuille.formateur and settings.EMARGEMENT_CLE_LIENS:
         remplacant = chemin_formateur(lien_formateur(feuille.session, feuille.formateur, feuille))
-    return {**detail(feuille, a), 'chemin_remplacant': remplacant,
+    return {**detail(feuille, a), **decrire_modele(feuille), 'chemin_remplacant': remplacant,
             'modifiable': {quoi: modifiable(feuille, quoi, a) for quoi in MODIFIABLES},
             'modifications': [{'texte': _texte_modification(m), 'par': _personne(m.par) or (m.par.email if m.par else ''),
                                'le': m.le}
@@ -388,11 +394,18 @@ def lancer(feuille_id, signature, ouverture, utilisateur=None):
         raise _refus_lancement(feuille, a)
     if feuille.formateur is None:
         raise _refus('SANS_FORMATEUR', 'Ajoutez un formateur à la session avant d’ouvrir la demi-journée.')
+    from quali_formation.emargement_modele import (
+        modele_de_la_session,  # import ici : il importe ce module
+    )
     feuille.signature_formateur = controler_signature(signature)
     feuille.ouverte_le = a
     feuille.ouverture = ouverture
     feuille.ouverte_par = utilisateur
-    feuille.save(update_fields=['signature_formateur', 'ouverte_le', 'ouverture', 'ouverte_par'])
+    # SCRUM-267 (RG-E49, RG-E23) : la feuille garde le modèle de son lancement (PDF de clôture)
+    modele = modele_de_la_session(feuille.session)
+    feuille.modele_nom, feuille.modele_contenu = modele['nom'][:255], modele['contenu']
+    feuille.save(update_fields=['signature_formateur', 'ouverte_le', 'ouverture', 'ouverte_par', 'modele_nom',
+                                'modele_contenu'])
     return feuille
 
 
