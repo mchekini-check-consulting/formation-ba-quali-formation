@@ -325,8 +325,9 @@ class QrCodeTests(Base):
         self.assertEqual((qr['renouveler_dans'], qr['fin'], qr['signature_possible']), (5, '12h30', True))
         scan = self.scanner(qr['jeton'])
         self.assertEqual(scan.status_code, 200)
-        self.assertEqual(scan.json(), {'formation': 'Excel intermédiaire', 'date_libelle': '07/12/2026',
-                                       'periode_libelle': 'Matin', 'heure_fin': '12h30'})
+        page = scan.json()  # SCRUM-268 : puis l'étape du téléphone et le laissez-passer
+        self.assertEqual((page['formation'], page['date_libelle'], page['periode_libelle'], page['heure_fin']),
+                         ('Excel intermédiaire', '07/12/2026', 'Matin', '12h30'))
 
     def test_rg_e07_qr_code_expire(self):
         self.lancer(self.matin)

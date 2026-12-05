@@ -1,11 +1,19 @@
 import json
 import logging
+import re
 from datetime import UTC, datetime
 
 # Attributs par défaut d'un LogRecord (dépend de la version de Python) : tout
 # le reste vient de extra={...} (layer, durationMs...) et doit être recopié
 # tel quel dans la ligne JSON.
 _DEFAULT_RECORD_ATTRS = set(logging.makeLogRecord({}).__dict__) | {"message"}
+# Émargement (SCRUM-264, 265, 268) : lien du formateur, QR code et laissez-passer de l'apprenant sont dans l'adresse ;
+# Django l'écrit dans ses avertissements (« Not Found: /emargement/scan/<jeton>/ ») : remplacés par « *** »
+_JETON_EMARGEMENT = re.compile(r"(/emargement/(?:formateur|scan|presence)/)[^/\s'\"]+")
+
+
+def masquer(texte: str) -> str:
+    return _JETON_EMARGEMENT.sub(r"\1***", texte)
 
 
 class JsonFormatter(logging.Formatter):
@@ -26,4 +34,4 @@ class JsonFormatter(logging.Formatter):
         if record.exc_info and record.exc_info[0]:
             payload.setdefault("error", record.exc_info[0].__name__)
         # ensure_ascii=False : accents écrits tels quels (« société », pas « soci\u00e9t\u00e9 »)
-        return json.dumps(payload, default=str, ensure_ascii=False)
+        return masquer(json.dumps(payload, default=str, ensure_ascii=False))

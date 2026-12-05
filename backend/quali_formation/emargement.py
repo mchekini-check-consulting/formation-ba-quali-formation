@@ -9,6 +9,8 @@ signature électronique simple faite dans Quali-formation, sans Yousign (RG-E01)
   session (RG-E04) ; envoyé par e-mail dès qu'il est ajouté à la session, et « Renvoyer le lien ».
 - SCRUM-265 : lancement par la signature du formateur, de 15 minutes avant le début jusqu'à l'heure de fin (RG-E06),
   puis QR code qui change toutes les 5 secondes et ne vaut que pour cette demi-journée (RG-E07, RG-E08).
+- SCRUM-268 (lot C) : signature des apprenants depuis leur téléphone (emargement_apprenant.py) ; ici, la feuille
+  montre leurs signatures et le nombre de signés.
 
 Liens et QR codes signés avec EMARGEMENT_CLE_LIENS (backend/.env, secret de la plateforme). Journaux : jamais de
 nom, d'e-mail, de lien ni de jeton."""
@@ -30,6 +32,7 @@ from quali_formation.models import (
     Formateur,
     Organisme,
     Session,
+    SignatureApprenant,
     Utilisateur,
 )
 from quali_formation.services import ErreurMetier, session_service
@@ -203,9 +206,18 @@ def apprenants_de(feuille):
 
 
 def a_signe(feuille, apprenant):
-    """RG-E44 : un apprenant qui a signé ne se retire plus. La signature des apprenants est le lot C (SCRUM-254) :
-    personne n'a encore pu signer."""
-    return False
+    """RG-E44 : un apprenant qui a signé ne se retire plus (signature depuis son téléphone, SCRUM-268)."""
+    return SignatureApprenant.objects.filter(feuille=feuille, apprenant=apprenant).exists()
+
+
+def signatures_de(feuille):
+    """SCRUM-268 : signatures des apprenants de la feuille (sans les apprenants retirés), par apprenant."""
+    return {s.apprenant_id: s for s in feuille.signatures.filter(apprenant__in=apprenants_de(feuille))}
+
+
+def heure_signature(signature):
+    """RG-E11 : heure de la signature (heure du serveur), « 9h04 »."""
+    return heure_fr(timezone.localtime(signature.signee_le))
 
 
 def decrire(feuille, a=None):
@@ -219,21 +231,30 @@ def decrire(feuille, a=None):
             'distanciel': feuille.modalite == Session.Modalite.DISTANCIEL,
             'formateur': _personne(feuille.formateur), 'remplacant': feuille.formateur_remplacant,
             'statut': etat, 'statut_libelle': LIBELLES_STATUTS[etat],
-            'attendus': attendus, 'signes': 0, 'lancement_possible': lancement_possible(feuille, a),
+            'attendus': attendus, 'signes': len(signatures_de(feuille)), 'lancement_possible': lancement_possible(feuille, a),
             'lancement_a_partir_de': heure_fr(_debut_lancement(feuille)),
             'ouverte_le': feuille.ouverte_le, 'horaires_modifies': feuille.horaires_modifies}
 
 
 def detail(feuille, a=None):
     """RG-E47 : la feuille en consultation, dans la présentation du PDF : en-tête de l'organisme, formation, date,
-    horaires, lieu, apprenants (cases de signature vides tant que personne n'a signé), formateur."""
+    horaires, lieu, apprenants (case de signature vide tant qu'il n'a pas signé ; SCRUM-268 : sa signature, l'heure et
+    le statut « Présent », le retard vient avec SCRUM-270), formateur."""
     session = feuille.session
     organisme = organisme_de(session)
+    signatures = signatures_de(feuille)
     return {**decrire(feuille, a), 'formation': session.formation.intitule, 'date_libelle': date_fr(feuille.date),
             'organisme': {'nom': organisme.raison_sociale, 'nda': organisme.numero_declaration_activite,
                           'adresse': organisme.adresse},
-            'apprenants': [{'id': ap.pk, 'nom': _personne(ap), 'signature': None} for ap in apprenants_de(feuille)],
+            'apprenants': [_apprenant_feuille(ap, signatures.get(ap.pk)) for ap in apprenants_de(feuille)],
             'signature_formateur': feuille.signature_formateur or None, 'session_id': session.pk}
+
+
+def _apprenant_feuille(apprenant, signature):
+    if signature is None:
+        return {'id': apprenant.pk, 'nom': _personne(apprenant), 'signature': None}
+    return {'id': apprenant.pk, 'nom': _personne(apprenant), 'signature': signature.signature,
+            'signe_a': heure_signature(signature), 'statut': 'PRESENT', 'statut_libelle': 'Présent'}
 
 
 # ---- Modifier la feuille (SCRUM-266) ----
@@ -372,9 +393,9 @@ def envoyer_liens(session, formateurs):
 
 # ---- Lancement et QR code (SCRUM-265) ----
 
-def controler_signature(signature):
-    """RG-E06 : une signature dessinée (image PNG non vide) ; 400 SIGNATURE_VIDE sinon."""
-    vide = _refus('SIGNATURE_VIDE', 'Signez dans le cadre pour ouvrir la demi-journée.')
+def controler_signature(signature, message='Signez dans le cadre pour ouvrir la demi-journée.'):
+    """RG-E06 ; SCRUM-268 (RG-E11) : une signature dessinée (image PNG non vide) ; 400 SIGNATURE_VIDE sinon."""
+    vide = _refus('SIGNATURE_VIDE', message)
     if not isinstance(signature, str) or not signature.startswith(PREFIXE_PNG) or len(signature) > TAILLE_MAX_SIGNATURE:
         raise vide
     try:
@@ -434,9 +455,19 @@ def qr_code(feuille, a=None):
             'signature_possible': (a or maintenant()) < _moment(feuille.date, feuille.heure_fin)}
 
 
+def controler_periode_signature(feuille, a=None):
+    """RG-E08 : un apprenant signe de l'ouverture jusqu'à l'heure de fin (ni avant, ni après la clôture)."""
+    a = a or maintenant()
+    etat = statut(feuille, a)
+    if etat == CLOTUREE or a >= _moment(feuille.date, feuille.heure_fin):
+        raise _refus('TERMINEE', 'La demi-journée est terminée.', 410)
+    if etat != EN_COURS:
+        raise _refus('PAS_OUVERTE', 'Cette demi-journée n’est pas encore ouverte.', 409)
+
+
 def scanner(jeton, a=None):
-    """RG-E07, RG-E08 : ce que voit l'apprenant qui scanne le QR code. La signature elle-même est le lot C
-    (SCRUM-254) : ici, la demi-journée reconnue, ou le message qui empêche de signer."""
+    """RG-E07, RG-E08 : la demi-journée du QR code scanné, ou le message qui empêche de signer. La suite (choix du
+    nom, code, signature) : emargement_apprenant.py (SCRUM-268)."""
     try:
         contenu = signing.loads(jeton, key=_cle(), salt=SEL_QR, max_age=QR_VALIDITE_SECONDES)
         feuille = FeuilleEmargement.objects.select_related('session__formation').get(pk=contenu['q'])
@@ -444,13 +475,8 @@ def scanner(jeton, a=None):
         raise _refus('QR_EXPIRE', 'Ce QR code a expiré. Scannez celui affiché à l’écran.', 410) from None
     except (signing.BadSignature, KeyError, TypeError, ValueError, FeuilleEmargement.DoesNotExist):
         raise _refus('QR_INVALIDE', 'Ce QR code n’est pas valable. Scannez celui affiché à l’écran.', 404) from None
-    a = a or maintenant()
-    if statut(feuille, a) != EN_COURS:
-        raise _refus('PAS_OUVERTE', 'Cette demi-journée n’est pas encore ouverte.', 409)
-    if a >= _moment(feuille.date, feuille.heure_fin):
-        raise _refus('TERMINEE', 'La demi-journée est terminée.', 410)
-    return {'formation': feuille.session.formation.intitule, 'date_libelle': date_fr(feuille.date),
-            'periode_libelle': feuille.get_periode_display(), 'heure_fin': heure_fr(feuille.heure_fin)}
+    controler_periode_signature(feuille, a)
+    return feuille
 
 
 # ---- Services ----

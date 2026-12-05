@@ -16,6 +16,13 @@ from quali_formation.emargement import (
     parametres_emargement_service,
     scanner,
 )
+from quali_formation.emargement_apprenant import (
+    adresse_ip,
+    fin_de_session,
+    nom_cookie,
+    ouvrir_laissez_passer,
+    presence_service,
+)
 from quali_formation.emargement_feuille import modification_feuille_service
 from quali_formation.emargement_horaires import horaires_feuille_service
 from quali_formation.emargement_modele import modele_feuille_service
@@ -1366,12 +1373,90 @@ def qr_feuille_formateur(request, lien, feuille):
         return _erreur(e)
 
 
+# SCRUM-268 : téléphone de l'apprenant. Le scan donne un laissez-passer (`acces`) pour la demi-journée ; le téléphone
+# reconnu garde un cookie sécurisé par session (jamais lisible par le JavaScript de la page).
+
+def _numero_telephone(request, acces=None, jeton=None):
+    """Numéro du cookie du téléphone pour la session de la demi-journée (None si absent ou laissez-passer illisible)."""
+    feuille = None
+    try:
+        feuille = ouvrir_laissez_passer(acces) if acces else scanner(jeton)
+    except ErreurMetier:
+        return None
+    return request.COOKIES.get(nom_cookie(feuille.session))
+
+
+def _poser_cookie(reponse, session, numero):
+    reponse.set_cookie(nom_cookie(session), numero, expires=fin_de_session(session), httponly=True, secure=True,
+                       samesite='Lax')
+
+
 @api_view(["GET"])
 def scanner_qr(request, jeton):
-    """GET /emargement/scan/<jeton>/ : la demi-journée du QR code scanné, ou 410 QR_EXPIRE / TERMINEE, 409 PAS_OUVERTE,
-    404 QR_INVALIDE (RG-E07, RG-E08). La signature de l'apprenant est le lot C."""
+    """GET /emargement/scan/<jeton>/ : la demi-journée du QR code scanné, l'étape du téléphone (choisir son nom,
+    signer, déjà signé) et le laissez-passer ; 410 QR_EXPIRE / TERMINEE, 409 PAS_OUVERTE, 404 QR_INVALIDE (RG-E07,
+    RG-E08)."""
     try:
-        return Response(scanner(jeton))
+        return Response(presence_service.scanner(jeton, _numero_telephone(request, jeton=jeton)))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+def presence_apprenant(request, acces):
+    """GET /emargement/presence/<acces>/ : l'étape du téléphone (page rechargée) ; 410 ACCES_EXPIRE, TERMINEE."""
+    try:
+        return Response(presence_service.etat(acces, _numero_telephone(request, acces)))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+def code_apprenant(request, acces):
+    """POST /emargement/presence/<acces>/code {apprenant} (RG-E09) : envoie le code ; 400 SANS_EMAIL,
+    ENVOI_IMPOSSIBLE ; 409 TELEPHONE_DEJA_LIE ; 429 ATTENDRE, TROP_DE_DEMANDES."""
+    try:
+        return Response(presence_service.demander_code(acces, _numero_telephone(request, acces),
+                                                       _corps(request).get('apprenant')))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+def verifier_code_apprenant(request, acces):
+    """POST /emargement/presence/<acces>/verifier {apprenant, code} (RG-E09, RG-E10) : bon code : cookie du téléphone
+    reconnu ; 400 CODE_FAUX ; 410 CODE_PERIME."""
+    corps = _corps(request)
+    try:
+        session, numero, situation = presence_service.verifier_code(
+            acces, _numero_telephone(request, acces), corps.get('apprenant'), corps.get('code'))
+    except ErreurMetier as e:
+        return _erreur(e)
+    reponse = Response(situation)
+    _poser_cookie(reponse, session, numero)
+    return reponse
+
+
+@api_view(["POST"])
+def pas_moi_apprenant(request, acces):
+    """POST /emargement/presence/<acces>/pas-moi (RG-E10) : le téléphone n'est plus lié ; cookie effacé."""
+    try:
+        session, situation = presence_service.pas_moi(acces, _numero_telephone(request, acces))
+    except ErreurMetier as e:
+        return _erreur(e)
+    reponse = Response(situation)
+    reponse.delete_cookie(nom_cookie(session), samesite='Lax')
+    return reponse
+
+
+@api_view(["POST"])
+def signer_presence(request, acces):
+    """POST /emargement/presence/<acces>/signer {signature} (RG-E11, RG-E12, RG-E24) ; 400 SIGNATURE_VIDE ;
+    401 NON_IDENTIFIE ; 403 AUTRE_GROUPE ; 409 DEJA_SIGNE."""
+    preuves = {'navigateur': request.META.get('HTTP_USER_AGENT', ''), 'ip': adresse_ip(request)}
+    try:
+        return Response(presence_service.signer(acces, _numero_telephone(request, acces),
+                                                _corps(request).get('signature'), preuves))
     except ErreurMetier as e:
         return _erreur(e)
 

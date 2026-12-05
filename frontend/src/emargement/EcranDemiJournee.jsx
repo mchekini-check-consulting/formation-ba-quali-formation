@@ -37,7 +37,8 @@ function SignatureFormateur({ feuille, onLancer }) {
   )
 }
 
-// RG-E07, RG-E08, RG-E29 : QR code, compteur, liste des apprenants (leur signature est le lot C)
+// RG-E07, RG-E08, RG-E29 : QR code, compteur, liste des apprenants ; SCRUM-268 : « Présent · 9 h 04 » quand il a
+// signé (le retard vient avec SCRUM-270)
 function DemiJourneeOuverte({ feuille, chargerQr }) {
   const [pleinEcran, setPleinEcran] = useState(false)
   return (
@@ -54,7 +55,12 @@ function DemiJourneeOuverte({ feuille, chargerQr }) {
         <p className="em-aide">Signature possible jusqu’à {heureLisible(feuille.heure_fin)}</p>
         <ul className="em-apprenants">
           {feuille.apprenants.map((a) => (
-            <li key={a.nom}><span>{a.nom}</span><span className="pill em-p-gris">En attente</span></li>
+            <li key={a.nom}>
+              <span>{a.nom}</span>
+              {a.signature
+                ? <span className="pill em-p-ok">{a.statut_libelle} · {heureLisible(a.signe_a)}</span>
+                : <span className="pill em-p-gris">En attente</span>}
+            </li>
           ))}
         </ul>
       </div>

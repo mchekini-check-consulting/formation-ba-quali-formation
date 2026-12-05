@@ -35,6 +35,17 @@ class JsonFormatterTests(SimpleTestCase):
         self.assertNotIn("exc_info", line)
         self.assertNotIn("marie.dupont", json.dumps(line))
 
+    def test_liens_qr_codes_et_laissez_passer_de_l_emargement_masques(self):
+        """SCRUM-268 : « Not Found: /emargement/scan/<jeton>/ » (avertissement de Django) n'écrit pas le jeton."""
+        logger = logging.getLogger("quali_formation.test.formatter")
+        with self.assertLogs(logger, level="WARNING") as captured:
+            logger.warning("Gone: /emargement/presence/eyJwIjo0fQ:1abc:xyz/signer",
+                           extra={"request": "<WSGIRequest: GET '/emargement/formateur/eyJzIjoxfQ:9:k/'>"})
+        ligne = JsonFormatter().format(captured.records[0])
+        self.assertNotIn("eyJ", ligne)
+        self.assertIn("Gone: /emargement/presence/***/signer", ligne)
+        self.assertIn("/emargement/formateur/***/", ligne)
+
     def test_log_sans_layer_nest_pas_perdu(self):
         logger = logging.getLogger("quali_formation.test.formatter")
         with self.assertLogs(logger, level="INFO") as captured:
