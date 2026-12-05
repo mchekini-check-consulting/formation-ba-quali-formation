@@ -62,6 +62,22 @@
 .em-liste-formateur li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .em-du-jour{border-color:var(--brand) !important}
 .em-telephone{max-width:480px}
+/* SCRUM-268 : téléphone de l'apprenant (maquette prototype-sessions › Démo) */
+.em-tel-tete{display:flex;flex-direction:column;gap:2px}
+.em-tel-tete b{font-size:16px}
+.em-tel-etape{display:flex;flex-direction:column;gap:12px}
+.em-tel-etape h2{margin:0;font-size:18px}
+.em-tel-etape p{margin:0}
+.em-tel-noms{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.em-tel-nom{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:52px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-weight:600;text-align:left;cursor:pointer}
+.em-tel-nom span{font-weight:400;font-size:13px;color:var(--ink-3)}
+.em-tel-nom:hover{border-color:var(--brand)}
+.em-tel-nom:focus-visible,.em-tel-code:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.em-tel-code{width:100%;max-width:220px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:22px;letter-spacing:6px}
+.em-tel-liens{display:flex;flex-wrap:wrap;gap:16px}
+.em-tel-fin{align-items:center;text-align:center;padding:28px 16px}
+.em-tel-fin .em-tel-coche{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--ok-soft);color:var(--ok);font-size:26px}
+.em-signee{display:flex;flex-direction:column;gap:2px}
 
 /* Paramètres › Émargement */
 .em-parametres{display:flex;flex-direction:column;gap:12px;margin-top:20px}

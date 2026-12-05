@@ -49,8 +49,16 @@ export const lancerParLien = (l, f, signature) => appel(`${ecran(l)}feuilles/${e
   { methode: 'POST', corps: { signature } })
 export const qrParLien = (l, f) => appel(`${ecran(l)}feuilles/${encodeURIComponent(f)}/qr`)
 
-// QR code scanné par l'apprenant
+// QR code scanné par l'apprenant ; SCRUM-268 : puis son téléphone, avec le laissez-passer du scan (le cookie du
+// téléphone reconnu part avec chaque appel, credentials: 'include')
 export const scannerQr = (jeton) => appel(`/emargement/scan/${encodeURIComponent(jeton)}/`)
+const presence = (acces) => `/emargement/presence/${encodeURIComponent(acces)}/`
+export const etatPresence = (acces) => appel(presence(acces))
+export const demanderCode = (acces, apprenant) => appel(`${presence(acces)}code`, { methode: 'POST', corps: { apprenant } })
+export const verifierCode = (acces, apprenant, code) =>
+  appel(`${presence(acces)}verifier`, { methode: 'POST', corps: { apprenant, code } })
+export const pasMoi = (acces) => appel(`${presence(acces)}pas-moi`, { methode: 'POST', corps: {} })
+export const signerPresence = (acces, signature) => appel(`${presence(acces)}signer`, { methode: 'POST', corps: { signature } })
 
 // SCRUM-266 : modifier la feuille (gestionnaire) : retirer, chercher et ajouter un apprenant, changer de formateur
 export const retirerApprenant = (id, f, apprenant) =>

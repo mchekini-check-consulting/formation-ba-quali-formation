@@ -58,13 +58,16 @@ test('lancer la demi-journée : signature du formateur, QR code, page de l’app
   await expect(page.getByText(/Nouveau code dans \d s/)).toBeVisible()
   await expect(page.getByText('0/1 signés')).toBeVisible()
 
-  // RG-E07 : le QR code scanné ouvre la page de l'apprenant (la signature elle-même est le lot C)
+  // RG-E07 ; SCRUM-268 : le QR code scanné ouvre la page de l'apprenant, sans compte : « Qui êtes-vous ? », puis le
+  // code par e-mail (pas de serveur d'e-mails pendant les tests : « Le code n'a pas pu être envoyé »)
   const feuilles = (await (await page.request.get(`/api/sessions/${session.id}/emargement/`)).json()).feuilles
   const ouverte = feuilles.find((f) => f.statut === 'EN_COURS')
   const { jeton } = await (await page.request.get(`/api/sessions/${session.id}/emargement/${ouverte.id}/qr`)).json()
   await page.goto(`/emargement/scan/${jeton}`)
   await expect(page.getByText('Excel intermédiaire')).toBeVisible()
-  await expect(page.getByText(/QR code reconnu/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Qui êtes-vous ?' })).toBeVisible()
+  await page.getByRole('button', { name: 'Paul Garnier' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Le code n’a pas pu être envoyé. Prévenez votre formateur.')
   await page.goto('/emargement/scan/faux-jeton')
   await expect(page.getByRole('alert')).toContainText('Ce QR code n’est pas valable')
 

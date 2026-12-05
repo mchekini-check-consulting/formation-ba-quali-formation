@@ -6,14 +6,15 @@ import { DocumentModele } from '../modeles/DocumentModele'
 import { ConfirmerRetrait, MenuLigne, Modifications, PanneauRecherche } from './EditionFeuille'
 import { FenetreHoraires } from './FenetreHoraires'
 import { MenuImporter } from './MenuImporter'
-import { dateCourte, horaires, pastille } from './reglesEmargement'
+import { dateCourte, heureLisible, horaires, pastille } from './reglesEmargement'
 import {
   ajouterApprenant, changerFormateur, chercherApprenants, chercherFormateurs, choisirModeleFeuille, feuilleSession,
   importerModeleFeuille, modifierHoraires, retirerApprenant,
 } from './serviceEmargement'
 import './emargement.css'
 
-// Lignes des apprenants ; SCRUM-266 (RG-E44) : menu ⋯ « Retirer de la feuille » si la feuille le permet
+// Lignes des apprenants ; SCRUM-266 (RG-E44) : menu ⋯ « Retirer de la feuille » si la feuille le permet ; SCRUM-268 :
+// signature de l'apprenant, statut et heure
 function TableApprenants({ feuille, edition }) {
   const [aRetirer, setARetirer] = useState(null)
   const retirable = edition && feuille.modifiable?.apprenants
@@ -35,7 +36,14 @@ function TableApprenants({ feuille, edition }) {
           : (
             <tr key={a.id ?? a.nom}>
               <td>{a.nom}</td>
-              <td className="em-case" />
+              <td className="em-case">
+                {a.signature && (
+                  <span className="em-signee">
+                    <img src={a.signature} alt={`Signature de ${a.nom}`} />
+                    <span className="em-aide">{a.statut_libelle} · {heureLisible(a.signe_a)}</span>
+                  </span>
+                )}
+              </td>
               {retirable && (
                 <td className="em-actions">
                   <MenuLigne libelle={`Actions pour ${a.nom}`} choix="Retirer de la feuille" onChoisir={() => setARetirer(a.id)} />
@@ -99,7 +107,7 @@ function EnTeteFixe({ feuille }) {
 
 // RG-E47 : la feuille dans la présentation du PDF (en pleine largeur, comme un écran normal) : en-tête de
 // l'organisme, Formation / Date / Horaires / Lieu, les apprenants et le formateur avec leur case de signature
-// (vide tant que personne n'a signé). SCRUM-266 : `edition` (feuille ouverte par le gestionnaire) ajoute les
+// (vide tant qu'il n'a pas signé). SCRUM-266 : `edition` (feuille ouverte par le gestionnaire) ajoute les
 // modifications permises par le statut de la feuille ; sans `edition`, consultation seule (écran formateur).
 export function FeuilleEmargement({ feuille, edition = null }) {
   const { texte, classe } = pastille(feuille)

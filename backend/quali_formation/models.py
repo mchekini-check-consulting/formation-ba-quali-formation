@@ -920,3 +920,66 @@ class ModificationEmargement(models.Model):
 
     def __str__(self):
         return f'{self.action} ({self.feuille_id})'
+
+
+class CodeIdentification(models.Model):
+    """SCRUM-268 (RG-E09) : code à 6 chiffres envoyé à l'e-mail de l'apprenant pour s'identifier sur son téléphone,
+    valable 10 minutes, 3 essais. Seule l'empreinte du code est gardée (jamais le code)."""
+
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='+')
+    apprenant = models.ForeignKey(Apprenant, on_delete=models.CASCADE, related_name='+')
+    empreinte = models.CharField(max_length=128)
+    cree_le = models.DateTimeField()
+    essais = models.PositiveSmallIntegerField(default=0)
+    utilise = models.BooleanField(default=False)  # bon code saisi, ou remplacé par un code plus récent
+
+    class Meta:
+        db_table = 'code_identification'
+        ordering = ('cree_le', 'id')
+
+    def __str__(self):
+        return f'Code {self.pk}'
+
+
+class TelephoneReconnu(models.Model):
+    """SCRUM-268 (RG-E10) : téléphone reconnu pour un apprenant jusqu'à la fin de la session. Le téléphone garde un
+    numéro tiré au hasard dans un cookie sécurisé ; ici, seulement son empreinte. Un apprenant = un téléphone par
+    session (décision BA du 05/12/2026 : le dernier identifié remplace l'ancien)."""
+
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='+')
+    apprenant = models.ForeignKey(Apprenant, on_delete=models.CASCADE, related_name='+')
+    empreinte = models.CharField(max_length=64, unique=True)
+    cree_le = models.DateTimeField()
+
+    class Meta:
+        db_table = 'telephone_reconnu'
+        constraints = (models.UniqueConstraint(fields=('session', 'apprenant'), name='un_telephone_par_apprenant'),)
+
+    def __str__(self):
+        return f'Téléphone {self.pk}'
+
+
+class SignatureApprenant(models.Model):
+    """SCRUM-268 (RG-E11, RG-E12, RG-E24) : signature de présence d'un apprenant pour une demi-journée, une seule fois,
+    avec ses preuves : heure du serveur, mode, appareil (système et navigateur), adresse IP."""
+
+    class Mode(models.TextChoices):
+        QR = 'QR', 'QR code'
+        LIEN = 'LIEN', 'Lien personnel'
+
+    feuille = models.ForeignKey(FeuilleEmargement, on_delete=models.CASCADE, related_name='signatures')
+    apprenant = models.ForeignKey(Apprenant, on_delete=models.CASCADE, related_name='+')
+    signature = models.TextField()  # image PNG (data URL)
+    signee_le = models.DateTimeField()
+    mode = models.CharField(max_length=4, choices=Mode.choices)
+    appareil = models.CharField(max_length=120, blank=True, default='')  # « iOS 17.2 · Safari »
+    navigateur_brut = models.CharField(max_length=500, blank=True, default='')  # texte envoyé par le navigateur
+    adresse_ip = models.GenericIPAddressField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'signature_apprenant'
+        ordering = ('signee_le', 'id')
+        constraints = (models.UniqueConstraint(fields=('feuille', 'apprenant'), name='une_signature_par_demi_journee'),)
+
+    def __str__(self):
+        return f'Signature {self.pk}'
