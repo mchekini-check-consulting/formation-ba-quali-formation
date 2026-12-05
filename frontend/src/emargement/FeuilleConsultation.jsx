@@ -37,12 +37,14 @@ function TableApprenants({ feuille, edition }) {
             <tr key={a.id ?? a.nom}>
               <td>{a.nom}</td>
               <td className="em-case">
-                {a.signature && (
-                  <span className="em-signee">
-                    <img src={a.signature} alt={`Signature de ${a.nom}`} />
-                    <span className="em-aide">{a.statut_libelle} · {heureLisible(a.signe_a)}</span>
-                  </span>
-                )}
+                {a.signature
+                  ? (
+                    <span className="em-signee">
+                      <img src={a.signature} alt={`Signature de ${a.nom}`} />
+                      <span className="em-aide">{a.statut_libelle} · {heureLisible(a.signe_a)}</span>
+                    </span>
+                  )
+                  : <span className="em-case-vide" aria-hidden="true" />}
               </td>
               {retirable && (
                 <td className="em-actions">
@@ -66,7 +68,9 @@ function TableFormateur({ feuille, edition, onChanger }) {
         <tr>
           <td>{feuille.formateur || 'Aucun formateur'}{feuille.remplacant && <span className="em-remplacant">Remplaçant</span>}</td>
           <td className="em-case">
-            {feuille.signature_formateur && <img src={feuille.signature_formateur} alt={`Signature de ${feuille.formateur}`} />}
+            {feuille.signature_formateur
+              ? <img src={feuille.signature_formateur} alt={`Signature de ${feuille.formateur}`} />
+              : <span className="em-case-vide" aria-hidden="true" />}
           </td>
           {edition && (
             <td className="em-actions">
@@ -154,7 +158,9 @@ export function FeuilleEmargement({ feuille, edition = null }) {
           onChoisir={(id) => edition.changerFormateur({ formateur: id }).then(fermer)}
           onCreer={(creer) => edition.changerFormateur({ creer }).then(fermer)} />
       )}
-      {feuille.presentation?.apres && <DocumentModele contenu={feuille.presentation.apres} nom="Bas de la feuille (modèle)" />}
+      {feuille.presentation?.apres && (
+        <div className="em-feuille-bas"><DocumentModele contenu={feuille.presentation.apres} nom="Bas de la feuille (modèle)" /></div>
+      )}
       {edition && <Modifications modifications={feuille.modifications} />}
     </article>
   )

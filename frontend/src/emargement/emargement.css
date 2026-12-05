@@ -23,7 +23,7 @@
 
 /* Feuille en consultation : pleine largeur, présentation du PDF */
 .em-page{display:flex;flex-direction:column;gap:14px}
-.em-feuille{display:flex;flex-direction:column;gap:14px;padding:24px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.em-feuille{display:flex;flex-direction:column;gap:14px;min-width:0;padding:24px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .em-feuille-tete{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .em-feuille-tete div{display:flex;flex-direction:column;gap:2px}
 .em-feuille-titre{margin:0;text-align:center;font-size:20px;letter-spacing:.04em}
@@ -123,7 +123,27 @@
 .em-importer .em-menu-liste{min-width:300px}
 .em-menu-liste button:disabled{color:var(--ink-3);cursor:default}
 .em-sous-choix{padding-left:22px !important}
-.em-feuille .doc-feuille{padding:0;border:0;box-shadow:none;background:none;min-height:0}
+/* Feuille de la Session comme le prototype (prototype-sessions › « Ouvrir ») : le haut du modèle prend toute la largeur
+   de la carte, aligné avec les tableaux ; styles limités à .em-feuille (éditeur et aperçus de la Bibliothèque inchangés) */
+.em-feuille-outils .pill{white-space:nowrap}
+.em-feuille .doc-feuille{max-width:none;width:100%;margin:0;padding:0;border:0;box-shadow:none;background:none;min-height:0;font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+.em-feuille .doc-entete{justify-content:flex-start;align-items:center;gap:14px;text-align:left;padding-bottom:12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink-2,#334155)}
+.em-feuille .doc-entete>span:last-child{display:block}
+.em-feuille .doc-entete>span:last-child::first-line{font-weight:700;color:var(--ink)}
+.em-feuille .doc-feuille h1{margin:16px 0 12px;font-size:18px;letter-spacing:.06em;text-align:center}
+.em-feuille .doc-feuille table{width:100%;margin:0;table-layout:auto}
+.em-feuille .doc-feuille th,.em-feuille .doc-feuille td{border:1px solid var(--line);padding:8px 10px}
+.em-feuille .doc-feuille th{width:120px;background:var(--surface-2);color:var(--ink-3);font-weight:600;overflow-wrap:normal}
+.em-case-vide{display:block;height:34px;border-bottom:1px dashed var(--line-strong,#cbd5e1)}
+.em-feuille-bas .doc-feuille{font-size:12px;color:var(--ink-3)}
+.em-feuille-bas .doc-feuille p{margin:0}
+@media (max-width:640px){
+  .em-feuille{padding:14px}
+  .em-feuille .doc-feuille{font-size:13px}
+  .em-feuille .doc-feuille th{width:auto}
+  .em-feuille .em-table th,.em-feuille .em-table td,.em-feuille .doc-feuille th,.em-feuille .doc-feuille td{padding:6px}
+  .em-case{width:40%}
+}
 
 /* SCRUM-267 (RG-E50) : « Modifier horaires et lieu » */
 .em-feuille-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
