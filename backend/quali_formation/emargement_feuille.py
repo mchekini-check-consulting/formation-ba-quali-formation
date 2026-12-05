@@ -39,6 +39,7 @@ MESSAGES_STATUT = {
     'apprenants': 'Cette feuille ne se modifie plus : elle est clôturée ou n’a pas été émargée.',
     'formateur': 'Le formateur ne change plus une fois la demi-journée lancée : la signature d’ouverture prouve qui a '
                  'donné la séance.',
+    'horaires': 'Les horaires et le lieu ne changent plus une fois la demi-journée lancée.',  # SCRUM-267 (RG-E50)
 }
 STATUTS_APPRENANT = dict(Apprenant.Statut.choices)
 

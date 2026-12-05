@@ -36,7 +36,10 @@ class FicheSessionTests(TestCase):
     def test_cas_nominal_en_tete_et_nombres_des_onglets(self):
         reponse = self.lire()
         self.assertEqual(reponse.status_code, 200)
-        self.assertEqual(reponse.json(), {
+        fiche = reponse.json()
+        # SCRUM-267 : demi-journées du Planning (vérifiées dans test_horaires_feuille_emargement)
+        self.assertEqual(len(fiche.pop('demi_journees')), 4)  # jeudi 3 et vendredi 4 (samedi 5 : pas de feuille)
+        self.assertEqual(fiche, {
             'id': self.session.pk, 'formation_id': self.formation.pk, 'formation_intitule': 'Excel avancé',
             'date_debut': '2026-12-03', 'date_fin': '2026-12-05', 'heure_debut': None, 'heure_fin': None,
             'modalite': 'PRESENTIEL', 'lieu': 'Lyon',

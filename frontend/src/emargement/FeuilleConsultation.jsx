@@ -4,11 +4,12 @@ import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { DocumentModele } from '../modeles/DocumentModele'
 import { ConfirmerRetrait, MenuLigne, Modifications, PanneauRecherche } from './EditionFeuille'
+import { FenetreHoraires } from './FenetreHoraires'
 import { MenuImporter } from './MenuImporter'
 import { dateCourte, horaires, pastille } from './reglesEmargement'
 import {
   ajouterApprenant, changerFormateur, chercherApprenants, chercherFormateurs, choisirModeleFeuille, feuilleSession,
-  importerModeleFeuille, retirerApprenant,
+  importerModeleFeuille, modifierHoraires, retirerApprenant,
 } from './serviceEmargement'
 import './emargement.css'
 
@@ -102,18 +103,25 @@ function EnTeteFixe({ feuille }) {
 // modifications permises par le statut de la feuille ; sans `edition`, consultation seule (écran formateur).
 export function FeuilleEmargement({ feuille, edition = null }) {
   const { texte, classe } = pastille(feuille)
-  const [panneau, setPanneau] = useState(null) // 'apprenant' | 'formateur'
+  const [panneau, setPanneau] = useState(null) // 'apprenant' | 'formateur' | 'horaires'
   const fermer = () => setPanneau(null)
   const importable = edition && feuille.modifiable?.modele
   return (
     <article className="em-feuille" aria-label={`Feuille d’émargement · ${dateCourte(feuille.date)} ${feuille.periode_libelle}`}>
       <div className="em-feuille-outils">
         <span className={`pill ${classe}`}>{texte}</span>
-        {importable && (
-          <MenuImporter modele={feuille.modele} modelesFormation={feuille.modeles_formation}
-            onChoisir={edition.choisirModele} onImporter={edition.importerModele} />
-        )}
+        <span className="em-feuille-actions">
+          {edition && feuille.modifiable?.horaires && (
+            <button type="button" className="btn btn-line btn-sm" onClick={() => setPanneau('horaires')}>Modifier horaires et lieu</button>
+          )}
+          {importable && (
+            <MenuImporter modele={feuille.modele} modelesFormation={feuille.modeles_formation}
+              onChoisir={edition.choisirModele} onImporter={edition.importerModele} />
+          )}
+        </span>
       </div>
+      {feuille.horaires_modifies && <p className="em-horaires-note">Horaires ou lieu modifiés pour cette demi-journée</p>}
+      {panneau === 'horaires' && <FenetreHoraires feuille={feuille} onEnregistrer={edition.modifierHoraires} onFermer={fermer} />}
       {feuille.presentation
         ? <DocumentModele contenu={feuille.presentation.avant} nom="Haut de la feuille (modèle)" />
         : <EnTeteFixe feuille={feuille} />}
@@ -174,6 +182,7 @@ export function PageFeuille() {
     chercherFormateurs: chercherF,
     choisirModele: (corps) => appliquer(() => choisirModeleFeuille(id, feuilleId, corps)).catch(() => {}),
     importerModele: (fichier) => appliquer(() => importerModeleFeuille(id, feuilleId, fichier)).catch(() => {}),
+    modifierHoraires: (corps) => appliquer(() => modifierHoraires(id, feuilleId, corps)),
   }
   return (
     <div className="wrap em-page">

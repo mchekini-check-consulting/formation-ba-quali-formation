@@ -490,3 +490,10 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .fe-pastille{border:0;cursor:pointer;font:inherit;font-size:12px}
 .oq-vide{padding:28px 16px;margin:0;text-align:center;color:var(--fs-secondaire)}
 .pe-aussi{margin:0 0 12px;padding:10px 14px;border:1px solid #FCD34D;border-radius:12px;background:#FFFBEB;color:#92400E;font-size:14px}
+
+/* SCRUM-267 (RG-E50) : matin et après-midi de chaque jour du Planning */
+.op-demis{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px}
+.op-demis li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:13.5px}
+.op-periode{min-width:82px;color:var(--fs-secondaire)}
+.op-modifie{padding:1px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:600}
+.op-lieu-demi{flex-basis:100%;padding-left:92px;font-size:13px;color:var(--fs-secondaire)}
