@@ -137,13 +137,13 @@ export function FeuilleEmargement({ feuille, edition = null }) {
       {feuille.presentation
         ? <DocumentModele contenu={feuille.presentation.avant} nom="Haut de la feuille (modèle)" />
         : <EnTeteFixe feuille={feuille} />}
-      <div className="em-barre">
-        <p className="em-sous-titre">Apprenants <span className="em-nombre">{feuille.apprenants.length}</span></p>
-        {edition && feuille.modifiable?.apprenants && (
+      {/* Pas de titre « Apprenants » au-dessus du tableau (maquette prototype-sessions) : seulement le bouton, à droite */}
+      {edition && feuille.modifiable?.apprenants && (
+        <div className="em-barre">
           <button type="button" className="btn btn-line btn-sm" aria-expanded={panneau === 'apprenant'}
             onClick={() => setPanneau(panneau === 'apprenant' ? null : 'apprenant')}>+ Ajouter un apprenant</button>
-        )}
-      </div>
+        </div>
+      )}
       {panneau === 'apprenant' && (
         <PanneauRecherche titre="Ajouter un apprenant" placeholder="Nom et prénom, ex. Julie Martin" apprenant
           chercher={edition.chercherApprenants} onFermer={fermer}

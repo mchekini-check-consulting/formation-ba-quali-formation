@@ -63,6 +63,22 @@ describe('Feuille d’émargement en pleine largeur, comme le prototype', () => 
     expect(regle(CSS, '.em-feuille .doc-feuille')).toContain('overflow-wrap:anywhere')
   })
 
+  it('pas de titre « Apprenants » ni de nombre au-dessus du tableau ; « + Ajouter un apprenant » à droite', () => {
+    const edition = { chercherApprenants: async () => [], ajouter: async () => {} }
+    render(<FeuilleEmargement feuille={{ ...FEUILLE, modifiable: { apprenants: true } }} edition={edition} />)
+    expect(screen.queryByText(/^Apprenants/)).toBeNull()
+    expect(document.querySelector('.em-nombre')).toBeNull()
+    const bouton = screen.getByRole('button', { name: '+ Ajouter un apprenant' })
+    expect(bouton.parentElement.className).toBe('em-barre')
+    expect(bouton.parentElement.nextElementSibling.tagName).toBe('TABLE')
+    expect(regle(CSS, '.em-barre')).toContain('justify-content:flex-end')
+    cleanup()
+    // Consultation seule (écran du formateur) : ni titre ni bouton
+    render(<FeuilleEmargement feuille={FEUILLE} />)
+    expect(document.querySelector('.em-barre')).toBeNull()
+    expect(screen.getByRole('columnheader', { name: 'Apprenant' })).toBeTruthy()
+  })
+
   it('la Bibliothèque garde sa page A4 centrée (règle .doc-feuille inchangée)', () => {
     expect(regle(BIBLIOTHEQUE, '.doc-feuille')).toContain('max-width:794px')
     expect(regle(BIBLIOTHEQUE, '.doc-entete')).toContain('text-align:right')
