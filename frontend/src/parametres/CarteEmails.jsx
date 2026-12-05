@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { compteConnecte } from '../compte/serviceCompte'
+import SuggestionEmail from '../components/SuggestionEmail'
 import { useToast } from '../components/toastContext'
+import { useVerificationEmail } from '../components/verificationEmail'
 import {
   enregistrerParametresEmails, erreurAdresse, insererEtiquette, lireParametresEmails, MESSAGE_ENREGISTRE,
 } from './serviceEmails'
@@ -40,6 +42,12 @@ export function CarteEmails() {
       curseur.current = null
     }
   }, [saisie])
+
+  // SCRUM-200 critère 7 : domaine de l'adresse du centre vérifié en quittant le champ (comme les fiches)
+  const verification = useVerificationEmail(
+    (k, valeur) => { setSaisie((s) => ({ ...s, [k]: valeur })); setErreurs((er) => ({ ...er, [k]: undefined })) },
+    (k, message) => setErreurs((er) => ({ ...er, [k]: message })),
+  )
 
   if (!gestionnaire) return null
 
@@ -96,7 +104,9 @@ export function CarteEmails() {
         <form className="par-emails" onSubmit={(e) => { void enregistrer(e) }} noValidate>
           <div className="par-champ">
             <label htmlFor="par-adresse">Adresse e-mail du centre<span aria-hidden="true"> *</span></label>
-            <input type="email" autoComplete="off" placeholder="Ex. : contact@organisme.fr" {...champ('par-adresse', 'email_envoi')} />
+            <input type="email" autoComplete="off" placeholder="Ex. : contact@organisme.fr" {...champ('par-adresse', 'email_envoi')}
+                   onBlur={() => verification.verifier('email_envoi', saisie.email_envoi)} />
+            <SuggestionEmail suggestion={verification.suggestions.email_envoi} onChoisir={() => verification.choisir('email_envoi')} />
             {erreurs.email_envoi
               ? <span className="par-err" id="par-adresse-err">{erreurs.email_envoi}</span>
               : <span className="par-hint">Vos envois partent de cette adresse et les réponses y arrivent.</span>}

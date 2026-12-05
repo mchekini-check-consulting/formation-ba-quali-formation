@@ -3,6 +3,7 @@ import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
 import { telechargerWord } from '../modeles/serviceApi'
+import { ReponseEnLecture } from './ReponseEnLecture'
 import { CATEGORIES, etatDestinataire, etatQuestionnaire, libelleEchecs, libelleElements, TYPES_DESTINATAIRE } from './regleEnvoi'
 import { adresseDocumentRecu, corrigerAdresse, dateFr, destinatairesEnvoi, lireDocumentRecu, renvoyerEnvoi } from './serviceApi'
 
@@ -53,6 +54,17 @@ function DocumentRecu({ sessionId, envoi, destinataire, document, onRetour }) {
   )
 }
 
+// SCRUM-174 / SCRUM-172 : réponse à un questionnaire, dans la fenêtre, en lecture seule
+function ReponseRecue({ sessionId, destinataire, questionnaire, onRetour }) {
+  return (
+    <>
+      <button type="button" className="fdd-retour" onClick={onRetour}>← Retour aux destinataires</button>
+      <p className="fdd-recu">{questionnaire.nom} · {destinataire.nom} · {etatQuestionnaire(questionnaire)} · lecture seule</p>
+      <ReponseEnLecture sessionId={sessionId} reponse={questionnaire.reponse} />
+    </>
+  )
+}
+
 // SCRUM-208 « Corriger l'adresse » : la nouvelle adresse est enregistrée sur la fiche, « Renvoyer » l'utilisera
 function CorrectionAdresse({ sessionId, envoiId, destinataire, onCorrigee }) {
   const [ouverte, setOuverte] = useState(false)
@@ -81,6 +93,14 @@ function CorrectionAdresse({ sessionId, envoiId, destinataire, onCorrigee }) {
   )
 }
 
+// « Répondu le … » ouvre la réponse ; « En attente » n'est pas cliquable
+function EtatQuestionnaire({ destinataire, questionnaire: q, onOuvrir }) {
+  if (q.repondu && q.reponse) {
+    return <button type="button" className="fe-document fdd-repondu" onClick={() => onOuvrir(destinataire, { questionnaire: q })}>{etatQuestionnaire(q)}</button>
+  }
+  return <span className={q.repondu ? 'fdd-repondu' : 'fdd-attente'}>{etatQuestionnaire(q)}</span>
+}
+
 function Recu({ destinataire: d, onOuvrir }) {
   return (
     <>
@@ -97,7 +117,7 @@ function Recu({ destinataire: d, onOuvrir }) {
       {d.questionnaires.length > 0 && (
         <ul className="fdd-documents" aria-label={`Questionnaires de ${d.nom}`}>
           {d.questionnaires.map((q) => (
-            <li key={q.nom}>{q.nom} : <span className={q.repondu ? 'fdd-repondu' : 'fdd-attente'}>{etatQuestionnaire(q)}</span></li>
+            <li key={q.nom}>{q.nom} : <EtatQuestionnaire destinataire={d} questionnaire={q} onOuvrir={onOuvrir} /></li>
           ))}
         </ul>
       )}
@@ -156,13 +176,13 @@ const messageRenvoi = ({ echecs }) =>
 // les destinataires de ce groupe tels qu'enregistrés avec l'envoi (décision BA : un groupe à la fois), avec leur type
 // et, pour une entreprise, l'interlocuteur qui a reçu l'e-mail. Avant l'envoi : « Programmé le … » ; après : date,
 // heure, adresse utilisée, documents exacts reçus (ouverts dans la fenêtre) et état de chaque questionnaire (« Répondu
-// le … » sans lien tant que la SCRUM-172 n'existe pas, décision BA). Envoi « Non envoyé » : « Échec » et sa raison.
+// le … » ouvre la réponse en lecture seule ; « En attente » sans lien). Envoi « Non envoyé » : « Échec » et sa raison.
 // SCRUM-208 : ouverte par la pastille « Envoyé · 1 échec » (`categorie` null) : tous les destinataires, ceux en échec
 // d'abord avec leur adresse et le motif, « Corriger l'adresse » et « Renvoyer » ; `onModifie(envoi)` met la frise à jour.
 export function FenetreDestinataires({ sessionId, envoi, categorie, onFermer, onModifie = () => {} }) {
   const [donnees, setDonnees] = useState(null)
   const [erreur, setErreur] = useState(null)
-  const [ouvert, setOuvert] = useState(null) // { destinataire, document }
+  const [ouvert, setOuvert] = useState(null) // { destinataire, document } ; document = { questionnaire } pour une réponse
   const [message, setMessage] = useState(null) // { texte, erreur }
 
   const charger = useCallback(() => destinatairesEnvoi(sessionId, envoi.id).then(setDonnees).catch(setErreur), [sessionId, envoi.id])
@@ -192,7 +212,9 @@ export function FenetreDestinataires({ sessionId, envoi, categorie, onFermer, on
   let contenu
   if (erreur) contenu = <ErreurChargement erreur={erreur} />
   else if (!donnees) contenu = <p className="chargement">Chargement des destinataires…</p>
-  else if (ouvert) {
+  else if (ouvert?.document.questionnaire) {
+    contenu = <ReponseRecue sessionId={sessionId} destinataire={ouvert.destinataire} questionnaire={ouvert.document.questionnaire} onRetour={retour} />
+  } else if (ouvert) {
     contenu = <DocumentRecu sessionId={sessionId} envoi={donnees.envoi} destinataire={ouvert.destinataire} document={ouvert.document} onRetour={retour} />
   } else {
     const { echecs, liste } = aAfficher(donnees, categorie)

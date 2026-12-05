@@ -1,6 +1,6 @@
 """SCRUM-206 « Paramétrer l'adresse e-mail du centre et le texte des e-mails » : GET et PUT /organisme/emails/."""
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from quali_formation.models import (
     OBJET_EMAIL_STANDARD,
@@ -8,6 +8,7 @@ from quali_formation.models import (
     Organisme,
     Utilisateur,
 )
+from quali_formation.test_verification_email import FauxAnnuaire, annuaire
 from quali_formation.tests import connecter, connecter_existant, creer_centre
 
 URL = '/organisme/emails/'
@@ -124,3 +125,51 @@ class TexteStandardTests(TestCase):
         self.assertEqual((centre.email_envoi, centre.objet_email, centre.texte_email),
                          ('', OBJET_EMAIL_STANDARD, TEXTE_EMAIL_STANDARD))
         self.assertTrue(TEXTE_EMAIL_STANDARD.endswith('Cordialement,\n[Organisme]'))
+
+
+@override_settings(VERIFICATION_DOMAINE_EMAIL=True, RECETTE_EMAILS=False)
+class DomaineAdresseCentreTests(TestCase):
+    """SCRUM-200 critère 7 : adresse du centre vérifiée comme celle des fiches (complément SCRUM-208) ; jamais
+    Internet (faux annuaire)."""
+
+    def setUp(self):
+        self.compte = connecter(self.client)
+        Organisme.objects.filter(pk=self.compte.organisme_id).update(email_envoi='contact@gmail.com')
+        patch = annuaire()
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def enregistrer(self, adresse):
+        return self.client.put(URL, {**VALIDE, 'email_envoi': adresse}, content_type='application/json')
+
+    def adresse(self):
+        return Organisme.objects.get(pk=self.compte.organisme_id).email_envoi
+
+    def test_domaine_inexistant_bloque_et_ancienne_adresse_conservee(self):
+        reponse = self.enregistrer('contact@domaine-inexistant.fr')
+        self.assertEqual(reponse.status_code, 400)
+        self.assertEqual((reponse.json()['champ'], reponse.json()['code'], reponse.json()['detail']), (
+            'email_envoi', 'DOMAINE_INEXISTANT', 'Le domaine « domaine-inexistant.fr » n’existe pas. Vérifiez l’adresse.'))
+        self.assertEqual(self.adresse(), 'contact@gmail.com')
+
+    def test_domaine_qui_ne_recoit_pas_d_emails_bloque(self):
+        self.assertEqual(self.enregistrer('contact@example.com').json()['code'], 'DOMAINE_INEXISTANT')
+        self.assertEqual(self.adresse(), 'contact@gmail.com')
+
+    def test_domaine_existant_ou_reseau_muet_enregistre(self):
+        for adresse in ('contact@orange.fr', 'contact@lent.fr'):
+            with self.subTest(adresse=adresse):
+                self.assertEqual(self.enregistrer(adresse).status_code, 200)
+                self.assertEqual(self.adresse(), adresse)
+
+    def test_format_verifie_avant_le_domaine(self):
+        self.assertEqual(self.enregistrer('contact@').json()['code'], 'EMAIL_INVALIDE')
+        self.assertEqual(FauxAnnuaire.questions, [])
+
+    @override_settings(RECETTE_EMAILS=True)
+    def test_recette_centres_de_test_en_exemple_fr_enregistrables(self):
+        for adresse in ('contact@exemple.fr', 'contact@test113.fr'):
+            with self.subTest(adresse=adresse):
+                self.assertEqual(self.enregistrer(adresse).status_code, 200)
+        self.assertEqual(FauxAnnuaire.questions, [])
+        self.assertEqual(self.enregistrer('contact@domaine-inexistant.fr').status_code, 400)

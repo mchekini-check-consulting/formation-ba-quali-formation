@@ -483,3 +483,10 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .sig-st-ko{background:var(--danger-soft);color:var(--danger)}
 .sig-st-annulee{background:var(--surface-2);color:var(--ink-3)}
 @media (max-width:640px){.sig-table thead{display:none}.sig-table td{display:block;border:0;padding:2px 0}.sig-table tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}}
+/* SCRUM-172 : onglet Questionnaires (frise des envois, réponses de chaque questionnaire) */
+.oq-attente{background:var(--c-pastille-orange-fond);color:var(--c-pastille-orange)}
+.fe-reponses{list-style:none;padding:0;display:grid;gap:4px}
+.fe-reponses li{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.fe-pastille{border:0;cursor:pointer;font:inherit;font-size:12px}
+.oq-vide{padding:28px 16px;margin:0;text-align:center;color:var(--fs-secondaire)}
+.pe-aussi{margin:0 0 12px;padding:10px 14px;border:1px solid #FCD34D;border-radius:12px;background:#FFFBEB;color:#92400E;font-size:14px}

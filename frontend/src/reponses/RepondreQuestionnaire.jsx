@@ -167,6 +167,33 @@ function FormulaireReponses({ questionnaire, reponses, manquantes, alerte, envoi
   )
 }
 
+// SCRUM-172 : le questionnaire tel que le destinataire l'a vu (en-tête, questions figées à sa réponse) avec ses réponses,
+// en lecture seule (onglet Questionnaires de la fiche session) : mêmes zones que la page de réponse, désactivées.
+const rien = () => {}
+export function QuestionnaireEnLecture({ donnees }) {
+  const questionnaire = donnees.questionnaire || {}
+  const sections = questionnaire.sections || []
+  const debuts = debutsDesParties(sections)
+  return (
+    <div className="rq-lecture">
+      <Entete donnees={donnees} />
+      {questionnaire.introduction && <p className="rq-intro">{questionnaire.introduction}</p>}
+      <fieldset disabled className="rq-lecture-zone" aria-label="Réponses (lecture seule)">
+        {sections.map((partie, s) => (
+          <section key={cle(s, 'partie')} className="rq-partie" aria-label={partie.titre || `Partie ${s + 1}`}>
+            {partie.titre && <h2>{partie.titre}</h2>}
+            {(partie.questions || []).map((question, q) => {
+              const k = cle(s, q)
+              return <Question key={k} question={question} k={k} numero={debuts[s] + q} valeur={donnees.reponses?.[k]}
+                               manque={false} onChange={rien} />
+            })}
+          </section>
+        ))}
+      </fieldset>
+    </div>
+  )
+}
+
 // Message affiché à la place des questions (lien invalide, chargement, merci, déjà répondu), ou null
 function messageDeLaPage({ erreur, donnees, merci }) {
   if (erreur) {

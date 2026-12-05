@@ -9,8 +9,11 @@ import { cleElement, groupesChoix, ONGLETS_CHOIX } from './regleEnvoi'
 // cases à cocher dans les deux onglets. Éléments déjà dans l'étape 1 : cochés, grisés, « Déjà ajouté » (décision BA).
 // « Ajouter » (désactivé sans case cochée) rend les éléments cochés à `onAjouter` ; « Annuler » et la croix ferment sans
 // rien ajouter.
-export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer }) {
-  const [onglet, setOnglet] = useState('DOCUMENT')
+// Complément SCRUM-172 : `types` ['QUESTIONNAIRE'] quand le panneau est ouvert depuis l'onglet Questionnaires : seul
+// l'onglet Questionnaires est affiché (demande de la BA : aucun document ne peut être choisi).
+export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer, types = null }) {
+  const onglets = ONGLETS_CHOIX.filter((o) => !types || types.includes(o.type))
+  const [onglet, setOnglet] = useState(onglets[0].type)
   const [filtre, setFiltre] = useState('')
   const [coches, setCoches] = useState([])
   const deja = new Set(choisis.map(cleElement))
@@ -27,7 +30,7 @@ export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer
           <button type="button" className="pa-croix ns-croix" aria-label="Fermer" onClick={onFermer}><Icone nom="x" taille={18} /></button>
         </div>
         <div className="sp-onglets cm-onglets" role="tablist" aria-label="Bibliothèque">
-          {ONGLETS_CHOIX.map((o) => (
+          {onglets.map((o) => (
             <button type="button" role="tab" key={o.type} id={`cm-onglet-${o.type}`} aria-selected={onglet === o.type}
                     aria-controls="cm-liste" className={`sp-onglet${onglet === o.type ? ' actif' : ''}`} onClick={() => setOnglet(o.type)}>
               {o.titre} <span className="sp-onglet-nombre">{bibliotheque.filter((e) => e.type === o.type).length}</span>

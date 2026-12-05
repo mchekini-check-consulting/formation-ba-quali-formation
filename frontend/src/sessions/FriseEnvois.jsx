@@ -2,6 +2,7 @@ import Icone from '../components/Icone'
 import {
   aEnvoyer, delaiEnvoi, etatEnvoi, groupesDestinataires, maintenantParis, libelleMode, nombreEnvois, partiesFrise,
 } from './regleEnvoi'
+import { compteur, pastilleReponses } from './regleQuestionnaires'
 import { dateFr } from './serviceApi'
 
 // SCRUM-177 : carte « Envois programmés · N envois », frise verticale (choix de la BA) en trois parties toujours affichées
@@ -14,7 +15,28 @@ import { dateFr } from './serviceApi'
 // décision BA) ; « Me le rappeler » arrivé à sa date et son heure : pastille orange « À envoyer ».
 // SCRUM-174 : chaque groupe de destinataires (« Apprenants (3) ») est cliquable : `onDestinataires(envoi, categorie)`.
 // SCRUM-208 : la pastille « Envoyé · 1 échec » ouvre tous les destinataires : `onDestinataires(envoi, null)`.
-export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir, onEnvoyer, onDestinataires }) {
+// Demande de la BA (onglet Questionnaires, `reponses`) : sur un envoi parti, chaque questionnaire a son compteur
+// « 2 réponses sur 3 » et une pastille (« 1 en attente » / « Toutes les réponses reçues ») ; un clic sur l'un ou l'autre
+// ouvre la fenêtre « Destinataires » de l'envoi. Sans `reponses` (onglet Documents) : rien ne change.
+function QuestionnaireRepondu({ envoi, element, numero, onOuvrir, onDestinataires }) {
+  const pastille = pastilleReponses(element)
+  return (
+    <li>
+      <button type="button" className="fe-document" onClick={() => onOuvrir(envoi, numero)}>{element.nom}</button>
+      {element.attendus > 0 && (
+        <>
+          {' · '}
+          <button type="button" className="fe-destinataires" onClick={() => onDestinataires(envoi, null)}>{compteur(element)}</button>
+          <button type="button" className={`app-pastille fe-pastille ${pastille.classe}`} onClick={() => onDestinataires(envoi, null)}>
+            {pastille.texte}
+          </button>
+        </>
+      )}
+    </li>
+  )
+}
+
+export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir, onEnvoyer, onDestinataires, reponses = false }) {
   const maintenant = maintenantParis()
   return (
     <section className="fe-carte" aria-labelledby="fe-titre">
@@ -48,6 +70,14 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
                           </button>
                         </span>}
                       </div>
+                      {reponses && etat.parti ? (
+                        <ul className="fe-quoi fe-reponses" aria-label="Réponses aux questionnaires">
+                          {e.elements.map((el, i) => (
+                            <QuestionnaireRepondu key={`${el.type}-${el.reference}`} envoi={e} element={el} numero={i + 1}
+                                                  onOuvrir={onOuvrir} onDestinataires={onDestinataires} />
+                          ))}
+                        </ul>
+                      ) : (
                       <p className="fe-quoi">
                         {e.elements.map((el, i) => (
                           <span key={`${el.type}-${el.reference}`}>
@@ -56,6 +86,7 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
                           </span>
                         ))}
                       </p>
+                      )}
                       <div className="fe-ligne fe-detail">
                         <span>
                           {groupesDestinataires(e.destinataires).map((g, i) => (

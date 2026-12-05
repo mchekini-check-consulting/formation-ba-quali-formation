@@ -137,8 +137,11 @@ class DestinatairesEnvoiTests(EnvoisBase):
         lignes = self.lignes(envoi)
         nom = self.questionnaire.nom
         self.assertEqual(lignes['Sophie Leroy']['questionnaires'],
-                         [{'nom': nom, 'repondu': {'date': '2026-12-05', 'heure': '17:42'}}])
-        self.assertEqual(lignes['Paul Durand']['questionnaires'], [{'nom': nom, 'repondu': None}])
+                         [{'nom': nom, 'reponse': reponse.pk, 'repondu': {'date': '2026-12-05', 'heure': '17:42'}}])
+        self.assertEqual(lignes['Paul Durand']['questionnaires'], [{'nom': nom, 'reponse': None, 'repondu': None}])
+        # La réponse s'ouvre en lecture seule, comme dans l'onglet Questionnaires (SCRUM-172)
+        lue = self.client.get(f'/sessions/{self.session.pk}/questionnaires/{reponse.pk}/')
+        self.assertEqual((lue.status_code, lue.json()['destinataire']), (200, 'Sophie Leroy'))
 
     # Décision BA : envoi « Non envoyé » : chaque destinataire en échec, avec la raison de l'envoi
     def test_non_envoye_echec_et_raison(self):
