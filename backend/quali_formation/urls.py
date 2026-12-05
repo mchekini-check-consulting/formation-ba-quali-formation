@@ -165,6 +165,12 @@ urlpatterns = [
     path('sessions/<int:pk>/emargement/<int:feuille>/apprenants/<int:apprenant>/lien', views.envoyer_lien_apprenant),
     path('emargement/formateur/<str:lien>/feuilles/<int:feuille>/apprenants/<int:apprenant>/lien',
          views.envoyer_lien_apprenant_formateur),
+    # SCRUM-270 : départ anticipé et suivi en direct (gestionnaire, formateur)
+    path('sessions/<int:pk>/emargement/<int:feuille>/apprenants/<int:apprenant>/depart', views.depart_apprenant),
+    path('sessions/<int:pk>/emargement/<int:feuille>/suivi', views.suivi_feuille),
+    path('emargement/formateur/<str:lien>/feuilles/<int:feuille>/apprenants/<int:apprenant>/depart',
+         views.depart_apprenant_formateur),
+    path('emargement/formateur/<str:lien>/feuilles/<int:feuille>/suivi', views.suivi_feuille_formateur),
     # SCRUM-268 : téléphone de l'apprenant (laissez-passer donné par le scan)
     path('emargement/presence/<str:acces>/', views.presence_apprenant),
     path('emargement/presence/<str:acces>/code', views.code_apprenant),

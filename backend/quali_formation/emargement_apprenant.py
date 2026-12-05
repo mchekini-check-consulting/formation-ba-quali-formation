@@ -291,11 +291,12 @@ def signer(feuille, tel, signature, preuves, a=None, mode=SignatureApprenant.Mod
     if situation['etape'] == DEJA_SIGNE:
         raise _deja_signe(feuille, tel.apprenant)
     image = controler_signature(signature, 'Signez avec le doigt dans le cadre pour confirmer votre présence.')
+    retard = emargement.en_retard(feuille, a)  # SCRUM-270 (RG-E16) : décidé maintenant, avec le seuil d'aujourd'hui
     navigateur_brut = (preuves.get('navigateur') or '')[:500]
     try:
         with transaction.atomic():
             faite = SignatureApprenant.objects.create(
-                feuille=feuille, apprenant=tel.apprenant, signature=image, signee_le=a, mode=mode,
+                feuille=feuille, apprenant=tel.apprenant, signature=image, signee_le=a, mode=mode, en_retard=retard,
                 appareil=appareil(navigateur_brut)[:120], navigateur_brut=navigateur_brut, adresse_ip=preuves.get('ip'))
     except IntegrityError:  # deux envois en même temps : la première signature compte
         raise _deja_signe(feuille, tel.apprenant) from None

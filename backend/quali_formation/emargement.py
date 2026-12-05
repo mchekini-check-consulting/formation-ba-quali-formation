@@ -13,6 +13,8 @@ signature électronique simple faite dans Quali-formation, sans Yousign (RG-E01)
   montre leurs signatures et le nombre de signés.
 - SCRUM-269 : lien personnel et rappel (emargement_lien.py) ; ici, « lien envoyé » et « Pas d'adresse e-mail » sur la
   ligne de l'apprenant, « Envoyer le lien » et les liens envoyés au lancement d'une demi-journée à distance.
+- SCRUM-270 : statut de l'apprenant (une seule source, statut_apprenant), retard décidé à la signature (RG-E16),
+  départ anticipé (RG-E17), suivi en direct de la feuille (RG-E29, route légère interrogée par l'écran).
 
 Liens et QR codes signés avec EMARGEMENT_CLE_LIENS (backend/.env, secret de la plateforme). Journaux : jamais de
 nom, d'e-mail, de lien ni de jeton."""
@@ -32,6 +34,7 @@ from quali_formation.logging.log_metier import log_metier
 from quali_formation.models import (
     FeuilleEmargement,
     Formateur,
+    ModificationEmargement,
     Organisme,
     Session,
     SignatureApprenant,
@@ -222,6 +225,47 @@ def heure_signature(signature):
     return heure_fr(timezone.localtime(signature.signee_le))
 
 
+# ---- Statut de l'apprenant (SCRUM-270, RG-E15) : une seule source pour la feuille, l'écran, le PDF et les heures ----
+
+EN_ATTENTE, PRESENT, RETARD, PARTI, ABSENT, RETIRE = 'EN_ATTENTE', 'PRESENT', 'RETARD', 'PARTI', 'ABSENT', 'RETIRE'
+
+
+def _lisible(heure):
+    """« 10 h 12 »."""
+    return heure_fr(heure).replace('h', ' h ')
+
+
+def en_retard(feuille, signee_le):
+    """RG-E16 : signature plus de `retard_minutes` (Paramètres, RG-E34) après le début de cette demi-journée (ses
+    horaires, y compris après « Modifier horaires et lieu ») ; avant le début ou dans le seuil : Présent."""
+    seuil = timedelta(minutes=organisme_de(feuille.session).emargement_retard_minutes)
+    return signee_le > _moment(feuille.date, feuille.heure_debut) + seuil
+
+
+def statut_apprenant(feuille, signature, retire=False, a=None):
+    """RG-E15 : {statut, statut_libelle, depart, depart_libelle} d'un apprenant sur cette feuille. Retiré (RG-E44) ;
+    signé : Présent, ou Retard · arrivé à 10 h 12 (RG-E16), et Parti à 15 h 30 (RG-E17) ; pas signé : En attente si la
+    feuille est en cours, Absent si elle est clôturée (RG-E19, posé à la clôture avec SCRUM-271), rien sinon."""
+    vide = {'statut': None, 'statut_libelle': '', 'depart': None, 'depart_libelle': ''}
+    if retire:
+        return {**vide, 'statut': RETIRE, 'statut_libelle': 'Retiré de la feuille'}
+    if signature is not None:
+        arrivee = timezone.localtime(signature.signee_le).time()
+        resultat = ({**vide, 'statut': RETARD, 'statut_libelle': f'Retard · arrivé à {_lisible(arrivee)}'}
+                    if signature.en_retard else {**vide, 'statut': PRESENT, 'statut_libelle': 'Présent'})
+        if signature.depart:
+            resultat.update(statut=PARTI, depart=heure_fr(signature.depart),
+                            depart_libelle=f'Parti à {_lisible(signature.depart)}')
+        resultat['retard'] = signature.en_retard
+        return resultat
+    etat = statut(feuille, a)
+    if etat == EN_COURS:
+        return {**vide, 'statut': EN_ATTENTE, 'statut_libelle': 'En attente'}
+    if etat == CLOTUREE:
+        return {**vide, 'statut': ABSENT, 'statut_libelle': 'Absent'}
+    return vide
+
+
 def decrire(feuille, a=None):
     """Une feuille dans l'onglet Émargement et sur l'écran formateur."""
     a = a or maintenant()
@@ -244,24 +288,38 @@ def detail(feuille, a=None):
     le statut « Présent », le retard vient avec SCRUM-270), formateur."""
     session = feuille.session
     organisme = organisme_de(session)
-    signatures = signatures_de(feuille)
-    liens = set(feuille.liens.values_list('apprenant_id', flat=True))  # SCRUM-269
     return {**decrire(feuille, a), 'formation': session.formation.intitule, 'date_libelle': date_fr(feuille.date),
             'organisme': {'nom': organisme.raison_sociale, 'nda': organisme.numero_declaration_activite,
                           'adresse': organisme.adresse},
-            'apprenants': [_apprenant_feuille(ap, signatures.get(ap.pk), ap.pk in liens) for ap in apprenants_de(feuille)],
+            'apprenants': lignes_apprenants(feuille, a),
             'signature_formateur': feuille.signature_formateur or None, 'session_id': session.pk}
 
 
-def _apprenant_feuille(apprenant, signature, lien_envoye=False):
+def lignes_apprenants(feuille, a=None):
+    signatures = signatures_de(feuille)
+    liens = set(feuille.liens.values_list('apprenant_id', flat=True))  # SCRUM-269
+    return [_apprenant_feuille(feuille, ap, signatures.get(ap.pk), ap.pk in liens, a) for ap in apprenants_de(feuille)]
+
+
+def suivi(feuille, a=None):
+    """SCRUM-270 (RG-E29) : ce qui change pendant la demi-journée (statut de la feuille, « x/y signés », ligne de
+    chaque apprenant), interrogé toutes les quelques secondes par l'écran ; sans le modèle de la feuille."""
+    d = decrire(feuille, a)
+    return {c: d[c] for c in ('id', 'statut', 'statut_libelle', 'signes', 'attendus')} | {
+        'apprenants': lignes_apprenants(feuille, a)}
+
+
+def _apprenant_feuille(feuille, apprenant, signature, lien_envoye=False, a=None):
     """SCRUM-269 : `sans_email` (« Pas d'adresse e-mail », jamais l'adresse elle-même) et `lien_envoye` (« Renvoyer le
-    lien »)."""
+    lien ») ; SCRUM-270 : statut de l'apprenant (statut_apprenant)."""
     ligne = {'id': apprenant.pk, 'nom': _personne(apprenant), 'signature': None, 'sans_email': not apprenant.email,
-             'lien_envoye': lien_envoye}
+             'lien_envoye': lien_envoye, **statut_apprenant(feuille, signature, a=a)}
     if signature is None:
         return ligne
-    return {**ligne, 'signature': signature.signature, 'signe_a': heure_signature(signature), 'statut': 'PRESENT',
-            'statut_libelle': 'Présent'}
+    ligne = {**ligne, 'signature': signature.signature, 'signe_a': heure_signature(signature)}
+    if statut(feuille, a) == EN_COURS:  # « Départ » : les quarts d'heure possibles (RG-E17)
+        ligne['heures_depart'] = heures_de_depart(feuille, signature)
+    return ligne
 
 
 # ---- Modifier la feuille (SCRUM-266) ----
@@ -280,6 +338,9 @@ def modifiable(feuille, quoi, a=None):
 def _texte_modification(m):
     if m.action in (m.Action.MODELE, m.Action.HORAIRES):  # SCRUM-267 : modèle de la session ; horaires et lieu
         return f'{m.get_action_display()} : {m.precision}'
+    if m.action in (m.Action.DEPART, m.Action.SANS_DEPART):  # SCRUM-270 (RG-E17)
+        personne = _personne(m.apprenant) or 'Une personne supprimée'
+        return f'{personne} · {m.get_action_display().lower()}' + (f' : {m.precision}' if m.precision else '')
     personne = _personne(m.apprenant or m.formateur) or 'Une personne supprimée'
     return f'{personne} · {m.get_action_display().lower()}'
 
@@ -299,9 +360,72 @@ def detail_gestionnaire(feuille, a=None):
                      'heure_fin_saisie': feuille.heure_fin.strftime('%H:%M')}
     return {**detail(feuille, a), **decrire_modele(feuille), 'horaires_lieu': horaires_lieu, 'chemin_remplacant': remplacant,
             'modifiable': {quoi: modifiable(feuille, quoi, a) for quoi in MODIFIABLES},
-            'modifications': [{'texte': _texte_modification(m), 'par': _personne(m.par) or (m.par.email if m.par else ''),
-                               'le': m.le}
+            'modifications': [{'texte': _texte_modification(m), 'par': _auteur(m), 'le': m.le}
                               for m in feuille.modifications.select_related('apprenant', 'formateur', 'par')]}
+
+
+def _auteur(m):
+    """Qui a fait la modification : le compte, sinon (SCRUM-270, départ indiqué par le lien du formateur) le formateur."""
+    if m.par:
+        return _personne(m.par) or m.par.email
+    if m.action in (m.Action.DEPART, m.Action.SANS_DEPART):
+        return f'{_personne(m.formateur)} (formateur)' if m.formateur else ''
+    return ''
+
+
+# ---- Départ anticipé (SCRUM-270, RG-E17) ----
+
+def heures_de_depart(feuille, signature):
+    """Les quarts d'heure possibles (décision BA du 05/12/2026, comme le prototype) : après son arrivée (et après le
+    début), avant l'heure de fin."""
+    arrivee = max(timezone.localtime(signature.signee_le), _moment(feuille.date, feuille.heure_debut))
+    quart = (arrivee.replace(second=0, microsecond=0) + timedelta(minutes=15 - arrivee.minute % 15))
+    fin = _moment(feuille.date, feuille.heure_fin)
+    heures = []
+    while quart < fin:
+        heures.append(quart.strftime('%H:%M'))
+        quart += timedelta(minutes=15)
+    return heures
+
+
+def _heure_saisie(valeur):
+    try:
+        return datetime.strptime(str(valeur), '%H:%M').time()
+    except (TypeError, ValueError):
+        raise _refus('HEURE_INVALIDE', 'Choisissez une heure de départ.') from None
+
+
+@transaction.atomic
+def indiquer_depart(feuille, apprenant_id, heure, utilisateur=None):
+    """RG-E17 : heure de départ d'un apprenant qui a signé, après son arrivée et avant la fin, avant la clôture
+    (RG-E22) ; `heure` vide : départ retiré. Tracé (qui, quand) : le compte, sinon le formateur de la feuille.
+    Renvoie le message de confirmation."""
+    if statut(feuille) != EN_COURS:
+        message = ('La demi-journée est clôturée : le départ ne peut plus changer.' if statut(feuille) == CLOTUREE
+                   else 'Le départ s’indique seulement quand la demi-journée est en cours.')
+        raise _refus('DEPART_IMPOSSIBLE', message)
+    apprenant = apprenants_de(feuille).filter(pk=apprenant_id if str(apprenant_id or '').isdigit() else None).first()
+    if apprenant is None:
+        raise _refus('APPRENANT_INTROUVABLE', 'Cet apprenant n’est pas sur la feuille.', 404)
+    signature = SignatureApprenant.objects.select_for_update().filter(feuille=feuille, apprenant=apprenant).first()
+    if signature is None:
+        raise _refus('PAS_SIGNE', 'Indiquez un départ seulement pour un apprenant qui a signé.')
+    trace = {'feuille': feuille, 'apprenant': apprenant, 'par': utilisateur,
+             'formateur': None if utilisateur else feuille.formateur}
+    if heure in (None, ''):
+        signature.depart = None
+        signature.save(update_fields=['depart'])
+        ModificationEmargement.objects.create(action=ModificationEmargement.Action.SANS_DEPART, **trace)
+        return f'Départ de {_personne(apprenant)} retiré.'
+    depart = _heure_saisie(heure)
+    arrivee = timezone.localtime(signature.signee_le)
+    if not arrivee < _moment(feuille.date, depart) < _moment(feuille.date, feuille.heure_fin):
+        raise _refus('HEURE_INVALIDE', f'L’heure de départ doit être après son arrivée ({_lisible(arrivee.time())}) et '
+                                       f'avant la fin ({_lisible(feuille.heure_fin)}).')
+    signature.depart = depart
+    signature.save(update_fields=['depart'])
+    ModificationEmargement.objects.create(action=ModificationEmargement.Action.DEPART, precision=heure_fr(depart), **trace)
+    return f'{_personne(apprenant)} : parti à {_lisible(depart)}.'
 
 
 # ---- Lien du formateur (SCRUM-264) ----
@@ -543,6 +667,17 @@ class EmargementService:
         message = envoyer_lien(feuille, apprenant_id)
         return {**detail_gestionnaire(feuille), 'message': message}
 
+    @log_metier("service", champs=[CHAMP_ORGANISME, "session_id", "feuille_id"], message="Départ anticipé indiqué")
+    def depart(self, utilisateur, session_id, feuille_id, apprenant_id, heure):
+        """SCRUM-270 (RG-E17) : départ indiqué (ou retiré) par le gestionnaire."""
+        feuille = self._feuille(self._session(utilisateur, session_id), feuille_id)
+        message = indiquer_depart(feuille, apprenant_id, heure, utilisateur)
+        return {**detail_gestionnaire(feuille), 'message': message}
+
+    def suivi(self, utilisateur, session_id, feuille_id):
+        """SCRUM-270 (RG-E29) : suivi en direct (lecture, pas de log métier : appelé toutes les 5 secondes)."""
+        return suivi(self._feuille(self._session(utilisateur, session_id), feuille_id))
+
     def qr_code(self, utilisateur, session_id, feuille_id):
         return qr_code(self._feuille(self._session(utilisateur, session_id), feuille_id))
 
@@ -610,6 +745,16 @@ class EcranFormateurService:
         feuille = self._feuille(*ouvrir_lien(lien), feuille_id)
         message = envoyer_lien(feuille, apprenant_id)
         return {**detail(feuille), 'message': message}
+
+    @log_metier("service", champs=["feuille_id"], message="Départ anticipé indiqué par le formateur")
+    def depart(self, lien, feuille_id, apprenant_id, heure):
+        """SCRUM-270 (RG-E17) : départ indiqué (ou retiré) depuis l'écran du formateur."""
+        feuille = self._feuille(*ouvrir_lien(lien), feuille_id)
+        message = indiquer_depart(feuille, apprenant_id, heure)
+        return {**detail(feuille), 'message': message}
+
+    def suivi(self, lien, feuille_id):
+        return suivi(self._feuille(*ouvrir_lien(lien), feuille_id))
 
     def qr_code(self, lien, feuille_id):
         return qr_code(self._feuille(*ouvrir_lien(lien), feuille_id))

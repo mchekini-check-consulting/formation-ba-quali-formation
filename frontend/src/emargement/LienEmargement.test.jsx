@@ -18,7 +18,7 @@ const FEUILLE = (statut = 'EN_COURS', apprenants = null) => ({
   modifiable: { apprenants: statut !== 'CLOTUREE', formateur: false, modele: false, horaires: false },
   apprenants: apprenants || [
     ligne(1, 'Paul Garnier'), ligne(2, 'Inès Moreau', { sans_email: true }),
-    ligne(3, 'Léa Roux', { signature: 'data:image/png;base64,L', signe_a: '9h04', statut_libelle: 'Présent' }),
+    ligne(3, 'Léa Roux', { signature: 'data:image/png;base64,L', signe_a: '9h04', statut: 'PRESENT', statut_libelle: 'Présent' }),
   ],
 })
 

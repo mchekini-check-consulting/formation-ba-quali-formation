@@ -19,7 +19,7 @@ const FEUILLE = {
   signes: 0, attendus: 2, lieu: 'En salle', formateur: 'Nadia Benali', formation: 'Excel', date_libelle: '12/01/2027',
   organisme: { nom: 'Centre', nda: '', adresse: '' }, signature_formateur: null,
   apprenants: [{ id: 1, nom: 'Paul Garnier', signature: null }, { id: 2, nom: 'Inès Moreau', signature: 'data:image/png;base64,P',
-    signe_a: '9h04', statut_libelle: 'Présent' }],
+    signe_a: '9h04', statut: 'PRESENT', statut_libelle: 'Présent' }],
   presentation: {
     avant: '<div class="eh"><span>Centre Lumière<br>1 rue de Lyon<br>SIRET 123 · NDA 117</span></div><h1>FEUILLE D’ÉMARGEMENT</h1>'
       + '<table><tbody><tr><th>Formation</th><td>Excel</td></tr></tbody></table>',

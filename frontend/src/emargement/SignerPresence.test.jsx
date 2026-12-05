@@ -196,7 +196,7 @@ describe('Feuille : signature de l’apprenant (SCRUM-268)', () => {
     const feuille = { id: 3, date: '2026-12-07', periode_libelle: 'Matin', heure_debut: '9h00', heure_fin: '12h30',
       statut: 'EN_COURS', signes: 1, attendus: 2, lieu: 'En salle', formateur: 'Nadia Benali', formation: 'Excel',
       date_libelle: '07/12/2026', organisme: { nom: 'Centre', nda: '', adresse: '' }, signature_formateur: null,
-      apprenants: [{ id: 1, nom: 'Paul Garnier', signature: 'data:image/png;base64,P', signe_a: '9h04', statut_libelle: 'Présent' },
+      apprenants: [{ id: 1, nom: 'Paul Garnier', signature: 'data:image/png;base64,P', signe_a: '9h04', statut: 'PRESENT', statut_libelle: 'Présent' },
         { id: 2, nom: 'Inès Moreau', signature: null }] }
     render(<FeuilleEmargement feuille={feuille} />)
     expect(screen.getByRole('img', { name: 'Signature de Paul Garnier' }).getAttribute('src')).toBe('data:image/png;base64,P')

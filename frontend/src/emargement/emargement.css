@@ -165,3 +165,12 @@
 .em-sans-email{font-size:12.5px;color:var(--warn)}
 .em-ligne-droite{display:inline-flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .em-apprenants .em-lien-ligne{margin-top:0}
+
+/* SCRUM-270 : pastilles du statut (Présent, Retard · arrivé à…, Parti à…) et fenêtre « Départ » */
+.em-statuts{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.em-signee .em-statuts{margin-top:2px}
+.em-case .em-statuts{margin-top:4px}
+.em-depart{width:min(420px,calc(100vw - 32px))}
+.em-depart-corps{display:flex;flex-direction:column;gap:12px;padding:20px}
+.em-depart-corps h2{margin:0;font-size:17px}
+.em-depart-retirer{margin-right:auto}
