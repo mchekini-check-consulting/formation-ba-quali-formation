@@ -90,6 +90,8 @@ from quali_formation.yousign import etat as yousign_etat
 
 # SCRUM-242 : modèle Excel à télécharger
 XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+# Documents PDF (documents de session, fichiers reçus, feuilles d'émargement et preuves)
+PDF_MIME = 'application/pdf'
 
 
 @api_view(["GET"])
@@ -506,7 +508,7 @@ def _fichier(lire, *args):
     except ErreurMetier as e:
         return _erreur(e)
     reponse = HttpResponse(contenu, content_type=type_mime)
-    a_telecharger = not type_mime.startswith(('application/pdf', 'image/'))
+    a_telecharger = not type_mime.startswith((PDF_MIME, 'image/'))
     reponse['Content-Disposition'] = content_disposition_header(a_telecharger, nom)
     return reponse
 
@@ -1059,7 +1061,7 @@ def pdf_document_session(request, utilisateur, pk, document):
         fichier, nom = document_session_service.pdf(utilisateur, pk, document)
     except ErreurMetier as e:
         return _erreur(e)
-    reponse = HttpResponse(fichier, content_type='application/pdf')
+    reponse = HttpResponse(fichier, content_type=PDF_MIME)
     reponse['Content-Disposition'] = content_disposition_header(True, nom)
     reponse['Cache-Control'] = 'no-store'
     return reponse
@@ -1484,7 +1486,7 @@ def _fichier_feuille(utilisateur, pk, feuille, quoi):
         contenu, nom = emargement_service.fichier(utilisateur, pk, feuille, quoi)
     except ErreurMetier as e:
         return _erreur(e)
-    reponse = HttpResponse(contenu, content_type='application/pdf')
+    reponse = HttpResponse(contenu, content_type=PDF_MIME)
     reponse['Content-Disposition'] = content_disposition_header(quoi == 'preuves', nom)
     reponse['Cache-Control'] = 'no-store'
     return reponse
