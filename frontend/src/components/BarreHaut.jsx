@@ -7,7 +7,7 @@ import { maintenantParis } from '../sessions/regleEnvoi'
 import { lireNotifications, marquerLue, quandArrivee, RAFRAICHISSEMENT_MS } from './serviceNotifications'
 
 // SCRUM-203 : une notification de la cloche ; non lue : en gras avec un point orange. Un clic la marque lue et ouvre
-// l'onglet Documents de sa session.
+// l'onglet Documents de sa session ; SCRUM-273 : une alerte d'émargement ouvre sa feuille (`lien`).
 function LigneNotification({ notification: n, maintenant, onOuvrir }) {
   return (
     <li>
@@ -46,7 +46,8 @@ function BarreHaut({ compte }) {
       setCloche((c) => ({ nonLues: Math.max(0, c.nonLues - 1), notifications: c.notifications.map((x) => (x.id === n.id ? { ...x, lue: true } : x)) }))
       await marquerLue(n.id).catch(() => {})
     }
-    void navigate(`/sessions/${n.session}`, { state: { onglet: 'documents' } })
+    if (n.lien) void navigate(n.lien)
+    else void navigate(`/sessions/${n.session}`, { state: { onglet: 'documents' } })
   }
 
   useEffect(() => {

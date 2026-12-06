@@ -87,6 +87,19 @@ describe('Cloche de notifications (SCRUM-203)', () => {
     expect(pastille()).toBeNull()
   })
 
+  it('SCRUM-273 : une alerte d’émargement s’affiche dans la cloche et ouvre sa feuille', async () => {
+    const ALERTE = { id: 9, texte: 'Clôture automatique · 07/12 matin · Excel avancé · 1 absent', date: '2026-12-02T08:00:00+01:00',
+      lue: false, session: 5, lien: '/sessions/5/emargement/12' }
+    cloche = { non_lues: 2, notifications: [ALERTE, VEILLE] }
+    const router = await afficher()
+    await waitFor(() => expect(pastille()).toBe('2'))
+    fireEvent.click(boutonCloche())
+    fireEvent.click(screen.getByRole('button', { name: /Clôture automatique/ }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sessions/5/emargement/12'))
+    expect(lues).toEqual([9])
+    expect(pastille()).toBe('1')
+  })
+
   it('notification déjà lue : pas de point, rien à marquer ; aucune notification : message', async () => {
     cloche = { non_lues: 0, notifications: [{ ...VEILLE, lue: true }] }
     await afficher()

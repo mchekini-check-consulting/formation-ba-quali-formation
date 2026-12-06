@@ -778,19 +778,31 @@ class Notification(models.Model):
         VEILLE = 'VEILLE', 'La veille'
         HEURE_AVANT = 'HEURE_AVANT', 'Une heure avant'
         ECHEC = 'ECHEC', 'Échec d’envoi'  # SCRUM-208
+        # SCRUM-273 (RG-E30) : alertes d'émargement au gestionnaire
+        PAS_OUVERTE = 'PAS_OUVERTE', 'Demi-journée pas ouverte'
+        CLOTURE_AUTO = 'CLOTURE_AUTO', 'Clôture automatique'
+        ABSENCES = 'ABSENCES', 'Seuil d’absences atteint'
 
     utilisateur = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, related_name='notifications')
-    envoi = models.ForeignKey(Envoi, on_delete=models.CASCADE, related_name='notifications')
-    type = models.CharField(max_length=11, choices=Type.choices)
+    # Notification d'un envoi (SCRUM-203, 208), ou SCRUM-273 : d'une feuille d'émargement (alerte) ; l'un ou l'autre
+    envoi = models.ForeignKey(Envoi, on_delete=models.CASCADE, related_name='notifications', null=True, blank=True)
+    feuille = models.ForeignKey('FeuilleEmargement', on_delete=models.CASCADE, related_name='notifications', null=True,
+                                blank=True)
+    type = models.CharField(max_length=12, choices=Type.choices)
     echeance = models.DateTimeField()
     texte = models.CharField(max_length=500)
     date = models.DateTimeField()
     lue = models.BooleanField(default=False)
+    # SCRUM-273 : une alerte d'émargement n'est créée qu'une fois par compte (« pas-ouverte:<feuille> »,
+    # « cloture-auto:<feuille> », « absences:<session>:<apprenant>:<seuil> ») ; vide pour les notifications d'envoi
+    cle = models.CharField(max_length=120, blank=True, default='')
 
     class Meta:
         db_table = 'notification'
         ordering = ('-date', '-id')
-        constraints = (models.UniqueConstraint(fields=('envoi', 'type', 'echeance'), name='notification_unique'),)
+        constraints = (models.UniqueConstraint(fields=('envoi', 'type', 'echeance'), name='notification_unique'),
+                       models.UniqueConstraint(fields=('utilisateur', 'cle'), condition=~models.Q(cle=''),
+                                               name='notification_alerte_unique'))
 
 
 class DemandeSignature(models.Model):
