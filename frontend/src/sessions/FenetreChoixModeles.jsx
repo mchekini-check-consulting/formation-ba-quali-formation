@@ -11,7 +11,8 @@ import { cleElement, groupesChoix, ONGLETS_CHOIX } from './regleEnvoi'
 // rien ajouter.
 // Complément SCRUM-172 : `types` ['QUESTIONNAIRE'] quand le panneau est ouvert depuis l'onglet Questionnaires : seul
 // l'onglet Questionnaires est affiché (demande de la BA : aucun document ne peut être choisi).
-export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer, types = null }) {
+// SCRUM-202 : `unique` (fichier d'une ligne du plan type) : un seul élément peut être coché, bouton « Choisir ».
+export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer, types = null, unique = false }) {
   const onglets = ONGLETS_CHOIX.filter((o) => !types || types.includes(o.type))
   const [onglet, setOnglet] = useState(onglets[0].type)
   const [filtre, setFiltre] = useState('')
@@ -19,7 +20,10 @@ export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer
   const deja = new Set(choisis.map(cleElement))
   const cles = new Set(coches.map(cleElement))
 
-  const basculer = (e) => setCoches((c) => (cles.has(cleElement(e)) ? c.filter((x) => cleElement(x) !== cleElement(e)) : [...c, e]))
+  const basculer = (e) => setCoches((c) => {
+    if (cles.has(cleElement(e))) return c.filter((x) => cleElement(x) !== cleElement(e))
+    return unique ? [e] : [...c, e]
+  })
   const groupes = groupesChoix(bibliotheque, onglet, filtre)
 
   return (
@@ -65,7 +69,7 @@ export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer
         <div className="foot">
           <button type="button" className="btn btn-line" onClick={onFermer}>Annuler</button>
           <button type="button" className="btn btn-primary" disabled={coches.length === 0} onClick={() => onAjouter(coches)}>
-            {coches.length ? `Ajouter (${coches.length})` : 'Ajouter'}
+            {unique ? 'Choisir' : coches.length ? `Ajouter (${coches.length})` : 'Ajouter'}
           </button>
         </div>
       </dialog>

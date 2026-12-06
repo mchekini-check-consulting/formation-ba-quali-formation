@@ -380,6 +380,8 @@ class SessionService:
                                f'Trop d’apprenants : {len(nouveaux)} cochés pour {restantes} '
                                f'{"place restante" if restantes <= 1 else "places restantes"}.')
         session.apprenants.add(*nouveaux)
+        from quali_formation.plan_type import plan_type_service
+        plan_type_service.debloquer(session)  # SCRUM-202 : une entreprise ou un particulier arrive dans la session
         return session, self._inscrits(session), len(nouveaux)
 
     @log_metier("service", champs=["session_id"])  # SCRUM-179 : champs approuvés par la BA

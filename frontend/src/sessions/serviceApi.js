@@ -68,6 +68,11 @@ const urlEnvoi = (id, envoi) => `/sessions/${encodeURIComponent(id)}/envois/${en
 export const modifierEnvoi = (id, envoi, corps) => appel(urlEnvoi(id, envoi), corps, 'PUT')
 export const supprimerEnvoi = (id, envoi) => appel(urlEnvoi(id, envoi), null, 'DELETE')
 // SCRUM-176 : envoyer maintenant -> l'envoi après son départ (statut ENVOYE, ou NON_ENVOYE et sa raison) ; 409 ENVOI_DEJA_PARTI
+// SCRUM-202 : plan type. GET -> { formation, lignes } proposées ; POST { lignes } -> { envois } créés ; ajouter le
+// fichier ou le questionnaire d'un envoi qui l'attend (nouvelle date obligatoire si la sienne est passée)
+export const proposerPlan = (id) => appel(`/sessions/${encodeURIComponent(id)}/plan/`)
+export const creerPlan = (id, corps) => appel(`/sessions/${encodeURIComponent(id)}/plan/`, corps)
+export const ajouterElementEnvoi = (id, envoi, corps) => appel(`${urlEnvoi(id, envoi)}element`, corps)
 export const envoyerEnvoi = (id, envoi) => appel(`${urlEnvoi(id, envoi)}envoyer`, {})
 // SCRUM-208 : renvoyer aux destinataires en échec -> l'envoi ; corriger l'adresse d'un destinataire en échec
 export const renvoyerEnvoi = (id, envoi) => appel(`${urlEnvoi(id, envoi)}renvoyer`, {})
