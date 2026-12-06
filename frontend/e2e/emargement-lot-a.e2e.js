@@ -37,8 +37,10 @@ test('lancer la demi-journée : signature du formateur, QR code, page de l’app
 
   // RG-E47 : la feuille en consultation, en pleine page
   await matin.getByRole('button', { name: 'Ouvrir' }).click()
-  await expect(page.getByText('FEUILLE D’ÉMARGEMENT')).toBeVisible()
-  await expect(page.getByRole('cell', { name: 'Paul Garnier' })).toBeVisible()
+  // Titre du haut de la feuille, écrit par le modèle (apostrophe droite ou typographique)
+  await expect(page.getByRole('heading', { name: /FEUILLE D['’]ÉMARGEMENT/ })).toBeVisible()
+  // SCRUM-270 : chaque ligne a maintenant sa cellule « Actions pour Paul Garnier »
+  await expect(page.getByRole('cell', { name: 'Paul Garnier', exact: true })).toBeVisible()
   await expect(page.getByRole('cell', { name: 'En salle · Lyon, salle A' })).toBeVisible()
   await page.getByRole('link', { name: /Émargement de la session/ }).click()
 
