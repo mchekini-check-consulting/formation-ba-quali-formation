@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
 
 // SCRUM-169 « Choisir comment préparer le plan d'envoi » (maquettes docs/maquettes/SCRUM-169/). « Partir du plan type »
-// reste désactivé tant que la SCRUM-202 n'existe pas (critère 3 non applicable sur cette branche, choix de la BA).
+// ouvre la fenêtre de la SCRUM-202 (testée dans PlanType.test.jsx, avec le critère 3 « ‹ Retour »).
 const EXCEL = {
   id: 5, formation_intitule: 'Excel avancé', date_debut: '2027-01-18', date_fin: '2027-01-20', modalite: 'PRESENTIEL',
   lieu: 'Lyon', nombre_places: 8, formateurs: [], entreprises: [], nombre_apprenants: 3, nombre_formateurs: 0,
@@ -44,10 +44,8 @@ describe('Choisir comment préparer le plan d’envoi (SCRUM-169)', () => {
     const choix = await fenetre()
     expect(within(choix).getByText('Excel avancé · 18/01/2027')).toBeTruthy()
     expect(screen.getByRole('status').textContent).toContain(CREEE)
-    // « Partir du plan type » visible mais désactivé (SCRUM-202 pas encore développée)
-    const planType = within(choix).getByRole('button', { name: /Partir du plan type/ })
-    expect(planType.disabled).toBe(true)
-    expect(within(planType).getByText('Bientôt disponible')).toBeTruthy()
+    // « Partir du plan type » disponible depuis la SCRUM-202
+    expect(within(choix).getByRole('button', { name: /Partir du plan type/ }).disabled).toBe(false)
     expect(within(choix).getByRole('button', { name: /Partir de zéro/ }).disabled).toBe(false)
   })
 

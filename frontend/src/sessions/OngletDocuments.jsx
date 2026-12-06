@@ -12,6 +12,7 @@ import {
   libelleElements, messageAdresseCentre, messageEnvoye, MESSAGE_SUPPRIME, messageModifie, messageProgramme, questionEnvoyer,
 } from './regleEnvoi'
 import { REPERES_QUALIOPI } from './regleFiche'
+import { envoisDocuments } from './reglePlanType'
 import { dateFr, envoisSession, envoyerEnvoi, etatAdresseCentre, supprimerEnvoi } from './serviceApi'
 
 // SCRUM-178 : onglet Documents de la fiche session. Message « aucun document » et « Voir les repères Qualiopi », qui
@@ -77,7 +78,9 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
     contenu = <EncartSansEnvoi onChoisirPlan={onChoisirPlan} />
   } else {
     contenu = (
-      <FriseEnvois envois={envois} session={session}
+      <FriseEnvois envois={envoisDocuments(envois)} session={session}
+                   onRemplacer={(maj) => setEnvois((liste) => liste.map((e) => (e.id === maj.id ? maj : e)))}
+                   onMessage={setConfirmation}
                    onModifier={(e) => { setConfirmation(null); setEnModification(e) }}
                    onSupprimer={(e) => { setConfirmation(null); setASupprimer(e) }}
                    onOuvrir={(e, numero) => setLecture({ envoi: e, numero })}

@@ -6,6 +6,8 @@ import { OngletApprenants } from './OngletApprenants'
 import { OngletEmargement } from '../emargement/OngletEmargement'
 import { OngletDocuments } from './OngletDocuments'
 import { FenetrePlanEnvoi } from './FenetrePlanEnvoi'
+import { FenetrePlanType } from './FenetrePlanType'
+import { messagePlanCree } from './reglePlanType'
 import { OngletQuestionnaires } from './OngletQuestionnaires'
 import { OngletEntreprises } from './OngletEntreprises'
 import { OngletFormateurs } from './OngletFormateurs'
@@ -40,6 +42,12 @@ function Fiche({ id }) {
   // SCRUM-36 : panneau « Modifier la session » et message de confirmation après l'enregistrement
   const [modification, setModification] = useState(false)
   const [confirmation, setConfirmation] = useState(location.state?.message || null)
+  // SCRUM-202 : fenêtre du plan type ; « ‹ Retour » revient au choix ; après la création, onglet Documents et message
+  const [planType, setPlanType] = useState(false)
+  const planCree = (envois) => {
+    setPlanType(false); setOnglet('documents'); setAjouts((n) => n + 1); setAjoutAOuvrir(false)
+    setConfirmation(messagePlanCree(envois.length))
+  }
   const partirDeZero = () => { setChoixPlan(false); setOnglet('documents'); setAjouts((n) => n + 1); setAjoutAOuvrir(true) }
   const choisirPlan = () => setChoixPlan(true)
 
@@ -108,7 +116,10 @@ function Fiche({ id }) {
       </div>
       {/* SCRUM-36 : la fiche renvoyée par l'enregistrement remplace l'ancienne : en-tête, nombre de jours de l'onglet
           Planning et planning à jour sans recharger la page */}
-      {choixPlan && <FenetrePlanEnvoi session={session} onPartirDeZero={partirDeZero} onFermer={() => setChoixPlan(false)} />}
+      {choixPlan && <FenetrePlanEnvoi session={session} onPartirDeZero={partirDeZero} onFermer={() => setChoixPlan(false)}
+                                      onPartirDuPlanType={() => { setChoixPlan(false); setPlanType(true) }} />}
+      {planType && <FenetrePlanType session={session} onFermer={() => setPlanType(false)} onCree={planCree}
+                                    onRetour={() => { setPlanType(false); setChoixPlan(true) }} />}
       {modification && (
         <PanneauModifierSession session={session} onFermer={() => setModification(false)}
           onEnregistre={(fiche) => { setSession(fiche); setModification(false); setConfirmation(`La session « ${fiche.formation_intitule} » du ${dateFr(fiche.date_debut)} a été modifiée.`) }} />

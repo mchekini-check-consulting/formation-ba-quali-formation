@@ -61,7 +61,7 @@ export function EnvoisQuestionnaires({ session, envois, onChange, onMessage }) {
   if (affiches.length === 0) return null
   return (
     <>
-      <FriseEnvois envois={affiches} session={session} reponses
+      <FriseEnvois envois={affiches} session={session} reponses attente="QUESTIONNAIRE" onRemplacer={remplacer} onMessage={onMessage}
                    onModifier={(e) => { onMessage(null); setEnModification(complet(e)) }}
                    onSupprimer={(e) => { onMessage(null); setASupprimer(complet(e)) }}
                    onOuvrir={(e, numero) => setLecture({ envoi: complet(e), numero: numeroDansEnvoi(complet(e), numero) })}

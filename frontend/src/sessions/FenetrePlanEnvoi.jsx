@@ -4,9 +4,9 @@ import { dateFr } from './serviceApi'
 
 // SCRUM-169 (maquette docs/maquettes/SCRUM-169/fenetre-choix-plan-envoi.png) : « Comment voulez-vous préparer les
 // envois de cette session ? », ouverte juste après la création de la session et par « Choisir le plan d'envoi ».
-// « Partir du plan type » reste désactivé (« Bientôt disponible ») tant que la SCRUM-202 n'est pas développée (choix de
-// la BA). « Partir de zéro » : onPartirDeZero. La croix, Échap ou un clic sur le fond ferment sans rien créer.
-export function FenetrePlanEnvoi({ session, onPartirDeZero, onFermer }) {
+// SCRUM-202 : « Partir du plan type » ouvre la fenêtre « Quels envois voulez-vous garder ? » (onPartirDuPlanType).
+// « Partir de zéro » : onPartirDeZero. La croix, Échap ou un clic sur le fond ferment sans rien créer.
+export function FenetrePlanEnvoi({ session, onPartirDuPlanType, onPartirDeZero, onFermer }) {
   return (
     <Modal onFermer={onFermer}>
       <dialog open className="dialog pe-plan" aria-modal="true" aria-labelledby="pe-plan-titre">
@@ -20,10 +20,10 @@ export function FenetrePlanEnvoi({ session, onPartirDeZero, onFermer }) {
           </button>
         </div>
         <div className="pe-plan-choix">
-          <button type="button" className="pe-plan-carte" disabled aria-describedby="pe-plan-type-texte">
-            <span className="pe-plan-nom">Partir du plan type <span className="pe-plan-bientot">Bientôt disponible</span></span>
+          <button type="button" className="pe-plan-carte" onClick={onPartirDuPlanType} aria-describedby="pe-plan-type-texte">
+            <span className="pe-plan-nom">Partir du plan type</span>
             <span id="pe-plan-type-texte" className="pe-plan-texte">
-              Une liste de 11 envois habituels (analyse du besoin, devis, convention, convocation, questionnaires…) avec
+              Une liste de 12 envois habituels (analyse du besoin, devis, convention, convocation, questionnaires…) avec
               des dates calculées à partir de la session.
             </span>
             <span className="pe-plan-note">Vous choisissez ceux que vous gardez.</span>

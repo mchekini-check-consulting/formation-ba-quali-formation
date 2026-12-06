@@ -5,7 +5,9 @@ import { corpsEnvoi, libelleElements, saisieDepuisEnvoi } from './regleEnvoi'
 // Envois qui contiennent au moins un questionnaire (aussi ceux programmés depuis l'onglet Documents), chacun réduit à
 // ses questionnaires
 export const estQuestionnaire = (element) => element.type === 'QUESTIONNAIRE'
-export const envoisAvecQuestionnaires = (envois) => envois.filter((e) => e.elements.some(estQuestionnaire))
+// SCRUM-202 : aussi les envois du plan type qui attendent leur questionnaire (« Questionnaire à choisir »)
+const attendUnQuestionnaire = (e) => e.attente === 'QUESTIONNAIRE' && e.elements.length === 0
+export const envoisAvecQuestionnaires = (envois) => envois.filter((e) => e.elements.some(estQuestionnaire) || attendUnQuestionnaire(e))
   .map((e) => ({ ...e, elements: e.elements.filter(estQuestionnaire) }))
 // Numéro (à partir de 1) dans l'envoi complet du n-ième questionnaire affiché
 export function numeroDansEnvoi(envoi, numero) {

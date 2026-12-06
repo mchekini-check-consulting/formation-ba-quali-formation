@@ -115,7 +115,8 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, que
   const [erreurChargement, setErreurChargement] = useState(null)
   const [gardes] = useState(() => (questionnaires ? (initiale?.elements || []).filter((e) => e.type !== 'QUESTIONNAIRE') : []))
   const [elements, setElements] = useState(() => (initiale?.elements || []).filter((e) => !questionnaires || e.type === 'QUESTIONNAIRE'))
-  const [ajoutElement, setAjoutElement] = useState(!initiale)
+  // SCRUM-202 : envoi du plan type encore sans fichier : la recherche de l'étape « Quoi » est ouverte d'emblée
+  const [ajoutElement, setAjoutElement] = useState(!initiale || elements.length === 0)
   const [categories, setCategories] = useState(initiale?.categories || [])
   const [destinataires, setDestinataires] = useState(initiale?.destinataires || [])
   const [date, setDate] = useState(initiale?.date || '')

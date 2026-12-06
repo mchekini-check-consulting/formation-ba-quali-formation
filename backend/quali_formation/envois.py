@@ -6,7 +6,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from quali_formation.documents_session import (
@@ -54,6 +54,11 @@ def message_sans_email(noms, verbe='programmer'):
 
 
 PARIS = ZoneInfo('Europe/Paris')
+
+
+def envois_prets(requete):
+    """SCRUM-202 : seuls les envois qui ont leur fichier et ne sont pas bloqués partent (et ont un rappel)."""
+    return requete.filter(Exists(EnvoiElement.objects.filter(envoi=OuterRef('pk'))), motif_blocage='')
 MESSAGE_DEJA_PARTI = 'Cet envoi est déjà parti : il ne peut plus être modifié ni supprimé.'
 MESSAGE_DATE_PASSEE = 'La date et l’heure de l’envoi doivent être à venir.'
 
@@ -218,6 +223,11 @@ class EnvoiService:
         qu'à la programmation, sur le contenu enregistré (un envoi programmé avant ces règles peut ne pas les respecter)
         et l'entreprise actuelle de chaque apprenant : 400 DOCUMENT_FORMATEUR, CONVENTION_PARTICULIER,
         CONTRAT_ENTREPRISE, même message. Rien ne part, l'envoi reste tel quel."""
+        # SCRUM-202 : un envoi sans fichier ou bloqué ne part pas, même à la main
+        if envoi.motif_blocage:
+            raise ErreurMetier('ENVOI_BLOQUE', f'Cet envoi est bloqué : {envoi.motif_blocage.lower()}.')
+        if not envoi.elements.exists():
+            raise ErreurMetier('ENVOI_INCOMPLET', 'Ajoutez d’abord le fichier de cet envoi.')
         choisis = [(e.type, e.reference, e.nom) for e in envoi.elements.all()]
         retenus = [((d.categorie, None), getattr(d, d.categorie.lower()), d.nom, d.email)
                    for d in envoi.destinataires.select_related('apprenant', 'entreprise', 'formateur')]
@@ -283,8 +293,9 @@ class EnvoiService:
             envoi.date_envoi, envoi.heure_envoi, envoi.mode = date_envoi, heure_envoi, mode
             # SCRUM-175 : un envoi « Non envoyé » corrigé est de nouveau programmé
             envoi.statut, envoi.motif_non_envoi, envoi.date_envoi_reelle = Envoi.Statut.PROGRAMME, '', None
+            envoi.motif_blocage = ''  # SCRUM-202 : destinataires choisis à la main, l'envoi n'est plus bloqué
             envoi.save(update_fields=['date_envoi', 'heure_envoi', 'mode', 'statut', 'motif_non_envoi',
-                                      'date_envoi_reelle', 'date_programmation'])
+                                      'date_envoi_reelle', 'date_programmation', 'motif_blocage'])
             envoi.elements.all().delete()
             envoi.destinataires.all().delete()
             self._ecrire_contenu(envoi, choisis, retenus)
@@ -299,6 +310,8 @@ class EnvoiService:
     def lister(self, utilisateur, session_id):
         """GET /sessions/<id>/envois/ : envois de la session, par date et heure. 404 pour une session d'un autre centre."""
         session = session_service._session_du_centre(utilisateur, session_id)
+        from quali_formation.plan_type import plan_type_service
+        plan_type_service.debloquer(session)  # SCRUM-202 : un destinataire a pu arriver depuis
         return list(session.envois.prefetch_related('elements', 'destinataires'))
 
 

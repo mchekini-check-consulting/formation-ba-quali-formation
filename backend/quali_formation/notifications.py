@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from quali_formation.envois import PARIS, maintenant_paris
+from quali_formation.envois import PARIS, envois_prets, maintenant_paris
 from quali_formation.models import Envoi, Notification
 from quali_formation.services import ErreurMetier
 
@@ -63,7 +63,7 @@ def creer_les_rappels(maintenant=None):
     """Crée les notifications arrivées à échéance (une seule fois par envoi, type et échéance, même si plusieurs
     serveurs passent en même temps). Renvoie le nombre de notifications créées."""
     maintenant = maintenant or maintenant_paris()
-    candidats = (Envoi.objects.filter(mode=Envoi.Mode.RAPPEL, statut=Envoi.Statut.PROGRAMME, cree_par__isnull=False,
+    candidats = (envois_prets(Envoi.objects).filter(mode=Envoi.Mode.RAPPEL, statut=Envoi.Statut.PROGRAMME, cree_par__isnull=False,
                                       date_envoi__gte=maintenant.date(),
                                       date_envoi__lte=(maintenant + UN_JOUR).date())
                  .select_related('session__formation').prefetch_related('elements'))
