@@ -5,6 +5,7 @@ import Icone from '../components/Icone'
 import { OngletApprenants } from './OngletApprenants'
 import { OngletEmargement } from '../emargement/OngletEmargement'
 import { OngletDocuments } from './OngletDocuments'
+import { FenetrePlanEnvoi } from './FenetrePlanEnvoi'
 import { OngletQuestionnaires } from './OngletQuestionnaires'
 import { OngletEntreprises } from './OngletEntreprises'
 import { OngletFormateurs } from './OngletFormateurs'
@@ -26,13 +27,21 @@ function Fiche({ id }) {
   const [onglet, setOnglet] = useState(location.state?.onglet || 'apercu')
   // Déjà sur cette fiche : la nouvelle demande (nouvelle entrée d'historique) change l'onglet affiché
   const [entree, setEntree] = useState(location.key)
+  // SCRUM-169 : juste après la création (state.choixPlan), fenêtre « Comment voulez-vous préparer les envois… » et
+  // message de confirmation de la création ; « Partir de zéro » ouvre l'onglet Documents avec le panneau « Ajouter un
+  // envoi » (ajouts : nouvel onglet Documents à chaque demande)
+  const [choixPlan, setChoixPlan] = useState(Boolean(location.state?.choixPlan))
+  const [ajouts, setAjouts] = useState(0)
+  const [ajoutAOuvrir, setAjoutAOuvrir] = useState(false) // faux dès qu'on change d'onglet : pas de réouverture au retour
   if (entree !== location.key) {
     setEntree(location.key)
     if (location.state?.onglet) setOnglet(location.state.onglet)
   }
   // SCRUM-36 : panneau « Modifier la session » et message de confirmation après l'enregistrement
   const [modification, setModification] = useState(false)
-  const [confirmation, setConfirmation] = useState(null)
+  const [confirmation, setConfirmation] = useState(location.state?.message || null)
+  const partirDeZero = () => { setChoixPlan(false); setOnglet('documents'); setAjouts((n) => n + 1); setAjoutAOuvrir(true) }
+  const choisirPlan = () => setChoixPlan(true)
 
   useEffect(() => { ficheSession(id).then(setSession).catch(setErreur) }, [id])
   const relire = () => ficheSession(id).then(setSession).catch(() => {})
@@ -77,7 +86,7 @@ function Fiche({ id }) {
       <div className="fs-onglets" role="tablist" aria-label="Session">
         {ONGLETS_FICHE.map(({ cle, titre, nombre }) => (
           <button type="button" role="tab" key={cle} id={`fs-onglet-${cle}`} aria-selected={onglet === cle}
-                  aria-controls="fs-panneau" className={`fs-onglet${onglet === cle ? ' actif' : ''}`} onClick={() => setOnglet(cle)}>
+                  aria-controls="fs-panneau" className={`fs-onglet${onglet === cle ? ' actif' : ''}`} onClick={() => { setOnglet(cle); setAjoutAOuvrir(false) }}>
             {titre}{nombre && <span className="fs-nombre">{nombre(session)}</span>}
           </button>
         ))}
@@ -91,12 +100,15 @@ function Fiche({ id }) {
         {onglet === 'entreprises' && <OngletEntreprises session={session} />}
         {onglet === 'planning' && <OngletPlanning session={session} />}
         {onglet === 'emargement' && <OngletEmargement session={session} />}
-        {onglet === 'documents' && <OngletDocuments session={session} />}
-        {onglet === 'questionnaires' && <OngletQuestionnaires session={session} />}
+        {onglet === 'documents' && (
+          <OngletDocuments key={`documents-${ajouts}`} session={session} ajoutOuvert={ajoutAOuvrir} onChoisirPlan={choisirPlan} />
+        )}
+        {onglet === 'questionnaires' && <OngletQuestionnaires session={session} onChoisirPlan={choisirPlan} />}
         {!['apprenants', 'formateurs', 'entreprises', 'planning', 'emargement', 'documents', 'questionnaires'].includes(onglet) && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
       </div>
       {/* SCRUM-36 : la fiche renvoyée par l'enregistrement remplace l'ancienne : en-tête, nombre de jours de l'onglet
           Planning et planning à jour sans recharger la page */}
+      {choixPlan && <FenetrePlanEnvoi session={session} onPartirDeZero={partirDeZero} onFermer={() => setChoixPlan(false)} />}
       {modification && (
         <PanneauModifierSession session={session} onFermer={() => setModification(false)}
           onEnregistre={(fiche) => { setSession(fiche); setModification(false); setConfirmation(`La session « ${fiche.formation_intitule} » du ${dateFr(fiche.date_debut)} a été modifiée.`) }} />

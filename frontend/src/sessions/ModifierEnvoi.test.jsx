@@ -144,7 +144,7 @@ describe('Modifier ou supprimer un envoi programmé (SCRUM-173)', () => {
       fireEvent.click(await screen.findByRole('button', { name: nom }))
       fireEvent.click(within(screen.getByRole('dialog', { name: 'Supprimer cet envoi ?' })).getByRole('button', { name: 'Supprimer' }))
     }
-    expect(await screen.findByText('Aucun document envoyé ni programmé pour cette session.')).toBeTruthy()
+    expect(await screen.findByText('Aucun envoi n’est prévu pour cette session')).toBeTruthy()
   })
 
   it('CA5 : corbeille, « Annuler » -> rien ne change', async () => {

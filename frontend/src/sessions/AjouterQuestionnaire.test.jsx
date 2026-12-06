@@ -47,7 +47,7 @@ async function ouvrirOnglet(options) {
   const fetchMock = simulerBackend(options)
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/sessions/5'] })} />)
   fireEvent.click(await screen.findByRole('tab', { name: 'Questionnaires' }))
-  await screen.findByText('Aucun questionnaire envoyé ni programmé pour cette session.')
+  await screen.findByText('Aucun envoi n’est prévu pour cette session') // SCRUM-169 : session sans aucun envoi
   return fetchMock
 }
 async function ouvrirPanneau() {

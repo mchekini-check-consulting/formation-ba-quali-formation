@@ -35,11 +35,12 @@ function remplirEtape1() {
   saisir('Lieu', 'Lyon, salle 2')
 }
 async function allerEtape3() {
-  await ouvrirFormulaire()
+  const router = await ouvrirFormulaire()
   remplirEtape1()
   fireEvent.click(bouton('Suivant'))
   fireEvent.click(screen.getByRole('checkbox', { name: /Julien Lefèvre/ }))
   fireEvent.click(bouton('Suivant'))
+  return router
 }
 
 describe('Page Sessions et planning', () => {
@@ -299,9 +300,9 @@ describe('Nouvelle session (SCRUM-25, SCRUM-166)', () => {
     expect(fetch.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false)
   })
 
-  it('CA8 : la session est créée « Prévue », retour à la liste avec confirmation', async () => {
+  it('CA8 : la session est créée « Prévue » ; SCRUM-169 : sa fiche s’ouvre avec la confirmation et la fenêtre de choix du plan d’envoi', async () => {
     const fetch = installerFauxBackend()
-    await allerEtape3()
+    const router = await allerEtape3()
     fireEvent.click(screen.getByRole('checkbox', { name: /Camille Martin/ }))
     fireEvent.click(screen.getByRole('checkbox', { name: /Hugo Bernard/ }))
     expect(screen.getByText('· 2 / 10 places')).toBeTruthy()
@@ -310,9 +311,9 @@ describe('Nouvelle session (SCRUM-25, SCRUM-166)', () => {
     expect(message.textContent).toBe('La session « Management d’équipe — les fondamentaux » du 18/11/2026 a été créée avec le statut « Prévue ».')
     const post = fetch.mock.calls.find(([, o]) => o?.method === 'POST')
     expect(JSON.parse(post[1].body)).toMatchObject({ formation: 2, formateurs: [4], apprenants: [1, 2], duree_heures: '21' })
-    const ligne = (await screen.findByText('Management d’équipe — les fondamentaux')).closest('tr')
-    expect(ligne.classList.contains('nouvelle')).toBe(true)
-    expect(within(ligne).getByText('2 / 10')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/sessions/99')
+    expect(screen.getByRole('dialog', { name: 'Comment voulez-vous préparer les envois de cette session ?' })).toBeTruthy()
+    fireEvent.click(bouton('Fermer'))
     fireEvent.click(bouton('Fermer le message'))
     expect(screen.queryByRole('status')).toBeNull()
   })
