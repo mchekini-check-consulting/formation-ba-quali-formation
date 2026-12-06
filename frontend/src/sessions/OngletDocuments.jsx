@@ -4,6 +4,7 @@ import Icone from '../components/Icone'
 import { ConfirmDialog } from '../components/Modal'
 import { FenetreDestinataires } from './FenetreDestinataires'
 import { FenetreDocumentEnvoi } from './FenetreDocumentEnvoi'
+import { EncartSansEnvoi } from './FenetrePlanEnvoi'
 import { FriseEnvois } from './FriseEnvois'
 import { PanneauEnvoi } from './PanneauEnvoi'
 import { SignaturesSession } from './SignaturesSession'
@@ -19,9 +20,11 @@ import { dateFr, envoisSession, envoyerEnvoi, etatAdresseCentre, supprimerEnvoi 
 // de confirmation. SCRUM-177 : dès qu'un envoi existe (GET /sessions/<id>/envois/, seulement ceux du centre), la frise
 // « Envois programmés » remplace le message ; l'envoi programmé y est ajouté aussitôt, sans recharger la page.
 // SCRUM-173 : stylo -> panneau « Modifier l'envoi » ; corbeille -> « Supprimer cet envoi ? ». Frise mise à jour aussitôt.
-export function OngletDocuments({ session }) {
+// SCRUM-169 : session sans aucun envoi -> encart « Choisir le plan d'envoi » (onChoisirPlan) ; ajoutOuvert : panneau
+// « Ajouter un envoi » ouvert dès l'affichage (« Partir de zéro »).
+export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false }) {
   const [reperes, setReperes] = useState(false)
-  const [panneau, setPanneau] = useState(false)
+  const [panneau, setPanneau] = useState(ajoutOuvert)
   const [confirmation, setConfirmation] = useState(null)
   const [envois, setEnvois] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
@@ -71,7 +74,7 @@ export function OngletDocuments({ session }) {
   if (envois === null) {
     contenu = erreurChargement ? <ErreurChargement erreur={erreurChargement} /> : <p className="chargement">Chargement des envois…</p>
   } else if (envois.length === 0) {
-    contenu = <p className="od-vide">Aucun document envoyé ni programmé pour cette session.</p>
+    contenu = <EncartSansEnvoi onChoisirPlan={onChoisirPlan} />
   } else {
     contenu = (
       <FriseEnvois envois={envois} session={session}

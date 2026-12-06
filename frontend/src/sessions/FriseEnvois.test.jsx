@@ -55,16 +55,16 @@ const partie = (titre) => within(carte()).getByRole('heading', { name: titre }).
 const lignes = (titre) => within(partie(titre)).queryAllByRole('listitem')
 
 describe('Envois programmés de la session (SCRUM-177)', () => {
-  it('CA1 : session sans envoi -> message « Aucun document envoyé ni programmé pour cette session. »', async () => {
+  it('CA1 : session sans envoi -> encart « Aucun envoi n’est prévu pour cette session » (SCRUM-169)', async () => {
     const panneau = await ouvrirOnglet([])
-    expect(await within(panneau).findByText('Aucun document envoyé ni programmé pour cette session.')).toBeTruthy()
+    expect(await within(panneau).findByText('Aucun envoi n’est prévu pour cette session')).toBeTruthy()
     expect(screen.queryByRole('region', { name: /Envois programmés/ })).toBeNull()
   })
 
   it('CA3 : veille, premier jour et surlendemain placés dans « Avant », « Pendant », « Après », triés par date', async () => {
     const panneau = await ouvrirOnglet([SURLENDEMAIN, PREMIER_JOUR, VEILLE])
     expect(await within(panneau).findByRole('heading', { name: 'Envois programmés · 3 envois' })).toBeTruthy()
-    expect(within(panneau).queryByText('Aucun document envoyé ni programmé pour cette session.')).toBeNull()
+    expect(within(panneau).queryByText('Aucun envoi n’est prévu pour cette session')).toBeNull()
     expect(within(carte()).getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
       .toEqual(['Avant la formation', 'Pendant la formation · du 03/12 au 05/12', 'Après la formation'])
     expect(lignes('Avant la formation').map((l) => l.textContent))
@@ -122,7 +122,7 @@ describe('Envois programmés de la session (SCRUM-177)', () => {
     render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/sessions/5'] })} />)
     fireEvent.click(await screen.findByRole('tab', { name: 'Documents' }))
     await waitFor(() => expect(screen.queryByText('Chargement des envois…')).toBeNull())
-    expect(screen.queryByText('Aucun document envoyé ni programmé pour cette session.')).toBeNull()
+    expect(screen.queryByText('Aucun envoi n’est prévu pour cette session')).toBeNull()
     expect(screen.getByRole('button', { name: '+ Ajouter un document' })).toBeTruthy()
   })
 })

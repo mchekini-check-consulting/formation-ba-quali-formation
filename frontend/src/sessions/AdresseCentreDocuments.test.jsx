@@ -25,7 +25,7 @@ async function ouvrirOngletDocuments(etat) {
   }))
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/sessions/5'] })} />)
   fireEvent.click(await screen.findByRole('tab', { name: 'Documents' }))
-  await screen.findByText('Aucun document envoyé ni programmé pour cette session.')
+  await screen.findByText('Aucun envoi n’est prévu pour cette session')
 }
 const appelsEtat = () => fetch.mock.calls.filter(([url]) => url.endsWith('/organisme/emails/etat/'))
 

@@ -107,6 +107,16 @@ export function installerFauxBackend({
       liste.push(creee)
       return repondre(201, creee)
     }
+    // SCRUM-169 : après la création, la fiche de la session créée s'ouvre (session sans envoi)
+    const fiche = /^\/sessions\/(\d+)\/$/.exec(chemin)
+    if (fiche) {
+      const session = liste.find((x) => x.id === Number(fiche[1]))
+      if (!session) return repondre(404, { code: 'SESSION_INTROUVABLE' })
+      // Forme de la fiche (GET /sessions/<id>/) : personnes et entreprises détaillées, nombres des onglets
+      return repondre(200, { ...session, formateurs: [], entreprises: [], nombre_formateurs: session.formateurs?.length || 0,
+        nombre_entreprises: 0, nombre_jours: 1 })
+    }
+    if (/^\/sessions\/\d+\/envois\/$/.test(chemin)) return repondre(200, { envois: [] })
     const donnees = { '/sessions/': liste, ...personnes, '/formations/': formations }[chemin]
     return donnees ? repondre(200, donnees) : repondre(404, {})
   })

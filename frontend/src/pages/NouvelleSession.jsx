@@ -185,7 +185,8 @@ function NouvelleSession() {
     try {
       const session = await creerSession(s, formateurs, apprenants)
       const message = `La session « ${session.formation_intitule} » du ${dateFr(session.date_debut)} a été créée avec le statut « Prévue ».`
-      void navigate('/sessions', { state: { message, sessionId: session.id } })
+      // SCRUM-169 : la fiche de la session créée s'ouvre avec la fenêtre de choix du plan d'envoi
+      void navigate(`/sessions/${session.id}`, { state: { message, choixPlan: true } })
     } catch (e) {
       // Refus du serveur : retour à l'étape concernée (champs de l'étape 1 signalés)
       const refus = erreurServeur(e)
