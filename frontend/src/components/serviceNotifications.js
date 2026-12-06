@@ -4,7 +4,8 @@ import { apiBase } from '../api'
 // Mise à jour de la cloche quand la page reste ouverte (décision BA : chaque minute)
 export const RAFRAICHISSEMENT_MS = 60_000
 
-// GET /notifications/ -> { nonLues, notifications: [{ id, texte, date, lue, session }] } (20 dernières, récentes d'abord)
+// GET /notifications/ -> { nonLues, notifications: [{ id, texte, date, lue, session, lien }] } (20 dernières, récentes
+// d'abord) ; SCRUM-273 : `lien` = feuille d'émargement d'une alerte (null pour un envoi)
 export async function lireNotifications() {
   const reponse = await fetch(`${apiBase()}/notifications/`, { credentials: 'include' })
   if (!reponse.ok) throw new Error('NOTIFICATIONS')

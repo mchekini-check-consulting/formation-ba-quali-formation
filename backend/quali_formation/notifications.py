@@ -103,17 +103,23 @@ def retirer_non_lues(envoi):
     Notification.objects.filter(envoi=envoi, lue=False).delete()
 
 
+def _decrire(n):
+    session = n.envoi.session_id if n.envoi_id else n.feuille.session_id
+    lien = f'/sessions/{session}/emargement/{n.feuille_id}' if n.feuille_id else None
+    return {'id': n.id, 'texte': n.texte, 'date': n.date.astimezone(PARIS).isoformat(), 'lue': n.lue, 'session': session,
+            'lien': lien}
+
+
 class NotificationService:
 
     @staticmethod
     def lister(utilisateur):
         """GET /notifications/ : {non_lues, notifications} : les 20 dernières notifications du compte connecté, les plus
-        récentes d'abord, avec la session à ouvrir. Jamais celles d'un autre utilisateur."""
+        récentes d'abord, avec la session à ouvrir. Jamais celles d'un autre utilisateur. SCRUM-273 : une alerte
+        d'émargement a aussi `lien`, l'adresse de sa feuille (les notifications d'envoi ouvrent l'onglet Documents)."""
         siennes = Notification.objects.filter(utilisateur=utilisateur)
         return {'non_lues': siennes.filter(lue=False).count(),
-                'notifications': [{'id': n.id, 'texte': n.texte, 'date': n.date.astimezone(PARIS).isoformat(),
-                                   'lue': n.lue, 'session': n.envoi.session_id}
-                                  for n in siennes.select_related('envoi')[:NOMBRE_AFFICHE]]}
+                'notifications': [_decrire(n) for n in siennes.select_related('envoi', 'feuille')[:NOMBRE_AFFICHE]]}
 
     @staticmethod
     def marquer_lue(utilisateur, notification_id):
