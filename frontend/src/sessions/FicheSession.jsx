@@ -7,6 +7,9 @@ import { OngletEmargement } from '../emargement/OngletEmargement'
 import { OngletDocuments } from './OngletDocuments'
 import { FenetrePlanEnvoi } from './FenetrePlanEnvoi'
 import { FenetrePlanType } from './FenetrePlanType'
+import { FenetreDecalerEnvois } from './FenetreDecalerEnvois'
+import { lignesDecalage, messageDecalage } from './regleDecalage'
+import { maintenantParis } from './regleEnvoi'
 import { messagePlanCree } from './reglePlanType'
 import { OngletQuestionnaires } from './OngletQuestionnaires'
 import { OngletEntreprises } from './OngletEntreprises'
@@ -14,7 +17,7 @@ import { OngletFormateurs } from './OngletFormateurs'
 import { OngletPlanning } from './OngletPlanning'
 import { PanneauModifierSession } from './PanneauModifierSession'
 import { datesEtLieu, ONGLETS_FICHE, resumeParticipants } from './regleFiche'
-import { dateFr, ficheSession } from './serviceApi'
+import { dateFr, envoisSession, ficheSession } from './serviceApi'
 import './sessions.css'
 
 function Retour() {
@@ -53,6 +56,27 @@ function Fiche({ id }) {
 
   useEffect(() => { ficheSession(id).then(setSession).catch(setErreur) }, [id])
   const relire = () => ficheSession(id).then(setSession).catch(() => {})
+  // SCRUM-198 : dates de la session changées et envois non partis concernés -> fenêtre « Décaler les envois »
+  const [decalage, setDecalage] = useState(null)
+  async function sessionModifiee(fiche) {
+    const ancien = { debut: session.date_debut, fin: session.date_fin }
+    const nouveau = { debut: fiche.date_debut, fin: fiche.date_fin }
+    const message = `La session « ${fiche.formation_intitule} » du ${dateFr(fiche.date_debut)} a été modifiée.`
+    setSession(fiche); setModification(false); setConfirmation(message)
+    if (ancien.debut === nouveau.debut && ancien.fin === nouveau.fin) return
+    try {
+      const { envois } = await envoisSession(id)
+      const lignes = lignesDecalage(envois, ancien, nouveau, maintenantParis())
+      if (lignes.length > 0) setDecalage({ ancien, nouveau, lignes, message })
+    } catch {
+      // envois illisibles : la session est enregistrée, pas de fenêtre de décalage
+    }
+  }
+  const decalageTermine = (n) => {
+    setConfirmation(`${decalage.message}${messageDecalage(n)}`)
+    setDecalage(null)
+    if (n > 0) setAjouts((x) => x + 1) // onglets Documents et Questionnaires relus avec les nouvelles dates
+  }
 
   if (erreur?.code === 'SESSION_INTROUVABLE') {
     return (
@@ -111,7 +135,7 @@ function Fiche({ id }) {
         {onglet === 'documents' && (
           <OngletDocuments key={`documents-${ajouts}`} session={session} ajoutOuvert={ajoutAOuvrir} onChoisirPlan={choisirPlan} />
         )}
-        {onglet === 'questionnaires' && <OngletQuestionnaires session={session} onChoisirPlan={choisirPlan} />}
+        {onglet === 'questionnaires' && <OngletQuestionnaires key={`questionnaires-${ajouts}`} session={session} onChoisirPlan={choisirPlan} />}
         {!['apprenants', 'formateurs', 'entreprises', 'planning', 'emargement', 'documents', 'questionnaires'].includes(onglet) && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
       </div>
       {/* SCRUM-36 : la fiche renvoyée par l'enregistrement remplace l'ancienne : en-tête, nombre de jours de l'onglet
@@ -122,8 +146,10 @@ function Fiche({ id }) {
                                     onRetour={() => { setPlanType(false); setChoixPlan(true) }} />}
       {modification && (
         <PanneauModifierSession session={session} onFermer={() => setModification(false)}
-          onEnregistre={(fiche) => { setSession(fiche); setModification(false); setConfirmation(`La session « ${fiche.formation_intitule} » du ${dateFr(fiche.date_debut)} a été modifiée.`) }} />
+          onEnregistre={(fiche) => void sessionModifiee(fiche)} />
       )}
+      {decalage && <FenetreDecalerEnvois session={session} ancien={decalage.ancien} nouveau={decalage.nouveau}
+                                         lignesDepart={decalage.lignes} onTermine={decalageTermine} />}
     </div>
   )
 }

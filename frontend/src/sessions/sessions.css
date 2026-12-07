@@ -594,3 +594,23 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .fe-quoi-attente{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .fe-vides{color:var(--ink-3)}
 @media (max-width:900px){.pt-ligne{grid-template-columns:24px 1fr;}.pt-ligne>*:nth-child(n+3){grid-column:2}}
+
+/* SCRUM-198 : fenêtre « Décaler les envois de la session ? » et alerte « Vérifiez avant de décaler » */
+.dc-groupes{display:flex;flex-direction:column}
+.dc-groupe{margin:0;padding:10px 14px;background:var(--surface-2);border-bottom:1px solid var(--line);font-size:13px;font-weight:400;color:var(--ink-2)}
+.dc-groupe span{font-weight:700;color:var(--brand-text);text-transform:uppercase;letter-spacing:.03em}
+.dc-lignes{list-style:none;margin:0;padding:0}
+.dc-ligne{grid-template-columns:24px 210px 32px minmax(160px,1fr) 130px}
+.dc-ligne-choisie{background:#FEFCE8}
+.dc-quand{display:flex;flex-direction:column;gap:2px}
+.dc-dates{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.dc-dates s{color:var(--ink-3)}
+.dc-heure{color:var(--ink-2)}
+.dc-date{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.dc-date:hover{background:var(--surface-2)}
+.dc-pastille-choisie{display:inline-flex;align-items:center;gap:4px;width:fit-content;padding:1px 8px;border-radius:999px;background:#FEF3C7;color:#B45309;font-size:12px;font-weight:600}
+.dc-bandeau{margin:0;background:#FEFCE8;border-color:#FDE68A;color:#92400E}
+.dialog.dc-alerte{max-width:560px}
+.dc-alerte-sous-titre{font-weight:700;color:var(--ink)!important}
+.dc-alerte-aide{font-size:14px}
+.dc-alerte .pt-alerte-liste li{align-items:center}

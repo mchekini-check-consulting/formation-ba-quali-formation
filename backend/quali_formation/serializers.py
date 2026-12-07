@@ -469,6 +469,22 @@ class CreerPlanSerializer(serializers.Serializer):
     lignes = serializers.ListField(child=LignePlanSerializer(), min_length=1, max_length=20)
 
 
+class DecalageEnvoiSerializer(serializers.Serializer):
+    """SCRUM-198 : un envoi coché et sa nouvelle date."""
+
+    id = serializers.IntegerField()
+    date = serializers.DateField()
+    heure = serializers.TimeField()
+    # Date choisie dans la fenêtre ou l'alerte de décalage (vrai), report automatique (faux) ; absente : inchangée
+    date_choisie = serializers.BooleanField(required=False)
+
+
+class DecalerEnvoisSerializer(serializers.Serializer):
+    """POST /sessions/<id>/envois/decaler : les envois cochés (liste vide pour « Ne rien décaler »)."""
+
+    envois = serializers.ListField(child=DecalageEnvoiSerializer(), allow_empty=True, max_length=200)
+
+
 class AjouterElementSerializer(ElementEnvoiSerializer):
     """POST /sessions/<id>/envois/<envoi>/element : le fichier ou le questionnaire, et une nouvelle date (obligatoire
     seulement si celle de l'envoi est passée)."""
@@ -508,7 +524,7 @@ class EnvoiSerializer(serializers.ModelSerializer):
         model = Envoi
         fields = ('id', 'date', 'heure', 'mode', 'date_creation', 'elements', 'destinataires', 'statut',
                   'motif_non_envoi', 'depart', 'echecs', 'code_plan', 'nom_plan', 'attente', 'motif_blocage',
-                  'categories_plan', 'date_conseillee', 'heure_conseillee')
+                  'categories_plan', 'date_conseillee', 'heure_conseillee', 'date_choisie')
 
     heure_conseillee = serializers.TimeField(format='%H:%M', allow_null=True)  # SCRUM-202
 
