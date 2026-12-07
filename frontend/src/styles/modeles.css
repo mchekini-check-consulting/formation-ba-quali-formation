@@ -23,7 +23,9 @@
 .bib-ic-vert{background:#E3F4EF;color:#0F766E}
 .bib-ic-canard{background:#E0F2F7;color:#0E7490}
 .bib-ic-eau{background:#DDF5F1;color:#0D9488}
-.bib-ouvrir{margin-top:10px;display:inline-flex;align-items:center;gap:6px;color:#0F766E;font-weight:700;font-size:13.5px}
+/* Nombre à gauche, « Ouvrir → » à droite, sur la même ligne en bas de la carte */
+.bib-ligne{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;min-width:0}
+.bib-ouvrir{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:6px;color:#0F766E;font-weight:700;font-size:13.5px}
 .bib-ouvrir svg{transition:transform .15s}
 .bib-rubrique:hover,.bib-tuile:hover{border-color:var(--brand);box-shadow:0 12px 26px rgba(16,24,40,.09);transform:translateY(-2px)}
 .bib-rubrique:hover .bib-ouvrir svg,.bib-tuile:hover .bib-ouvrir svg{transform:translateX(3px)}

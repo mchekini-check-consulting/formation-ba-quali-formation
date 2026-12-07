@@ -108,8 +108,11 @@ function TuileFormation({ formation }) {
       <span className="bib-tuile-initiales" style={{ background: fond, color: texte }} aria-hidden="true">{initiales(formation.intitule)}</span>
       <span className="bib-tuile-bas" aria-hidden="true">
         <span className="bib-tuile-nom" title={formation.intitule}>{formation.intitule}</span>
-        {documents && <span className="bib-tuile-sous">{documents}</span>}
-        <Ouvrir />
+        {/* Le nombre à gauche, « Ouvrir → » à droite, sur la même ligne (prototype-bibliotheque) */}
+        <span className="bib-ligne">
+          {documents && <span className="bib-tuile-sous">{documents}</span>}
+          <Ouvrir />
+        </span>
       </span>
     </Link>
   )
@@ -184,8 +187,10 @@ export function Bibliotheque() {
                 <span className={`bib-rubrique-ic bib-ic-${r.couleur}`} aria-hidden="true"><Icone nom={r.icone} taille={28} /></span>
                 <span className="bib-rubrique-bas" aria-hidden="true">
                   <b>{r.libelle}</b>
-                  <span className="bib-rubrique-nombre">{nombres ? texte : '…'}</span>
-                  <Ouvrir />
+                  <span className="bib-ligne">
+                    <span className="bib-rubrique-nombre">{nombres ? texte : '…'}</span>
+                    <Ouvrir />
+                  </span>
                 </span>
               </Link>
             )
