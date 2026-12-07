@@ -27,7 +27,7 @@ def revenir(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('quali_formation', '0050_alertes_emargement'),
+        ('quali_formation', '0051_plan_type'),
     ]
 
     operations = [
