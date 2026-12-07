@@ -15,20 +15,34 @@
 .em-periode{border:0;background:none;padding:7px 14px;border-radius:9px;font:inherit;font-weight:600;color:var(--ink-2);cursor:pointer}
 .em-periode.actif{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0 / 8%)}
 .em-periode:disabled{opacity:.45;cursor:default}
-.em-jour h3{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:16px}
+/* Un cadre blanc par jour, des cartes pour les demi-journées (maquette prototype-sessions, emday2 / emcard ;
+   même style que l'accueil de la Bibliothèque) */
+.em-jour{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px 22px 22px}
+.em-jour-tete{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:14px}
+.em-jour h3{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0;font-size:16px}
+.em-jour-sous{margin-left:auto;font-size:13px;color:var(--ink-3);white-space:nowrap}
 /* « À venir » : « 1 jour sur 6 » et « Voir plus » sous la liste (maquette prototype-sessions, em-more) */
 .em-plus{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:14px;padding-top:12px;border-top:1px solid var(--line)}
 .em-plus-info{font-size:12.5px;color:var(--ink-3)}
 .em-plus-b{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--brand-text);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
 .em-plus-b:hover{background:var(--brand-soft);border-color:var(--brand)}
 .em-plus-b:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-.em-demis{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px}
-@media (max-width:640px){.em-demis{grid-template-columns:1fr}}
-.em-demi{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
-.em-demi-texte{display:flex;flex-direction:column;gap:2px;flex:1 1 180px;min-width:0}
-.em-demi p{margin:0}
+.em-demis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:900px){.em-demis{grid-template-columns:1fr}}
+.em-demi{min-width:0;min-height:176px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;padding:20px 22px;border:1px solid var(--line);border-radius:14px;background:var(--surface);transition:box-shadow .15s,border-color .15s}
+.em-demi:hover{box-shadow:0 8px 22px rgba(16,24,40,.07);border-color:var(--brand)}
+.em-demi-haut{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.em-demi-ic{flex:none;width:48px;height:48px;border-radius:13px;display:grid;place-items:center}
+.em-demi-matin .em-demi-ic{background:#E3F4EF;color:#0F766E}
+.em-demi-apres .em-demi-ic{background:#E0F2F7;color:#0E7490}
+.em-demi-bas{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 16px}
+.em-demi-texte{display:flex;flex-direction:column;gap:2px;flex:1 1 160px;min-width:0}
+.em-demi-tete b{font-size:17px}
+.em-demi p{margin:0;font-size:13.5px}
 .em-demi-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin-left:auto}
-@media (max-width:640px){.em-demi{flex-direction:column;align-items:stretch}.em-demi-texte{flex:none}.em-demi-actions{justify-content:flex-start;margin-left:0}}
+.em-demi-actions .btn{height:36px;padding:0 14px}
+@media (max-width:640px){.em-jour{padding:16px}.em-demi{padding:16px}.em-demi-bas{flex-direction:column;align-items:stretch}.em-demi-texte{flex:none}.em-demi-actions{justify-content:flex-start;margin-left:0}}
+@media (prefers-reduced-motion:reduce){.em-demi{transition:none}}
 
 /* Feuille en consultation : pleine largeur, présentation du PDF */
 .em-page{display:flex;flex-direction:column;gap:14px}
