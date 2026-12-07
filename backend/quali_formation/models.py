@@ -715,9 +715,15 @@ class EnvoiDestinataire(models.Model):
     class Statut(models.TextChoices):
         ENVOYE = 'ENVOYE', 'Envoyé'
         ECHEC = 'ECHEC', 'Échec'
+        # SCRUM-199 : apprenant ajouté en cours de route (ou son entreprise) à un envoi créé à la main déjà parti : rien
+        # ne part, rappel « À envoyer vous-même » jusqu'à « Envoyer » dans la fenêtre Destinataires
+        A_ENVOYER = 'A_ENVOYER', 'À envoyer vous-même'
 
-    statut = models.CharField(max_length=6, choices=Statut.choices, blank=True, default='')
+    statut = models.CharField(max_length=9, choices=Statut.choices, blank=True, default='')
     motif_echec = models.CharField(max_length=255, blank=True, default='')
+    # SCRUM-199 : destinataire ajouté pour un apprenant inscrit en cours de route (« Aussi envoyé à … le JJ/MM » sur un
+    # envoi déjà parti)
+    ajoute_apres = models.BooleanField(default=False)
 
     class Meta:
         db_table = 'envoi_destinataire'

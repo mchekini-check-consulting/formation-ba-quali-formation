@@ -7,6 +7,7 @@ import { FenetreDateEnvoi } from './FenetreDateEnvoi'
 import {
   aEnvoyer, dateHeurePassee, delaiEnvoi, etatEnvoi, groupesDestinataires, maintenantParis, libelleMode, nombreEnvois, partiesFrise,
 } from './regleEnvoi'
+import { aussiEnvoye } from './regleArrivee'
 import { bandeauAttente, categoriesVides, enAttente, estBloque, lendemain, libelleAttente, libelleBlocage } from './reglePlanType'
 import { compteur, pastilleReponses } from './regleQuestionnaires'
 import { ajouterElementEnvoi, dateFr } from './serviceApi'
@@ -24,6 +25,7 @@ import { ajouterElementEnvoi, dateFr } from './serviceApi'
 // Demande de la BA (onglet Questionnaires, `reponses`) : sur un envoi parti, chaque questionnaire a son compteur
 // « 2 réponses sur 3 » et une pastille (« 1 en attente » / « Toutes les réponses reçues ») ; un clic sur l'un ou l'autre
 // ouvre la fenêtre « Destinataires » de l'envoi. Sans `reponses` (onglet Documents) : rien ne change.
+// SCRUM-199 : envoi parti puis envoyé à un apprenant ajouté en cours de route : « Aussi envoyé à … le JJ/MM ».
 // SCRUM-202 : carte d'un envoi. `depot` : envoi « Document à ajouter » : un fichier glissé sur la carte est mis en
 // évidence puis ajouté comme avec « Importer un fichier » (`onFichier`) ; sinon curseur « interdit »
 function CarteEnvoi({ className, depot, nom, onFichier, children }) {
@@ -162,6 +164,7 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
                       {etat.texte && !etat.echecs && (
                         <p className={`fe-statut ${etat.parti ? 'fe-envoye' : 'fe-non-envoye'}`}>{etat.texte}</p>
                       )}
+                      {aussiEnvoye(e).map((texte) => <p key={texte} className="fe-statut fe-aussi">{texte}</p>)}
                     </CarteEnvoi>
                   ))}
                 </ul>

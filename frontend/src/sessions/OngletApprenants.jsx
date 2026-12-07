@@ -4,9 +4,12 @@ import Icone from '../components/Icone'
 import Modal from '../components/Modal'
 import PanneauApprenant from '../apprenants/PanneauApprenant'
 import { EtatPresence } from '../emargement/EtatPresence'
+import { FenetreApprenantAjoute } from './FenetreApprenantAjoute'
+import { FenetreDestinataires } from './FenetreDestinataires'
+import { fenetreUtile, messageRetrait, noteHistorique, textesRetrait } from './regleArrivee'
 import { detailApprenant, filtrerApprenants, inscritVia, placesRestantes, resumePlaces } from './regleFiche'
 import {
-  ajouterApprenantsSession, apprenantsSession, initiales, listerApprenants, retirerApprenantSession,
+  ajouterApprenantsSession, apercuRetrait, apprenantsSession, envoisSession, initiales, listerApprenants, retirerApprenantSession,
 } from './serviceApi'
 
 const MSG_DERNIER = 'Impossible de retirer le dernier apprenant : une session doit garder au moins un apprenant.'
@@ -40,9 +43,11 @@ export function MenuLigne({ apprenant, onRetirer }) {
   )
 }
 
-// Fenêtre « Retirer … de la session ? » (maquette SCRUM-179_03)
-export function ConfirmerRetrait({ apprenant, envoi, onAnnuler, onOk }) {
+// Fenêtre « Retirer … de la session ? » (maquette SCRUM-179_03). SCRUM-199 (maquette 199_6) : `apercu` = ce que le
+// retrait change aux envois à venir (null tant qu'il n'est pas chargé, ou s'il n'a pas pu l'être)
+export function ConfirmerRetrait({ apprenant, envoi, apercu = null, onAnnuler, onOk }) {
   const nom = nomComplet(apprenant)
+  const textes = textesRetrait(apercu, apprenant.prenom)
   return (
     <Modal onFermer={onAnnuler}>
       <dialog open className="dialog oa-dialogue" aria-modal="true" aria-labelledby="oa-retrait">
@@ -50,7 +55,10 @@ export function ConfirmerRetrait({ apprenant, envoi, onAnnuler, onOk }) {
           <h2 id="oa-retrait">Retirer {nom} de la session ?</h2>
           <button type="button" className="oa-croix" aria-label="Fermer" onClick={onAnnuler}><Icone nom="x" taille={18} /></button>
         </div>
-        <p>{nom} ne fera plus partie de cette session.</p>
+        {textes.length === 0 && <p>{nom} ne fera plus partie de cette session.</p>}
+        {textes.map((t) => (
+          <p key={t.texte || t.fort}>{t.fort ? <>{t.avant}<b>{t.fort}</b>{t.apres}</> : t.texte}</p>
+        ))}
         <div className="foot">
           <button type="button" className="btn btn-line" onClick={onAnnuler}>Annuler</button>
           <button type="button" className="btn btn-primary" disabled={envoi} onClick={onOk} autoFocus>{envoi ? 'Retrait…' : 'Retirer'}</button>
@@ -198,6 +206,11 @@ function PanneauAjout({ titreSession, donnees, onFermer, onAjouter }) {
 // `onModifie` : appelé après un ajout ou un retrait, pour mettre à jour l'en-tête et le nombre de l'onglet.
 export function OngletApprenants({ sessionId, titreSession, onModifie }) {
   const [donnees, setDonnees] = useState(null)
+  const [succes, setSucces] = useState(null) // SCRUM-199 : { texte, note } après un ajout ou un retrait
+  const [arrivees, setArrivees] = useState([]) // SCRUM-199 : fenêtres « Que doit recevoir … ? » à ouvrir, une à la fois
+  const [messagesArrivee, setMessagesArrivee] = useState([])
+  const [apercu, setApercu] = useState(null)
+  const [envoiOuvert, setEnvoiOuvert] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
   const [message, setMessage] = useState(null)
   const [aRetirer, setARetirer] = useState(null)
@@ -210,13 +223,18 @@ export function OngletApprenants({ sessionId, titreSession, onModifie }) {
     // CA5 : le dernier apprenant ne peut pas être retiré
     if (donnees.apprenants.length <= 1) { setMessage(MSG_DERNIER); return }
     setMessage(null)
+    setSucces(null)
+    setApercu(null)
     setARetirer(apprenant)
+    apercuRetrait(sessionId, apprenant.id).then(setApercu).catch(() => {})
   }
 
   async function retirer() {
     setEnvoi(true)
     try {
-      setDonnees(await retirerApprenantSession(sessionId, aRetirer.id))
+      const reponse = await retirerApprenantSession(sessionId, aRetirer.id)
+      setDonnees(reponse)
+      setSucces({ texte: messageRetrait(aRetirer, reponse.retrait), note: noteHistorique(aRetirer, reponse.retrait) })
       onModifie()
     } catch (e) {
       setMessage(e.message)
@@ -227,10 +245,31 @@ export function OngletApprenants({ sessionId, titreSession, onModifie }) {
   }
 
   async function ajouter(ids) {
-    setDonnees(await ajouterApprenantsSession(sessionId, ids))
+    const reponse = await ajouterApprenantsSession(sessionId, ids)
+    setDonnees(reponse)
     setPanneau(false)
     setMessage(null)
+    setSucces(null)
+    setMessagesArrivee([])
+    setArrivees((reponse.arrivees || []).filter(fenetreUtile))
     onModifie()
+  }
+
+  // SCRUM-199 : fenêtre suivante ; à la dernière, les messages de confirmation de chaque apprenant
+  function arriveeTerminee(texte) {
+    const messages = texte ? [...messagesArrivee, texte] : messagesArrivee
+    setMessagesArrivee(messages)
+    setArrivees((liste) => liste.slice(1))
+    if (arrivees.length === 1 && messages.length) setSucces({ texte: messages.join(' ') })
+  }
+
+  async function ouvrirEnvoi(id) {
+    try {
+      const { envois } = await envoisSession(sessionId)
+      setEnvoiOuvert(envois.find((e) => e.id === id) || null)
+    } catch (e) {
+      setMessage(e.message)
+    }
   }
 
   if (!donnees) {
@@ -252,6 +291,12 @@ export function OngletApprenants({ sessionId, titreSession, onModifie }) {
           </button>
         </span>
       </div>
+      {succes && (
+        <div className="sp-bandeau od-bandeau" role="status">
+          <Icone nom="check" taille={18} epaisseur={2.4} /><span>{succes.texte}</span>
+          <button type="button" className="sp-fermer" aria-label="Fermer le message" onClick={() => setSucces(null)}><Icone nom="x" taille={18} /></button>
+        </div>
+      )}
       {message && <p className="oa-message" role="alert">{message}</p>}
       <table className="oa-table">
         <thead>
@@ -271,7 +316,15 @@ export function OngletApprenants({ sessionId, titreSession, onModifie }) {
           })}
         </tbody>
       </table>
-      {aRetirer && <ConfirmerRetrait apprenant={aRetirer} envoi={envoi} onAnnuler={() => setARetirer(null)} onOk={retirer} />}
+      {succes?.note && <p className="ar-historique">{succes.note}</p>}
+      {aRetirer && <ConfirmerRetrait apprenant={aRetirer} envoi={envoi} apercu={apercu} onAnnuler={() => setARetirer(null)} onOk={retirer} />}
+      {arrivees.length > 0 && (
+        <FenetreApprenantAjoute key={arrivees[0].apprenant.id} session={{ id: sessionId, formation_intitule: titreSession }}
+                                arrivee={arrivees[0]} onTermine={arriveeTerminee} onOuvrirEnvoi={ouvrirEnvoi} />
+      )}
+      {envoiOuvert && (
+        <FenetreDestinataires sessionId={sessionId} envoi={envoiOuvert} categorie={null} onFermer={() => setEnvoiOuvert(null)} />
+      )}
       {panneau && <PanneauAjout titreSession={titreSession} donnees={donnees} onFermer={() => setPanneau(false)} onAjouter={ajouter} />}
     </section>
   )

@@ -485,6 +485,14 @@ class DecalerEnvoisSerializer(serializers.Serializer):
     envois = serializers.ListField(child=DecalageEnvoiSerializer(), allow_empty=True, max_length=200)
 
 
+class EnvoisArriveeSerializer(serializers.Serializer):
+    """SCRUM-199 : POST /sessions/<id>/apprenants/<a>/envois : envois du plan type déjà partis à lui envoyer
+    maintenant, envois à venir (et leur date pour lui)."""
+
+    envoyer = serializers.ListField(child=serializers.IntegerField(), allow_empty=True, max_length=200)
+    a_venir = serializers.ListField(child=DecalageEnvoiSerializer(), allow_empty=True, max_length=200)
+
+
 class AjouterElementSerializer(ElementEnvoiSerializer):
     """POST /sessions/<id>/envois/<envoi>/element : le fichier ou le questionnaire, et une nouvelle date (obligatoire
     seulement si celle de l'envoi est passée)."""
@@ -510,6 +518,9 @@ class LignePlanSortieSerializer(serializers.Serializer):
     motif_blocage = serializers.CharField(allow_blank=True)
 
 
+RAPPELS = ('A_ENVOYER',)  # SCRUM-199 : pas encore reçus, hors des destinataires affichés sur la frise
+
+
 class EnvoiSerializer(serializers.ModelSerializer):
     """Un envoi programmé, avec ses éléments et ses destinataires."""
 
@@ -519,12 +530,15 @@ class EnvoiSerializer(serializers.ModelSerializer):
     destinataires = serializers.SerializerMethodField()
     depart = serializers.SerializerMethodField()  # SCRUM-175 : {date, heure} du départ réel, heure de Paris
     echecs = serializers.SerializerMethodField()  # SCRUM-208 : destinataires dont l'e-mail n'est pas parti
+    # SCRUM-199 : « Aussi envoyé à … le JJ/MM » (apprenant ajouté en cours de route) et rappels « À envoyer vous-même »
+    aussi = serializers.SerializerMethodField()
+    a_envoyer = serializers.SerializerMethodField()
 
     class Meta:
         model = Envoi
         fields = ('id', 'date', 'heure', 'mode', 'date_creation', 'elements', 'destinataires', 'statut',
                   'motif_non_envoi', 'depart', 'echecs', 'code_plan', 'nom_plan', 'attente', 'motif_blocage',
-                  'categories_plan', 'date_conseillee', 'heure_conseillee', 'date_choisie')
+                  'categories_plan', 'date_conseillee', 'heure_conseillee', 'date_choisie', 'aussi', 'a_envoyer')
 
     heure_conseillee = serializers.TimeField(format='%H:%M', allow_null=True)  # SCRUM-202
 
@@ -546,11 +560,21 @@ class EnvoiSerializer(serializers.ModelSerializer):
         (destinataires qui l'ont reçu, pas ceux en échec SCRUM-208)."""
         element = {'type': e.type, 'reference': e.reference, 'nom': e.nom}
         if e.type == EnvoiElement.Type.QUESTIONNAIRE and envoi.statut == Envoi.Statut.ENVOYE:
-            recus = {d.pk for d in envoi.destinataires.all() if d.statut != EnvoiDestinataire.Statut.ECHEC}
+            recus = {d.pk for d in envoi.destinataires.all() if d.statut in ('', EnvoiDestinataire.Statut.ENVOYE)}
             element['attendus'] = len(recus)
             element['reponses'] = e.reponses.filter(destinataire_id__in=recus).count()
         return element
 
     def get_destinataires(self, envoi):
         return [{'categorie': d.categorie, 'id': d.entreprise_id or d.apprenant_id or d.formateur_id, 'nom': d.nom,
-                 'email': d.email} for d in envoi.destinataires.all()]
+                 'email': d.email} for d in envoi.destinataires.all() if d.statut not in RAPPELS]
+
+    def get_aussi(self, envoi):
+        return [{'nom': d.nom, 'date': d.date_envoi.astimezone(ZoneInfo('Europe/Paris')).date().isoformat()}
+                for d in envoi.destinataires.all()
+                if d.ajoute_apres and d.statut == EnvoiDestinataire.Statut.ENVOYE and d.date_envoi]
+
+    def get_a_envoyer(self, envoi):
+        return [{'id': d.pk, 'categorie': d.categorie, 'personne': d.apprenant_id or d.entreprise_id, 'nom': d.nom}
+                for d in envoi.destinataires.all()
+                if d.statut == EnvoiDestinataire.Statut.A_ENVOYER]

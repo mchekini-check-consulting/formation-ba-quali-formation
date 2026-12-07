@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { ConfirmDialog } from '../components/Modal'
+import { RappelAEnvoyer } from './FenetreApprenantAjoute'
 import { FenetreDestinataires } from './FenetreDestinataires'
 import { FenetreDocumentEnvoi } from './FenetreDocumentEnvoi'
 import { EncartSansEnvoi } from './FenetrePlanEnvoi'
@@ -11,6 +12,7 @@ import { SignaturesSession } from './SignaturesSession'
 import {
   libelleElements, messageAdresseCentre, messageEnvoye, MESSAGE_SUPPRIME, messageModifie, messageProgramme, questionEnvoyer,
 } from './regleEnvoi'
+import { rappelsParApprenant, titreRappels } from './regleArrivee'
 import { REPERES_QUALIOPI } from './regleFiche'
 import { envoisDocuments } from './reglePlanType'
 import { dateFr, envoisSession, envoyerEnvoi, etatAdresseCentre, supprimerEnvoi } from './serviceApi'
@@ -109,6 +111,13 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
             <button type="button" className="sp-fermer" aria-label="Fermer le message" onClick={() => setConfirmation(null)}><Icone nom="x" taille={18} /></button>
           </div>
         )}
+        {/* SCRUM-199 (maquette 199_5) : apprenant ajouté en cours de route, documents déjà envoyés à ses camarades */}
+        {(envois ? rappelsParApprenant(envois) : []).map((g) => (
+          <RappelAEnvoyer key={g.cle} titre={titreRappels(g)}
+                          texte="Ce rappel reste affiché tant que ces documents ne sont pas envoyés : ouvrez l’envoi puis cliquez sur « Envoyer »."
+                          lignes={g.lignes.map((l) => ({ ...l, cle: l.destinataire, nom: libelleElements(l.envoi.elements) }))}
+                          onOuvrir={(l) => setDestinataires({ envoi: l.envoi, categorie: null })} />
+        ))}
         {contenu}
         <SignaturesSession sessionId={session.id} />
       </section>

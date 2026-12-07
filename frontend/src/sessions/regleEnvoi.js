@@ -363,6 +363,7 @@ export function etatDestinataire(destinataire, envoi) {
     return `Envoyé le ${dateFr(destinataire.envoye.date)} à ${heureFr(destinataire.envoye.heure)}`
   }
   if (destinataire.etat === 'ECHEC') return `Échec : ${destinataire.motif || envoi.motif_non_envoi}`
+  if (destinataire.etat === 'A_ENVOYER') return 'À envoyer vous-même' // SCRUM-199 : ajouté en cours de route
   return `Programmé le ${dateFr(envoi.date).slice(0, 5)} à ${heureFr(envoi.heure)}`
 }
 
