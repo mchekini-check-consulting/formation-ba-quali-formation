@@ -8,5 +8,6 @@ test-unit:
 	coverage run manage.py test --exclude-tag=integration
 	coverage xml -o coverage.xml
 
+# Toute la suite sur une base PostgreSQL neuve et jetable (Docker) : la base de qualif et de production
 test-integration:
-	python manage.py test --tag=integration
+	sh test-postgresql.sh
