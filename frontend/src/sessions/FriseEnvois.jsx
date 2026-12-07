@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import Icone from '../components/Icone'
 import { BoutonFichier } from './ChoixFichier'
+import { useBloquerOuvertureFichier, useDepotFichier } from './depotFichier'
+import { importerUnFichier } from './fichierEnvoi'
 import { FenetreDateEnvoi } from './FenetreDateEnvoi'
 import {
   aEnvoyer, dateHeurePassee, delaiEnvoi, etatEnvoi, groupesDestinataires, maintenantParis, libelleMode, nombreEnvois, partiesFrise,
@@ -22,6 +24,17 @@ import { ajouterElementEnvoi, dateFr } from './serviceApi'
 // Demande de la BA (onglet Questionnaires, `reponses`) : sur un envoi parti, chaque questionnaire a son compteur
 // « 2 réponses sur 3 » et une pastille (« 1 en attente » / « Toutes les réponses reçues ») ; un clic sur l'un ou l'autre
 // ouvre la fenêtre « Destinataires » de l'envoi. Sans `reponses` (onglet Documents) : rien ne change.
+// SCRUM-202 : carte d'un envoi. `depot` : envoi « Document à ajouter » : un fichier glissé sur la carte est mis en
+// évidence puis ajouté comme avec « Importer un fichier » (`onFichier`) ; sinon curseur « interdit »
+function CarteEnvoi({ className, depot, nom, onFichier, children }) {
+  const { survol, gestionnaires } = useDepotFichier(depot, onFichier)
+  return (
+    <li className={`${className}${survol ? ' pt-survol' : ''}`} aria-label={nom ? `Envoi « ${nom} »` : undefined} {...gestionnaires}>
+      {children}
+    </li>
+  )
+}
+
 function QuestionnaireRepondu({ envoi, element, numero, onOuvrir, onDestinataires }) {
   const pastille = pastilleReponses(element)
   return (
@@ -50,6 +63,7 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
   attente = 'DOCUMENT', onRemplacer = () => {}, onMessage = () => {} }) {
   const maintenant = maintenantParis()
   const [dateDemandee, setDateDemandee] = useState(null) // { envoi, element }
+  useBloquerOuvertureFichier() // fichier lâché à côté d'une carte : pas ouvert par le navigateur
   const bandeau = bandeauAttente(envois, attente)
 
   async function ajouter(envoi, element, date = null) {
@@ -81,7 +95,9 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
               : (
                 <ul className="fe-envois" aria-labelledby={`fe-${partie.cle}`}>
                   {partie.envois.map((e) => ({ e, etat: etatEnvoi(e), incomplet: enAttente(e), bloque: estBloque(e) })).map(({ e, etat, incomplet, bloque }) => (
-                    <li key={e.id} className={`fe-envoi${incomplet ? ' fe-incomplet' : ''}`}>
+                    <CarteEnvoi key={e.id} className={`fe-envoi${incomplet ? ' fe-incomplet' : ''}`}
+                                depot={incomplet && e.attente === 'DOCUMENT' && !etat.parti} nom={e.nom_plan}
+                                onFichier={(fichier) => importerUnFichier(session, fichier).then((element) => choisi(e, element), (err) => onMessage(err.message))}>
                       <div className="fe-ligne">
                         <span className="fe-quand">{dateFr(e.date)} · {e.heure}</span>
                         <span className="fe-delai">{delaiEnvoi(e.date, session)}</span>
@@ -146,7 +162,7 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
                       {etat.texte && !etat.echecs && (
                         <p className={`fe-statut ${etat.parti ? 'fe-envoye' : 'fe-non-envoye'}`}>{etat.texte}</p>
                       )}
-                    </li>
+                    </CarteEnvoi>
                   ))}
                 </ul>
               )}
