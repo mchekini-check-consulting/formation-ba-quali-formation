@@ -17,12 +17,16 @@ function DemiJournee({ feuille, sessionId }) {
   const attendus = `${feuille.attendus} apprenant${feuille.attendus > 1 ? 's' : ''} attendu${feuille.attendus > 1 ? 's' : ''}`
   return (
     <article className="em-demi" aria-label={`${feuille.periode_libelle} ${horaires(feuille)}`}>
-      <div className="em-demi-tete">
-        <b>{feuille.periode_libelle}</b> <span className="em-aide">{horaires(feuille)}</span>
+      {/* Une seule ligne (maquette prototype-sessions › Émargement) : à gauche la demi-journée et les attendus (ou le
+          formateur) ; à droite la pastille puis les boutons ; sur petit écran, ils passent sous le texte */}
+      <div className="em-demi-texte">
+        <div className="em-demi-tete">
+          <b>{feuille.periode_libelle}</b> <span className="em-aide">{horaires(feuille)}</span>
+        </div>
+        <p className="em-aide">{['A_VENIR', 'A_LANCER'].includes(feuille.statut) ? attendus : feuille.formateur}</p>
       </div>
-      <p className="em-aide">{['A_VENIR', 'A_LANCER'].includes(feuille.statut) ? attendus : feuille.formateur}</p>
-      <span className={`pill ${classe}`}>{texte}</span>
       <div className="em-demi-actions">
+        <span className={`pill ${classe}`}>{texte}</span>
         {['A_VENIR', 'A_LANCER'].includes(feuille.statut) && <button type="button" className="btn btn-line btn-sm" onClick={ouvrir}>Ouvrir</button>}
         {feuille.statut === 'A_LANCER' && <button type="button" className="btn btn-primary btn-sm" onClick={ecran}>▶ Lancer</button>}
         {feuille.statut === 'EN_COURS' && (
