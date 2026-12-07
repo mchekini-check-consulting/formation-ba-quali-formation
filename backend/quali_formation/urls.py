@@ -59,6 +59,7 @@ urlpatterns = [
     # Modifier ou supprimer un envoi programmé (SCRUM-173) : PUT / DELETE
     # Importer un document pour un envoi (SCRUM-205) : fichier envoyé dès son choix, rattaché à l'envoi ensuite
     path('sessions/<int:pk>/envois/fichiers/', views.fichiers_envoi),
+    path('sessions/<int:pk>/envois/decaler', views.decaler_envois),  # SCRUM-198 : dates de la session changées
     path('sessions/<int:pk>/envois/<int:envoi>/', views.envoi_session),
     path('sessions/<int:pk>/envois/<int:envoi>/envoyer', views.envoyer_envoi),  # SCRUM-176
     path('sessions/<int:pk>/envois/<int:envoi>/element', views.element_a_ajouter),  # SCRUM-202

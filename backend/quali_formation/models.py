@@ -659,6 +659,9 @@ class Envoi(models.Model):
     motif_blocage = models.CharField(max_length=100, blank=True, default='')
     date_conseillee = models.DateField(null=True, blank=True)
     heure_conseillee = models.TimeField(null=True, blank=True)
+    # SCRUM-198 : date choisie par le gestionnaire (date changée dans la fenêtre du plan type, avec le crayon, dans la
+    # fenêtre ou l'alerte de décalage, ou envoi créé à la main) ; un report automatique ne compte pas comme un choix
+    date_choisie = models.BooleanField(default=False)
 
     class Meta:
         db_table = 'envoi'

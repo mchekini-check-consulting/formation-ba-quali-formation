@@ -73,6 +73,9 @@ export const supprimerEnvoi = (id, envoi) => appel(urlEnvoi(id, envoi), null, 'D
 export const proposerPlan = (id) => appel(`/sessions/${encodeURIComponent(id)}/plan/`)
 export const creerPlan = (id, corps) => appel(`/sessions/${encodeURIComponent(id)}/plan/`, corps)
 export const ajouterElementEnvoi = (id, envoi, corps) => appel(`${urlEnvoi(id, envoi)}element`, corps)
+// SCRUM-198 : nouvelles dates des envois cochés après un changement des dates de la session ({ envois: [{ id, date,
+// heure }] }, liste vide : « Ne rien décaler ») -> { envois } de la session ; 400 DATE_PASSEE, 409 ENVOI_DEJA_PARTI
+export const decalerEnvois = (id, corps) => appel(`/sessions/${encodeURIComponent(id)}/envois/decaler`, corps)
 export const envoyerEnvoi = (id, envoi) => appel(`${urlEnvoi(id, envoi)}envoyer`, {})
 // SCRUM-208 : renvoyer aux destinataires en échec -> l'envoi ; corriger l'adresse d'un destinataire en échec
 export const renvoyerEnvoi = (id, envoi) => appel(`${urlEnvoi(id, envoi)}renvoyer`, {})

@@ -53,6 +53,7 @@ from quali_formation.serializers import (
     ApprenantInscritSerializer,
     ApprenantSerializer,
     CreerPlanSerializer,
+    DecalerEnvoisSerializer,
     EntrepriseCreationSerializer,
     EntrepriseSerializer,
     EnvoiSerializer,
@@ -369,6 +370,21 @@ def plan_session(request, utilisateur, pk):
         session, lignes = plan_type_service.proposer(utilisateur, pk)
         return Response({'formation': session.formation.intitule,
                          'lignes': LignePlanSortieSerializer(lignes, many=True).data})
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def decaler_envois(request, utilisateur, pk):
+    """SCRUM-198 : POST /sessions/<id>/envois/decaler {envois: [{id, date, heure}]} -> {envois} de la session ; 400
+    DATE_PASSEE / ENVOI_EN_DOUBLE (rien n'est modifié), 401, 404 SESSION_INTROUVABLE / ENVOI_INTROUVABLE, 409
+    ENVOI_DEJA_PARTI."""
+    try:
+        entree = DecalerEnvoisSerializer(data=request.data)
+        entree.is_valid(raise_exception=True)
+        envois = plan_type_service.decaler(utilisateur, pk, entree.validated_data['envois'])
+        return Response({'envois': EnvoiSerializer(envois, many=True).data})
     except ErreurMetier as e:
         return _erreur(e)
 

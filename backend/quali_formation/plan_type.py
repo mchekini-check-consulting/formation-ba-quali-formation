@@ -182,6 +182,11 @@ class PlanTypeService:
             controlees.append((ligne, choisie['date'], choisie['heure'], element))
         return controlees
 
+    @staticmethod
+    def _date_changee(ligne, session, jour, heure, maintenant):
+        """SCRUM-198 : date changée dans la fenêtre du plan type (pas la date proposée, report au lendemain compris)."""
+        return (jour, heure) != date_proposee(date_conseillee(ligne, session), ligne.heure, maintenant)
+
     def creer(self, utilisateur, session_id, lignes, maintenant=None):
         """POST /sessions/<id>/plan/ : crée un envoi par ligne cochée, avec ou sans fichier ; destinataires selon les
         catégories de la ligne (bloqué s'il n'y en a aucun). 409 PLAN_DEJA_CREE si la session a déjà des envois (fenêtre
@@ -199,7 +204,8 @@ class PlanTypeService:
                     session=session, date_envoi=jour, heure_envoi=heure, mode=ligne.mode, cree_par=utilisateur,
                     date_programmation=programmation, code_plan=ligne.code, nom_plan=ligne.nom, attente=ligne.attente,
                     categories_plan=','.join(ligne.categories), motif_blocage=motif_blocage(ligne.categories, par_categorie),
-                    date_conseillee=date_conseillee(ligne, session), heure_conseillee=ligne.heure)
+                    date_conseillee=date_conseillee(ligne, session), heure_conseillee=ligne.heure,
+                    date_choisie=self._date_changee(ligne, session, jour, heure, programmation))
                 if element is not None:
                     envoi_service._ecrire_contenu(envoi, [element], [])
                 _ecrire_destinataires(envoi, _destinataires_ligne(ligne.categories, par_categorie))
@@ -262,6 +268,40 @@ class PlanTypeService:
                                           'motif_non_envoi'])
             envoi_service._ecrire_contenu(envoi, [choisi], [])
         return Envoi.objects.prefetch_related('elements', 'destinataires').get(pk=envoi.pk)
+
+    @staticmethod
+    def decaler(utilisateur, session_id, decalages):
+        """SCRUM-198 : POST /sessions/<id>/envois/decaler {envois: [{id, date, heure}]} après un changement des dates
+        de la session : chaque envoi coché prend sa nouvelle date (choisie dans la fenêtre), en gardant son état
+        (« Document à ajouter », « Bloqué ») ; ses rappels (SCRUM-203) suivent la nouvelle date. Les dates conseillées
+        des envois du plan type non partis suivent les nouvelles dates de la session, même si aucun envoi n'est
+        décalé (« Ne rien décaler »). 400 DATE_PASSEE / ENVOI_EN_DOUBLE, 404 SESSION_INTROUVABLE / ENVOI_INTROUVABLE,
+        409 ENVOI_DEJA_PARTI ; rien n'est modifié si un contrôle échoue. Rend les envois de la session."""
+        session = session_service._session_du_centre(utilisateur, session_id)
+        ids = [d['id'] for d in decalages]
+        if len(set(ids)) != len(ids):
+            raise ErreurMetier('ENVOI_EN_DOUBLE', 'Un envoi est présent deux fois : rechargez la page.')
+        controles = []
+        for d in decalages:
+            envoi = envoi_service._pas_encore_parti(envoi_service._envoi_de_la_session(session, d['id']))
+            controler_a_venir(d['date'], d['heure'])
+            controles.append((envoi, d['date'], d['heure'], d.get('date_choisie', envoi.date_choisie)))
+        programmation = maintenant_paris()
+        with transaction.atomic():
+            for envoi, jour, heure, choisie in controles:
+                if (jour, heure, choisie) == (envoi.date_envoi, envoi.heure_envoi, envoi.date_choisie):
+                    continue
+                if (jour, heure) != (envoi.date_envoi, envoi.heure_envoi):
+                    envoi.notifications.filter(lue=False).delete()  # SCRUM-203 : les rappels suivent la nouvelle date
+                    envoi.date_programmation = programmation
+                    envoi.statut, envoi.motif_non_envoi = Envoi.Statut.PROGRAMME, ''
+                envoi.date_envoi, envoi.heure_envoi, envoi.date_choisie = jour, heure, choisie
+                envoi.save(update_fields=['date_envoi', 'heure_envoi', 'date_programmation', 'statut',
+                                          'motif_non_envoi', 'date_choisie'])
+            for envoi in session.envois.exclude(statut=Envoi.Statut.ENVOYE).filter(code_plan__in=LIGNES):
+                envoi.date_conseillee = date_conseillee(LIGNES[envoi.code_plan], session)
+                envoi.save(update_fields=['date_conseillee'])
+        return envoi_service.lister(utilisateur, session_id)
 
 
 plan_type_service = PlanTypeService()
