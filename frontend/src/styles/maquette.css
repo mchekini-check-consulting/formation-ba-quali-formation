@@ -353,7 +353,8 @@ button.db-card{cursor:pointer;transition:box-shadow .2s,transform .2s}button.db-
 .sec{padding:24px 26px;display:flex;flex-direction:column;gap:16px}
 .sec-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .sec h2{font-size:18px;font-weight:700}
-.grid-base{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+/* Pleine largeur de page : le formulaire garde une largeur de lecture, aligné à gauche */
+.grid-base{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;max-width:960px}
 .grid-base .full{grid-column:1/-1}
 @media (max-width:640px){.grid-base{grid-template-columns:1fr}.grid-base>.field{grid-column:1/-1!important}}
 .field{display:flex;flex-direction:column;gap:6px;min-width:0}

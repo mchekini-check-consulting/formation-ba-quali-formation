@@ -22,10 +22,13 @@
 .em-plus-b{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--brand-text);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
 .em-plus-b:hover{background:var(--brand-soft);border-color:var(--brand)}
 .em-plus-b:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-.em-demis{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
-.em-demi{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.em-demis{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px}
+@media (max-width:640px){.em-demis{grid-template-columns:1fr}}
+.em-demi{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.em-demi-texte{display:flex;flex-direction:column;gap:2px;flex:1 1 180px;min-width:0}
 .em-demi p{margin:0}
-.em-demi-actions{display:flex;flex-wrap:wrap;gap:8px}
+.em-demi-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin-left:auto}
+@media (max-width:640px){.em-demi{flex-direction:column;align-items:stretch}.em-demi-texte{flex:none}.em-demi-actions{justify-content:flex-start;margin-left:0}}
 
 /* Feuille en consultation : pleine largeur, présentation du PDF */
 .em-page{display:flex;flex-direction:column;gap:14px}
