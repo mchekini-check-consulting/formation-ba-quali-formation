@@ -118,7 +118,7 @@ class ModelesFormationTests(TestCase):
         dossier = self.dossier().json()
         self.assertEqual([(m['id'], m['statut'], m['contenu']) for m in dossier['modeles']],
                          [(sienne.pk, 'FORMATION', '<p>Générique du compte</p>')])
-        self.assertEqual(self.client.get('/bibliotheque/').json()['formations'], [{'id': self.excel.pk, 'intitule': 'Excel intermédiaire'}])
+        self.assertEqual(self.client.get('/bibliotheque/').json()['formations'], [{'id': self.excel.pk, 'intitule': 'Excel intermédiaire', 'nombre_documents': 1}])
         # Toujours pas proposée pour « Dupliquer » (RG16)
         self.assertEqual(self.client.get('/modeles/CONVOCATION/formations').json()['disponibles'], [])
 

@@ -62,7 +62,7 @@ class CreerDocumentFormationTests(TestCase):
         self.assertEqual([m['nom'] for m in self.dossier()], ['Règlement intérieur'])
         # RG-M01 : la formation apparaît dans la Bibliothèque
         self.assertEqual(self.client.get('/bibliotheque/').json()['formations'],
-                         [{'id': self.excel.pk, 'intitule': 'Excel intermédiaire'}])
+                         [{'id': self.excel.pk, 'intitule': 'Excel intermédiaire', 'nombre_documents': 1}])
 
     def test_rg_m32_ce_document_doit_etre_signe_garde_la_signature(self):
         corps = self.creer(signature=SIGNATURE).json()

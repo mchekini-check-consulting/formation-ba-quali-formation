@@ -75,7 +75,7 @@ describe('Bibliothèque (SCRUM-234)', () => {
     simulerBackend(ok({ formations: [EXCEL, AGILE] }))
     afficher('/bibliotheque')
     const tuile = await screen.findByRole('link', { name: 'Ouvrir le dossier Excel intermédiaire' })
-    expect(screen.getByRole('heading', { level: 2, name: 'Formations' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: /^Formations/ })).toBeTruthy()
     expect(tuile.querySelector('.bib-tuile-initiales').textContent).toBe('EI')
     expect(tuile.querySelector('.bib-tuile-nom').textContent).toBe('Excel intermédiaire')
     expect(screen.getByRole('link', { name: 'Ouvrir le dossier Gestion de projet agile' }).querySelector('.bib-tuile-initiales').textContent).toBe('GP')
@@ -107,9 +107,9 @@ describe('Bibliothèque (SCRUM-234)', () => {
     expect(screen.getAllByRole('link', { name: /^Ouvrir le dossier/ })).toHaveLength(13)
 
     fireEvent.change(recherche, { target: { value: 'gestion' } })
-    expect(screen.getAllByRole('link', { name: /^Ouvrir le dossier/ }).map((l) => l.textContent)).toEqual(['GPGestion de projet agile'])
+    expect(screen.getAllByRole('link', { name: /^Ouvrir le dossier/ }).map((l) => l.textContent)).toEqual(['GPGestion de projet agileOuvrir '])
     fireEvent.change(recherche, { target: { value: 'EXCEL' } })
-    expect(screen.getAllByRole('link', { name: /^Ouvrir le dossier/ }).map((l) => l.textContent)).toEqual(['EIExcel intermédiaire'])
+    expect(screen.getAllByRole('link', { name: /^Ouvrir le dossier/ }).map((l) => l.textContent)).toEqual(['EIExcel intermédiaireOuvrir '])
     fireEvent.change(recherche, { target: { value: 'intermediaire' } })
     expect(screen.getAllByRole('link', { name: /^Ouvrir le dossier/ })).toHaveLength(1)
     fireEvent.change(recherche, { target: { value: '' } })
@@ -198,11 +198,11 @@ function regle(selecteur) {
   return CSS.slice(ouverture + 1, CSS.indexOf('}', ouverture))
 }
 
-function simulerNombres({ documents = 9, questionnaires = 8, quiz = 0, enPanne = null } = {}) {
+function simulerNombres({ documents = 9, questionnaires = 8, quiz = 0, enPanne = null, bibliotheque = [EXCEL] } = {}) {
   const liste = (n, cle) => ok({ [cle]: Array.from({ length: n }, (_, i) => ({ id: i + 1, nom: `Élément ${i + 1}` })) })
   vi.stubGlobal('fetch', vi.fn(async (url) => {
     if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
-    if (url.endsWith('/bibliotheque/')) return ok({ formations: [EXCEL] })
+    if (url.endsWith('/bibliotheque/')) return ok({ formations: bibliotheque })
     if (enPanne && url.includes(enPanne)) return { ok: false, status: 500, json: async () => ({}) }
     if (/\/formations\/1\/modeles\/$/.test(url)) return ok({ formation: EXCEL, modeles: [] })
     if (url.endsWith('/modeles/')) return liste(documents, 'modeles')
@@ -225,16 +225,17 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
     expect(screen.queryByRole('button', { name: '← Retour' })).toBeNull()
   })
 
-  it('CA2 : 3 tuiles sur une ligne, avec icône, nom et nombre, sans autre texte', async () => {
+  it('CA2 : 3 tuiles sur une ligne, avec icône, nom et nombre (SCRUM-276 : puis « Ouvrir → »)', async () => {
     simulerNombres()
     afficher('/bibliotheque')
     await screen.findByRole('link', { name: 'Documents types, 9 modèles' })
-    expect(tuiles().map((t) => t.textContent)).toEqual(['Documents types9 modèles', 'Questionnaires8 questionnaires', 'Quiz0 quiz'])
+    expect(tuiles().map((t) => t.textContent))
+      .toEqual(['Documents types9 modèlesOuvrir ', 'Questionnaires8 questionnairesOuvrir ', 'Quiz0 quizOuvrir '])
     expect(tuiles().map((t) => t.querySelector('.bib-rubrique-ic').className))
-      .toEqual(['bib-rubrique-ic bib-ic-vert', 'bib-rubrique-ic bib-ic-bleu', 'bib-rubrique-ic bib-ic-orange'])
+      .toEqual(['bib-rubrique-ic bib-ic-vert', 'bib-rubrique-ic bib-ic-canard', 'bib-rubrique-ic bib-ic-eau'])
     tuiles().forEach((t) => expect(t.querySelector('svg')).toBeTruthy())
     expect(regle('.bib-rubriques')).toContain('grid-template-columns:repeat(3,minmax(0,1fr))')
-    expect(regle('.bib-rubrique')).toContain('min-height:220px')
+    expect(regle('.bib-rubrique')).toContain('height:210px')
   })
 
   it('CA3 : les nombres viennent des listes des rubriques, singulier si 1', async () => {
@@ -251,7 +252,7 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
     afficher('/bibliotheque')
     await screen.findByRole('link', { name: 'Documents types, 9 modèles' })
     const quiz = screen.getByRole('link', { name: 'Quiz' })
-    expect(quiz.textContent).toBe('Quiz')
+    expect(quiz.textContent).toBe('QuizOuvrir ')
     expect(quiz.getAttribute('href')).toBe('/bibliotheque/quiz')
   })
 
@@ -267,25 +268,25 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
   })
 
   it('CA5 : au survol, la tuile se soulève avec une ombre (pas si les animations sont réduites)', () => {
-    const survol = regle('.bib-rubrique:hover')
-    expect(survol).toContain('transform:translateY(-3px)')
+    const survol = regle('.bib-rubrique:hover,.bib-tuile:hover')
+    expect(survol).toContain('transform:translateY(-2px)')
     expect(survol).toContain('box-shadow')
-    expect(CSS).toContain('.bib-rubrique:hover{transform:none}')
+    expect(CSS).toContain('.bib-rubrique:hover,.bib-tuile:hover{transform:none}')
   })
 
   it('CA6 : titre « Formations » visible au-dessus de la tuile « Créer un document » et des dossiers, inchangés', async () => {
     simulerNombres()
     afficher('/bibliotheque')
     const dossier = await screen.findByRole('link', { name: 'Ouvrir le dossier Excel intermédiaire' })
-    const titre = screen.getByRole('heading', { level: 2, name: 'Formations' })
+    const titre = screen.getByRole('heading', { level: 2, name: /^Formations/ })
     expect(titre.className).toBe('')
     expect(titre.compareDocumentPosition(dossier) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(document.querySelector('.bib-tuiles').firstElementChild.textContent).toBe('Créer un documentpour une formation')
-    expect(dossier.textContent).toBe('EIExcel intermédiaire')
+    expect(dossier.textContent).toBe('EIExcel intermédiaireOuvrir ')
   })
 
   it('CA7 : petit écran : les tuiles passent les unes sous les autres, sans débordement', () => {
-    expect(CSS).toContain('@media (max-width:640px){.bib-rubriques{grid-template-columns:1fr}')
+    expect(CSS).toContain('@media (max-width:1000px){.bib-rubriques{grid-template-columns:1fr}')
     expect(regle('.bib-rubrique')).toContain('min-width:0')
     expect(regle('.bib-rubrique b')).toContain('overflow-wrap:anywhere')
   })
@@ -302,7 +303,7 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
     })
     expect(screen.getByRole('link', { name: 'Questionnaires, 8 questionnaires' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Quiz, 0 quiz' })).toBeTruthy()
-    expect(regle('.bib-rubrique:focus-visible')).toContain('outline:3px solid')
+    expect(regle('.bib-rubrique:focus-visible,.bib-tuile:focus-visible')).toContain('outline:3px solid')
   })
 
   it('CA9 : les pages intérieures gardent « ← Retour » et le fil d’Ariane', async () => {
@@ -313,5 +314,118 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
       expect(filAriane().textContent).toMatch(/^Bibliothèque › /)
       cleanup()
     }
+  })
+})
+
+// SCRUM-276 (maquette prototype-bibliotheque (1)) : deux cadres blancs « Modèles communs » et « Formations ».
+const FORMATIONS_276 = [{ ...EXCEL, nombre_documents: 2 }, { ...AGILE, nombre_documents: 1 },
+  { id: 3, intitule: 'Management d’équipe et conduite du changement en entreprise', nombre_documents: 4 }]
+const cadre = (titre) => screen.getByRole('heading', { level: 2, name: titre }).closest('section')
+
+describe('Cadres « Modèles communs » et « Formations » (SCRUM-276)', () => {
+  it('CA1 : deux cadres, « Modèles communs » puis « Formations », chacun avec son titre et sa phrase', async () => {
+    simulerNombres({ bibliotheque: FORMATIONS_276 })
+    afficher('/bibliotheque')
+    await screen.findByRole('link', { name: /^Ouvrir le dossier Excel/ })
+    const communs = cadre('Modèles communs')
+    const formationsCadre = cadre(/^Formations/)
+    expect([communs.className, formationsCadre.className]).toEqual(['bib-cadre', 'bib-cadre bib-formations'])
+    expect(within(communs).getByText('Utilisés par toutes vos formations.')).toBeTruthy()
+    expect(within(formationsCadre).getByText('Les documents propres à chaque formation.')).toBeTruthy()
+    expect(communs.compareDocumentPosition(formationsCadre) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(regle('.bib-cadre')).toContain('border:1px solid var(--line)')
+    expect(regle('.bib-cadre')).toContain('border-radius:16px')
+    // En-tête inchangé
+    expect(screen.getByRole('heading', { level: 1, name: 'Bibliothèque' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '← Retour' })).toBeNull()
+  })
+
+  it('CA2 : cartes des modèles communs : grande icône, nom, nombre réel, « Ouvrir → » ; toute la carte ouvre la rubrique', async () => {
+    simulerNombres({ documents: 1 })
+    const router = afficher('/bibliotheque')
+    const documents = await screen.findByRole('link', { name: 'Documents types, 1 modèle' })
+    expect(within(cadre('Modèles communs')).getAllByRole('link')).toHaveLength(3)
+    expect(documents.querySelector('.bib-ouvrir').textContent).toBe('Ouvrir ')
+    expect(documents.querySelector('.bib-ouvrir svg')).toBeTruthy()
+    expect(regle('.bib-rubrique-ic')).toContain('width:60px')
+    expect(regle('.bib-ic-vert')).toContain('#0F766E')
+    expect(regle('.bib-ouvrir')).toContain('color:#0F766E')
+    fireEvent.click(documents.querySelector('.bib-ouvrir'))
+    expect(router.state.location.pathname).toBe('/bibliotheque/documents-types')
+  })
+
+  it('CA3 : formations en carrés plus petits : initiales, nom coupé avec « … », nombre de documents, « Ouvrir → »', async () => {
+    simulerNombres({ bibliotheque: FORMATIONS_276 })
+    const router = afficher('/bibliotheque')
+    const excel = await screen.findByRole('link', { name: 'Ouvrir le dossier Excel intermédiaire, 2 documents' })
+    expect(excel.textContent).toBe('EIExcel intermédiaire2 documentsOuvrir ')
+    expect(screen.getByRole('link', { name: 'Ouvrir le dossier Gestion de projet agile, 1 document' })).toBeTruthy()
+    expect(excel.querySelector('.bib-tuile-initiales').style.color).toBe('rgb(255, 255, 255)')
+    expect(regle('.bib-tuile')).toContain('height:180px')
+    expect(regle('.bib-tuiles')).toContain('minmax(190px,1fr)')
+    expect(regle('.bib-tuile-nom')).toContain('text-overflow:ellipsis')
+    const long = screen.getByRole('link', { name: /^Ouvrir le dossier Management/ })
+    expect(long.querySelector('.bib-tuile-nom').getAttribute('title')).toBe(FORMATIONS_276[2].intitule)
+    fireEvent.click(excel)
+    expect(router.state.location.pathname).toBe('/bibliotheque/formations/1')
+  })
+
+  it('CA4 : « Créer un document » est le premier carré du cadre Formations et ouvre la création', async () => {
+    simulerNombres({ bibliotheque: FORMATIONS_276 })
+    afficher('/bibliotheque')
+    await screen.findByRole('link', { name: /^Ouvrir le dossier Excel/ })
+    const premier = cadre(/^Formations/).querySelector('.bib-tuiles').firstElementChild
+    expect(premier.textContent).toBe('Créer un documentpour une formation')
+    expect(regle('.bib-tuile-creer')).toContain('dashed')
+    fireEvent.click(premier)
+    expect(await screen.findByRole('dialog', { name: /^Créer un document/ })).toBeTruthy()
+  })
+
+  it('CA5 : la pastille du titre « Formations » donne le nombre de formations affichées', async () => {
+    simulerNombres({ bibliotheque: [...formations(12), ...FORMATIONS_276] })
+    afficher('/bibliotheque')
+    const recherche = await screen.findByRole('searchbox', { name: 'Rechercher une formation' })
+    const pastille = cadre(/^Formations/).querySelector('.bib-compte')
+    expect(pastille.getAttribute('aria-label')).toBe('15 formations')
+    expect(pastille.textContent).toBe('15')
+    fireEvent.change(recherche, { target: { value: 'excel' } })
+    expect(pastille.textContent).toBe('1')
+    expect(pastille.getAttribute('aria-label')).toBe('1 formation')
+    expect(cadre(/^Formations/).contains(recherche)).toBe(true) // la recherche reste dans le cadre
+  })
+
+  it('CA6 : au survol, les cartes se soulèvent et la flèche avance ; rien si les animations sont réduites', () => {
+    expect(regle('.bib-rubrique:hover,.bib-tuile:hover')).toContain('border-color:var(--brand)')
+    expect(regle('.bib-rubrique:hover .bib-ouvrir svg,.bib-tuile:hover .bib-ouvrir svg')).toContain('translateX(3px)')
+    expect(CSS).toMatch(/@media \(prefers-reduced-motion:reduce\)\{[^\n]*\.bib-tuile:hover\{transform:none\}/)
+    expect(CSS).toMatch(/@media \(prefers-reduced-motion:reduce\)\{[^\n]*\.bib-ouvrir svg\{transform:none\}/)
+  })
+
+  it('CA7 : petit écran : cartes empilées, carrés sur plusieurs lignes, rien ne déborde', () => {
+    expect(CSS).toContain('@media (max-width:1000px){.bib-rubriques{grid-template-columns:1fr}')
+    expect(CSS).toContain('.bib-tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}')
+    expect(regle('.bib-tuile')).toContain('min-width:0')
+    expect(regle('.bib-tuile-bas')).toContain('min-width:0')
+  })
+
+  it('CA8 : chaque carte est atteignable au clavier, contour visible ; le lecteur annonce le nom et le nombre', async () => {
+    simulerNombres({ bibliotheque: FORMATIONS_276 })
+    afficher('/bibliotheque')
+    const excel = await screen.findByRole('link', { name: 'Ouvrir le dossier Excel intermédiaire, 2 documents' })
+    for (const carte of [...tuiles(), excel]) {
+      expect(carte.getAttribute('tabindex')).toBeNull()
+      carte.focus()
+      expect(document.activeElement).toBe(carte)
+    }
+    expect(regle('.bib-rubrique:focus-visible,.bib-tuile:focus-visible')).toContain('outline:3px solid var(--brand)')
+    expect(regle('.bib-tuile-creer:focus-visible')).toContain('outline:3px solid var(--brand)')
+  })
+
+  it('CA9 : le reste de la Bibliothèque ne change pas (pages intérieures, « Créer un document »)', async () => {
+    simulerNombres({ documents: 0, questionnaires: 0, quiz: 0 })
+    afficher('/bibliotheque/documents-types')
+    expect(await screen.findByRole('button', { name: '← Retour' })).toBeTruthy()
+    expect(filAriane().textContent).toBe('Bibliothèque › Documents types')
+    expect(document.querySelector('.bib-cadre')).toBeNull()
   })
 })

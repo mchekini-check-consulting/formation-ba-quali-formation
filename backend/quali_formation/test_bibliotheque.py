@@ -2,7 +2,13 @@
 
 from django.test import Client, TestCase
 
-from quali_formation.models import Formation, ModeleFormation
+from quali_formation.models import (
+    Formation,
+    Formulaire,
+    ModeleFormation,
+    TypeFormulaire,
+    TypeModele,
+)
 from quali_formation.tests import connecter, connecter_existant
 
 
@@ -28,7 +34,7 @@ class BibliothequeTests(TestCase):
         excel = self.formation('Excel intermédiaire')
         reponse = self.client.get(self.URL)
         self.assertEqual(reponse.status_code, 200)
-        self.assertEqual(reponse.json(), {'formations': [{'id': excel.pk, 'intitule': 'Excel intermédiaire'}]})
+        self.assertEqual(reponse.json(), {'formations': [{'id': excel.pk, 'intitule': 'Excel intermédiaire', 'nombre_documents': 1}]})
 
     def test_ca2_rg27_formation_archivee_jamais_renvoyee(self):
         self.formation('Excel intermédiaire')
@@ -69,3 +75,17 @@ class BibliothequeTests(TestCase):
         self.formation('Excel intermédiaire')
         with self.assertNoLogs('quali_formation.metier', level='INFO'):
             self.client.get(self.URL)
+
+
+class NombreDocumentsTests(TestCase):
+    """SCRUM-276 : nombre de documents du dossier de chaque formation (carré de l'accueil de la Bibliothèque)."""
+
+    def test_modeles_documents_crees_et_copies_de_questionnaires(self):
+        compte = connecter(self.client)
+        excel = Formation.objects.create(reference='F-1', intitule='Excel intermédiaire', proprietaire=compte)
+        ModeleFormation.objects.create(formation=excel, type=TypeModele.CONVOCATION, contenu='<p>x</p>')
+        ModeleFormation.objects.create(formation=excel, origine=ModeleFormation.Origine.CREE, nom='Fiche', contenu='<p>y</p>')
+        Formulaire.objects.create(organisme=compte.organisme, type=TypeFormulaire.QUESTIONNAIRE, nom='Copie', contenu={},
+                                  formation=excel, statut=Formulaire.Statut.PERSONNALISE)
+        [formation] = self.client.get('/bibliotheque/').json()['formations']
+        self.assertEqual((formation['intitule'], formation['nombre_documents']), ('Excel intermédiaire', 3))
