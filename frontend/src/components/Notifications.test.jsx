@@ -29,6 +29,8 @@ beforeEach(() => {
     if (lue && options?.method === 'POST') { lues.push(Number(lue[1])); return ok(null, 204) }
     if (url.endsWith('/sessions/5/')) return ok(EXCEL)
     if (url.endsWith('/sessions/5/envois/')) return ok({ envois: [] })
+    // SCRUM-273 : la feuille ouverte depuis l'alerte (seule la cloche est vérifiée ici) : refus, la page affiche son message
+    if (/\/sessions\/5\/emargement\/12\/?$/.test(url)) return ok({ code: 'FEUILLE_INTROUVABLE', detail: 'Feuille introuvable' }, 404)
     return ok([])
   }))
 })
@@ -97,7 +99,9 @@ describe('Cloche de notifications (SCRUM-203)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Clôture automatique/ }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/sessions/5/emargement/12'))
     expect(lues).toEqual([9])
-    // la pastille se met à jour après la réponse du serveur : on l'attend (sinon le test dépend de la vitesse du poste)
+    // la page de la feuille a fini de se charger (son message), puis la pastille, mise à jour après la réponse du
+    // serveur : on les attend, sinon le test dépend de la vitesse du poste
+    expect(await screen.findByText('Feuille introuvable')).toBeTruthy()
     await waitFor(() => expect(pastille()).toBe('1'))
   })
 
