@@ -10,6 +10,7 @@ from django.test import Client, SimpleTestCase, TestCase
 from django.utils import timezone
 
 from quali_formation import signatures
+from quali_formation.emargement import synchroniser
 from quali_formation.models import (
     Apprenant,
     DemandeSignature,
@@ -80,6 +81,16 @@ class Base(TestCase):
         session.apprenants.add(*apprenants)
         return session
 
+    @staticmethod
+    def session_terminee(formation, apprenants):
+        """Session finie aujourd'hui dont toutes les demi-journées sont clôturées : le certificat et l'attestation
+        peuvent partir (SCRUM-274, RG-E33), quel que soit le jour où le test tourne."""
+        session = Base.nouvelle_session(formation, apprenants, fin=timezone.localdate())
+        synchroniser(session)
+        maintenant = timezone.now()
+        session.feuilles_emargement.update(ouverte_le=maintenant, cloturee_le=maintenant)
+        return session
+
     def signer(self, type_modele, reglage):
         roles = reglage['signataires']
         ModeleGenerique.objects.update_or_create(proprietaire=self.compte, type=type_modele, defaults={
@@ -146,7 +157,7 @@ class PreparerTests(Base):
 
     def test_certificat_des_le_dernier_jour(self):
         self.signer(TypeModele.CERTIFICAT, {**REGLAGE, 'signataires': ['organisme']})
-        terminee = self.nouvelle_session(self.formation, [self.paul], fin=timezone.localdate())
+        terminee = self.session_terminee(self.formation, [self.paul])
         fenetre = self.preparer('CERTIFICAT', session=terminee.pk)
         self.assertEqual((fenetre['session'], fenetre['blocage']), (terminee.pk, None))
         self.assertEqual([p['nom'] for p in fenetre['personnes']], ['Paul Garnier'])
@@ -294,7 +305,7 @@ class EnvoyerTests(Base):
 
     def test_ca10_certificat_l_organisme_signe_une_seule_fois(self):
         self.signer(TypeModele.CERTIFICAT, {**REGLAGE, 'signataires': ['organisme']})
-        terminee = self.nouvelle_session(self.formation, [self.lucas, self.paul], fin=timezone.localdate())
+        terminee = self.session_terminee(self.formation, [self.lucas, self.paul])
         reponse = self.envoyer(reference='CERTIFICAT', session=terminee.pk,
                                personnes=[f'apprenant-{self.lucas.pk}', f'apprenant-{self.paul.pk}'])
         self.assertEqual(reponse.json()['envoyes'], 2)
@@ -320,7 +331,7 @@ class EnvoyerTests(Base):
 
     def test_certificat_yousign_indisponible(self):
         self.signer(TypeModele.CERTIFICAT, {**REGLAGE, 'signataires': ['organisme']})
-        terminee = self.nouvelle_session(self.formation, [self.paul], fin=timezone.localdate())
+        terminee = self.session_terminee(self.formation, [self.paul])
         self.faux.erreur = YousignIndisponible('DELAI_DEPASSE')
         reponse = self.envoyer(reference='CERTIFICAT', session=terminee.pk, personnes=[f'apprenant-{self.paul.pk}'])
         self.assertEqual(reponse.json()['code'], 'YOUSIGN_INDISPONIBLE')

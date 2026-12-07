@@ -305,7 +305,7 @@
     "libelle": "Heures réellement suivies",
     "categorie": "Fin de formation",
     "ordre": 44,
-    "exemple": "14 heures"
+    "exemple": "14 h 00"
   },
   {
     "code": "resultats_evaluation",

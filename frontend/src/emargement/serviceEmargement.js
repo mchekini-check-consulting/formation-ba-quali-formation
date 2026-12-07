@@ -125,3 +125,25 @@ export async function importerModeleFeuille(id, f, fichier) {
   if (!reponse.ok) throw new ErreurEmargement(json?.code || 'ERREUR', json?.detail || 'Le fichier n’a pas pu être importé.')
   return json
 }
+
+// SCRUM-274 (RG-E33) : état de présence de la session (PDF ou Excel), téléchargé
+export async function telechargerEtatPresence(sessionId, format) {
+  let reponse
+  try {
+    reponse = await fetch(`${apiBase()}/sessions/${encodeURIComponent(sessionId)}/etat-presence.${format}`, { credentials: 'include' })
+  } catch {
+    throw new ErreurEmargement('RESEAU', 'Le serveur ne répond pas : vérifiez votre connexion.')
+  }
+  if (!reponse.ok) {
+    const json = await reponse.json().catch(() => null)
+    throw new ErreurEmargement(json?.code || 'ERREUR', json?.detail || 'L’état de présence n’a pas pu être téléchargé. Réessayez.')
+  }
+  const adresse = URL.createObjectURL(await reponse.blob())
+  const lien = document.createElement('a')
+  lien.href = adresse
+  lien.download = `État de présence.${format}`
+  document.body.append(lien)
+  lien.click()
+  lien.remove()
+  setTimeout(() => URL.revokeObjectURL(adresse), 1000)
+}

@@ -41,6 +41,7 @@ from quali_formation.emargement_lien import (
 from quali_formation.emargement_pdf import produire_les_manquants
 from quali_formation.envois import (
     TYPES_MIME,
+    document_de_fin_dans_envoi,
     envoi_service,
     envois_prets,
     interlocuteur_destinataire,
@@ -268,6 +269,9 @@ def preparer(envoi, destinataires=None):
         raise EnvoiImpossible(MOTIF_ADRESSE_CENTRE)
     if not settings.ENVOI_EMAILS_ACTIF:
         raise EnvoiImpossible(MOTIF_SERVEUR_ABSENT)
+    bloque = document_de_fin_dans_envoi(envoi)
+    if bloque:  # SCRUM-274 (RG-E33) : envoi programmé parti trop tôt : « Non envoyé » avec ce motif
+        raise EnvoiImpossible(bloque)
     elements = list(envoi.elements.all())
     contexte = (envoi, organisme, elements, _modeles(envoi, elements),
                 list(session.apprenants.select_related('entreprise_cliente').order_by('nom', 'prenom', 'id')))

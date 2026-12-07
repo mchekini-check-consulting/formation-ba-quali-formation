@@ -3,6 +3,7 @@ import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import Modal from '../components/Modal'
 import PanneauApprenant from '../apprenants/PanneauApprenant'
+import { EtatPresence } from '../emargement/EtatPresence'
 import { detailApprenant, filtrerApprenants, inscritVia, placesRestantes, resumePlaces } from './regleFiche'
 import {
   ajouterApprenantsSession, apprenantsSession, initiales, listerApprenants, retirerApprenantSession,
@@ -243,9 +244,13 @@ export function OngletApprenants({ sessionId, titreSession, onModifie }) {
     <section className="card oa-carte" aria-labelledby="oa-titre">
       <div className="oa-tete">
         <h2 id="oa-titre">Apprenants <span className="oa-places">· {resumePlaces(donnees)}</span></h2>
-        <button type="button" className="btn btn-primary oa-ajouter" onClick={() => { setMessage(null); setPanneau(true) }}>
-          <Icone nom="plus" taille={16} epaisseur={2.4} />Ajouter des apprenants
-        </button>
+        <span className="oa-actions">
+          {/* SCRUM-274 (RG-E33) : emplacement à confirmer par le métier ; composant autonome, déplaçable */}
+          <EtatPresence sessionId={sessionId} />
+          <button type="button" className="btn btn-primary oa-ajouter" onClick={() => { setMessage(null); setPanneau(true) }}>
+            <Icone nom="plus" taille={16} epaisseur={2.4} />Ajouter des apprenants
+          </button>
+        </span>
       </div>
       {message && <p className="oa-message" role="alert">{message}</p>}
       <table className="oa-table">

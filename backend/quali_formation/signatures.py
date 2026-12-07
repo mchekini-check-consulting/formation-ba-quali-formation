@@ -316,6 +316,12 @@ class SignatureService:
                 else 'L’attestation de fin de formation'
             return {'code': 'SESSION_PAS_TERMINEE',
                     'message': f'{nom} s’envoie seulement après la fin de la session. Choisissez une session terminée.'}
+        from quali_formation.emargement_heures import (
+            document_de_fin_bloque,  # import ici : il importe documents_session
+        )
+        bloque = document.type and document_de_fin_bloque(document.type, session)
+        if bloque:  # SCRUM-274 (RG-E33)
+            return {'code': 'DEMI_JOURNEES_NON_CLOTUREES', 'message': bloque}
         if not liste:
             return {'code': 'PERSONNE', 'message': MESSAGES_PERSONNE.get(famille, MESSAGE_PERSONNE)}
         return None

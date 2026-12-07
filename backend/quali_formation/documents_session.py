@@ -299,6 +299,11 @@ def valeurs_document(contexte):
                         'formateur_qualites': _texte(contexte.formateur.specialites)})
     if contexte.apprenant is not None:
         valeurs.update({'apprenant_prenom': contexte.apprenant.prenom, 'apprenant_nom': contexte.apprenant.nom})
+        if contexte.session.pk:  # SCRUM-274 (RG-E32) : total arrondi au quart d'heure inférieur, « 13 h 45 »
+            from quali_formation.emargement_heures import (
+                heures_suivies_texte,  # import ici : il importe ce module
+            )
+            valeurs['heures_suivies'] = heures_suivies_texte(contexte.session, contexte.apprenant)
     valeurs.update({'numero_document': contexte.numero, 'date_document': date_fr(contexte.date_generation)})
     return {cle: '' if valeur is None else str(valeur) for cle, valeur in valeurs.items()}
 
@@ -469,6 +474,13 @@ class DocumentSessionService:
         if not apprenants and origine.type not in SANS_APPRENANT:
             raise GenerationImpossible('SESSION_SANS_APPRENANT',
                                        'Cette session n’a pas d’apprenant : ajoutez des apprenants avant de générer les documents.')
+        # SCRUM-274 (RG-E33) : certificat et attestation, seulement quand toutes les demi-journées sont terminées
+        from quali_formation.emargement_heures import (
+            document_de_fin_bloque,  # import ici : il importe ce module
+        )
+        bloque = document_de_fin_bloque(origine.type, session)
+        if bloque:
+            raise GenerationImpossible('DEMI_JOURNEES_NON_CLOTUREES', bloque)
         if origine.type == TypeModele.CONVENTION:
             entreprises = {a.entreprise_cliente_id: a.entreprise_cliente for a in apprenants if a.entreprise_cliente_id}
             if not entreprises:  # que des particuliers : ils sont tous nommés

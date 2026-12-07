@@ -36,6 +36,7 @@ from quali_formation.entreprises import (
 )
 from quali_formation.envois import envoi_service
 from quali_formation.envois_automatiques import envoyer_maintenant, renvoyer
+from quali_formation.etat_presence import etat_presence_service
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.logging.middleware import DEJA_ECRIT
 from quali_formation.models import Utilisateur
@@ -1519,6 +1520,21 @@ def cloturer_feuille(request, utilisateur, pk, feuille):
 
 
 # SCRUM-271 (2/2) : feuille PDF et preuves (gestionnaire seulement), présences d'un apprenant
+
+@api_view(["GET"])
+@_connexion_requise
+def etat_presence(request, utilisateur, pk, format_fichier):
+    """SCRUM-274 (RG-E33) : GET /sessions/<id>/etat-presence.pdf ou .xlsx : l'état de présence de la session, à tout
+    moment, pour le compte de l'organisme ; 401, 404."""
+    try:
+        contenu, nom = etat_presence_service.fichier(utilisateur, pk, format_fichier)
+    except ErreurMetier as e:
+        return _erreur(e)
+    reponse = HttpResponse(contenu, content_type=PDF_MIME if format_fichier == 'pdf' else XLSX_MIME)
+    reponse['Content-Disposition'] = content_disposition_header(True, nom)
+    reponse['Cache-Control'] = 'no-store'
+    return reponse
+
 
 def _fichier_feuille(utilisateur, pk, feuille, quoi):
     try:
