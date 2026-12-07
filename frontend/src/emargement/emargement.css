@@ -102,10 +102,6 @@
 .em-signee{display:flex;flex-direction:column;gap:2px}
 
 /* Paramètres › Émargement */
-.em-parametres{display:flex;flex-direction:column;gap:12px;margin-top:20px}
-.em-parametres h2{margin:0}
-.em-parametres-champs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 18px}
-.em-case-a-cocher{display:flex;align-items:center;gap:8px;grid-column:1/-1}
 .em-horaires{display:flex;flex-wrap:wrap;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 .em-horaires legend{font-weight:600;font-size:13px;padding:0 4px}
 .em-horaires label{display:flex;align-items:center;gap:6px}

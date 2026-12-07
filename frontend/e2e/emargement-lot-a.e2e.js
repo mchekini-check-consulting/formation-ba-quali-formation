@@ -91,7 +91,9 @@ test('Paramètres › Émargement : valeurs par défaut et enregistrement', asyn
   const carte = page.getByRole('region', { name: 'Émargement' })
   await expect(carte.getByLabel('Retard à partir de')).toHaveValue('15')
   await carte.getByLabel('Retard à partir de').selectOption('30')
-  await expect(page.getByText('Paramètre d’émargement enregistré.')).toBeVisible()
+  // Rien n'est enregistré avant « Enregistrer »
+  await carte.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByText('Réglages d’émargement enregistrés.')).toBeVisible()
   await page.reload()
   await expect(page.getByRole('region', { name: 'Émargement' }).getByLabel('Retard à partir de')).toHaveValue('30')
 })

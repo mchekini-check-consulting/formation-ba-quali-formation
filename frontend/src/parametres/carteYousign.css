@@ -1,8 +1,14 @@
 /* SCRUM-248 : page Paramètres, carte « Signature électronique (Yousign) » (maquette : .ysg) */
-.par-carte{display:flex;flex-direction:column;gap:16px;padding:22px 24px}
-.par-carte h2{font-size:18px;font-weight:700}
-.par-ysg{display:grid;grid-template-columns:190px 1fr;gap:10px 16px;font-size:14px;align-items:start;margin:0}
-.par-ysg dt{color:var(--ink-3)}
+/* Les trois cartes (E-mails, Signature électronique, Émargement) : même cadre, mêmes marges, même largeur */
+.par-carte{display:flex;flex-direction:column;gap:16px;padding:22px 24px;min-width:0}
+.par-carte h2{font-size:18px;font-weight:700;margin:0}
+.par-carte-tete{display:flex;flex-direction:column;gap:4px}
+.par-carte-tete p{margin:0}
+/* Une ligne par information : libellé à gauche (gris foncé, gras), valeur à droite, fin trait entre les lignes */
+.par-ysg{display:grid;grid-template-columns:200px minmax(0,1fr);font-size:14px;align-items:start;margin:0}
+.par-ysg dt,.par-ysg dd{padding:12px 0;border-top:1px solid var(--line)}
+.par-ysg dt:first-of-type,.par-ysg dt:first-of-type+dd{border-top:0;padding-top:0}
+.par-ysg dt{color:var(--ink-2);font-weight:600;padding-right:16px}
 .par-ysg dd{margin:0;overflow-wrap:anywhere}
 .par-ysg code{font-size:13px;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
 .par-hint{color:var(--ink-3);font-size:13px}
@@ -10,8 +16,8 @@
 .par-ko{background:#FFF7ED;color:#9A3412}
 .par-erreur{color:#BE123C;font-weight:600}
 @media (max-width:640px){
-  .par-ysg{grid-template-columns:1fr;gap:4px}
-  .par-ysg dd{margin-bottom:10px}
+  .par-ysg{grid-template-columns:1fr}
+  .par-ysg dd{border-top:0;padding-top:4px}
 }
 /* SCRUM-206 : bloc « E-mails » (champs 44 px, arrondi 12 px, bordure #CBD5E1 : charte graphique) */
 .par-emails{display:flex;flex-direction:column;gap:18px;max-width:760px}
@@ -25,4 +31,29 @@
 .par-etiquette{font-size:13px;font-weight:600;padding:4px 12px;border-radius:999px;border:1px solid var(--brand-line);background:var(--brand-soft);color:var(--brand-text);cursor:pointer}
 .par-etiquette:hover{filter:brightness(.97)}
 .par-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+.par-actions-gauche{justify-content:flex-start}
 .par-carte+.par-carte{margin-top:16px}
+.par-carte .btn:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+/* Carte « Émargement » (RG-E34, maquette ep-sec) : trois sous-parties séparées par un fin trait */
+.par-sec{display:flex;flex-direction:column;gap:12px;padding-top:16px;border-top:1px solid var(--line)}
+.par-sec h3{margin:0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.par-sec>.par-hint{margin:-6px 0 0}
+.par-grille{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 20px}
+.par-grille-2{grid-template-columns:repeat(2,minmax(0,1fr));max-width:760px}
+.par-champ .par-select,.par-heure{height:40px;border:1px solid #CBD5E1;border-radius:10px;padding:0 12px;font:inherit;font-size:14px;background:var(--surface);color:var(--ink);min-width:0}
+.par-horaires{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+.par-horaires legend{padding:0;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.par-horaires-champs{display:flex;align-items:center;gap:8px}
+.par-horaires-champs .par-heure{flex:1}
+.par-horaires-champs span{color:var(--ink-3)}
+/* Interrupteur : une vraie case à cocher (clavier, lecteur d'écran), dessinée en bouton glissant */
+.par-interrupteur{position:relative;display:flex;align-items:flex-start;gap:12px;cursor:pointer}
+.par-interrupteur input{position:absolute;opacity:0;width:40px;height:24px;margin:0;cursor:pointer}
+.par-switch{flex:none;position:relative;width:40px;height:24px;border-radius:999px;background:#CBD5E1;transition:background .15s}
+.par-switch::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0 / 20%);transition:transform .15s}
+.par-interrupteur input:checked+.par-switch{background:var(--brand)}
+.par-interrupteur input:checked+.par-switch::after{transform:translateX(16px)}
+.par-interrupteur input:focus-visible+.par-switch{outline:3px solid var(--brand);outline-offset:2px}
+.par-interrupteur>span:last-child{display:flex;flex-direction:column;gap:2px}
+@media (max-width:760px){.par-grille,.par-grille-2{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.par-switch,.par-switch::after{transition:none}}

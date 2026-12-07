@@ -4,7 +4,8 @@ import { CarteEmails } from './CarteEmails'
 import { CarteEmargement } from '../emargement/CarteEmargement'
 import { lireConnexionYousign, resultatDuTest, testerConnexionYousign } from './serviceYousign'
 
-// Lignes de la carte, comme la maquette ; « Dernier test » : résultat et date du test (CA4)
+// Une ligne par information, libellé à gauche et valeur à droite, séparées par un fin trait (maquette) ;
+// « Dernier test » : résultat et date du test (CA4)
 function DetailsConnexion({ connexion, test }) {
   const connecte = connexion.connecte
   return (
@@ -63,10 +64,13 @@ function CarteYousign() {
 
   return (
     <section className="card par-carte" aria-labelledby="par-yousign">
-      <h2 id="par-yousign">Signature électronique (Yousign)</h2>
+      <div className="par-carte-tete">
+        <h2 id="par-yousign">Signature électronique (Yousign)</h2>
+        <p className="par-hint">Informations de connexion à Yousign. Rien n’est à saisir ici.</p>
+      </div>
       {connexion && <DetailsConnexion connexion={connexion} test={test} />}
       {erreur && <p className="par-erreur" role="alert">{erreur}</p>}
-      <div>
+      <div className="par-actions par-actions-gauche">
         <button type="button" className="btn btn-line" onClick={() => { void tester() }} disabled={enCours || !connexion}>
           {enCours ? 'Test en cours…' : 'Tester la connexion'}
         </button>
