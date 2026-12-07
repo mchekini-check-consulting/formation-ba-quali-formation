@@ -13,6 +13,8 @@ Envoi du plan type devenu sans destinataire : « Bloqué » (SCRUM-202, se débl
 ou créé à la main qui n'avait que lui : supprimé. Ce qu'il a déjà reçu reste dans l'historique.
 """
 
+from dataclasses import dataclass, field
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -82,27 +84,39 @@ def cibles(envoi, apprenant, parti):
     contrat, convention = TypeModele.CONTRAT in types, TypeModele.CONVENTION in types
     if contrat and entreprise is not None:
         return None  # SCRUM-230 : un salarié ne reçoit pas de contrat de formation
-    retenus, notes = [], []
-    lui = APPRENANT in categories or (PARTICULIER in categories and entreprise is None)
-    if lui and not (convention and entreprise is None):
-        retenus.append((Categorie.APPRENANT, apprenant))
+    retenus = [(Categorie.APPRENANT, apprenant)] if _lui_recoit(categories, entreprise, convention) else []
+    notes = []
     if ENTREPRISE in categories and entreprise is not None:
-        if (Categorie.ENTREPRISE, entreprise.pk) not in presents:
-            retenus.append((Categorie.ENTREPRISE, entreprise))
-        elif retenus:
-            notes.append(f'Son entreprise {entreprise.raison_sociale} '
-                         f'{"l’a déjà reçu." if parti else "le reçoit déjà."}')
-        else:
+        deja = (Categorie.ENTREPRISE, entreprise.pk) in presents
+        if deja and not retenus:
             accord = 'e' if convention else ''
-            notes.append(f'Déjà reçu{accord} par son entreprise {entreprise.raison_sociale} : rien à envoyer.')
-            return [], ' '.join(notes)
+            return [], f'Déjà reçu{accord} par son entreprise {entreprise.raison_sociale} : rien à envoyer.'
+        notes = _avec_entreprise(retenus, entreprise, deja, parti)
     if not retenus:
         return None
-    echecs = sum(1 for d in envoi.destinataires.all() if d.statut == DStatut.ECHEC)
-    if parti and echecs:
-        notes.insert(0, f'Envoyé aux autres avec {echecs} échec{"s" if echecs > 1 else ""} : envoyé quand même à '
-                        f'{apprenant.prenom}.')
-    return retenus, ' '.join(notes)
+    return retenus, ' '.join(_note_echecs(envoi, apprenant, parti) + notes)
+
+
+def _avec_entreprise(retenus, entreprise, deja, parti):
+    """Son entreprise est ajoutée si elle n'est pas déjà destinataire ; sinon une note le dit."""
+    if not deja:
+        retenus.append((Categorie.ENTREPRISE, entreprise))
+        return []
+    return [f'Son entreprise {entreprise.raison_sociale} {"l’a déjà reçu." if parti else "le reçoit déjà."}']
+
+
+def _lui_recoit(categories, entreprise, convention):
+    """L'apprenant lui-même est destinataire : apprenants, ou particuliers s'il n'a pas d'entreprise (pas de convention
+    pour un particulier)."""
+    lui = APPRENANT in categories or (PARTICULIER in categories and entreprise is None)
+    return lui and not (convention and entreprise is None)
+
+
+def _note_echecs(envoi, apprenant, parti):
+    echecs = sum(1 for d in envoi.destinataires.all() if d.statut == DStatut.ECHEC) if parti else 0
+    if not echecs:
+        return []
+    return [f'Envoyé aux autres avec {echecs} échec{"s" if echecs > 1 else ""} : envoyé quand même à {apprenant.prenom}.']
 
 
 def _pour(retenus):
@@ -144,36 +158,43 @@ def arrivee(session, apprenant):
     """À l'inscription d'un apprenant : rappel « À envoyer vous-même » sur les envois créés à la main déjà partis, ajout
     aux envois créés à la main à venir ; rend ce que la fenêtre « Que doit recevoir … ? » propose."""
     envois = list(session.envois.prefetch_related('elements', 'destinataires').order_by('date_envoi', 'heure_envoi', 'id'))
-    partis, a_envoyer, a_venir = [], [], []
+    listes = {'partis': [], 'a_envoyer': [], 'a_venir': []}
     with transaction.atomic():
         for envoi in envois:
-            parti = envoi.statut == Envoi.Statut.ENVOYE
-            if not parti and envoi.motif_blocage:
-                continue  # SCRUM-202 : se débloque tout seul avec ses destinataires
-            trouve = cibles(envoi, apprenant, parti)
-            if trouve is None:
-                continue
-            retenus, note = trouve
-            if not parti and not retenus:
-                continue  # son entreprise le reçoit déjà : rien à ajouter
-            if envoi.code_plan:
-                (partis if parti else a_venir).append(_ligne(envoi, retenus, note, parti))
-            elif parti:
-                if retenus:
-                    _ecrire(envoi, retenus, DStatut.A_ENVOYER, ajoute_apres=True)
-                    a_envoyer.append(_ligne(envoi, retenus, note, True))
-            elif retenus:
-                _ecrire(envoi, retenus)
-                a_venir.append({**_ligne(envoi, retenus, note, False), 'ajoute': True})
+            _classer(envoi, apprenant, listes)
     entreprise = apprenant.entreprise_cliente
-    convention_recue = entreprise is not None and any(
-        e.statut == Envoi.Statut.ENVOYE and TypeModele.CONVENTION in _types(e)
-        and (Categorie.ENTREPRISE, entreprise.pk) in _presents(e) for e in envois)
     contrats = any(_types(e) & {TypeModele.CONVENTION, TypeModele.CONTRAT} for e in envois)
     return {'apprenant': {'id': apprenant.pk, 'prenom': apprenant.prenom, 'nom': apprenant.nom,
                           'entreprise': entreprise.raison_sociale if entreprise else ''},
-            'convention_contrat': contrats, 'convention_recue': convention_recue,
-            'partis': partis, 'a_envoyer': a_envoyer, 'a_venir': a_venir}
+            'convention_contrat': contrats, 'convention_recue': _convention_recue(envois, entreprise), **listes}
+
+
+def _classer(envoi, apprenant, listes):
+    """Range un envoi dans la fenêtre « Que doit recevoir … ? » ; envoi créé à la main : rappel (déjà parti) ou ajout
+    immédiat (à venir)."""
+    parti = envoi.statut == Envoi.Statut.ENVOYE
+    if not parti and envoi.motif_blocage:
+        return  # SCRUM-202 : se débloque tout seul avec ses destinataires
+    trouve = cibles(envoi, apprenant, parti)
+    if trouve is None:
+        return
+    retenus, note = trouve
+    if not retenus and (not parti or not envoi.code_plan):
+        return  # son entreprise le reçoit (ou l'a reçu) déjà : rien à ajouter
+    if envoi.code_plan:
+        listes['partis' if parti else 'a_venir'].append(_ligne(envoi, retenus, note, parti))
+    elif parti:
+        _ecrire(envoi, retenus, DStatut.A_ENVOYER, ajoute_apres=True)
+        listes['a_envoyer'].append(_ligne(envoi, retenus, note, True))
+    else:
+        _ecrire(envoi, retenus)
+        listes['a_venir'].append({**_ligne(envoi, retenus, note, False), 'ajoute': True})
+
+
+def _convention_recue(envois, entreprise):
+    return entreprise is not None and any(
+        e.statut == Envoi.Statut.ENVOYE and TypeModele.CONVENTION in _types(e)
+        and (Categorie.ENTREPRISE, entreprise.pk) in _presents(e) for e in envois)
 
 
 def _inscrit(session, apprenant_id):
@@ -238,6 +259,68 @@ def _envoyer_a_lui(envoi, lignes):
     return sum(1 for d in destinataires if d.statut == DStatut.ENVOYE)
 
 
+def _parti_du_plan(session, envoi_id):
+    envoi = envoi_service._envoi_de_la_session(session, envoi_id)
+    if envoi.statut != Envoi.Statut.ENVOYE or not envoi.code_plan:
+        raise ErreurMetier('ENVOI_PAS_PARTI', 'Cet envoi n’est pas encore parti : rechargez la page.', 409)
+    return envoi
+
+
+def _a_venir_choisi(session, choix):
+    """(envoi à venir, date, heure, date changée) ; une nouvelle date est contrôlée (SCRUM-198)."""
+    envoi = envoi_service._pas_encore_parti(envoi_service._envoi_de_la_session(session, choix['id']))
+    change = (choix['date'], choix['heure']) != (envoi.date_envoi, envoi.heure_envoi)
+    if change:
+        controler_a_venir(choix['date'], choix['heure'])
+    return envoi, choix['date'], choix['heure'], change
+
+
+def _ajouter(envoi, apprenant, parti):
+    """Lignes écrites pour lui (et son entreprise) sur l'envoi ; [] si rien à ajouter."""
+    trouve = cibles(envoi, apprenant, parti)
+    if not trouve or not trouve[0]:
+        return []
+    return _ecrire(envoi, trouve[0], ajoute_apres=parti)
+
+
+def _apres_retrait(session, apprenant, entreprise, quitte):
+    """Destinataires possibles par catégorie une fois l'apprenant (et son entreprise si elle quitte) retiré."""
+    par_categorie = destinataires_par_categorie(session)
+    for categorie in (APPRENANT, PARTICULIER):
+        par_categorie[categorie] = [p for p in par_categorie[categorie] if p[1].pk != apprenant.pk]
+    if quitte:
+        par_categorie[ENTREPRISE] = [p for p in par_categorie[ENTREPRISE] if p[1].pk != entreprise.pk]
+    return par_categorie
+
+
+@dataclass
+class _Bilan:
+    """Ce que le retrait d'un apprenant change aux envois de la session."""
+    a_retirer: list = field(default_factory=list)
+    a_bloquer: dict = field(default_factory=dict)
+    a_supprimer: list = field(default_factory=list)
+    envois_lui: int = 0
+    envois_entreprise: int = 0
+    recus: int = 0
+
+
+def _retrait_envoi(envoi, lui, sienne, par_categorie, bilan):
+    """Envoi à venir : ses lignes sont retirées ; vide, il est bloqué (plan type, SCRUM-202) ou supprimé."""
+    bilan.envois_lui += bool(lui)
+    bilan.envois_entreprise += bool(sienne)
+    if not (lui or sienne):
+        return
+    bilan.a_retirer += [d.pk for d in lui + sienne]
+    if len(lui) + len(sienne) < envoi.nombre_lignes:
+        return
+    categories = tuple(c for c in envoi.categories_plan.split(',') if c in par_categorie)
+    motif = motif_blocage(categories, par_categorie) if envoi.code_plan and categories else ''
+    if motif:
+        bilan.a_bloquer[envoi.pk] = motif
+    else:
+        bilan.a_supprimer.append(envoi.pk)
+
+
 class ArriveeApprenantService:
 
     @staticmethod
@@ -252,35 +335,16 @@ class ArriveeApprenantService:
         ids = list(envoyer) + [d['id'] for d in a_venir]
         if len(set(ids)) != len(ids):
             raise ErreurMetier('ENVOI_EN_DOUBLE', 'Un envoi est présent deux fois : rechargez la page.')
-        partis = []
-        for envoi_id in envoyer:
-            envoi = envoi_service._envoi_de_la_session(session, envoi_id)
-            if envoi.statut != Envoi.Statut.ENVOYE or not envoi.code_plan:
-                raise ErreurMetier('ENVOI_PAS_PARTI', 'Cet envoi n’est pas encore parti : rechargez la page.', 409)
-            partis.append(envoi)
-        venir = []
-        for d in a_venir:
-            envoi = envoi_service._pas_encore_parti(envoi_service._envoi_de_la_session(session, d['id']))
-            change = (d['date'], d['heure']) != (envoi.date_envoi, envoi.heure_envoi)
-            if change:
-                controler_a_venir(d['date'], d['heure'])
-            venir.append((envoi, d['date'], d['heure'], change))
-        ajoutes = 0
+        partis = [_parti_du_plan(session, envoi_id) for envoi_id in envoyer]
+        venir = [_a_venir_choisi(session, d) for d in a_venir]
         with transaction.atomic():
             for envoi, jour, heure, change in venir:
-                trouve = cibles(envoi, apprenant, False)
-                if trouve and trouve[0]:
-                    _ecrire(envoi, trouve[0])
+                _ajouter(envoi, apprenant, False)
                 if change:
                     _a_part(envoi, apprenant, jour, heure, utilisateur)
-                ajoutes += 1
-            lignes = []
-            for envoi in partis:
-                trouve = cibles(envoi, apprenant, True)
-                if trouve and trouve[0]:
-                    lignes.append((envoi, _ecrire(envoi, trouve[0], ajoute_apres=True)))
-        recus = sum(1 for envoi, ajout in lignes if _envoyer_a_lui(envoi, ajout))
-        return {'recus': recus, 'ajoutes': ajoutes}
+            lignes = [(envoi, _ajouter(envoi, apprenant, True)) for envoi in partis]
+        recus = sum(1 for envoi, ajout in lignes if ajout and _envoyer_a_lui(envoi, ajout))
+        return {'recus': recus, 'ajoutes': len(venir)}
 
     @staticmethod
     def _effets_retrait(session, apprenant):
@@ -288,39 +352,24 @@ class ArriveeApprenantService:
         restants = [a for a in session.apprenants.select_related('entreprise_cliente') if a.pk != apprenant.pk]
         entreprise = apprenant.entreprise_cliente
         quitte = entreprise is not None and not any(a.entreprise_cliente_id == entreprise.pk for a in restants)
-        par_categorie = destinataires_par_categorie(session)
-        par_categorie[APPRENANT] = [p for p in par_categorie[APPRENANT] if p[1].pk != apprenant.pk]
-        par_categorie[PARTICULIER] = [p for p in par_categorie[PARTICULIER] if p[1].pk != apprenant.pk]
-        if quitte:
-            par_categorie[ENTREPRISE] = [p for p in par_categorie[ENTREPRISE] if p[1].pk != entreprise.pk]
-        a_retirer, a_bloquer, a_supprimer = [], {}, []
-        envois_lui = envois_entreprise = recus = 0
+        par_categorie = _apres_retrait(session, apprenant, entreprise, quitte)
+        bilan = _Bilan()
         for envoi in session.envois.prefetch_related('destinataires'):
             lignes = list(envoi.destinataires.all())
+            envoi.nombre_lignes = len(lignes)
             lui = [d for d in lignes if d.categorie == Categorie.APPRENANT and d.apprenant_id == apprenant.pk]
             sienne = [d for d in lignes if quitte and d.categorie == Categorie.ENTREPRISE
                       and d.entreprise_id == entreprise.pk]
-            if envoi.statut == Envoi.Statut.ENVOYE:
-                a_retirer += [d.pk for d in lui + sienne if d.statut == DStatut.A_ENVOYER]  # rappel sans objet
-                recus += any(d.statut != DStatut.A_ENVOYER for d in lui)
+            if envoi.statut != Envoi.Statut.ENVOYE:
+                _retrait_envoi(envoi, lui, sienne, par_categorie, bilan)
                 continue
-            envois_lui += bool(lui)
-            envois_entreprise += bool(sienne)
-            if not (lui or sienne):
-                continue
-            a_retirer += [d.pk for d in lui + sienne]
-            if len(lui) + len(sienne) < len(lignes):
-                continue
-            categories = tuple(c for c in envoi.categories_plan.split(',') if c in par_categorie)
-            motif = motif_blocage(categories, par_categorie) if envoi.code_plan and categories else ''
-            if motif:
-                a_bloquer[envoi.pk] = motif
-            else:
-                a_supprimer.append(envoi.pk)
-        effets = {'envois': envois_lui, 'supprimes': len(a_supprimer), 'bloques': len(a_bloquer), 'recus': recus,
-                  'entreprise': ({'nom': entreprise.raison_sociale, 'envois': envois_entreprise}
-                                 if quitte and envois_entreprise else None)}
-        return effets, a_retirer, a_bloquer, a_supprimer
+            bilan.a_retirer += [d.pk for d in lui + sienne if d.statut == DStatut.A_ENVOYER]  # rappel sans objet
+            bilan.recus += any(d.statut != DStatut.A_ENVOYER for d in lui)
+        effets = {'envois': bilan.envois_lui, 'supprimes': len(bilan.a_supprimer), 'bloques': len(bilan.a_bloquer),
+                  'recus': bilan.recus,
+                  'entreprise': ({'nom': entreprise.raison_sociale, 'envois': bilan.envois_entreprise}
+                                 if quitte and bilan.envois_entreprise else None)}
+        return effets, bilan.a_retirer, bilan.a_bloquer, bilan.a_supprimer
 
     def apercu_retrait(self, utilisateur, session_id, apprenant_id):
         """GET /sessions/<id>/apprenants/<a>/retrait : ce que le retrait changera aux envois (message de confirmation)."""

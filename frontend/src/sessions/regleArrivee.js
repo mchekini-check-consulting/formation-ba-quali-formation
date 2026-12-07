@@ -74,7 +74,8 @@ export function messageArrivee(apprenant, { recus, ajoutes }) {
   const nom = `${apprenant.prenom} ${apprenant.nom}`
   const parties = []
   if (recus) parties.push(`a reçu ${pluriel(recus, 'document déjà envoyé', 'documents déjà envoyés')}`)
-  if (ajoutes) parties.push(`fait partie des destinataires ${ajoutes > 1 ? `des ${ajoutes} envois à venir` : 'de 1 envoi à venir'}`)
+  const aVenir = ajoutes > 1 ? `des ${ajoutes} envois à venir` : 'de 1 envoi à venir'
+  if (ajoutes) parties.push(`fait partie des destinataires ${aVenir}`)
   return parties.length ? `${nom} ${parties.join(' et ')}.` : null
 }
 
@@ -122,7 +123,8 @@ export function textesRetrait(apercu, prenom) {
 export function messageRetrait(apprenant, retrait) {
   let texte = `Retrait de la session effectué pour ${apprenant.prenom} ${apprenant.nom}.`
   const n = retrait?.envois
-  if (n) texte += ` ${n > 1 ? `Les ${n} envois à venir ne lui seront pas envoyés` : 'L’envoi à venir ne lui sera pas envoyé'}.`
+  const pasEnvoyes = n > 1 ? `Les ${n} envois à venir ne lui seront pas envoyés` : 'L’envoi à venir ne lui sera pas envoyé'
+  if (n) texte += ` ${pasEnvoyes}.`
   const e = retrait?.entreprise
   if (n && e) texte += ` Son entreprise ${e.nom} ne ${n > 1 ? 'les' : 'le'} recevra pas non plus.`
   else if (e) texte += ` Son entreprise ${e.nom} ne recevra pas ${lesEnvois(e.envois)}.`
