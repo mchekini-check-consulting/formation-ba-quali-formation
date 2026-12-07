@@ -642,6 +642,24 @@ class Envoi(models.Model):
     date_envoi_reelle = models.DateTimeField(null=True, blank=True)  # SCRUM-175 : départ réel (ou tentative)
     motif_non_envoi = models.CharField(max_length=255, blank=True, default='')
 
+    # SCRUM-202 : envoi créé depuis le plan type. Le fichier ou le questionnaire est facultatif : sans élément, l'envoi
+    # attend son fichier (« Document à ajouter » / « Questionnaire à choisir » selon `attente`) et ne part pas.
+    # `nom_plan` : nom de la ligne du plan (« Convention de formation »), affiché tant qu'il n'y a pas d'élément.
+    # `categories_plan` : destinataires de la ligne (« ENTREPRISE,APPRENANT » ; PARTICULIER = apprenant sans entreprise).
+    # `motif_blocage` : « Bloqué » tant qu'aucun destinataire de la ligne n'existe dans la session (ne part pas, se
+    # débloque tout seul). Date et heure conseillées gardées à côté de la date et de l'heure d'envoi.
+    class Attente(models.TextChoices):
+        DOCUMENT = 'DOCUMENT', 'Document à ajouter'
+        QUESTIONNAIRE = 'QUESTIONNAIRE', 'Questionnaire à choisir'
+
+    code_plan = models.CharField(max_length=30, blank=True, default='')
+    nom_plan = models.CharField(max_length=100, blank=True, default='')
+    attente = models.CharField(max_length=13, choices=Attente.choices, blank=True, default='')
+    categories_plan = models.CharField(max_length=40, blank=True, default='')
+    motif_blocage = models.CharField(max_length=100, blank=True, default='')
+    date_conseillee = models.DateField(null=True, blank=True)
+    heure_conseillee = models.TimeField(null=True, blank=True)
+
     class Meta:
         db_table = 'envoi'
         ordering = ('date_envoi', 'heure_envoi', 'id')

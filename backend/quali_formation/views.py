@@ -42,14 +42,17 @@ from quali_formation.logging.middleware import DEJA_ECRIT
 from quali_formation.models import Utilisateur
 from quali_formation.notifications import notification_service
 from quali_formation.parametres_emails import parametres_emails_service
+from quali_formation.plan_type import plan_type_service
 from quali_formation.questionnaires_session import questionnaires_session_service
 from quali_formation.reponses import reponse_service
 from quali_formation.serializers import (
     AjoutApprenantsSerializer,
+    AjouterElementSerializer,
     AjoutFormateursSerializer,
     ApprenantCreationSerializer,
     ApprenantInscritSerializer,
     ApprenantSerializer,
+    CreerPlanSerializer,
     EntrepriseCreationSerializer,
     EntrepriseSerializer,
     EnvoiSerializer,
@@ -60,6 +63,7 @@ from quali_formation.serializers import (
     FormationEcritureSerializer,
     FormationSerializer,
     ItemSerializer,
+    LignePlanSortieSerializer,
     PersonneCreationSerializer,
     ProgrammerEnvoiSerializer,
     RechercheSessionsSerializer,
@@ -349,6 +353,41 @@ def envois_session(request, utilisateur, pk):
         return Response({'envois': EnvoiSerializer(envoi_service.lister(utilisateur, pk), many=True).data})
     except ErreurMetier as e:
         return _erreur(e)
+
+@api_view(["GET", "POST"])
+@_connexion_requise
+def plan_session(request, utilisateur, pk):
+    """SCRUM-202 : GET /sessions/<id>/plan/ -> {formation, lignes} du plan type avec leur date calculée ; POST {lignes:
+    [{code, date, heure, element?}]} -> 201 {envois} créés ; 400 PLAN_VIDE / LIGNE_INCONNUE / DATE_PASSEE /
+    ELEMENT_INCOMPATIBLE / ELEMENT_INTROUVABLE (rien n'est créé), 401, 404 SESSION_INTROUVABLE, 409 PLAN_DEJA_CREE."""
+    try:
+        if request.method == 'POST':
+            entree = CreerPlanSerializer(data=request.data)
+            entree.is_valid(raise_exception=True)
+            envois = plan_type_service.creer(utilisateur, pk, entree.validated_data['lignes'])
+            return Response({'envois': EnvoiSerializer(envois, many=True).data}, status=status.HTTP_201_CREATED)
+        session, lignes = plan_type_service.proposer(utilisateur, pk)
+        return Response({'formation': session.formation.intitule,
+                         'lignes': LignePlanSortieSerializer(lignes, many=True).data})
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def element_a_ajouter(request, utilisateur, pk, envoi):
+    """SCRUM-202 : POST /sessions/<id>/envois/<envoi>/element {type, reference, date?, heure?} -> l'envoi complété ;
+    400 DATE_PASSEE (nouvelle date obligatoire) / ELEMENT_INCOMPATIBLE / ELEMENT_INTROUVABLE, 401, 404, 409
+    ENVOI_COMPLET / ENVOI_DEJA_PARTI."""
+    try:
+        entree = AjouterElementSerializer(data=request.data)
+        entree.is_valid(raise_exception=True)
+        d = entree.validated_data
+        complete = plan_type_service.ajouter_element(utilisateur, pk, envoi, d, d.get('date'), d.get('heure'))
+        return Response(EnvoiSerializer(complete).data)
+    except ErreurMetier as e:
+        return _erreur(e)
+
 
 @api_view(["PUT", "DELETE"])
 @_connexion_requise

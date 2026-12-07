@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { EnvoisQuestionnaires } from './EnvoisQuestionnaires'
+import { EncartSansEnvoi } from './FenetrePlanEnvoi'
 import { PanneauEnvoi } from './PanneauEnvoi'
 import { messageAdresseCentre, messageProgramme } from './regleEnvoi'
 import { envoisAvecQuestionnaires } from './regleQuestionnaires'
@@ -15,7 +16,8 @@ import { envoisSession, etatAdresseCentre } from './serviceApi'
 // « + Ajouter un questionnaire » (en haut, comme « + Ajouter un document ») ouvre le panneau « Ajouter un envoi » de la
 // SCRUM-170 orienté questionnaires ; après « Programmer », message de confirmation et l'envoi entre dans la frise.
 // Adresse e-mail du centre non renseignée : même message que l'onglet Documents (SCRUM-206).
-export function OngletQuestionnaires({ session }) {
+// SCRUM-169 : session sans aucun envoi (ni document ni questionnaire) -> encart « Choisir le plan d'envoi ».
+export function OngletQuestionnaires({ session, onChoisirPlan }) {
   const [envois, setEnvois] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
   const [panneau, setPanneau] = useState(false)
@@ -32,6 +34,8 @@ export function OngletQuestionnaires({ session }) {
   let contenu
   if (envois === null) {
     contenu = erreurChargement ? <ErreurChargement erreur={erreurChargement} /> : <p className="chargement">Chargement des envois…</p>
+  } else if (envois.length === 0) {
+    contenu = <EncartSansEnvoi onChoisirPlan={onChoisirPlan} />
   } else if (envoisAvecQuestionnaires(envois).length === 0) {
     contenu = <p className="oq-vide">Aucun questionnaire envoyé ni programmé pour cette session.</p>
   } else {

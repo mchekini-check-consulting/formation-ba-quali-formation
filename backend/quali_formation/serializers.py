@@ -454,6 +454,46 @@ class ProgrammerEnvoiSerializer(serializers.Serializer):
     mode = serializers.ChoiceField(choices=Envoi.Mode.choices)
 
 
+class LignePlanSerializer(serializers.Serializer):
+    """SCRUM-202 : une ligne cochée du plan type : code, date et heure d'envoi, fichier ou questionnaire facultatif."""
+
+    code = serializers.CharField(max_length=30)
+    date = serializers.DateField()
+    heure = serializers.TimeField()
+    element = ElementEnvoiSerializer(required=False, allow_null=True)
+
+
+class CreerPlanSerializer(serializers.Serializer):
+    """POST /sessions/<id>/plan/ : les lignes cochées."""
+
+    lignes = serializers.ListField(child=LignePlanSerializer(), min_length=1, max_length=20)
+
+
+class AjouterElementSerializer(ElementEnvoiSerializer):
+    """POST /sessions/<id>/envois/<envoi>/element : le fichier ou le questionnaire, et une nouvelle date (obligatoire
+    seulement si celle de l'envoi est passée)."""
+
+    date = serializers.DateField(required=False)
+    heure = serializers.TimeField(required=False)
+
+
+class LignePlanSortieSerializer(serializers.Serializer):
+    """SCRUM-202 : une ligne proposée par GET /sessions/<id>/plan/."""
+
+    code = serializers.CharField()
+    nom = serializers.CharField()
+    attente = serializers.CharField()
+    mode = serializers.CharField()
+    categories = serializers.ListField()
+    date_conseillee = serializers.DateField()
+    heure_conseillee = serializers.TimeField(format='%H:%M')
+    repere = serializers.CharField()
+    depassee = serializers.BooleanField()
+    date = serializers.DateField()
+    heure = serializers.TimeField(format='%H:%M')
+    motif_blocage = serializers.CharField(allow_blank=True)
+
+
 class EnvoiSerializer(serializers.ModelSerializer):
     """Un envoi programmé, avec ses éléments et ses destinataires."""
 
@@ -467,7 +507,10 @@ class EnvoiSerializer(serializers.ModelSerializer):
     class Meta:
         model = Envoi
         fields = ('id', 'date', 'heure', 'mode', 'date_creation', 'elements', 'destinataires', 'statut',
-                  'motif_non_envoi', 'depart', 'echecs')
+                  'motif_non_envoi', 'depart', 'echecs', 'code_plan', 'nom_plan', 'attente', 'motif_blocage',
+                  'categories_plan', 'date_conseillee', 'heure_conseillee')
+
+    heure_conseillee = serializers.TimeField(format='%H:%M', allow_null=True)  # SCRUM-202
 
     def get_echecs(self, envoi):
         return sum(1 for d in envoi.destinataires.all() if d.statut == 'ECHEC')

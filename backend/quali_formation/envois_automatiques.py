@@ -43,6 +43,7 @@ from quali_formation.envois import (
     TYPES_MIME,
     document_de_fin_dans_envoi,
     envoi_service,
+    envois_prets,
     interlocuteur_destinataire,
     maintenant_paris,
 )
@@ -60,6 +61,7 @@ from quali_formation.notifications import (
     notifier_echecs,
     retirer_non_lues,
 )
+from quali_formation.plan_type import plan_type_service
 from quali_formation.reponses import lien_personnel
 from quali_formation.services import ErreurMetier, email_entreprise, session_service
 from quali_formation.verification_email import echec_simule, sans_adresse_simulee
@@ -375,12 +377,15 @@ def envois_dus(maintenant=None):
     les envois supprimés ne partent jamais (critère 4)."""
     maintenant = maintenant or maintenant_paris()
     arrive = Q(date_envoi__lt=maintenant.date()) | Q(date_envoi=maintenant.date(), heure_envoi__lte=maintenant.time())
-    return Envoi.objects.filter(arrive, mode=Envoi.Mode.AUTOMATIQUE, statut=Statut.PROGRAMME)
+    # SCRUM-202 : un envoi sans fichier ou bloqué ne part pas
+    return envois_prets(Envoi.objects.filter(arrive, mode=Envoi.Mode.AUTOMATIQUE, statut=Statut.PROGRAMME))
 
 
 def envoyer_les_envois_dus(maintenant=None):
     """Expédie chaque envoi dû, verrouillé pendant son expédition (un autre serveur passe au suivant). Renvoie le
-    nombre d'envois traités."""
+    nombre d'envois traités. SCRUM-202 : d'abord, débloque les envois du plan type dont un destinataire existe
+    maintenant (une entreprise ajoutée à la fiche d'un apprenant, par exemple)."""
+    plan_type_service.debloquer_tous()
     traites = 0
     for pk in list(envois_dus(maintenant).values_list('pk', flat=True)):
         with transaction.atomic():
