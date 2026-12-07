@@ -97,7 +97,8 @@ describe('Cloche de notifications (SCRUM-203)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Clôture automatique/ }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/sessions/5/emargement/12'))
     expect(lues).toEqual([9])
-    expect(pastille()).toBe('1')
+    // la pastille se met à jour après la réponse du serveur : on l'attend (sinon le test dépend de la vitesse du poste)
+    await waitFor(() => expect(pastille()).toBe('1'))
   })
 
   it('notification déjà lue : pas de point, rien à marquer ; aucune notification : message', async () => {
