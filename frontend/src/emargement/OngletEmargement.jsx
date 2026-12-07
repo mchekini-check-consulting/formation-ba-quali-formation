@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
+import Icone from '../components/Icone'
 import {
   horaires, joursAffiches, joursDeLaPeriode, jourLisible, JOURS_EN_PLUS, nombreDeJours, pastille, periodeParDefaut, PERIODES, texteJours,
 } from './reglesEmargement'
@@ -12,21 +13,26 @@ import './emargement.css'
 function DemiJournee({ feuille, sessionId }) {
   const navigate = useNavigate()
   const { texte, classe } = pastille(feuille)
+  const matin = feuille.periode === 'MATIN'
   const ouvrir = () => void navigate(`/sessions/${sessionId}/emargement/${feuille.id}`)
   const ecran = () => void navigate(`/sessions/${sessionId}/emargement/${feuille.id}/ecran`)
   const attendus = `${feuille.attendus} apprenant${feuille.attendus > 1 ? 's' : ''} attendu${feuille.attendus > 1 ? 's' : ''}`
   return (
-    <article className="em-demi" aria-label={`${feuille.periode_libelle} ${horaires(feuille)}`}>
-      {/* Une seule ligne (maquette prototype-sessions › Émargement) : à gauche la demi-journée et les attendus (ou le
-          formateur) ; à droite la pastille puis les boutons ; sur petit écran, ils passent sous le texte */}
-      <div className="em-demi-texte">
-        <div className="em-demi-tete">
-          <b>{feuille.periode_libelle}</b> <span className="em-aide">{horaires(feuille)}</span>
-        </div>
-        <p className="em-aide">{['A_VENIR', 'A_LANCER'].includes(feuille.statut) ? attendus : feuille.formateur}</p>
-      </div>
-      <div className="em-demi-actions">
+    <article className={`em-demi ${matin ? 'em-demi-matin' : 'em-demi-apres'}`} aria-label={`${feuille.periode_libelle} ${horaires(feuille)}`}>
+      {/* Carte (maquette prototype-sessions, emcard) : en haut l'icône (soleil le matin, coucher de soleil l'après-midi)
+          et la pastille ; en bas la demi-journée et les attendus (ou le formateur), les boutons à droite */}
+      <div className="em-demi-haut">
+        <span className="em-demi-ic" aria-hidden="true"><Icone nom={matin ? 'soleil' : 'coucher'} taille={24} /></span>
         <span className={`pill ${classe}`}>{texte}</span>
+      </div>
+      <div className="em-demi-bas">
+        <div className="em-demi-texte">
+          <div className="em-demi-tete">
+            <b>{feuille.periode_libelle}</b> <span className="em-aide">{horaires(feuille)}</span>
+          </div>
+          <p className="em-aide">{['A_VENIR', 'A_LANCER'].includes(feuille.statut) ? attendus : feuille.formateur}</p>
+        </div>
+        <div className="em-demi-actions">
         {['A_VENIR', 'A_LANCER'].includes(feuille.statut) && <button type="button" className="btn btn-line btn-sm" onClick={ouvrir}>Ouvrir</button>}
         {feuille.statut === 'A_LANCER' && <button type="button" className="btn btn-primary btn-sm" onClick={ecran}>▶ Lancer</button>}
         {feuille.statut === 'EN_COURS' && (
@@ -40,6 +46,7 @@ function DemiJournee({ feuille, sessionId }) {
         {feuille.statut === 'CLOTUREE' && <FichiersFeuille sessionId={sessionId} feuille={feuille} />}
         {feuille.statut === 'CLOTUREE' && <button type="button" className="btn btn-line btn-sm" onClick={ouvrir}>Détail</button>}
         {feuille.statut === 'NON_EMARGEE' && <button type="button" className="btn btn-line btn-sm" onClick={ouvrir}>Voir</button>}
+        </div>
       </div>
     </article>
   )
@@ -91,8 +98,12 @@ export function OngletEmargement({ session }) {
       </div>
       {jours.length === 0 && <p className="em-aide">Aucune demi-journée pour cette période.</p>}
       {jours.map((jour) => (
+        // Un cadre blanc par jour (maquette prototype-sessions, emday2) : la date, « Aujourd'hui », le nombre de demi-journées
         <div key={jour.date} className="em-jour">
-          <h3>{jourLisible(jour.date)}{jour.date === aujourdHui && <span className="pill em-p-info">Aujourd’hui</span>}</h3>
+          <div className="em-jour-tete">
+            <h3>{jourLisible(jour.date)}{jour.date === aujourdHui && <span className="pill em-p-info">Aujourd’hui</span>}</h3>
+            <span className="em-jour-sous">{jour.feuilles.length} demi-journée{jour.feuilles.length > 1 ? 's' : ''}</span>
+          </div>
           <div className="em-demis">
             {jour.feuilles.map((f) => <DemiJournee key={f.id} feuille={f} sessionId={session.id} />)}
           </div>

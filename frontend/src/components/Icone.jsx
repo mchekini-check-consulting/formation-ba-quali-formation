@@ -57,6 +57,9 @@ const ICONES = {
   questionnaire: 'M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 8h8M8 12h8M8 16h5',
   quiz: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 4 2c-.9.6-1.5 1.2-1.5 2.3M12 17.2v.1',
   arrow: 'M5 12h14M13 6l6 6-6 6',
+  // Émargement : matin (soleil) et après-midi (coucher de soleil)
+  soleil: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  coucher: 'M17 18a5 5 0 0 0-10 0M12 2v7M8 6l4 3 4-3M4.2 10.2l1.4 1.4M2 18h2M20 18h2M18.4 11.6l1.4-1.4M2 22h20',
   back: 'M19 12H5M11 6l-6 6 6 6',
   x: 'M6 6l12 12M18 6L6 18',
   alert: 'M12 3l9.5 17h-19zM12 10v4M12 17v.5',
