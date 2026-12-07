@@ -178,7 +178,11 @@ class NotificationsTests(EnvoisBase):
 
     def test_planificateur_cree_les_rappels(self):
         self.rappel()
+        # La boucle ferme les connexions trop vieilles (close_old_connections) : en test, sur PostgreSQL, elle fermait
+        # celle du test (transaction en cours) -> « the connection is closed », puis les tests suivants en cascade.
+        # Neutralisée ici : la fermeture des connexions n'est pas ce que vérifie ce test.
         with mock.patch('quali_formation.notifications.maintenant_paris', return_value=VEILLE), \
+                mock.patch('quali_formation.envois_automatiques.close_old_connections'), \
                 mock.patch('quali_formation.envois_automatiques.envoyer_les_envois_dus'), \
                 mock.patch('quali_formation.envois_automatiques.time.sleep', side_effect=lambda _: auto._demarre.clear()):
             auto._demarre.set()

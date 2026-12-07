@@ -259,6 +259,19 @@ class LienFormateurTests(Base):
 
 
 class LancementTests(Base):
+    def test_lancement_d_une_feuille_avec_formateur_ouvre_la_feuille(self):
+        # PostgreSQL refusait de verrouiller la feuille en même temps que son formateur (facultatif) : « FOR UPDATE
+        # cannot be applied to the nullable side of an outer join » -> erreur serveur au lancement. SQLite ignore ce
+        # verrouillage : ce test n'échouait que sur PostgreSQL.
+        feuille = self.feuille()
+        self.assertIsNotNone(feuille.formateur)
+        self.heure(a(LUNDI, 9))
+        reponse = self.lancer(feuille)
+        self.assertEqual((reponse.status_code, reponse.json()['statut']), (200, 'EN_COURS'), reponse.content)
+        feuille.refresh_from_db()
+        self.assertEqual((feuille.ouverte_le, feuille.formateur, feuille.signature_formateur),
+                         (a(LUNDI, 9), self.nadia, SIGNATURE))
+
     def test_rg_e06_lancement_de_15_minutes_avant_le_debut_jusqu_a_la_fin(self):
         feuille = self.feuille()
         self.heure(a(LUNDI, 8, 44))

@@ -661,7 +661,8 @@ def _refus_lancement(feuille, a):
 def lancer(feuille_id, signature, ouverture, utilisateur=None):
     """RG-E06 : ouvre la demi-journée avec la signature du formateur. `ouverture` : LIEN (lien du formateur) ou COMPTE
     (écran formateur ouvert depuis le compte d'un gestionnaire, la signature reste celle du formateur, RG-E04)."""
-    feuille = FeuilleEmargement.objects.select_for_update().select_related('session__formation', 'formateur') \
+    # Verrou sur la feuille seule (of=('self',)) : PostgreSQL refuse de verrouiller le formateur, facultatif
+    feuille = FeuilleEmargement.objects.select_for_update(of=('self',)).select_related('session__formation', 'formateur') \
         .get(pk=feuille_id)
     a = maintenant()
     if not lancement_possible(feuille, a):
