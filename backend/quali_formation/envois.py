@@ -106,6 +106,21 @@ def interlocuteur_destinataire(categorie, objet, email):
     return ' '.join(n for n in (objet.interlocuteur_prenom, objet.interlocuteur_nom) if n)
 
 
+
+def document_de_fin_dans_envoi(envoi):
+    """SCRUM-274 (RG-E33) : un envoi qui contient le certificat de réalisation ou l'attestation de fin de formation
+    ne part que si toutes les demi-journées de la session sont clôturées ou non émargées : le message, ou None.
+    La programmation, elle, reste possible (décision BA du 06/12/2026)."""
+    from quali_formation.emargement_heures import (
+        document_de_fin_bloque,  # import ici : il importe ce module
+    )
+    for element in envoi.elements.all():
+        if element.type == EnvoiElement.Type.DOCUMENT:
+            bloque = document_de_fin_bloque(element.reference, envoi.session)
+            if bloque:
+                return bloque
+    return None
+
 class EnvoiService:
     @staticmethod
     def _fichier_choisi(utilisateur, reference, envoi):
@@ -222,6 +237,9 @@ class EnvoiService:
         retenus = [((d.categorie, None), getattr(d, d.categorie.lower()), d.nom, d.email)
                    for d in envoi.destinataires.select_related('apprenant', 'entreprise', 'formateur')]
         self._controler_convention_contrat(choisis, retenus)
+        bloque = document_de_fin_dans_envoi(envoi)
+        if bloque:  # SCRUM-274 (RG-E33) : « Envoyer maintenant » refusé, rien ne part
+            raise ErreurMetier('DEMI_JOURNEES_NON_CLOTUREES', bloque)
 
     @staticmethod
     def _ecrire_contenu(envoi, choisis, retenus):

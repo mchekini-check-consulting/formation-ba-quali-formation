@@ -175,6 +175,8 @@ urlpatterns = [
     path('sessions/<int:pk>/emargement/<int:feuille>/feuille.pdf', views.pdf_feuille),
     path('sessions/<int:pk>/emargement/<int:feuille>/preuves.pdf', views.preuves_feuille),
     path('apprenants/<int:pk>/presences', views.presences_apprenant),
+    # SCRUM-274 (RG-E33) : état de présence de la session, en PDF ou en Excel
+    path('sessions/<int:pk>/etat-presence.<str:format_fichier>', views.etat_presence),
     path('emargement/formateur/<str:lien>/feuilles/<int:feuille>/cloturer', views.cloturer_feuille_formateur),
     path('emargement/formateur/<str:lien>/feuilles/<int:feuille>/apprenants/<int:apprenant>/depart',
          views.depart_apprenant_formateur),
