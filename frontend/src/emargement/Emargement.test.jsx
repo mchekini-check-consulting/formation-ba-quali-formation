@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { routes } from '../App'
 import {
   adresseScan, aideLancement, dateCourte, heureLisible, joursDeLaPeriode, jourLisible, pastille, periodeParDefaut,
@@ -233,30 +235,91 @@ describe('QR code scanné par l’apprenant (SCRUM-265)', () => {
 })
 
 describe('Paramètres › Émargement (SCRUM-263, RG-E34)', () => {
-  it('valeurs par défaut ; chaque changement est enregistré aussitôt', async () => {
-    const fetchMock = simulerBackend()
-    afficher('/parametres')
+  const puts = (fetchMock) => fetchMock.mock.calls.filter(([u, o]) => u.endsWith('/organisme/emargement/') && o?.method === 'PUT')
+  async function carteChargee() {
     const carte = await screen.findByRole('region', { name: 'Émargement' })
     await waitFor(() => expect(within(carte).getByLabelText('Retard à partir de').value).toBe('15'))
-    expect(within(carte).getByLabelText('Rappel automatique aux apprenants qui n’ont pas signé').value).toBe('10')
-    expect(within(carte).getByLabelText('Alerte d’absences répétées (non justifiées)').value).toBe('2')
-    expect(within(carte).queryByText(/Prévenir l’apprenant de son absence/)).toBeNull() // SCRUM-260 en attente
-    fireEvent.change(within(carte).getByLabelText('Retard à partir de'), { target: { value: '30' } })
-    expect(await screen.findByText('Paramètre d’émargement enregistré.')).toBeTruthy()
-    const put = fetchMock.mock.calls.find(([u, o]) => u.endsWith('/organisme/emargement/') && o?.method === 'PUT')
-    expect(JSON.parse(put[1].body)).toEqual({ retard_minutes: 30 })
-    fireEvent.click(within(carte).getByRole('checkbox', { name: /Prévenir l’entreprise cliente/ }))
-    await waitFor(() => expect(fetchMock.mock.calls.filter(([, o]) => o?.method === 'PUT')).toHaveLength(2))
-    expect(within(carte).getAllByDisplayValue('09:00')).toHaveLength(1)
+    return carte
+  }
+
+  it('la phrase, puis Présence, Horaires par défaut et Entreprises clientes, chacune avec son petit titre', async () => {
+    simulerBackend()
+    afficher('/parametres')
+    const carte = await carteChargee()
+    expect(within(carte).getByText(/^Ces réglages valent pour toutes les sessions\. La clôture automatique/)).toBeTruthy()
+    expect(within(carte).getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
+      .toEqual(['Présence', 'Horaires par défaut', 'Entreprises clientes'])
+    expect(within(carte).getByLabelText('Rappel automatique').value).toBe('10')
+    expect(within(carte).getByLabelText('Alerte d’absences répétées').value).toBe('2')
+    expect(within(carte).getByLabelText('Retard à partir de').getAttribute('aria-describedby')).toBe('em-retard-aide')
+    expect(within(carte).getByText('Après ce délai, l’apprenant qui signe est noté « Retard ».')).toBeTruthy()
+    expect(within(carte).getByText('Utilisés pour les feuilles quand le planning ne donne pas d’horaires.')).toBeTruthy()
+    expect(within(carte).getByLabelText('Matin : début').value).toBe('09:00')
+    expect(within(carte).getByLabelText('Après-midi : fin').value).toBe('17:00')
+    const interrupteur = within(carte).getByRole('switch', { name: /Prévenir l’entreprise des absences de ses salariés/ })
+    expect(interrupteur.type).toBe('checkbox')
+    expect(interrupteur.checked).toBe(false)
+    expect(within(carte).queryByText(/Prévenir l’apprenant de son absence/)).toBeNull() // SCRUM-272 en attente
   })
 
-  it('refus du serveur : message', async () => {
+  it('les changements ne sont plus enregistrés aussitôt : « Enregistrer » envoie tous les réglages et confirme', async () => {
+    const fetchMock = simulerBackend()
+    afficher('/parametres')
+    const carte = await carteChargee()
+    fireEvent.change(within(carte).getByLabelText('Retard à partir de'), { target: { value: '30' } })
+    fireEvent.click(within(carte).getByRole('switch'))
+    fireEvent.change(within(carte).getByLabelText('Matin : début'), { target: { value: '08:30' } })
+    expect(puts(fetchMock)).toHaveLength(0)
+    fireEvent.click(within(carte).getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByText('Réglages d’émargement enregistrés.')).toBeTruthy()
+    expect(puts(fetchMock)).toHaveLength(1)
+    expect(JSON.parse(puts(fetchMock)[0][1].body)).toEqual({ retard_minutes: 30, rappel_minutes: 10, alerte_absences: 2,
+      prevenir_entreprise: true, matin_debut: '08:30', matin_fin: '12:30', apres_midi_debut: '13:30', apres_midi_fin: '17:00' })
+  })
+
+  it('« Rétablir les réglages d’origine » remet les valeurs d’origine dans l’écran, sans rien enregistrer', async () => {
+    const fetchMock = simulerBackend()
+    afficher('/parametres')
+    const carte = await carteChargee()
+    fireEvent.change(within(carte).getByLabelText('Retard à partir de'), { target: { value: '5' } })
+    fireEvent.change(within(carte).getByLabelText('Rappel automatique'), { target: { value: '0' } })
+    fireEvent.change(within(carte).getByLabelText('Alerte d’absences répétées'), { target: { value: '3' } })
+    fireEvent.change(within(carte).getByLabelText('Après-midi : début'), { target: { value: '14:00' } })
+    fireEvent.click(within(carte).getByRole('switch'))
+    fireEvent.click(within(carte).getByRole('button', { name: 'Rétablir les réglages d’origine' }))
+    expect(within(carte).getByLabelText('Retard à partir de').value).toBe('15')
+    expect(within(carte).getByLabelText('Rappel automatique').value).toBe('10')
+    expect(within(carte).getByLabelText('Alerte d’absences répétées').value).toBe('2')
+    expect(['Matin : début', 'Matin : fin', 'Après-midi : début', 'Après-midi : fin'].map((l) => within(carte).getByLabelText(l).value))
+      .toEqual(['09:00', '12:30', '13:30', '17:00'])
+    expect(within(carte).getByRole('switch').checked).toBe(false)
+    expect(puts(fetchMock)).toHaveLength(0)
+  })
+
+  it('refus du serveur (fin avant le début) : message dans la carte', async () => {
     simulerBackend({ parametres: () => ok({ code: 'HORAIRES_INVALIDES', detail: 'L’heure de fin doit être après l’heure de début.' }, 400) })
     afficher('/parametres')
-    const carte = await screen.findByRole('region', { name: 'Émargement' })
-    await waitFor(() => expect(within(carte).getAllByDisplayValue('12:30')).toHaveLength(1))
-    fireEvent.change(within(carte).getAllByDisplayValue('12:30')[0], { target: { value: '08:00' } })
-    expect(await within(carte).findByText('L’heure de fin doit être après l’heure de début.')).toBeTruthy()
+    const carte = await carteChargee()
+    fireEvent.change(within(carte).getByLabelText('Matin : fin'), { target: { value: '08:00' } })
+    fireEvent.click(within(carte).getByRole('button', { name: 'Enregistrer' }))
+    expect((await within(carte).findByRole('alert')).textContent).toBe('L’heure de fin doit être après l’heure de début.')
+    expect(screen.queryByText('Réglages d’émargement enregistrés.')).toBeNull()
+  })
+
+  it('l’interrupteur se règle au clavier (case à cocher) ; contours visibles ; listes de 40 px', async () => {
+    simulerBackend()
+    afficher('/parametres')
+    const carte = await carteChargee()
+    const interrupteur = within(carte).getByRole('switch')
+    interrupteur.focus()
+    expect(document.activeElement).toBe(interrupteur)
+    fireEvent.click(interrupteur) // la barre d'espace d'une case à cocher déclenche un clic
+    expect(interrupteur.checked).toBe(true)
+    const css = readFileSync(resolve(process.cwd(), 'src/parametres/carteYousign.css'), 'utf-8')
+    expect(css).toContain('.par-interrupteur input:focus-visible+.par-switch{outline:3px solid var(--brand)')
+    expect(css).toContain('.par-carte .btn:focus-visible{outline:3px solid var(--brand)')
+    expect(css).toContain('.par-champ .par-select,.par-heure{height:40px')
+    expect(css).toContain('@media (max-width:760px){.par-grille,.par-grille-2{grid-template-columns:1fr}}')
   })
 })
 

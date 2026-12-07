@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -109,5 +111,37 @@ describe('Paramètres : connexion à Yousign (SCRUM-248)', () => {
     expect(motifEchec(null)).toBe('raison inconnue.')
     expect(dateDuTest('2026-01-05T08:07:00Z')).toBe('05/01/2026 à 08:07')
     expect(resultatDuTest({ statut: 'REUSSI', date: '2026-01-05T08:07:00Z' })).toBe('05/01/2026 à 08:07 · réussi')
+  })
+})
+
+// Paramètres : cartes « Signature électronique » et « Émargement » (maquette prototype-sessions, menu Paramètres)
+describe('Paramètres : présentation des cartes', () => {
+  const CSS = readFileSync(resolve(process.cwd(), 'src/parametres/carteYousign.css'), 'utf-8')
+  const regle = (selecteur) => {
+    const debut = CSS.indexOf(`\n${selecteur}{`)
+    return debut < 0 ? '' : CSS.slice(CSS.indexOf('{', debut) + 1, CSS.indexOf('}', debut))
+  }
+
+  it('Yousign : phrase grise, une ligne par information, « Tester la connexion » en bas à gauche, aucune clé affichée', async () => {
+    const { carte } = await afficher()
+    expect(within(carte).getByText('Informations de connexion à Yousign. Rien n’est à saisir ici.').className).toBe('par-hint')
+    expect([...carte.querySelectorAll('dt')].map((d) => d.textContent))
+      .toEqual(['Connexion', 'Environnement', 'Clé API', 'Adresse de l’API', 'Dernier test'])
+    expect(valeur(carte, 'Adresse de l’API').querySelector('code')).toBeTruthy()
+    expect(valeur(carte, 'Clé API').textContent).toContain('Enregistrée sur le serveur, dans la variable YOUSIGN_API_KEY')
+    expect(carte.textContent).not.toMatch(/sk_|api_key=|Bearer/i)
+    expect(within(carte).getByRole('button', { name: 'Tester la connexion' }).parentElement.className).toBe('par-actions par-actions-gauche')
+    expect(regle('.par-ysg dt,.par-ysg dd')).toContain('border-top:1px solid var(--line)')
+    expect(regle('.par-ysg dt')).toContain('font-weight:600')
+    expect(CSS).toMatch(/@media \(max-width:640px\)\{\s*\.par-ysg\{grid-template-columns:1fr\}/)
+  })
+
+  it('les trois cartes (E-mails, Signature électronique, Émargement) ont le même cadre', async () => {
+    await afficher()
+    // « E-mails » n'est affichée qu'au gestionnaire (SCRUM-206) : même classe dans son code
+    const cartes = ['Signature électronique (Yousign)', 'Émargement'].map((nom) => screen.getByRole('region', { name: nom }))
+    cartes.forEach((c) => expect(c.className).toBe('card par-carte'))
+    expect(readFileSync(resolve(process.cwd(), 'src/parametres/CarteEmails.jsx'), 'utf-8')).toContain('<section className="card par-carte"')
+    expect(regle('.par-carte')).toContain('padding:22px 24px')
   })
 })

@@ -156,6 +156,22 @@ class ParametresTests(Base):
                          (30, 0, True, time(8, 30)))
         self.assertEqual(self.lister()[0]['heure_debut'], '8h30')  # les feuilles pas lancées suivent
 
+    def test_tous_les_reglages_en_une_fois_fin_apres_le_debut(self):
+        # « Enregistrer » de Paramètres › Émargement envoie tous les réglages ; une fin pas après le début est refusée
+        # et rien n'est enregistré
+        reglages = {'retard_minutes': 5, 'rappel_minutes': 15, 'alerte_absences': 3, 'prevenir_entreprise': True,
+                    'matin_debut': '08:00', 'matin_fin': '12:00', 'apres_midi_debut': '14:00', 'apres_midi_fin': '14:00'}
+        reponse = self.client.put('/organisme/emargement/', json.dumps(reglages), content_type='application/json')
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (400, 'HORAIRES_INVALIDES'))
+        self.assertEqual(reponse.json()['detail'], 'L’heure de fin doit être après l’heure de début.')
+        self.org.refresh_from_db()
+        self.assertEqual((self.org.emargement_retard_minutes, self.org.emargement_matin_debut), (15, time(9, 0)))
+        reponse = self.client.put('/organisme/emargement/', json.dumps({**reglages, 'apres_midi_fin': '17:30'}),
+                                  content_type='application/json')
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual({k: reponse.json()[k] for k in ('retard_minutes', 'alerte_absences', 'matin_debut', 'apres_midi_fin')},
+                         {'retard_minutes': 5, 'alerte_absences': 3, 'matin_debut': '8h00', 'apres_midi_fin': '17h30'})
+
     def test_refus(self):
         for donnees in ({'retard_minutes': 20}, {'rappel_minutes': True}, {'prevenir_entreprise': 'oui'},
                         {'matin_fin': '8:00'}, {'apres_midi_debut': 'midi'}):
