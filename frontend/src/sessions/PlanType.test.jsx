@@ -132,14 +132,37 @@ describe('Fenêtre « Quels envois voulez-vous garder ? » (SCRUM-202)', () => {
     expect(within(ligne(plan, 'Devis')).getByText('Fichier importé')).toBeTruthy()
     // Glisser-déposer sur la ligne Convocation ; un fichier .exe est refusé
     const cible = ligne(plan, 'Convocation')
-    fireEvent.dragOver(cible, { dataTransfer: { files: [] } })
+    const glisse = { dataTransfer: { types: ['Files'], files: [], dropEffect: '' } }
+    // Le fichier entre sur la ligne puis sur un de ses éléments : la ligne accepte dès l'entrée et reste en évidence
+    expect(fireEvent.dragEnter(cible, glisse)).toBe(false) // entrée acceptée (sinon le navigateur ouvre le fichier)
+    expect(glisse.dataTransfer.dropEffect).toBe('copy')
+    fireEvent.dragEnter(within(cible).getByText('Convocation'), glisse)
+    fireEvent.dragLeave(cible, glisse)
     expect(cible.className).toContain('pt-survol')
-    fireEvent.drop(cible, { dataTransfer: { files: [new File(['x'], 'virus.exe')] } })
+    expect(fireEvent.dragOver(cible, glisse)).toBe(false)
+    fireEvent.dragLeave(within(cible).getByText('Convocation'), glisse)
+    expect(cible.className).not.toContain('pt-survol')
+    fireEvent.dragEnter(cible, glisse)
+    expect(cible.className).toContain('pt-survol')
+    // Un texte glissé (pas un fichier) n'est pas concerné
+    expect(fireEvent.dragEnter(ligne(plan, 'Devis'), { dataTransfer: { types: ['text/plain'] } })).toBe(true)
+    // Ligne questionnaire : dépôt refusé, pas de mise en évidence
+    const questionnaire = { dataTransfer: { types: ['Files'], files: [], dropEffect: '' } }
+    fireEvent.dragEnter(ligne(plan, 'Analyse du besoin'), questionnaire)
+    expect(questionnaire.dataTransfer.dropEffect).toBe('none')
+    expect(ligne(plan, 'Analyse du besoin').className).not.toContain('pt-survol')
+    fireEvent.drop(cible, { dataTransfer: { types: ['Files'], files: [new File(['x'], 'virus.exe')] } })
     expect((await within(plan).findByRole('alert')).textContent).toContain('"virus.exe" : Format non accepté')
-    fireEvent.drop(cible, { dataTransfer: { files: [pdf] } })
+    fireEvent.drop(cible, { dataTransfer: { types: ['Files'], files: [pdf] } })
     expect(await within(ligne(plan, 'Convocation')).findByText('devis-signe.pdf')).toBeTruthy()
     // Pas de dépôt sur une ligne questionnaire
-    fireEvent.drop(ligne(plan, 'Analyse du besoin'), { dataTransfer: { files: [pdf] } })
+    fireEvent.drop(ligne(plan, 'Analyse du besoin'), { dataTransfer: { types: ['Files'], files: [pdf] } })
+    expect(appelsPost('/envois/fichiers/')).toHaveLength(2)
+    // Fichier glissé à côté d'une ligne : curseur « interdit », et pas ouvert par le navigateur s'il est lâché
+    const ailleurs = { dataTransfer: { types: ['Files'], files: [pdf], dropEffect: '' } }
+    expect(fireEvent.dragOver(within(plan).getByRole('heading', { name: 'Quels envois voulez-vous garder ?' }), ailleurs)).toBe(false)
+    expect(ailleurs.dataTransfer.dropEffect).toBe('none')
+    expect(fireEvent.drop(within(plan).getByRole('heading', { name: 'Quels envois voulez-vous garder ?' }), ailleurs)).toBe(false)
     expect(appelsPost('/envois/fichiers/')).toHaveLength(2)
   })
 
@@ -316,6 +339,33 @@ describe('Envois du plan type dans la frise (SCRUM-202)', () => {
     await waitFor(() => expect(appelsPost('/envois/2/element')).toHaveLength(1))
     expect(JSON.parse(appelsPost('/envois/2/element')[0][1].body)).toEqual({ type: 'FICHIER', reference: '41', date: '2026-12-08', heure: '09:00' })
     expect(await screen.findByRole('button', { name: 'devis-signe.pdf' })).toBeTruthy()
+  })
+
+  it('glisser-déposer un fichier sur la carte d’un envoi « Document à ajouter » ; date passée : « Date d’envoi » ; autres cartes : refusé', async () => {
+    const convocation = { ...ENVOIS[0], elements: [{ type: 'FICHIER', reference: '41', nom: 'devis-signe.pdf' }] }
+    ouvrirFiche({ envois: ENVOIS, onglet: 'documents', element: (url) => ok(url.includes('/envois/1/') ? convocation : { ...ENVOIS[1], elements: convocation.elements }) })
+    await screen.findByText('2 envois attendent leur document.')
+    const pdf = new File(['%PDF'], 'devis-signe.pdf', { type: 'application/pdf' })
+    const glisse = () => ({ dataTransfer: { types: ['Files'], files: [pdf], dropEffect: '' } })
+    const carteConvocation = screen.getByRole('listitem', { name: 'Envoi « Convocation »' })
+    const survol = glisse()
+    expect(fireEvent.dragEnter(carteConvocation, survol)).toBe(false)
+    expect(survol.dataTransfer.dropEffect).toBe('copy')
+    expect(carteConvocation.className).toContain('pt-survol')
+    fireEvent.drop(carteConvocation, glisse())
+    expect(await screen.findByText('1 envoi attend son document.')).toBeTruthy()
+    expect(JSON.parse(appelsPost('/envois/1/element')[0][1].body)).toEqual({ type: 'FICHIER', reference: '41' })
+    // Fichier refusé : message, rien n'est envoyé
+    fireEvent.drop(screen.getByRole('listitem', { name: 'Envoi « Devis »' }), { dataTransfer: { types: ['Files'], files: [new File(['x'], 'outil.exe')] } })
+    expect(await screen.findByText('"outil.exe" : Format non accepté. Utilisez un PDF, un Word ou une image.')).toBeTruthy()
+    // Date du devis passée (01/12) : la petite fenêtre « Date d'envoi » s'ouvre avant l'ajout
+    fireEvent.drop(screen.getByRole('listitem', { name: 'Envoi « Devis »' }), glisse())
+    expect(await screen.findByRole('dialog', { name: 'Date d’envoi · Devis' })).toBeTruthy()
+    // Carte complète : curseur « interdit », pas de mise en évidence
+    const complete = glisse()
+    fireEvent.dragEnter(screen.getByRole('listitem', { name: 'Envoi « Convocation »' }), complete)
+    expect(complete.dataTransfer.dropEffect).toBe('none')
+    expect(screen.getByRole('listitem', { name: 'Envoi « Convocation »' }).className).not.toContain('pt-survol')
   })
 
   it('refus du serveur à l’ajout : message affiché', async () => {

@@ -5,6 +5,7 @@ import { Modal } from '../components/Modal'
 import { BoutonFichier, FichierChoisi } from './ChoixFichier'
 import { chargerBibliotheque, importerUnFichier } from './fichierEnvoi'
 import { FenetreDateEnvoi } from './FenetreDateEnvoi'
+import { useBloquerOuvertureFichier, useDepotFichier } from './depotFichier'
 import { libelleMode } from './regleEnvoi'
 import {
   aAjouter, changerDate, cochees, corpsPlan, datesDepassees, depasseeActive, libelleAAjouter, libelleCategories, libelleCreer,
@@ -40,25 +41,19 @@ function AlerteDepassees({ lignes, onAnnuler, onCreer, enCours }) {
 }
 
 function LignePlan({ ligne, session, bibliotheque, onChanger, onDate, onErreur }) {
-  const [survol, setSurvol] = useState(false)
   const repere = repereLigne(ligne)
   const documentAttendu = ligne.attente === 'DOCUMENT'
-  // Glisser-déposer un fichier sur une ligne « document » (maquette 202_2)
-  const deposer = async (e) => {
-    e.preventDefault()
-    setSurvol(false)
-    const fichier = e.dataTransfer.files[0]
-    if (!documentAttendu || !fichier) return
+  // Glisser-déposer un fichier sur une ligne « document » (maquette 202_2), mêmes règles qu'« Importer un fichier »
+  const { survol, gestionnaires } = useDepotFichier(documentAttendu, async (fichier) => {
     try {
       onChanger({ element: await importerUnFichier(session, fichier) })
     } catch (err) {
       onErreur(err.message)
     }
-  }
+  })
   return (
     <li className={`pt-ligne${depasseeActive(ligne) && ligne.coche ? ' pt-ligne-depassee' : ''}${ligne.coche ? '' : ' pt-ligne-decochee'}${survol ? ' pt-survol' : ''}`}
-        onDragOver={(e) => { if (documentAttendu) { e.preventDefault(); setSurvol(true) } }}
-        onDragLeave={() => setSurvol(false)} onDrop={deposer}>
+        {...gestionnaires}>
       <input type="checkbox" className="pt-case" checked={ligne.coche} aria-label={`Garder ${ligne.nom}`}
              onChange={() => onChanger({ coche: !ligne.coche })} />
       <button type="button" className="pt-quand" aria-label={`Changer la date de ${ligne.nom} : ${dateFr(ligne.date)} à ${ligne.heure}`} onClick={onDate}>
@@ -100,6 +95,8 @@ export function FenetrePlanType({ session, onRetour, onFermer, onCree }) {
   const [dateOuverte, setDateOuverte] = useState(null) // code de la ligne
   const [alerte, setAlerte] = useState(false)
   const [enCours, setEnCours] = useState(false)
+
+  useBloquerOuvertureFichier() // fichier lâché à côté d'une ligne : pas ouvert par le navigateur
 
   useEffect(() => {
     proposerPlan(session.id).then((r) => { setFormation(r.formation); setLignes(lignesInitiales(r.lignes)) }).catch(setErreurChargement)
