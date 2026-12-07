@@ -429,3 +429,20 @@ describe('Cadres « Modèles communs » et « Formations » (SCRUM-276)', () => 
     expect(document.querySelector('.bib-cadre')).toBeNull()
   })
 })
+
+// « Ouvrir → » en bas à droite de chaque carte, sur la même ligne que le nombre (prototype-bibliotheque).
+describe('« Ouvrir → » à droite du nombre', () => {
+  it('cartes des modèles communs et carrés des formations : le nombre à gauche, « Ouvrir → » à droite, sur une ligne', async () => {
+    simulerNombres({ bibliotheque: [{ ...EXCEL, nombre_documents: 2 }] })
+    afficher('/bibliotheque')
+    const excel = await screen.findByRole('link', { name: 'Ouvrir le dossier Excel intermédiaire, 2 documents' })
+    for (const carte of [...tuiles(), excel]) {
+      const ligne = carte.querySelector('.bib-ligne')
+      expect([...ligne.children].map((e) => e.className)).toEqual([expect.stringMatching(/^bib-(rubrique-nombre|tuile-sous)$/), 'bib-ouvrir'])
+    }
+    expect(tuiles()[0].querySelector('.bib-ligne').textContent).toBe('9 modèlesOuvrir ')
+    expect(excel.querySelector('.bib-ligne').textContent).toBe('2 documentsOuvrir ')
+    expect(regle('.bib-ligne')).toContain('justify-content:space-between')
+    expect(regle('.bib-ouvrir')).toContain('margin-left:auto')
+  })
+})
