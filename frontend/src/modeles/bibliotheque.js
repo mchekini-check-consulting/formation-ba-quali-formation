@@ -1,10 +1,8 @@
 // Bibliothèque (SCRUM-234) : tuiles des formations (RG30, RG36, RG37), même calcul que le prototype validé
 
-// Couleurs des tuiles : fond doux et texte (palette du prototype)
-const PALETTE = [
-  ['#E6F4F1', '#0F766E'], ['#EEF2FF', '#4338CA'], ['#FFF4E5', '#B45309'], ['#FDF2F8', '#BE185D'],
-  ['#ECFEFF', '#0E7490'], ['#F5F3FF', '#6D28D9'], ['#F0FDF4', '#15803D'], ['#FEF2F2', '#B91C1C'],
-]
+// Couleurs des tuiles : SCRUM-276 (maquette prototype-bibliotheque (1)) : carré foncé aux tons verts et bleu canard du
+// logiciel, initiales en blanc
+const PALETTE = [['#115E59', '#FFFFFF'], ['#0E7490', '#FFFFFF'], ['#0F766E', '#FFFFFF'], ['#0D9488', '#FFFFFF']]
 const MOTS_IGNORES = /^(de|du|des|la|le|les|et|en|d|l|à|a)$/i
 
 export const SEUIL_RECHERCHE = 12

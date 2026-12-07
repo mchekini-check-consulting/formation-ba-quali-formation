@@ -78,8 +78,8 @@ const DOCUMENTS_TYPES = { libelle: 'Documents types', lien: LIEN_DOCUMENTS_TYPES
 // SCRUM-275 : `nombre` : le mot du nombre (singulier, pluriel) ; `couleur` : carré de l'icône (vert, bleu, orange)
 const RUBRIQUES = [
   { ...DOCUMENTS_TYPES, icone: 'doc', mot: ['modèle', 'modèles'], couleur: 'vert' },
-  { libelle: 'Questionnaires', lien: `${LIEN_BIBLIOTHEQUE}/questionnaires`, icone: 'questionnaire', mot: ['questionnaire', 'questionnaires'], couleur: 'bleu' },
-  { libelle: 'Quiz', lien: `${LIEN_BIBLIOTHEQUE}/quiz`, icone: 'quiz', mot: ['quiz', 'quiz'], couleur: 'orange' },
+  { libelle: 'Questionnaires', lien: `${LIEN_BIBLIOTHEQUE}/questionnaires`, icone: 'questionnaire', mot: ['questionnaire', 'questionnaires'], couleur: 'canard' },
+  { libelle: 'Quiz', lien: `${LIEN_BIBLIOTHEQUE}/quiz`, icone: 'quiz', mot: ['quiz', 'quiz'], couleur: 'eau' },
 ]
 // SCRUM-275 : nombres des tuiles, lus dans les mêmes listes que les rubriques (le nombre est ce qu'on trouve en
 // ouvrant la tuile) ; une liste qui ne se charge pas : tuile sans nombre
@@ -91,14 +91,26 @@ const chargerNombres = () => Promise.allSettled([listerModeles(), listerFormulai
 const chargerBibliotheque = () => listerBibliotheque()
 const chargerListe = () => listerModeles()
 
-// Tuile carrée d'une formation (RG30) : initiales dans un carré de couleur fixe, icône de dossier, nom (3 lignes maximum)
+// « Ouvrir → » en bas des cartes (SCRUM-276) ; la flèche avance au survol
+const Ouvrir = () => (
+  <span className="bib-ouvrir" aria-hidden="true">Ouvrir <Icone nom="arrow" taille={15} /></span>
+)
+
+// Tuile d'une formation (RG30) ; SCRUM-276 : initiales dans un carré foncé de couleur fixe, nom (coupé avec « … »),
+// nombre de documents de son dossier et « Ouvrir → » ; le lecteur d'écran annonce le nom et le nombre
 function TuileFormation({ formation }) {
   const { fond, texte } = couleurTuile(formation.intitule)
+  const nombre = formation.nombre_documents
+  const documents = typeof nombre === 'number' ? texteNombre(nombre, ['document', 'documents']) : null
   return (
-    <Link className="bib-tuile" to={lienDossier(formation.id)} aria-label={`Ouvrir le dossier ${formation.intitule}`}>
+    <Link className="bib-tuile" to={lienDossier(formation.id)}
+      aria-label={`Ouvrir le dossier ${formation.intitule}${documents ? `, ${documents}` : ''}`}>
       <span className="bib-tuile-initiales" style={{ background: fond, color: texte }} aria-hidden="true">{initiales(formation.intitule)}</span>
-      <span className="bib-tuile-dossier" aria-hidden="true"><Icone nom="dossier" taille={18} /></span>
-      <span className="bib-tuile-nom">{formation.intitule}</span>
+      <span className="bib-tuile-bas" aria-hidden="true">
+        <span className="bib-tuile-nom" title={formation.intitule}>{formation.intitule}</span>
+        {documents && <span className="bib-tuile-sous">{documents}</span>}
+        <Ouvrir />
+      </span>
     </Link>
   )
 }
@@ -111,10 +123,16 @@ function FormationsBibliotheque({ formations }) {
   const [recherche, setRecherche] = useState('')
   const [creer, setCreer] = useState(false)
   const affichees = useMemo(() => filtrerFormations(formations, recherche), [formations, recherche])
+  // SCRUM-276 : cadre blanc « Formations », pastille du nombre de formations affichées, phrase grise
   return (
-    <section className="bib-formations" aria-labelledby="bib-formations-titre">
-      <div className="bib-formations-tete">
-        <h2 id="bib-formations-titre">Formations</h2>
+    <section className="bib-cadre bib-formations" aria-labelledby="bib-formations-titre">
+      <div className="bib-cadre-tete">
+        <div>
+          <h2 id="bib-formations-titre">
+            Formations <span className="bib-compte" aria-label={`${affichees.length} formation${affichees.length > 1 ? 's' : ''}`}>{affichees.length}</span>
+          </h2>
+          <p>Les documents propres à chaque formation.</p>
+        </div>
         {formations.length > SEUIL_RECHERCHE && (
           <input type="search" className="bib-recherche" placeholder="Rechercher une formation" aria-label="Rechercher une formation"
             value={recherche} onChange={(e) => setRecherche(e.target.value)} />
@@ -138,7 +156,9 @@ function FormationsBibliotheque({ formations }) {
 // SCRUM-234 (maquette SCRUM-234-1) : la Bibliothèque remplace « Modèles » : 3 rubriques, puis les formations en tuiles.
 // Plus de message « Pensez à remplir… » (RG13 : le rappel passera sur le tableau de bord).
 // SCRUM-275 : entrée du menu principal, donc sans « ← Retour » (gardé sur les pages intérieures) ; petit titre et une
-// phrase ; 3 grandes tuiles (icône, nom, nombre, rien d'autre), toute la tuile ouvre la rubrique.
+// phrase ; 3 grandes tuiles, toute la tuile ouvre la rubrique.
+// SCRUM-276 (maquette prototype-bibliotheque (1)) : deux cadres blancs : « Modèles communs » (3 grandes cartes : icône,
+// nom, nombre, « Ouvrir → ») puis « Formations » (carrés plus petits).
 export function Bibliotheque() {
   const { donnee, erreur } = useChargement(chargerBibliotheque)
   const { donnee: nombres } = useChargement(chargerNombres)
@@ -148,21 +168,30 @@ export function Bibliotheque() {
         <h1>Bibliothèque</h1>
         <p>Vos modèles, prêts à être utilisés dans chaque session.</p>
       </header>
-      <nav className="bib-rubriques" aria-label="Rubriques de la Bibliothèque">
-        {RUBRIQUES.map((r, i) => {
-          const nombre = nombres?.[i]
-          const texte = typeof nombre === 'number' ? texteNombre(nombre, r.mot) : null
-          return (
-            <Link key={r.lien} className="bib-rubrique" to={r.lien} aria-label={texte ? `${r.libelle}, ${texte}` : r.libelle}>
-              <span className={`bib-rubrique-ic bib-ic-${r.couleur}`} aria-hidden="true"><Icone nom={r.icone} taille={22} /></span>
-              <span className="bib-rubrique-bas" aria-hidden="true">
-                <b>{r.libelle}</b>
-                <span className="bib-rubrique-nombre">{nombres ? texte : '…'}</span>
-              </span>
-            </Link>
-          )
-        })}
-      </nav>
+      <section className="bib-cadre" aria-labelledby="bib-communs-titre">
+        <div className="bib-cadre-tete">
+          <div>
+            <h2 id="bib-communs-titre">Modèles communs</h2>
+            <p>Utilisés par toutes vos formations.</p>
+          </div>
+        </div>
+        <nav className="bib-rubriques" aria-label="Rubriques de la Bibliothèque">
+          {RUBRIQUES.map((r, i) => {
+            const nombre = nombres?.[i]
+            const texte = typeof nombre === 'number' ? texteNombre(nombre, r.mot) : null
+            return (
+              <Link key={r.lien} className="bib-rubrique" to={r.lien} aria-label={texte ? `${r.libelle}, ${texte}` : r.libelle}>
+                <span className={`bib-rubrique-ic bib-ic-${r.couleur}`} aria-hidden="true"><Icone nom={r.icone} taille={28} /></span>
+                <span className="bib-rubrique-bas" aria-hidden="true">
+                  <b>{r.libelle}</b>
+                  <span className="bib-rubrique-nombre">{nombres ? texte : '…'}</span>
+                  <Ouvrir />
+                </span>
+              </Link>
+            )
+          })}
+        </nav>
+      </section>
       {donnee
         ? <FormationsBibliotheque formations={donnee.formations} />
         : <PageEnChargement erreur={erreur} texte="Chargement des formations…" />}

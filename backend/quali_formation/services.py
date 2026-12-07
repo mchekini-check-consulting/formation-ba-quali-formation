@@ -1027,9 +1027,13 @@ class ModeleService:
         (RG27), qui ont au moins un élément propre (RG60 : un modèle de la formation, ou depuis SCRUM-240 une copie de
         questionnaire ou de quiz), par ordre alphabétique sans tenir compte des majuscules ni des accents (RG36)."""
         formations = (formations_visibles(utilisateur).exclude(statut=Formation.Statut.ARCHIVEE)
-                      .filter(Q(modeles__isnull=False) | Q(formulaires__isnull=False)).distinct())
+                      .filter(Q(modeles__isnull=False) | Q(formulaires__isnull=False)).distinct()
+                      .annotate(nb_modeles=Count('modeles', distinct=True), nb_formulaires=Count('formulaires', distinct=True)))
         formations = sorted(formations, key=lambda f: (_sans_accents(f.intitule), f.pk))
-        return {'formations': [{'id': f.pk, 'intitule': f.intitule} for f in formations]}
+        # SCRUM-276 : nombre de documents du dossier (modèles de la formation, documents créés, copies de questionnaires
+        # et de quiz), pour le carré de la formation ; lecture seule
+        return {'formations': [{'id': f.pk, 'intitule': f.intitule, 'nombre_documents': f.nb_modeles + f.nb_formulaires}
+                               for f in formations]}
 
     def dossier_formation(self, utilisateur, formation_id):
         """SCRUM-219, SCRUM-247 : dossier d'une formation (RG18) : seulement ses modèles de la formation, dans l'ordre

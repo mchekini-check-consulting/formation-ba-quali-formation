@@ -588,7 +588,7 @@ class CopieFormationTests(TestCase):
                          (sienne.pk, 'FORMATION', 'Satisfaction à chaud', {'id': self.ba.pk, 'intitule': 'BA'},
                           'origine-SATISFACTION_CHAUD', False))
         self.assertEqual((sienne.origine_id, sienne.source_id, sienne.organisme_id), (self.origine.pk, None, self.compte.organisme_id))
-        self.assertEqual(self.client.get('/bibliotheque/').json()['formations'], [{'id': self.ba.pk, 'intitule': 'BA'}])
+        self.assertEqual(self.client.get('/bibliotheque/').json()['formations'], [{'id': self.ba.pk, 'intitule': 'BA', 'nombre_documents': 1}])
         # La copie n'apparaît pas dans la liste des questionnaires de la Bibliothèque
         self.assertEqual(len(self.client.get('/formulaires/', {'type': 'QUESTIONNAIRE'}).json()['formulaires']), 8)
 
