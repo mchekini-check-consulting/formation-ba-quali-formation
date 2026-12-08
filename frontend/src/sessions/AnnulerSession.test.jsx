@@ -6,7 +6,7 @@ import { avancement, classeAvancement, nombresOnglets, sessionsOnglet } from './
 import {
   cochesInitiales, commencee, corpsAnnulation, estAnnulee, messageAnnulation, texteEnvois, titreBandeau,
 } from './regleAnnulation'
-import { classeStatut, enteteDestinataires, etatEnvoi } from './regleEnvoi'
+import { classeStatut, enteteDestinataires, etatDestinataire, etatEnvoi } from './regleEnvoi'
 
 // SCRUM-32 « Annuler une session » (maquettes 32_1 à 32_5) : session Excel avancé du 11/01/2027 au 12/01/2027,
 // aujourd'hui 08/12/2026 10:00
@@ -60,6 +60,11 @@ function simulerBackend({ fiche = FICHE, annulation = null } = {}) {
     if (url.endsWith('/sessions/5/envois/')) return ok({ envois: courante.statut === 'ANNULEE' ? ENVOIS_ANNULES : ENVOIS })
     if (url.endsWith('/sessions/5/apprenants/')) {
       return ok({ nombre_places: 8, apprenants: [{ id: 1, prenom: 'Lucie', nom: 'Bernard', email: 'l@exemple.fr', statut: 'SALARIE', entreprise: 'Atelier Leroy', poste: '' }] })
+    }
+    if (url.endsWith('/sessions/5/envois/2/destinataires/')) {
+      return ok({ envoi: { id: 2, date: '2026-12-21', heure: '09:00', statut: 'ANNULE', motif_non_envoi: '' }, destinataires: [
+        { id: 20, categorie: 'APPRENANT', nom: 'Lucie Bernard', interlocuteur: '', etat: 'ANNULE', email: '', envoye: null,
+          motif: '', documents: [], questionnaires: [] }] })
     }
     if (url.endsWith('/sessions/5/envois/5/destinataires/')) {
       return ok({ envoi: { id: 5, date: '2026-12-07', heure: '09:00', statut: 'ENVOYE', motif_non_envoi: '' }, destinataires: [
@@ -192,6 +197,18 @@ describe('Annuler une session (SCRUM-32)', () => {
     expect(fetchMock.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false)
   })
 
+  it('fenêtre « Destinataires » d’un envoi annulé : « Annulé » pour chaque destinataire', async () => {
+    // KO qualif session 33 : « Programmé le 17/12 à 09 h 00 » affiché sur un envoi annulé
+    await ouvrirFiche({ fiche: ANNULEE })
+    fireEvent.click(screen.getByRole('tab', { name: /Documents/ }))
+    const carte = (await screen.findByText('Convention de formation', { selector: '.fe-barre .fe-document' })).closest('li')
+    fireEvent.click(within(carte).getByRole('button', { name: /Apprenants/ }))
+    const fenetre = await screen.findByRole('dialog')
+    expect(await within(fenetre).findByText('Lucie Bernard')).toBeTruthy()
+    expect(within(fenetre).getByText('Annulé').className).toContain('fdd-annule')
+    expect(within(fenetre).queryByText(/Programmé le/)).toBeNull()
+  })
+
   it('CA5 : session annulée ouverte : Apprenants, Formateurs, Entreprises sans action, bandeau', async () => {
     await ouvrirFiche({ fiche: ANNULEE })
     fireEvent.click(screen.getByRole('tab', { name: /Apprenants/ }))
@@ -237,6 +254,8 @@ describe('Règles SCRUM-32', () => {
     expect(classeAvancement(FICHE, '2027-01-11')).toBe('sp-avancement en-cours')
     expect(classeAvancement(FICHE, '2026-12-08')).toBe('sp-avancement')
     expect(classeStatut(etatEnvoi({ statut: 'ANNULE' }))).toBe('fe-annule')
+    expect(etatDestinataire({ etat: 'ANNULE' }, ENVOIS[1])).toBe('Annulé')
+    expect(etatDestinataire({ etat: 'PROGRAMME' }, ENVOIS[1])).toBe('Programmé le 21/12 à 09 h 00')
     expect(classeStatut(etatEnvoi(ENVOIS[0]))).toBe('fe-envoye')
     expect(classeStatut(etatEnvoi({ statut: 'NON_ENVOYE', motif_non_envoi: 'Refus' }))).toBe('fe-non-envoye')
   })

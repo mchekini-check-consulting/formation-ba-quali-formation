@@ -39,10 +39,11 @@ def _heure_paris(moment):
 
 
 def _etat(envoi):
-    """Envoi pas encore parti : PROGRAMME ; « Non envoyé » : ECHEC (raison de l'envoi)."""
+    """Envoi pas encore parti : PROGRAMME ; « Non envoyé » : ECHEC (raison de l'envoi) ; SCRUM-32 : envoi annulé
+    (session annulée) : ANNULE."""
     if envoi.statut == Envoi.Statut.NON_ENVOYE:
         return 'ECHEC'
-    return 'PROGRAMME'
+    return 'ANNULE' if envoi.statut == Envoi.Statut.ANNULE else 'PROGRAMME'
 
 
 def _ligne(d, etat, email='', envoye=None):
