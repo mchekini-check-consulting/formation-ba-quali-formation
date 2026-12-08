@@ -5,8 +5,8 @@ import { routes } from '../App'
 import { creerSession, modifierSession } from '../sessions/serviceApi'
 import { OngletEmargement } from './OngletEmargement'
 
-// SCRUM-271 (2/2, RG-E23 à RG-E25) : « Voir la feuille » (PDF figé) et « Preuves » sur une feuille clôturée de l'onglet
-// Émargement, présences sur la fiche de l'apprenant, case « Cofinancée FSE+ » de la session. API simulée.
+// SCRUM-271 (2/2, RG-E23 à RG-E25) : « Feuille PDF » et « Preuves » sur une feuille clôturée de l'onglet Émargement :
+// fenêtre plein écran à deux onglets (Feuille, Preuves) et « Télécharger » ; présences sur la fiche de l'apprenant, case « Cofinancée FSE+ » de la session. API simulée.
 const ok = (json, status = 200) => ({ ok: status < 400, status, json: async () => json })
 const pdf = () => ({ ok: true, status: 200, blob: async () => new Blob(['%PDF'], { type: 'application/pdf' }) })
 const feuille = (id, statut, autres = {}) => ({
@@ -31,44 +31,97 @@ function simuler(routes) {
   return fetchMock
 }
 function onglet() {
-  render(<MemoryRouter><OngletEmargement session={{ id: 5 }} /></MemoryRouter>)
+  render(<MemoryRouter><OngletEmargement session={{ id: 5, formation_intitule: 'Excel intermédiaire' }} /></MemoryRouter>)
 }
 
 describe('Feuille clôturée : PDF et preuves (SCRUM-271 2/2)', () => {
-  it('CA6, RG-E25 : « Voir la feuille » affiche le PDF figé dans une fenêtre', async () => {
-    const fetchMock = simuler([
-      [/\/feuille\.pdf$/, () => pdf()],
-      [/\/emargement\/$/, () => ok({ aujourd_hui: '2026-12-08', feuilles: [feuille(1, 'CLOTUREE')] })],
-    ])
+  const PREUVES = { signatures: 2, lignes: [
+    { signataire: 'Nadia Benali', role: 'Formateur · ouverture', heure: '9 h 00', date: '07/12/2026', mode: 'Écran formateur',
+      appareil: '—', adresse_ip: '—', formateur: true },
+    { signataire: 'Inès Moreau', role: 'Apprenant · retard', heure: '10 h 12', date: '07/12/2026', mode: 'Lien personnel',
+      appareil: 'iOS 17 · Safari', adresse_ip: '91.168.•••.12', formateur: false },
+  ] }
+  const routesFeuille = (autres = []) => [
+    ...autres,
+    [/\/feuille\.pdf$/, () => pdf()],
+    [/\/preuves\.pdf$/, () => pdf()],
+    [/\/preuves$/, () => ok(PREUVES)],
+    [/\/emargement\/$/, () => ok({ aujourd_hui: '2026-12-08', feuilles: [feuille(1, 'CLOTUREE')] })],
+  ]
+  async function ouvrir(bouton) {
     onglet()
     fireEvent.click(await screen.findByRole('tab', { name: /Passées/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Voir la feuille' }))
-    const fenetre = await screen.findByRole('dialog', { name: 'Feuille d’émargement · 07/12/2026 Matin' })
-    const cadre = await within(fenetre).findByTitle('Feuille d’émargement · 07/12/2026 Matin')
-    expect(cadre.getAttribute('src')).toBe('blob:feuille')
+    fireEvent.click(screen.getByRole('button', { name: bouton }))
+    return screen.findByRole('dialog', { name: 'Excel intermédiaire · 07/12/2026 · matin' })
+  }
+
+  it('CA6, RG-E25 : « Feuille PDF » ouvre la fenêtre plein écran sur l’onglet Feuille (le PDF figé, page blanche)', async () => {
+    const fetchMock = simuler(routesFeuille())
+    const fenetre = await ouvrir('Feuille PDF')
+    expect(fenetre.className).toBe('fv')
+    expect(within(fenetre).getByRole('tab', { name: 'Feuille' }).getAttribute('aria-selected')).toBe('true')
+    expect(within(fenetre).getByRole('tab', { name: 'Preuves' }).getAttribute('aria-selected')).toBe('false')
+    const cadre = await within(fenetre).findByTitle('Excel intermédiaire · 07/12/2026 · matin')
+    expect(cadre.getAttribute('src')).toBe('blob:feuille#toolbar=0&view=FitH')
+    expect(cadre.parentElement.className).toBe('fv-page fv-page-pdf')
     const [url, options] = fetchMock.mock.calls.find(([u]) => u.endsWith('feuille.pdf'))
-    expect((url.match(/\/sessions\/5\/emargement\/1\/feuille\.pdf$/) || []).length).toBe(1)
+    expect(url).toMatch(/\/sessions\/5\/emargement\/1\/feuille\.pdf$/)
     expect(options.credentials).toBe('include')
     fireEvent.click(within(fenetre).getByRole('button', { name: 'Fermer' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('CA8 : « Preuves » télécharge le fichier de preuves ; un refus affiche son message', async () => {
-    let reponse = pdf()
-    const fetchMock = simuler([
-      [/\/preuves\.pdf$/, () => reponse],
-      [/\/emargement\/$/, () => ok({ aujourd_hui: '2026-12-08', feuilles: [feuille(1, 'CLOTUREE')] })],
+  it('« Preuves » ouvre directement l’onglet Preuves : nombre, horodatage, tableau, adresse IP masquée', async () => {
+    const fetchMock = simuler(routesFeuille())
+    const fenetre = await ouvrir('Preuves')
+    expect(within(fenetre).getByRole('tab', { name: 'Preuves' }).getAttribute('aria-selected')).toBe('true')
+    expect((await within(fenetre).findByText('Horodatage du serveur')).parentElement.textContent)
+      .toBe('2 signaturesHorodatage du serveurNon modifiable')
+    expect(within(fenetre).getAllByRole('columnheader').map((c) => c.textContent))
+      .toEqual(['Signataire', 'Heure', 'Mode', 'Appareil', 'Adresse IP'])
+    expect(within(fenetre).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual([
+      'Nadia BenaliFormateur · ouverture9 h 0007/12/2026Écran formateur——',
+      'Inès MoreauApprenant · retard10 h 1207/12/2026Lien personneliOS 17 · Safari91.168.•••.12',
     ])
-    const clics = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    onglet()
-    fireEvent.click(await screen.findByRole('tab', { name: /Passées/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Preuves' }))
+    expect(within(fenetre).getByText(/^Preuves conservées au moins 3 ans/)).toBeTruthy()
+    expect(fetchMock.mock.calls.some(([u]) => /\/sessions\/5\/emargement\/1\/preuves$/.test(u))).toBe(true)
+    expect(fetchMock.mock.calls.some(([u]) => u.endsWith('preuves.pdf'))).toBe(false) // pas de fichier avant « Télécharger »
+  })
+
+  it('RG-E24 : « Télécharger » télécharge ce qui est affiché : la feuille PDF ou le fichier des preuves', async () => {
+    const fetchMock = simuler(routesFeuille())
+    const noms = []
+    const clics = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function enregistre() { noms.push(this.download) })
+    const fenetre = await ouvrir('Feuille PDF')
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Télécharger la feuille PDF' }))
     await waitFor(() => expect(clics).toHaveBeenCalledTimes(1))
-    expect(fetchMock.mock.calls.some(([u]) => u.endsWith('/sessions/5/emargement/1/preuves.pdf'))).toBe(true)
-    reponse = ok({ code: 'PDF_IMPOSSIBLE', detail: 'Le fichier n’a pas pu être produit. Réessayez dans une minute.' }, 503)
-    fireEvent.click(screen.getByRole('button', { name: 'Preuves' }))
-    expect((await screen.findByRole('alert')).textContent).toBe('Le fichier n’a pas pu être produit. Réessayez dans une minute.')
+    fireEvent.click(within(fenetre).getByRole('tab', { name: 'Preuves' }))
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Télécharger les preuves' }))
+    await waitFor(() => expect(clics).toHaveBeenCalledTimes(2))
+    expect(noms).toEqual(['Feuille d’émargement - 07/12/2026 Matin.pdf', 'Preuves de signature - 07/12/2026 Matin.pdf'])
+    expect(fetchMock.mock.calls.filter(([u]) => u.endsWith('preuves.pdf'))).toHaveLength(1)
     clics.mockRestore()
+  })
+
+  it('onglets au clavier (flèches) ; Échap ferme la fenêtre', async () => {
+    simuler(routesFeuille())
+    const fenetre = await ouvrir('Feuille PDF')
+    const feuilleOnglet = within(fenetre).getByRole('tab', { name: 'Feuille' })
+    expect(within(fenetre).getByRole('tablist').getAttribute('aria-label')).toBe('Feuille ou preuves')
+    expect([feuilleOnglet.tabIndex, within(fenetre).getByRole('tab', { name: 'Preuves' }).tabIndex]).toEqual([0, -1])
+    fireEvent.keyDown(feuilleOnglet, { key: 'ArrowRight' })
+    const preuves = within(fenetre).getByRole('tab', { name: 'Preuves' })
+    expect(preuves.getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(preuves)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('un refus du serveur s’affiche dans la fenêtre', async () => {
+    simuler(routesFeuille([[/\/preuves$/, () => ok({ code: 'PAS_CLOTUREE', detail: 'La feuille PDF et les preuves sont produites à la clôture de la demi-journée.' }, 409)]]))
+    const fenetre = await ouvrir('Preuves')
+    expect((await within(fenetre).findByRole('alert')).textContent)
+      .toBe('La feuille PDF et les preuves sont produites à la clôture de la demi-journée.')
   })
 
   it('pas de PDF ni de preuves sur une feuille en cours ou non émargée ; « Détail » garde la feuille', async () => {
@@ -79,7 +132,7 @@ describe('Feuille clôturée : PDF et preuves (SCRUM-271 2/2)', () => {
     // En cours : la feuille en consultation et le QR code, comme avant ; pas encore de preuves
     expect(within(matin).getAllByRole('button').map((b) => b.textContent)).toEqual(['Voir la feuille', 'QR code'])
     const apresMidi = screen.getByRole('article', { name: /^Après-midi/ })
-    expect(within(apresMidi).getAllByRole('button').map((b) => b.textContent)).toEqual(['Voir la feuille', 'Preuves', 'Détail'])
+    expect(within(apresMidi).getAllByRole('button').map((b) => b.textContent)).toEqual(['Feuille PDF', 'Preuves', 'Détail'])
   })
 })
 

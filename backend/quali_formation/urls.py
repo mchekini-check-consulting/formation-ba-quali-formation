@@ -182,6 +182,7 @@ urlpatterns = [
     # SCRUM-271 (2/2) : feuille PDF et preuves (gestionnaire), présences d'un apprenant (sa fiche)
     path('sessions/<int:pk>/emargement/<int:feuille>/feuille.pdf', views.pdf_feuille),
     path('sessions/<int:pk>/emargement/<int:feuille>/preuves.pdf', views.preuves_feuille),
+    path('sessions/<int:pk>/emargement/<int:feuille>/preuves', views.preuves_ecran),
     path('apprenants/<int:pk>/presences', views.presences_apprenant),
     # SCRUM-274 (RG-E33) : état de présence de la session, en PDF ou en Excel
     path('sessions/<int:pk>/etat-presence.<str:format_fichier>', views.etat_presence),

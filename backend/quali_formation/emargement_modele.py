@@ -19,6 +19,7 @@ from quali_formation.documents_session import Contexte, remplir
 from quali_formation.emargement import (
     A_LANCER,
     A_VENIR,
+    _personne,
     lieu_affiche,
     organisme_de,
     statut,
@@ -110,7 +111,8 @@ def _variables_demi_journee(feuille):
     from quali_formation.documents_session import date_fr, heure_fr
     return {'demi_journee_date': f'{date_fr(feuille.date)} · {feuille.get_periode_display()}',
             'demi_journee_horaires': f'{heure_fr(feuille.heure_debut)} – {heure_fr(feuille.heure_fin)}',
-            'demi_journee_lieu': lieu_affiche(feuille)}
+            'demi_journee_lieu': lieu_affiche(feuille),
+            'demi_journee_formateur': _personne(feuille.formateur) or 'Aucun formateur'}
 
 
 def presentation(feuille):
