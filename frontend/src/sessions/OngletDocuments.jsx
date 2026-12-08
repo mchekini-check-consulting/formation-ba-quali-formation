@@ -156,7 +156,7 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
       )}
       {destinataires && (
         <FenetreDestinataires sessionId={session.id} envoi={destinataires.envoi} categorie={destinataires.categorie}
-                              onFermer={() => setDestinataires(null)}
+                              onFermer={() => setDestinataires(null)} lectureSeule={lectureSeule}
                               onModifie={(modifie) => setEnvois((liste) => liste.map((e) => (e.id === modifie.id ? modifie : e)))} />
       )}
       {lecture && <FenetreDocumentEnvoi sessionId={session.id} envoi={lecture.envoi} numero={lecture.numero} onFermer={fermerLecture} />}

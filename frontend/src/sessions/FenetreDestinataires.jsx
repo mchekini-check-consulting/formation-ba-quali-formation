@@ -146,9 +146,10 @@ function EnvoiRappel({ destinataire, onEnvoyer }) {
   )
 }
 
-function LigneDestinataire({ destinataire: d, envoi, sessionId, onOuvrir, onCorrigee, onEnvoyer }) {
-  // SCRUM-208 : échec d'un destinataire d'un envoi parti : son adresse et « Corriger l'adresse »
-  const echecIndividuel = d.etat === 'ECHEC' && envoi.statut === 'ENVOYE'
+function LigneDestinataire({ destinataire: d, envoi, sessionId, onOuvrir, onCorrigee, onEnvoyer, lectureSeule }) {
+  // SCRUM-208 : échec d'un destinataire d'un envoi parti : son adresse et « Corriger l'adresse » (SCRUM-32 : pas pour
+  // une session annulée)
+  const echecIndividuel = d.etat === 'ECHEC' && envoi.statut === 'ENVOYE' && !lectureSeule
   return (
     <li className="fdd-ligne">
       <div className="fdd-qui">
@@ -159,14 +160,15 @@ function LigneDestinataire({ destinataire: d, envoi, sessionId, onOuvrir, onCorr
       <p className={`fdd-etat fdd-${d.etat.toLowerCase()}`}>
         {etatDestinataire(d, envoi)}{d.etat !== 'PROGRAMME' && d.email && <span className="fdd-email"> · {d.email}</span>}
       </p>
-      {d.etat === 'A_ENVOYER' && <EnvoiRappel destinataire={d} onEnvoyer={onEnvoyer} />}
+      {d.etat === 'A_ENVOYER' && !lectureSeule && <EnvoiRappel destinataire={d} onEnvoyer={onEnvoyer} />}
       {echecIndividuel && <CorrectionAdresse key={d.email} sessionId={sessionId} envoiId={envoi.id} destinataire={d} onCorrigee={onCorrigee} />}
       <Recu destinataire={d} onOuvrir={onOuvrir} />
     </li>
   )
 }
 
-// SCRUM-208 : bandeau « 1 échec d'envoi » et « Renvoyer » (uniquement aux destinataires en échec)
+// SCRUM-208 : bandeau « 1 échec d'envoi » et « Renvoyer » (uniquement aux destinataires en échec). SCRUM-32 : sans
+// `onRenvoyer` (session annulée), le bandeau reste, sans bouton
 function Renvoi({ echecs, onRenvoyer }) {
   const [enCours, setEnCours] = useState(false)
   const renvoyer = async () => {
@@ -177,7 +179,9 @@ function Renvoi({ echecs, onRenvoyer }) {
   return (
     <div className="fdd-renvoi">
       <span>{libelleEchecs(echecs)} d’envoi</span>
-      <button type="button" className="fe-envoyer" disabled={enCours} onClick={renvoyer}>{enCours ? 'Renvoi…' : 'Renvoyer'}</button>
+      {onRenvoyer && (
+        <button type="button" className="fe-envoyer" disabled={enCours} onClick={renvoyer}>{enCours ? 'Renvoi…' : 'Renvoyer'}</button>
+      )}
     </div>
   )
 }
@@ -201,7 +205,9 @@ const messageRenvoi = ({ echecs }) =>
 // le … » ouvre la réponse en lecture seule ; « En attente » sans lien). Envoi « Non envoyé » : « Échec » et sa raison.
 // SCRUM-208 : ouverte par la pastille « Envoyé · 1 échec » (`categorie` null) : tous les destinataires, ceux en échec
 // d'abord avec leur adresse et le motif, « Corriger l'adresse » et « Renvoyer » ; `onModifie(envoi)` met la frise à jour.
-export function FenetreDestinataires({ sessionId, envoi, categorie, onFermer, onModifie = () => {} }) {
+// SCRUM-32 : `lectureSeule` (session annulée) : destinataires et échecs consultables, sans « Renvoyer », « Corriger
+// l'adresse » ni « Envoyer ».
+export function FenetreDestinataires({ sessionId, envoi, categorie, onFermer, onModifie = () => {}, lectureSeule = false }) {
   const [donnees, setDonnees] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [ouvert, setOuvert] = useState(null) // { destinataire, document } ; document = { questionnaire } pour une réponse
@@ -252,11 +258,11 @@ export function FenetreDestinataires({ sessionId, envoi, categorie, onFermer, on
     contenu = (
       <>
         {message && <p className={message.erreur ? 'fdd-erreur' : 'fdd-message'} role="status">{message.texte}</p>}
-        {echecs > 0 && <Renvoi echecs={echecs} onRenvoyer={renvoyer} />}
+        {echecs > 0 && <Renvoi echecs={echecs} onRenvoyer={lectureSeule ? null : renvoyer} />}
         <ul className="fdd-liste" aria-label={groupe}>
           {liste.map((d) => (
             <LigneDestinataire key={d.id} destinataire={d} envoi={donnees.envoi} sessionId={sessionId} onCorrigee={corrigee}
-                               onEnvoyer={envoyerA}
+                               onEnvoyer={envoyerA} lectureSeule={lectureSeule}
                                onOuvrir={(destinataire, document) => setOuvert({ destinataire, document })} />
           ))}
         </ul>

@@ -78,7 +78,7 @@ export function EnvoisQuestionnaires({ session, envois, onChange, onMessage, lec
       )}
       {destinataires && (
         <FenetreDestinataires sessionId={session.id} envoi={destinataires.envoi} categorie={destinataires.categorie}
-                              onFermer={() => setDestinataires(null)} onModifie={remplacer} />
+                              onFermer={() => setDestinataires(null)} onModifie={remplacer} lectureSeule={lectureSeule} />
       )}
       {lecture && <FenetreDocumentEnvoi sessionId={session.id} envoi={lecture.envoi} numero={lecture.numero} onFermer={fermerLecture} />}
       {aEnvoyer && (

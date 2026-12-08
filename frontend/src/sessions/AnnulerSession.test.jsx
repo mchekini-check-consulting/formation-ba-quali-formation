@@ -38,6 +38,8 @@ const ENVOIS_ANNULES = [
   ENVOIS[0], { ...ENVOIS[1], statut: 'ANNULE' }, { ...ENVOIS[2], statut: 'ANNULE' },
   envoi(4, '', '2026-12-08', { statut: 'ENVOYE', depart: { date: '2026-12-08', heure: '10:00' }, elements: [],
     nom_plan: 'Annulation de la session', annulation_session: true }),
+  envoi(5, 'Convention de formation', '2026-12-07', { statut: 'ENVOYE', depart: { date: '2026-12-07', heure: '09:00' }, echecs: 1,
+    destinataires: [{ categorie: 'ENTREPRISE', id: 7, nom: 'DURAND', email: 'rh@durand.fr' }] }),
 ]
 const ok = (json, status = 200) => ({ ok: status < 400, status, json: async () => json })
 
@@ -58,6 +60,13 @@ function simulerBackend({ fiche = FICHE, annulation = null } = {}) {
     if (url.endsWith('/sessions/5/envois/')) return ok({ envois: courante.statut === 'ANNULEE' ? ENVOIS_ANNULES : ENVOIS })
     if (url.endsWith('/sessions/5/apprenants/')) {
       return ok({ nombre_places: 8, apprenants: [{ id: 1, prenom: 'Lucie', nom: 'Bernard', email: 'l@exemple.fr', statut: 'SALARIE', entreprise: 'Atelier Leroy', poste: '' }] })
+    }
+    if (url.endsWith('/sessions/5/envois/5/destinataires/')) {
+      return ok({ envoi: { id: 5, date: '2026-12-07', heure: '09:00', statut: 'ENVOYE', motif_non_envoi: '' }, destinataires: [
+        { id: 50, categorie: 'ENTREPRISE', nom: 'DURAND', interlocuteur: '', etat: 'ECHEC', email: 'rh@durand.fr',
+          envoye: null, motif: 'Adresse introuvable', documents: [], questionnaires: [] },
+        { id: 51, categorie: 'APPRENANT', nom: 'Marc Petit', interlocuteur: '', etat: 'A_ENVOYER', email: 'marc@exemple.fr',
+          envoye: null, motif: '', documents: [], questionnaires: [] }] })
     }
     if (url.endsWith('/sessions/5/emargement/')) {
       return ok({ aujourd_hui: '2026-12-08', feuilles: [{ id: 3, date: '2027-01-11', periode: 'MATIN', periode_libelle: 'Matin',
@@ -166,6 +175,21 @@ describe('Annuler une session (SCRUM-32)', () => {
     expect(screen.getByText('Impossible : la session a commencé.')).toBeTruthy()
     fireEvent.keyDown(document, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+  })
+
+  it('CA5 : session annulée : fenêtre « Destinataires » consultable, sans Renvoyer, Corriger l’adresse ni Envoyer', async () => {
+    // KO qualif session 33 : Convention de formation, 1 échec DURAND
+    const fetchMock = await ouvrirFiche({ fiche: ANNULEE })
+    fireEvent.click(screen.getByRole('tab', { name: /Documents/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /1 échec/ }))
+    const fenetre = await screen.findByRole('dialog')
+    expect(await within(fenetre).findByText('DURAND')).toBeTruthy()
+    expect(within(fenetre).getByText('1 échec d’envoi')).toBeTruthy() // les échecs restent visibles
+    expect(within(fenetre).getByText('Marc Petit')).toBeTruthy()
+    for (const nom of [/^Renvoyer/, /Corriger l’adresse/, /^Envoyer/]) {
+      expect(within(fenetre).queryByRole('button', { name: nom })).toBeNull()
+    }
+    expect(fetchMock.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false)
   })
 
   it('CA5 : session annulée ouverte : Apprenants, Formateurs, Entreprises sans action, bandeau', async () => {
