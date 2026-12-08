@@ -89,7 +89,9 @@ class DestinatairesEnvoiService:
         envoi = self._envoi(utilisateur, session_id, envoi_id)
         if envoi.statut == Envoi.Statut.ENVOYE:
             recu = _Recu(envoi)
-            destinataires = [recu.ligne(d) for d in envoi.destinataires.all()]
+            # SCRUM-199 : ajouté en cours de route à un envoi créé à la main : « À envoyer vous-même », bouton « Envoyer »
+            destinataires = [_ligne(d, 'A_ENVOYER', d.email) if d.statut == EnvoiDestinataire.Statut.A_ENVOYER
+                             else recu.ligne(d) for d in envoi.destinataires.all()]
         else:
             destinataires = [_ligne(d, _etat(envoi)) for d in envoi.destinataires.all()]
         return {'envoi': {'id': envoi.id, 'date': envoi.date_envoi.isoformat(),

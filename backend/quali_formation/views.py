@@ -7,6 +7,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from quali_formation.arrivee_apprenant import arrivee_apprenant_service
 from quali_formation.destinataires_envoi import destinataires_envoi_service
 from quali_formation.documents_formation import document_formation_service
 from quali_formation.documents_session import document_session_service
@@ -56,6 +57,7 @@ from quali_formation.serializers import (
     DecalerEnvoisSerializer,
     EntrepriseCreationSerializer,
     EntrepriseSerializer,
+    EnvoisArriveeSerializer,
     EnvoiSerializer,
     FormateurAffecteSerializer,
     FormateurCreationSerializer,
@@ -307,8 +309,10 @@ def apprenants_session(request, utilisateur, pk):
         if request.method == 'POST':
             entree = AjoutApprenantsSerializer(data=request.data)
             entree.is_valid(raise_exception=True)
-            session, apprenants, _ = session_service.ajouter_apprenants(utilisateur, pk, entree.validated_data['apprenants'])
-            return Response(_inscrits(session, apprenants), status=status.HTTP_201_CREATED)
+            session, apprenants, arrivees = session_service.ajouter_apprenants(
+                utilisateur, pk, entree.validated_data['apprenants'])
+            # SCRUM-199 : `arrivees` = ce que propose la fenêtre « Que doit recevoir … ? » pour chaque apprenant ajouté
+            return Response({**_inscrits(session, apprenants), 'arrivees': arrivees}, status=status.HTTP_201_CREATED)
         return Response(_inscrits(*session_service.apprenants_session(utilisateur, pk)))
     except ErreurMetier as e:
         return _erreur(e)
@@ -318,9 +322,47 @@ def apprenants_session(request, utilisateur, pk):
 @_connexion_requise
 def retirer_apprenant_session(request, utilisateur, pk, apprenant):
     """SCRUM-179 : DELETE /sessions/<id>/apprenants/<apprenant_id>/ -> la liste à jour ; 400 DERNIER_APPRENANT, 401,
-    404 SESSION_INTROUVABLE / APPRENANT_INTROUVABLE."""
+    404 SESSION_INTROUVABLE / APPRENANT_INTROUVABLE. SCRUM-199 : `retrait` = effets sur les envois à venir."""
     try:
-        return Response(_inscrits(*session_service.retirer_apprenant(utilisateur, pk, apprenant)))
+        session, apprenants, effets = session_service.retirer_apprenant(utilisateur, pk, apprenant)
+        return Response({**_inscrits(session, apprenants), 'retrait': effets})
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def apercu_retrait_apprenant(request, utilisateur, pk, apprenant):
+    """SCRUM-199 : GET /sessions/<id>/apprenants/<a>/retrait -> {envois, supprimes, bloques, recus, entreprise} pour
+    le message de confirmation ; 401, 404."""
+    try:
+        return Response(arrivee_apprenant_service.apercu_retrait(utilisateur, pk, apprenant))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def envois_apprenant_ajoute(request, utilisateur, pk, apprenant):
+    """SCRUM-199 : POST /sessions/<id>/apprenants/<a>/envois {envoyer, a_venir} (« Valider » / « Compris ») ->
+    {recus, ajoutes} ; 400 DATE_PASSEE / ENVOI_EN_DOUBLE / corps invalide, 401, 404, 409."""
+    entree = EnvoisArriveeSerializer(data=request.data)
+    entree.is_valid(raise_exception=True)
+    try:
+        return Response(arrivee_apprenant_service.valider(utilisateur, pk, apprenant, entree.validated_data['envoyer'],
+                                                          entree.validated_data['a_venir']))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def envoyer_rappel(request, utilisateur, pk, envoi, destinataire):
+    """SCRUM-199 : POST …/envois/<envoi>/destinataires/<d>/envoyer (« Envoyer », rappel « À envoyer vous-même ») ->
+    l'envoi ; 400 ENVOI_IMPOSSIBLE, 401, 404, 409 PAS_A_ENVOYER."""
+    try:
+        return Response(EnvoiSerializer(
+            arrivee_apprenant_service.envoyer_rappel(utilisateur, pk, envoi, destinataire)).data)
     except ErreurMetier as e:
         return _erreur(e)
 

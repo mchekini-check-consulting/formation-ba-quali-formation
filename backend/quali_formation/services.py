@@ -366,7 +366,8 @@ class SessionService:
     def ajouter_apprenants(self, utilisateur, session_id, apprenants):
         """SCRUM-179 : inscrit des apprenants du centre à la session. Ceux déjà inscrits sont ignorés. 400
         PERSONNE_INTROUVABLE si un apprenant n'est pas du centre, 400 TROP_APPRENANTS si les inscrits dépasseraient le
-        nombre de places (aucune limite pour une session sans nombre de places). Rend (session, inscrits, nombre ajouté)."""
+        nombre de places (aucune limite pour une session sans nombre de places). Rend (session, inscrits, arrivées) :
+        SCRUM-199, pour chaque apprenant ajouté, ce que propose la fenêtre « Que doit recevoir … ? »."""
         session = self._session_du_centre(utilisateur, session_id)
         ids = set(apprenants)
         trouves = list(Apprenant.objects.filter(pk__in=ids, organisme_id=utilisateur.organisme_id))
@@ -382,12 +383,16 @@ class SessionService:
         session.apprenants.add(*nouveaux)
         from quali_formation.plan_type import plan_type_service
         plan_type_service.debloquer(session)  # SCRUM-202 : une entreprise ou un particulier arrive dans la session
-        return session, self._inscrits(session), len(nouveaux)
+        from quali_formation.arrivee_apprenant import arrivee
+        nouveaux.sort(key=lambda a: (a.nom.lower(), a.prenom.lower(), a.pk))
+        arrivees = [arrivee(session, a) for a in nouveaux]  # SCRUM-199
+        return session, self._inscrits(session), arrivees
 
     @log_metier("service", champs=["session_id"])  # SCRUM-179 : champs approuvés par la BA
     def retirer_apprenant(self, utilisateur, session_id, apprenant_id):
         """SCRUM-179 : retire un apprenant de la session. 404 APPRENANT_INTROUVABLE s'il n'y est pas inscrit, 400
-        DERNIER_APPRENANT s'il est le seul (une session garde au moins un apprenant). Rend (session, inscrits)."""
+        DERNIER_APPRENANT s'il est le seul (une session garde au moins un apprenant). SCRUM-199 : il est aussi retiré
+        des envois à venir. Rend (session, inscrits, effets sur les envois)."""
         session = self._session_du_centre(utilisateur, session_id)
         inscrits = {a.pk for a in session.apprenants.all()}
         if apprenant_id not in inscrits:
@@ -395,8 +400,12 @@ class SessionService:
         if len(inscrits) == 1:
             raise ErreurMetier('DERNIER_APPRENANT',
                                'Impossible de retirer le dernier apprenant : une session doit garder au moins un apprenant.')
-        session.apprenants.remove(apprenant_id)
-        return session, self._inscrits(session)
+        from quali_formation.arrivee_apprenant import arrivee_apprenant_service
+        apprenant = session.apprenants.select_related('entreprise_cliente').get(pk=apprenant_id)
+        with transaction.atomic():
+            effets = arrivee_apprenant_service.retirer_des_envois(session, apprenant)
+            session.apprenants.remove(apprenant_id)
+        return session, self._inscrits(session), effets
 
     @staticmethod
     def _affectes(session):

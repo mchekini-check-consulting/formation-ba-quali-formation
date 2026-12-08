@@ -47,6 +47,9 @@ urlpatterns = [
     # Apprenants d'une session (SCRUM-179) : liste, ajout, retrait
     path('sessions/<int:pk>/apprenants/', views.apprenants_session),
     path('sessions/<int:pk>/apprenants/<int:apprenant>/', views.retirer_apprenant_session),
+    # SCRUM-199 : apprenant ajouté ou retiré en cours de route
+    path('sessions/<int:pk>/apprenants/<int:apprenant>/retrait', views.apercu_retrait_apprenant),
+    path('sessions/<int:pk>/apprenants/<int:apprenant>/envois', views.envois_apprenant_ajoute),
     # Entreprises d'une session (SCRUM-181) : calculées à partir des apprenants inscrits, lecture seule
     path('sessions/<int:pk>/entreprises/', views.entreprises_session),
     # Formateurs d'une session (SCRUM-180) : liste, ajout, retrait
@@ -72,6 +75,7 @@ urlpatterns = [
          views.document_recu),
     # SCRUM-208 : corriger l'adresse d'un destinataire en échec, renvoyer aux destinataires en échec
     path('sessions/<int:pk>/envois/<int:envoi>/destinataires/<int:destinataire>/email', views.corriger_adresse),
+    path('sessions/<int:pk>/envois/<int:envoi>/destinataires/<int:destinataire>/envoyer', views.envoyer_rappel),  # SCRUM-199
     path('sessions/<int:pk>/envois/<int:envoi>/renvoyer', views.renvoyer_envoi),
     # Visualiser un document d'un envoi (SCRUM-207) : lecture seule, ou en Word pour un document importé
     path('sessions/<int:pk>/envois/<int:envoi>/elements/<int:numero>/', views.element_envoi),

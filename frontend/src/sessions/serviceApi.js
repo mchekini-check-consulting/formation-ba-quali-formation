@@ -76,6 +76,14 @@ export const ajouterElementEnvoi = (id, envoi, corps) => appel(`${urlEnvoi(id, e
 // SCRUM-198 : nouvelles dates des envois cochés après un changement des dates de la session ({ envois: [{ id, date,
 // heure }] }, liste vide : « Ne rien décaler ») -> { envois } de la session ; 400 DATE_PASSEE, 409 ENVOI_DEJA_PARTI
 export const decalerEnvois = (id, corps) => appel(`/sessions/${encodeURIComponent(id)}/envois/decaler`, corps)
+// SCRUM-199 : apprenant ajouté ou retiré en cours de route. Fenêtre « Que doit recevoir … ? » validée -> { recus, ajoutes } ;
+// aperçu du retrait -> { envois, supprimes, bloques, recus, entreprise: { nom, envois } | null } ; « Envoyer » à un
+// destinataire « À envoyer vous-même » (fenêtre Destinataires) -> l'envoi ; 400 ENVOI_IMPOSSIBLE, 409 PAS_A_ENVOYER
+export const envoisApprenantAjoute = (id, apprenant, corps) =>
+  appel(`${urlApprenants(id)}${encodeURIComponent(apprenant)}/envois`, corps)
+export const apercuRetrait = (id, apprenant) => appel(`${urlApprenants(id)}${encodeURIComponent(apprenant)}/retrait`)
+export const envoyerRappel = (id, envoi, destinataire) =>
+  appel(`${urlEnvoi(id, envoi)}destinataires/${encodeURIComponent(destinataire)}/envoyer`, {})
 export const envoyerEnvoi = (id, envoi) => appel(`${urlEnvoi(id, envoi)}envoyer`, {})
 // SCRUM-208 : renvoyer aux destinataires en échec -> l'envoi ; corriger l'adresse d'un destinataire en échec
 export const renvoyerEnvoi = (id, envoi) => appel(`${urlEnvoi(id, envoi)}renvoyer`, {})

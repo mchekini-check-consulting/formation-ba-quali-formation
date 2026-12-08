@@ -5,7 +5,9 @@ import { Modal } from '../components/Modal'
 import { telechargerWord } from '../modeles/serviceApi'
 import { ReponseEnLecture } from './ReponseEnLecture'
 import { CATEGORIES, etatDestinataire, etatQuestionnaire, libelleEchecs, libelleElements, TYPES_DESTINATAIRE } from './regleEnvoi'
-import { adresseDocumentRecu, corrigerAdresse, dateFr, destinatairesEnvoi, lireDocumentRecu, renvoyerEnvoi } from './serviceApi'
+import {
+  adresseDocumentRecu, corrigerAdresse, dateFr, destinatairesEnvoi, envoyerRappel, lireDocumentRecu, renvoyerEnvoi,
+} from './serviceApi'
 
 const affichable = (type) => type.startsWith('application/pdf') || type.startsWith('image/')
 
@@ -125,7 +127,24 @@ function Recu({ destinataire: d, onOuvrir }) {
   )
 }
 
-function LigneDestinataire({ destinataire: d, envoi, sessionId, onOuvrir, onCorrigee }) {
+// SCRUM-199 : destinataire ajouté en cours de route à un envoi créé à la main déjà parti : « Envoyer » le lui envoie ;
+// le rappel « À envoyer vous-même » disparaît
+function EnvoiRappel({ destinataire, onEnvoyer }) {
+  const [enCours, setEnCours] = useState(false)
+  const envoyer = async () => {
+    setEnCours(true)
+    await onEnvoyer(destinataire)
+    setEnCours(false)
+  }
+  return (
+    <button type="button" className="fe-envoyer fdd-envoyer" disabled={enCours} onClick={envoyer}
+            aria-label={`Envoyer à ${destinataire.nom}`}>
+      {enCours ? 'Envoi…' : 'Envoyer'}
+    </button>
+  )
+}
+
+function LigneDestinataire({ destinataire: d, envoi, sessionId, onOuvrir, onCorrigee, onEnvoyer }) {
   // SCRUM-208 : échec d'un destinataire d'un envoi parti : son adresse et « Corriger l'adresse »
   const echecIndividuel = d.etat === 'ECHEC' && envoi.statut === 'ENVOYE'
   return (
@@ -138,6 +157,7 @@ function LigneDestinataire({ destinataire: d, envoi, sessionId, onOuvrir, onCorr
       <p className={`fdd-etat fdd-${d.etat.toLowerCase()}`}>
         {etatDestinataire(d, envoi)}{d.etat !== 'PROGRAMME' && d.email && <span className="fdd-email"> · {d.email}</span>}
       </p>
+      {d.etat === 'A_ENVOYER' && <EnvoiRappel destinataire={d} onEnvoyer={onEnvoyer} />}
       {echecIndividuel && <CorrectionAdresse key={d.email} sessionId={sessionId} envoiId={envoi.id} destinataire={d} onCorrigee={onCorrigee} />}
       <Recu destinataire={d} onOuvrir={onOuvrir} />
     </li>
@@ -203,6 +223,15 @@ export function FenetreDestinataires({ sessionId, envoi, categorie, onFermer, on
     }
     await charger()
   }
+  const envoyerA = async (destinataire) => {
+    try {
+      onModifie(await envoyerRappel(sessionId, envoi.id, destinataire.id))
+      setMessage({ texte: `Envoyé à ${destinataire.nom}.` })
+    } catch (e) {
+      setMessage({ texte: e.message, erreur: true })
+    }
+    await charger()
+  }
   const corrigee = () => {
     setMessage({ texte: 'Adresse enregistrée sur la fiche. Cliquez sur « Renvoyer ».' })
     void charger()
@@ -225,6 +254,7 @@ export function FenetreDestinataires({ sessionId, envoi, categorie, onFermer, on
         <ul className="fdd-liste" aria-label={groupe}>
           {liste.map((d) => (
             <LigneDestinataire key={d.id} destinataire={d} envoi={donnees.envoi} sessionId={sessionId} onCorrigee={corrigee}
+                               onEnvoyer={envoyerA}
                                onOuvrir={(destinataire, document) => setOuvert({ destinataire, document })} />
           ))}
         </ul>
