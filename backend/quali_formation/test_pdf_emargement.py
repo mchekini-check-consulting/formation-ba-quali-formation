@@ -2,6 +2,7 @@
 rattrapage des feuilles clôturées sans PDF, l'emblème FSE+, les droits et les journaux. L'heure est simulée."""
 
 import json
+from pathlib import Path
 from unittest import mock
 
 from django.test import Client, TestCase
@@ -251,3 +252,14 @@ class InitialesTests(TestCase):
         self.assertEqual(initiales_organisme('Cap'), 'C')
         self.assertEqual(initiales_organisme('3D Conseil'), 'DC')
         self.assertEqual(initiales_organisme(''), '?')
+
+    def test_mise_en_page_pdf_meme_apres_l_editeur_et_modele_personnalise_garde(self):
+        reecrit = json.loads((Path(__file__).parent / 'donnees_tests' / 'modeles-origine-reecrits-par-l-editeur.json')
+                             .read_text(encoding='utf-8'))['EMARGEMENT'].replace('{{org_initiales}}', 'NB')
+        pdf = emargement_pdf.mise_en_page_pdf(reecrit)
+        self.assertIn('<table class="entete-feuille"><tr><td class="initiales">NB</td><td class="centre"><strong>{{org_nom}}'
+                      '</strong><br>{{org_adresse}}', pdf)
+        self.assertIn('<td class="titre"><h1>FEUILLE D\'ÉMARGEMENT</h1><p>Demi-journée du {{demi_journee_date}}</p></td>', pdf)
+        self.assertIn('<table class="infos" style="min-width: 100px;">', pdf)
+        maison = '<h1>NOTRE FEUILLE</h1><table class="perso"><tr><td>x</td></tr></table>'
+        self.assertEqual(emargement_pdf.mise_en_page_pdf(maison), maison)

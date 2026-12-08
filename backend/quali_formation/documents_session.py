@@ -360,12 +360,13 @@ def appliquer_conditions(contenu, contexte, valeurs):
 
 def remplir(contenu, contexte):
     """Le contenu du modèle rempli pour ce destinataire : conditions appliquées, variables remplacées par leur valeur
-    (échappée), vide si absente (RG21). Pas encore de logo (Paramètres) : l'emplacement « LOGO » est retiré."""
+    (échappée), vide si absente (RG21). Pas encore de logo (Paramètres) : l'emplacement « LOGO » est retiré (celui qui
+    contient les initiales de l'organisme, feuille d'émargement, est gardé)."""
     valeurs = valeurs_document(contexte)
     contenu = appliquer_conditions(contenu or '', contexte, valeurs)
     if valeurs.get('session_nb_participants') == '1':
         contenu = ACCORD_EFFECTIF.sub(r'\1\2', contenu)
-    contenu = re.sub(r'<span class="logo-ph">.*?</span>', '', contenu, flags=re.DOTALL)
+    contenu = re.sub(r'<span class="logo-ph">\s*LOGO\s*</span>', '', contenu)
     # SCRUM-245 : un tableau seul dans son paragraphe le remplace (un tableau ne peut pas être dans un paragraphe)
     contenu = PARAGRAPHE_VARIABLE.sub(
         lambda m: valeurs.get(m.group(1), '') if m.group(1) in VARIABLES_HTML else m.group(0), contenu)

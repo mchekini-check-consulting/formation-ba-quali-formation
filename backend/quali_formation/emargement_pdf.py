@@ -16,6 +16,7 @@ Données personnelles : jamais dans les journaux (seulement le numéro de feuill
 
 import html
 import logging
+import re
 
 from django.db import transaction
 from django.db.models import Q
@@ -65,6 +66,7 @@ td.titre p { font-size: 9pt; color: #475569; text-align: right; margin: 2pt 0 0 
 table.infos { width: 100%; border-collapse: collapse; margin: 0 0 10pt 0; }
 table.infos th, table.infos td { border: 1px solid #CBD5E1; padding: 5pt 6pt; text-align: left; font-size: 9.5pt; }
 table.infos th { background-color: #F1F5F9; color: #475569; width: 15%; }
+table.infos p { margin: 0; }
 h2.partie { font-size: 11pt; margin: 10pt 0 4pt 0; }
 table.signatures { width: 100%; border-collapse: collapse; margin: 0; }
 table.signatures th { background-color: #0F766E; color: #FFFFFF; border: 1px solid #0F766E; padding: 5pt 6pt;
@@ -160,6 +162,27 @@ def embleme(feuille):
             '<td class="fse-texte">Cofinancé par l’Union européenne</td></tr></table>')
 
 
+# En-tête du modèle (bloc de l'éditeur : logo ou initiales, coordonnées), suivi du titre et de sa ligne : mis en page
+# sur une ligne pour le PDF (initiales · centre · titre à droite). Le modèle reste celui de l'éditeur : un modèle
+# personnalisé ou importé garde sa présentation s'il n'a pas cette forme.
+ENTETE_FEUILLE = re.compile(r'<div class="eh"><span class="logo-ph">(.*?)</span><span>(.*?)</span></div>\s*'
+                            r'<h1[^>]*>(.*?)</h1>(?:\s*<p[^>]*>(.*?)</p>)?', re.DOTALL)
+TABLEAU_SANS_CLASSE = re.compile(r'<table(?![^>]*\bclass=)')
+
+
+def _entete_pdf(m):
+    logo, coordonnees, titre, sous_titre = m.groups()
+    nom, _, reste = coordonnees.partition('<br>')
+    return (f'<table class="entete-feuille"><tr><td class="initiales">{logo}</td>'
+            f'<td class="centre"><strong>{nom}</strong>{"<br>" + reste if reste else ""}</td>'
+            f'<td class="titre"><h1>{titre}</h1>{f"<p>{sous_titre}</p>" if sous_titre else ""}</td></tr></table>')
+
+
+def mise_en_page_pdf(avant):
+    """Le haut de la feuille pour le PDF : en-tête sur une ligne, tableaux du modèle avec bordures (classe infos)."""
+    return TABLEAU_SANS_CLASSE.sub('<table class="infos"', ENTETE_FEUILLE.sub(_entete_pdf, avant, count=1))
+
+
 def html_feuille(feuille):
     """RG-E23 : le modèle du lancement, rempli pour la demi-journée, avec le tableau des signatures à la place de
     {emargement_tableau} (à la fin s'il n'y est pas), le tableau du formateur et l'emblème FSE+."""
@@ -167,8 +190,8 @@ def html_feuille(feuille):
         presentation,  # import ici : il importe emargement
     )
     parties = presentation(feuille)
-    return (f'{parties["avant"]}{tableau_apprenants(feuille)}{tableau_formateur(feuille)}{parties["apres"]}'
-            f'{embleme(feuille)}')
+    return (f'{mise_en_page_pdf(parties["avant"])}{tableau_apprenants(feuille)}{tableau_formateur(feuille)}'
+            f'{parties["apres"]}{embleme(feuille)}')
 
 
 def _date_heure(moment):
