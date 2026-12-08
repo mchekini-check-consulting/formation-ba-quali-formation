@@ -799,6 +799,13 @@ class EmargementService:
         )
         return fichier(self._feuille(self._session(utilisateur, session_id), feuille_id), quoi)
 
+    def preuves(self, utilisateur, session_id, feuille_id):
+        """Preuves de signature à l'écran (adresse IP masquée), gestionnaire seulement ; simple lecture : pas de log."""
+        from quali_formation.emargement_pdf import (
+            preuves_ecran,  # import ici : emargement_pdf importe ce module
+        )
+        return preuves_ecran(self._feuille(self._session(utilisateur, session_id), feuille_id))
+
     @log_metier("service", champs=[CHAMP_ORGANISME, "session_id", "feuille_id"],
                 message="Commentaire sur une demi-journée non émargée")
     def commenter(self, utilisateur, session_id, feuille_id, texte):

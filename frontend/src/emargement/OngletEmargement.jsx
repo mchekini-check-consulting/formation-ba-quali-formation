@@ -10,7 +10,7 @@ import { feuillesSession } from './serviceEmargement'
 import './emargement.css'
 
 // Une demi-journée : période, horaires, pastille de statut et ses boutons (maquette : emSlot)
-function DemiJournee({ feuille, sessionId }) {
+function DemiJournee({ feuille, sessionId, formation }) {
   const navigate = useNavigate()
   const { texte, classe } = pastille(feuille)
   const matin = feuille.periode === 'MATIN'
@@ -43,7 +43,7 @@ function DemiJournee({ feuille, sessionId }) {
         )}
         {/* SCRUM-271 : clôturée : feuille PDF et preuves (RG-E25), puis le détail ; non émargée : « Voir » pour le
             commentaire du gestionnaire (RG-E21) */}
-        {feuille.statut === 'CLOTUREE' && <FichiersFeuille sessionId={sessionId} feuille={feuille} />}
+        {feuille.statut === 'CLOTUREE' && <FichiersFeuille sessionId={sessionId} feuille={feuille} formation={formation} />}
         {feuille.statut === 'CLOTUREE' && <button type="button" className="btn btn-line btn-sm" onClick={ouvrir}>Détail</button>}
         {feuille.statut === 'NON_EMARGEE' && <button type="button" className="btn btn-line btn-sm" onClick={ouvrir}>Voir</button>}
         </div>
@@ -105,7 +105,7 @@ export function OngletEmargement({ session }) {
             <span className="em-jour-sous">{jour.feuilles.length} demi-journée{jour.feuilles.length > 1 ? 's' : ''}</span>
           </div>
           <div className="em-demis">
-            {jour.feuilles.map((f) => <DemiJournee key={f.id} feuille={f} sessionId={session.id} />)}
+            {jour.feuilles.map((f) => <DemiJournee key={f.id} feuille={f} sessionId={session.id} formation={session.formation_intitule} />)}
           </div>
         </div>
       ))}

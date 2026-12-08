@@ -15,6 +15,7 @@ from quali_formation.models import (
     FeuilleEmargement,
     ModeleFormation,
     Session,
+    SignatureApprenant,
     TypeModele,
 )
 from quali_formation.test_cloture_emargement import ClotureBase
@@ -205,6 +206,42 @@ class RattrapageEtDroitsTests(PdfBase):
         for secret in ('Garnier', '203.0.113.9', 'paul@exemple.fr'):
             self.assertNotIn(secret, journal)
         self.assertIn('Feuille d', journal)
+
+
+class PreuvesEcranTests(PdfBase):
+    """Onglet « Preuves » de la fenêtre de la feuille : les preuves à l'écran, adresse IP masquée (complète seulement
+    dans le fichier téléchargé), gestionnaire seulement."""
+
+    def test_preuves_a_l_ecran_formateur_puis_apprenants_ip_masquee(self):
+        self.signer_a(self.ines, 10, 12)  # retard
+        SignatureApprenant.objects.filter(apprenant=self.ines).update(adresse_ip='91.168.20.12', appareil='iOS 17 · Safari')
+        self.cloturer_matin()
+        corps = self.client.get(self.url('preuves')).json()
+        self.assertEqual(corps['signatures'], 3)
+        self.assertEqual([(ligne['signataire'], ligne['role'], ligne['heure']) for ligne in corps['lignes']],
+                         [('Nadia Benali', 'Formateur · ouverture', '9 h 00'), ('Paul Garnier', 'Apprenant', '9 h 04'),
+                          ('Inès Moreau', 'Apprenant · retard', '10 h 12')])
+        ines = corps['lignes'][2]
+        self.assertEqual((ines['date'], ines['mode'], ines['appareil'], ines['adresse_ip']),
+                         ('07/12/2026', 'Lien personnel', 'iOS 17 · Safari', '91.168.•••.12'))
+        self.assertEqual(corps['lignes'][0]['mode'], 'Écran formateur')
+        # Complète dans le fichier téléchargé
+        self.assertIn('91.168.20.12', ' '.join(texte_pdf(self.client.get(self.url('preuves.pdf')).content).split()))
+
+    def test_masquer_ip(self):
+        self.assertEqual(emargement_pdf.masquer_ip('80.12.3.45'), '80.12.•••.45')
+        self.assertEqual(emargement_pdf.masquer_ip('2a01:cb00:1:2::7'), '2a01:•••:7')
+        self.assertEqual(emargement_pdf.masquer_ip(None), '—')
+
+    def test_preuves_a_l_ecran_apres_la_cloture_et_gestionnaire_seulement(self):
+        self.assertEqual(self.client.get(self.url('preuves')).json()['code'], 'PAS_CLOTUREE')
+        self.cloturer_matin()
+        autre = Client()
+        connecter(autre, email='autre@centre.fr')
+        self.assertEqual(autre.get(self.url('preuves')).status_code, 404)
+        self.assertEqual(Client().get(self.url('preuves')).status_code, 401)
+        lien = self.chemin_formateur()
+        self.assertEqual(Client().get(f'/emargement/formateur/{lien}/feuilles/{self.matin.pk}/preuves').status_code, 404)
 
 
 class InitialesTests(TestCase):

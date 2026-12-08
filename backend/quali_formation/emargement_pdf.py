@@ -206,6 +206,42 @@ def html_preuves(feuille):
             f'plus.</p>')
 
 
+# ---- Preuves à l'écran (onglet « Preuves » de la fenêtre de la feuille) ----
+
+def masquer_ip(adresse):
+    """Adresse IP en partie masquée pour l'écran : « 91.168.•••.12 » ; complète seulement dans le fichier téléchargé."""
+    if not adresse:
+        return '—'
+    if ':' in adresse:  # IPv6 : premier et dernier groupes
+        groupes = adresse.split(':')
+        return f'{groupes[0]}:•••:{groupes[-1]}'
+    morceaux = adresse.split('.')
+    return '.'.join([*morceaux[:2], '•••', *morceaux[3:]]) if len(morceaux) == 4 else '•••'
+
+
+def preuves_ecran(feuille):
+    """RG-E24, à l'écran : {signatures, lignes} ; une ligne par signature (l'ouverture par le formateur d'abord) :
+    signataire, rôle (« Formateur · ouverture », « Apprenant », « · retard »), heure, date, mode, appareil, adresse IP
+    masquée. Feuille clôturée seulement, comme le fichier (409 PAS_CLOTUREE)."""
+    if statut(feuille) != CLOTUREE:
+        raise _refus('PAS_CLOTUREE', 'La feuille PDF et les preuves sont produites à la clôture de la demi-journée.', 409)
+    lignes = []
+    if feuille.ouverte_le:
+        ouverte = timezone.localtime(feuille.ouverte_le)
+        lignes.append({'signataire': _personne(feuille.formateur), 'role': 'Formateur · ouverture',
+                       'heure': _lisible(ouverte.time()), 'date': ouverte.strftime('%d/%m/%Y'),
+                       'mode': 'Écran formateur', 'appareil': '—', 'adresse_ip': '—', 'formateur': True})
+    signatures = (SignatureApprenant.objects.filter(feuille=feuille, apprenant__in=apprenants_de(feuille))
+                  .select_related('apprenant').order_by('signee_le', 'id'))
+    for s in signatures:
+        signee = timezone.localtime(s.signee_le)
+        lignes.append({'signataire': _personne(s.apprenant), 'role': 'Apprenant · retard' if s.en_retard else 'Apprenant',
+                       'heure': _lisible(signee.time()), 'date': signee.strftime('%d/%m/%Y'),
+                       'mode': s.get_mode_display(), 'appareil': s.appareil or '—',
+                       'adresse_ip': masquer_ip(s.adresse_ip), 'formateur': False})
+    return {'signatures': len(lignes), 'lignes': lignes}
+
+
 # ---- Production (une seule fois) ----
 
 def _nom(feuille, quoi):
