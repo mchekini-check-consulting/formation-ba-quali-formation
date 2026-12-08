@@ -48,14 +48,40 @@ from quali_formation.models import Apprenant, FeuilleEmargement, SignatureAppren
 
 logger = logging.getLogger(__name__)
 
+# Présentation de la feuille (proposition Feuille-emargement-proposition.pdf). xhtml2pdf ne connaît ni flex ni grid :
+# mise en page uniquement en tableaux. Le pied de page (date de production, page) est placé par le @frame « pied ».
 CSS_FEUILLE = '''
-table.signatures { width: 100%; border-collapse: collapse; margin: 6pt 0; }
-table.signatures th, table.signatures td { border: 1px solid #9CA3AF; padding: 4pt; text-align: left; vertical-align: middle; }
-table.signatures th { background-color: #F1F5F9; font-size: 9pt; }
-td.nom { width: 45%; }
-td.etat { font-size: 9pt; }
-p.bilan { margin: 6pt 0; font-weight: bold; }
-p.remplacant { color: #B45309; font-size: 8.5pt; font-weight: bold; margin: 0; }
+@page { size: A4; margin: 1.6cm 1.8cm 2.8cm 1.8cm;
+  @frame pied { -pdf-frame-content: pied; left: 1.8cm; right: 1.8cm; bottom: 0.8cm; height: 1.6cm; } }
+table.entete-feuille { width: 100%; border-bottom: 2pt solid #0F766E; margin-bottom: 10pt; }
+table.entete-feuille td { vertical-align: middle; padding-bottom: 6pt; }
+td.initiales { width: 36pt; height: 36pt; background-color: #0F766E; color: #FFFFFF; font-size: 15pt;
+  font-weight: bold; text-align: center; }
+td.centre { padding-left: 8pt; font-size: 9pt; color: #475569; }
+td.centre strong { font-size: 11pt; color: #111827; }
+td.titre { width: 42%; text-align: right; }
+td.titre h1 { font-size: 16pt; color: #0F766E; text-align: right; margin: 0; }
+td.titre p { font-size: 9pt; color: #475569; text-align: right; margin: 2pt 0 0 0; }
+table.infos { width: 100%; border-collapse: collapse; margin: 0 0 10pt 0; }
+table.infos th, table.infos td { border: 1px solid #CBD5E1; padding: 5pt 6pt; text-align: left; font-size: 9.5pt; }
+table.infos th { background-color: #F1F5F9; color: #475569; width: 15%; }
+h2.partie { font-size: 11pt; margin: 10pt 0 4pt 0; }
+table.signatures { width: 100%; border-collapse: collapse; margin: 0; }
+table.signatures th { background-color: #0F766E; color: #FFFFFF; border: 1px solid #0F766E; padding: 5pt 6pt;
+  text-align: left; font-size: 9.5pt; }
+table.signatures td { border: 1px solid #CBD5E1; padding: 7pt 6pt; vertical-align: middle; font-size: 9.5pt; }
+td.nom { width: 36%; font-weight: bold; }
+td.presence { width: 28%; }
+span.present { color: #0F766E; font-weight: bold; font-size: 9.5pt; }
+span.retard { color: #B45309; font-weight: bold; font-size: 9.5pt; }
+span.absent { color: #B91C1C; font-weight: bold; font-size: 9.5pt; }
+span.detail { font-size: 8.5pt; color: #334155; }
+span.remplacant { color: #B45309; font-size: 8.5pt; font-weight: bold; }
+table.total { width: 100%; border-collapse: collapse; margin: 6pt 0 4pt 0; }
+table.total td { border: 1px solid #CBD5E1; background-color: #F1F5F9; padding: 5pt 8pt; font-size: 9.5pt; }
+table.pied { width: 100%; border-top: 1px solid #CBD5E1; }
+table.pied td { font-size: 7.5pt; color: #64748B; padding-top: 4pt; vertical-align: top; }
+td.page { width: 14%; text-align: right; }
 table.fse { margin-top: 10pt; }
 td.drapeau { width: 30pt; height: 20pt; background-color: #003399; }
 td.fse-texte { padding-left: 6pt; font-weight: bold; font-size: 9pt; }
@@ -72,40 +98,59 @@ def _e(texte):
 
 def _image(signature):
     """Signature dessinée (image PNG en data URL, contrôlée à la signature)."""
-    return f'<img src="{_e(signature)}" height="34" />' if signature else ''
+    return f'<img src="{_e(signature)}" height="30" />' if signature else ''
 
 
-def _etat(feuille, signature):
-    """« Présent · 9 h 04 », « Retard · arrivé à 10 h 12 », « … · Parti à 11 h 30 » ou « Absent » (RG-E15)."""
-    s = statut_apprenant(feuille, signature)
+def _presence(feuille, signature):
+    """Colonne Présence : « Présent » et « signé à 9 h 04 », « Retard » et « arrivé à 10 h 12 », « parti à 11 h 30 »
+    en plus s'il est parti avant la fin (RG-E15 à RG-E17), ou « Absent »."""
     if signature is None:
-        return s['statut_libelle'] or 'Absent'
-    texte = (f'Présent · {_lisible(timezone.localtime(signature.signee_le).time())}' if not signature.en_retard
-             else s['statut_libelle'])
-    return f'{texte} · {s["depart_libelle"]}' if s['depart_libelle'] else texte
+        libelle = statut_apprenant(feuille, signature)['statut_libelle'] or 'Absent'
+        return f'<span class="absent">{_e(libelle)}</span>'
+    heure = _lisible(timezone.localtime(signature.signee_le).time())
+    titre, classe, detail = (('Retard', 'retard', f'arrivé à {heure}') if signature.en_retard
+                             else ('Présent', 'present', f'signé à {heure}'))
+    depart = (f'<br /><span class="detail">parti à {_lisible(signature.depart)}</span>' if signature.depart else '')
+    return f'<span class="{classe}">{titre}</span><br /><span class="detail">{_e(detail)}</span>{depart}'
 
 
 def tableau_apprenants(feuille):
-    """Le tableau qui remplace {emargement_tableau} : apprenants de la feuille (sans les retirés), puis le bilan."""
+    """Le tableau qui remplace {emargement_tableau} : apprenants de la feuille (sans les retirés) avec leur présence et
+    leur signature, puis le total."""
     signatures = signatures_de(feuille)
     lignes = []
     for apprenant in apprenants_de(feuille):
         signature = signatures.get(apprenant.pk)
-        lignes.append(f'<tr><td class="nom">{_e(_personne(apprenant))}</td><td>{_image(signature and signature.signature)}'
-                      f'<p class="etat">{_e(_etat(feuille, signature))}</p></td></tr>')
+        lignes.append(f'<tr><td class="nom">{_e(_personne(apprenant))}</td>'
+                      f'<td class="presence">{_presence(feuille, signature)}</td>'
+                      f'<td>{_image(signature and signature.signature)}</td></tr>')
     presents = len(signatures)
-    absents = len(lignes) - presents
-    return (f'<table class="signatures"><tr><th>Apprenant</th><th>Signature</th></tr>{"".join(lignes)}</table>'
-            f'<p class="bilan">Présents : {presents} · Absents : {absents}</p>')
+    retards = sum(1 for s in signatures.values() if s.en_retard)
+    dont = f' · dont {retards} en retard' if retards else ''
+    return (f'<h2 class="partie">Apprenants</h2>'
+            f'<table class="signatures"><tr><th>Apprenant</th><th>Présence</th><th>Signature</th></tr>'
+            f'{"".join(lignes)}</table>'
+            f'<table class="total"><tr><td><b>Présents : {presents}</b>{dont} &nbsp;|&nbsp; '
+            f'<b>Absents : {len(lignes) - presents}</b> &nbsp;|&nbsp; Apprenants attendus : {len(lignes)}</td></tr>'
+            f'</table>')
 
 
 def tableau_formateur(feuille):
-    remplacant = '<p class="remplacant">Remplaçant</p>' if feuille.formateur_remplacant else ''
-    ouverture = (f'<p class="etat">Ouverture à {_lisible(timezone.localtime(feuille.ouverte_le).time())}</p>'
-                 if feuille.ouverte_le else '')
-    return (f'<table class="signatures"><tr><th>Formateur</th><th>Signature</th></tr>'
+    remplacant = '<br /><span class="remplacant">Remplaçant</span>' if feuille.formateur_remplacant else ''
+    ouverture = _lisible(timezone.localtime(feuille.ouverte_le).time()) if feuille.ouverte_le else '—'
+    return (f'<h2 class="partie">Formateur</h2>'
+            f'<table class="signatures"><tr><th>Formateur</th><th>Ouverture</th><th>Signature</th></tr>'
             f'<tr><td class="nom">{_e(_personne(feuille.formateur)) or "Aucun formateur"}{remplacant}</td>'
-            f'<td>{_image(feuille.signature_formateur)}{ouverture}</td></tr></table>')
+            f'<td class="presence">{ouverture}</td><td>{_image(feuille.signature_formateur)}</td></tr></table>')
+
+
+def pied_feuille(produite_le):
+    """Bas de chaque page : date de production et numéro de page."""
+    moment = timezone.localtime(produite_le)
+    return (f'<div id="pied"><table class="pied"><tr><td>Feuille produite par Quali-formation le '
+            f'{moment.strftime("%d/%m/%Y")} à {_lisible(moment.time())} · signatures électroniques simples recueillies '
+            f'dans Quali-formation ; preuves (date, heure, appareil, adresse IP) conservées au moins 3 ans.</td>'
+            f'<td class="page">Page <pdf:pagenumber /> / <pdf:pagecount /></td></tr></table></div>')
 
 
 def embleme(feuille):
@@ -183,7 +228,7 @@ def produire(feuille_id):
         if feuille.pdf is None:
             try:
                 feuille.pdf, feuille.pdf_le = pdf_depuis_html(html_feuille(feuille), 'Feuille d’émargement',
-                                                              CSS_PDF + CSS_FEUILLE), a
+                                                              CSS_PDF + CSS_FEUILLE, pied_feuille(a)), a
                 produits.append('pdf')
             except PdfImpossible:
                 pass

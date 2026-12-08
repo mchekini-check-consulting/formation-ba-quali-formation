@@ -1,0 +1,22 @@
+{
+  "modele": {
+    "type": "EMARGEMENT",
+    "nom": "Feuille d'émargement",
+    "version": 3,
+    "contenu_html": "<table class=\"entete-feuille\"><tbody><tr><td class=\"initiales\">{{org_initiales}}</td><td class=\"centre\"><strong>{{org_nom}}</strong><br>{{org_adresse}}<br>SIRET {{org_siret}} · NDA {{org_nda}}</td><td class=\"titre\"><h1>FEUILLE D'ÉMARGEMENT</h1><p>Demi-journée du {{demi_journee_date}}</p></td></tr></tbody></table><table class=\"infos\"><tbody><tr><th>Formation</th><td colspan=\"3\"><strong>{{formation_intitule}}</strong></td></tr><tr><th>Date</th><td>{{demi_journee_date}}</td><th>Horaires</th><td>{{demi_journee_horaires}}</td></tr><tr><th>Lieu</th><td>{{demi_journee_lieu}}</td><th>Formateur</th><td>{{demi_journee_formateur}}</td></tr></tbody></table><div class=\"emtab\"><p>{{emargement_tableau}}</p></div>"
+  },
+  "variables": [
+    {
+      "categorie": "Session",
+      "code": "demi_journee_formateur",
+      "libelle": "Formateur de la demi-journée",
+      "exemple": "Sofiane Haddad"
+    },
+    {
+      "categorie": "Organisme",
+      "code": "org_initiales",
+      "libelle": "Initiales de l'organisme",
+      "exemple": "NB"
+    }
+  ]
+}

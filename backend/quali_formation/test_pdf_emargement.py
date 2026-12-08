@@ -4,9 +4,10 @@ rattrapage des feuilles clôturées sans PDF, l'emblème FSE+, les droits et les
 import json
 from unittest import mock
 
-from django.test import Client
+from django.test import Client, TestCase
 
 from quali_formation import emargement_pdf
+from quali_formation.documents_session import initiales_organisme
 from quali_formation.emargement import cloturer_les_feuilles_dues
 from quali_formation.emargement_pdf import produire, produire_les_manquants
 from quali_formation.models import (
@@ -47,10 +48,16 @@ class CriteresTests(PdfBase):
         reponse, texte = self.texte()
         self.assertEqual(reponse['Content-Type'], 'application/pdf')
         self.assertIn('inline', reponse['Content-Disposition'])
-        for mention in ('FEUILLE D', 'Excel intermédiaire', '07/12/2026', 'Matin', '9h00 – 12h30',
-                        'En salle · Lyon, salle A', 'SIRET', '11755555555',
-                        'Paul Garnier', 'Présent · 9 h 04 · Parti à 11 h 30', 'Inès Moreau', 'Retard · arrivé à 10 h 12',
-                        'Présents : 2 · Absents : 0', 'Formateur', 'Ouverture à 9 h 00'):
+        # Présentation de la proposition (Feuille-emargement-proposition.pdf) : initiales et centre, titre, tableau
+        # des informations, tableau Apprenant · Présence · Signature, total, formateur, pied de page avec la page
+        for mention in ('CC Cap Compétences', "FEUILLE D'ÉMARGEMENT Demi-journée du 07/12/2026 · Matin",
+                        'Formation Excel intermédiaire', 'Date 07/12/2026 · Matin Horaires 9h00 – 12h30',
+                        'Lieu En salle · Lyon, salle A Formateur Nadia Benali', 'SIRET', '11755555555',
+                        'Apprenant Présence Signature', 'Paul Garnier Présent signé à 9 h 04 parti à 11 h 30',
+                        'Inès Moreau Retard arrivé à 10 h 12',
+                        'Présents : 2 · dont 1 en retard | Absents : 0 | Apprenants attendus : 2',
+                        'Formateur Ouverture Signature Nadia Benali 9 h 00',
+                        'Feuille produite par Quali-formation le ', 'conservées au moins 3 ans.', 'Page 1 / 1'):
             with self.subTest(mention=mention):
                 self.assertIn(mention, texte)
         self.assertNotIn('Cofinancé', texte)
@@ -63,7 +70,8 @@ class CriteresTests(PdfBase):
         self.cloturer()
         _, texte = self.texte()
         self.assertIn('Absent', texte)
-        self.assertIn('Présents : 0 · Absents : 2', texte)
+        self.assertIn('Paul Garnier Absent Inès Moreau Absent', texte)
+        self.assertIn('Présents : 0 | Absents : 2 | Apprenants attendus : 2', texte)
         self.assertNotIn(lea.nom, texte)
         self.assertIn('Remplaçant', texte)
 
@@ -197,3 +205,12 @@ class RattrapageEtDroitsTests(PdfBase):
         for secret in ('Garnier', '203.0.113.9', 'paul@exemple.fr'):
             self.assertNotIn(secret, journal)
         self.assertIn('Feuille d', journal)
+
+
+class InitialesTests(TestCase):
+    def test_initiales_du_centre_a_la_place_du_logo(self):
+        self.assertEqual(initiales_organisme('NASSIBA BRAHIMI (ANASHOP)'), 'NB')
+        self.assertEqual(initiales_organisme('Élan formation'), 'EF')
+        self.assertEqual(initiales_organisme('Cap'), 'C')
+        self.assertEqual(initiales_organisme('3D Conseil'), 'DC')
+        self.assertEqual(initiales_organisme(''), '?')
