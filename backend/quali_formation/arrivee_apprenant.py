@@ -4,7 +4,9 @@ Ajout : les envois du plan type déjà partis sont proposés (« Déjà envoyés
 même si l'envoi d'origine a eu un échec) et ceux à venir aussi (il est ajouté aux destinataires) ; « Plus tard » ne fait
 rien. Envois créés à la main : déjà partis -> rien ne part, rappel « À envoyer vous-même » jusqu'au clic sur « C'est
 envoyé avec « Envoyer » dans la fenêtre Destinataires (lui, et son entreprise si elle était destinataire et ne l'a pas
-reçu) ; à venir -> il est ajouté dès l'inscription. Une date changée pour lui crée un envoi à part pour lui seul.
+reçu) ; à venir -> il est ajouté dès l'inscription. Une date changée pour lui crée un envoi à part pour lui seul (envois créés à la main : dès le « Valider » de la petite
+fenêtre « Date d'envoi », un nouveau changement met à jour son envoi à part ; plan type : au « Valider » de la fenêtre) ; un apprenant inscrit ensuite n'est jamais ajouté à un
+envoi à part (il l'est à l'envoi d'origine, s'il est à venir).
 Règles des SCRUM-175 et 230 : salarié -> la convention va à son entreprise (rien si elle l'a déjà reçue), pas de contrat ;
 particulier -> contrat, pas de convention. Pas de nouvelle table : il devient un destinataire de l'envoi d'origine.
 
@@ -172,6 +174,8 @@ def arrivee(session, apprenant):
 def _classer(envoi, apprenant, listes):
     """Range un envoi dans la fenêtre « Que doit recevoir … ? » ; envoi créé à la main : rappel (déjà parti) ou ajout
     immédiat (à venir)."""
+    if envoi.a_part:
+        return  # créé pour un autre apprenant : le nouveau suit l'envoi d'origine
     parti = envoi.statut == Envoi.Statut.ENVOYE
     if not parti and envoi.motif_blocage:
         return  # SCRUM-202 : se débloque tout seul avec ses destinataires
@@ -225,7 +229,7 @@ def _a_part(envoi, apprenant, jour, heure, utilisateur):
         session=envoi.session, date_envoi=jour, heure_envoi=heure, mode=envoi.mode, cree_par=utilisateur,
         date_programmation=maintenant_paris(), code_plan=envoi.code_plan, nom_plan=envoi.nom_plan, attente=envoi.attente,
         categories_plan=envoi.categories_plan, date_conseillee=envoi.date_conseillee,
-        heure_conseillee=envoi.heure_conseillee, date_choisie=True)
+        heure_conseillee=envoi.heure_conseillee, date_choisie=True, a_part=True, origine=envoi)
     _copier_fichiers(envoi, copie)
     lignes = envoi.destinataires.select_related('apprenant')
     a_deplacer = [d.pk for d in lignes if d.categorie == Categorie.APPRENANT and d.apprenant_id == apprenant.pk]
@@ -236,6 +240,21 @@ def _a_part(envoi, apprenant, jour, heure, utilisateur):
         a_deplacer += [d.pk for d in lignes if d.categorie == Categorie.ENTREPRISE and d.entreprise_id == entreprise]
     EnvoiDestinataire.objects.filter(pk__in=a_deplacer).update(envoi=copie)
     return copie
+
+
+def _son_envoi_a_part(envoi, apprenant):
+    """Son envoi à part (pas encore parti) venu de cet envoi, ou None."""
+    return envoi.envois_a_part.filter(
+        destinataires__categorie=Categorie.APPRENANT, destinataires__apprenant=apprenant).exclude(
+        statut=Envoi.Statut.ENVOYE).first()
+
+
+def _cree_a_la_main(session, envoi_id):
+    """Envoi créé à la main (pas un envoi à part), pas encore parti ; 409 ENVOI_DU_PLAN_TYPE sinon."""
+    envoi = envoi_service._pas_encore_parti(envoi_service._envoi_de_la_session(session, envoi_id))
+    if envoi.code_plan or envoi.a_part:
+        raise ErreurMetier('ENVOI_DU_PLAN_TYPE', 'Cet envoi se modifie avec « Valider » : rechargez la page.', 409)
+    return envoi
 
 
 def _envoyer_a_lui(envoi, lignes):
@@ -277,7 +296,7 @@ def _a_venir_choisi(session, choix):
 
 def _ajouter(envoi, apprenant, parti):
     """Lignes écrites pour lui (et son entreprise) sur l'envoi ; [] si rien à ajouter."""
-    trouve = cibles(envoi, apprenant, parti)
+    trouve = None if envoi.a_part else cibles(envoi, apprenant, parti)
     if not trouve or not trouve[0]:
         return []
     return _ecrire(envoi, trouve[0], ajoute_apres=parti)
@@ -345,6 +364,27 @@ class ArriveeApprenantService:
             lignes = [(envoi, _ajouter(envoi, apprenant, True)) for envoi in partis]
         recus = sum(1 for envoi, ajout in lignes if ajout and _envoyer_a_lui(envoi, ajout))
         return {'recus': recus, 'ajoutes': len(venir)}
+
+    @staticmethod
+    def date_a_part(utilisateur, session_id, apprenant_id, envoi_id, jour, heure):
+        """POST /sessions/<id>/apprenants/<a>/envois/<envoi>/date {date, heure} (« Valider » de la petite fenêtre « Date
+        d'envoi », envoi créé à la main) : crée tout de suite son envoi à part, ou met à jour celui qu'il a déjà. 400
+        DATE_PASSEE ; 404 SESSION_INTROUVABLE, APPRENANT_INTROUVABLE, ENVOI_INTROUVABLE, PAS_DESTINATAIRE ; 409
+        ENVOI_DEJA_PARTI, ENVOI_DU_PLAN_TYPE. Rend l'envoi à part."""
+        session = session_service._session_du_centre(utilisateur, session_id)
+        apprenant = _inscrit(session, apprenant_id)
+        envoi = _cree_a_la_main(session, envoi_id)
+        controler_a_venir(jour, heure)
+        with transaction.atomic():
+            a_part = _son_envoi_a_part(envoi, apprenant)
+            if a_part is not None:
+                a_part.date_envoi, a_part.heure_envoi, a_part.date_programmation = jour, heure, maintenant_paris()
+                a_part.save(update_fields=['date_envoi', 'heure_envoi', 'date_programmation'])
+                return a_part
+            if not envoi.destinataires.filter(categorie=Categorie.APPRENANT, apprenant=apprenant).exists():
+                raise ErreurMetier('PAS_DESTINATAIRE', 'Cet apprenant ne fait pas partie de cet envoi : rechargez la page.',
+                                   404)
+            return _a_part(envoi, apprenant, jour, heure, utilisateur)
 
     @staticmethod
     def _effets_retrait(session, apprenant):

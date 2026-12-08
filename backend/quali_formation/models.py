@@ -662,6 +662,11 @@ class Envoi(models.Model):
     # SCRUM-198 : date choisie par le gestionnaire (date changée dans la fenêtre du plan type, avec le crayon, dans la
     # fenêtre ou l'alerte de décalage, ou envoi créé à la main) ; un report automatique ne compte pas comme un choix
     date_choisie = models.BooleanField(default=False)
+    # SCRUM-199 : envoi à part créé pour un seul apprenant (date changée pour lui) ; un apprenant inscrit ensuite n'y est
+    # jamais ajouté (il l'est à l'envoi d'origine)
+    a_part = models.BooleanField(default=False)
+    # envoi d'où vient l'envoi à part : un nouveau changement de date pour lui met à jour son envoi à part
+    origine = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='envois_a_part')
 
     class Meta:
         db_table = 'envoi'

@@ -3,11 +3,11 @@ import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
 import { FenetreDateEnvoi } from './FenetreDateEnvoi'
 import {
-  avecChoix, corpsArrivee, dateChangee, infoConventionContrat, lignesArrivee, messageArrivee, nombreCoches, resumeSelection,
+  aPart, avecChoix, corpsArrivee, infoConventionContrat, lignesArrivee, messageArrivee, nombreCoches, resumeSelection,
   sousTitreChoix, texteRappel,
 } from './regleArrivee'
 import { libelleMode } from './regleEnvoi'
-import { dateFr, envoisApprenantAjoute } from './serviceApi'
+import { dateAPart, dateFr, envoisApprenantAjoute } from './serviceApi'
 
 const jourMois = (iso) => dateFr(iso).slice(0, 5)
 
@@ -62,7 +62,7 @@ function LigneArrivee({ ligne, parti, choix, prenom, onCocher, onDate }) {
         <b title={ligne.nom}>{ligne.nom}</b>
         <span>Pour : {ligne.pour || '—'}</span>
         {ligne.note && <span className="ar-note">{ligne.note}</span>}
-        {!parti && dateChangee(ligne) && <span className="ar-note">Envoi à part pour {prenom}</span>}
+        {!parti && aPart(ligne) && <span className="ar-note">Envoi à part pour {prenom}</span>}
       </span>
       <span className={`fe-mode fe-mode-${ligne.mode.toLowerCase()}`}>{libelleMode(ligne.mode)}</span>
     </li>
@@ -73,7 +73,9 @@ function LigneArrivee({ ligne, parti, choix, prenom, onCocher, onDate }) {
 // Plan type : « Déjà envoyés aux autres » (envoyés à lui maintenant) et « À venir » (il est ajouté), cochés par défaut,
 // « Plus tard » ne fait rien. Envois créés à la main : rappel « À envoyer vous-même » et envois à venir où il est déjà
 // ajouté (« Compris »). Date d'un envoi à venir modifiable pour lui (petite fenêtre « Date d'envoi » de la SCRUM-202) :
-// un envoi à part est créé pour lui seul. `onTermine(message)` : message de confirmation, ou null.
+// un envoi à part est créé pour lui seul (envoi créé à la main : tout de suite, au « Valider » de la petite fenêtre ;
+// plan type : au « Valider » de la grande). « Compris », Échap et la croix ne font que fermer la fenêtre.
+// `onTermine(message)` : message de confirmation, ou null.
 export function FenetreApprenantAjoute({ session, arrivee, onTermine, onOuvrirEnvoi }) {
   const [lignes, setLignes] = useState(() => lignesArrivee(arrivee))
   const [dateOuverte, setDateOuverte] = useState(null)
@@ -92,17 +94,31 @@ export function FenetreApprenantAjoute({ session, arrivee, onTermine, onOuvrirEn
     aVenir: l.aVenir.map((x) => ({ ...x, coche })),
   }))
 
+  const aLaMain = lignes.aVenir.filter((l) => l.ajoute).length
   async function valider() {
+    if (!choix) {
+      onTermine(messageArrivee(arrivee.apprenant, { recus: 0, ajoutes: aLaMain }))
+      return
+    }
     setEnCours(true)
     try {
       const resultat = await envoisApprenantAjoute(session.id, arrivee.apprenant.id, corpsArrivee(lignes))
-      onTermine(messageArrivee(arrivee.apprenant, resultat))
+      onTermine(messageArrivee(arrivee.apprenant, { ...resultat, ajoutes: resultat.ajoutes + aLaMain }))
     } catch (e) {
       setErreur(e.message)
       setEnCours(false)
     }
   }
   const plusTard = () => { if (!enCours) onTermine(null) }
+  async function changerDate(ligne, date, heure) {
+    if (ligne.ajoute) {
+      const enregistre = await dateAPart(session.id, arrivee.apprenant.id, ligne.id, date, heure)
+      changer('aVenir', ligne.id, (l) => ({ ...l, date: enregistre.date, heure: enregistre.heure, aPart: true }))
+    } else {
+      changer('aVenir', ligne.id, (l) => ({ ...l, date, heure }))
+    }
+    setDateOuverte(null)
+  }
   const ligneDate = lignes.aVenir.find((l) => l.id === dateOuverte)
   const titre = choix ? `Que doit recevoir ${prenom} ${nom} ?` : `${prenom} ${nom} fait maintenant partie de la session`
   return (
@@ -180,7 +196,7 @@ export function FenetreApprenantAjoute({ session, arrivee, onTermine, onOuvrirEn
       {ligneDate && (
         <FenetreDateEnvoi nomEnvoi={ligneDate.nom} date={ligneDate.date} heure={ligneDate.heure} proposee={ligneDate.depart}
           onAnnuler={() => setDateOuverte(null)}
-          onValider={(date, heure) => { changer('aVenir', ligneDate.id, (l) => ({ ...l, date, heure })); setDateOuverte(null) }} />
+          onValider={(date, heure) => changerDate(ligneDate, date, heure)} />
       )}
     </Modal>
   )

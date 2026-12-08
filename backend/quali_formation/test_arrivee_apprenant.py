@@ -139,6 +139,23 @@ class AjoutPlanTypeTests(ArriveeBase):
         self.assertTrue(a_part.date_choisie)
         self.assertEqual(self.destinataires(a_part), {('APPRENANT', self.marc.pk)})
 
+    def test_apprenant_inscrit_ensuite_jamais_ajoute_a_l_envoi_a_part_d_un_autre(self):
+        # KO qualif session 33 : envoi à part pour Marc, puis Léa inscrite -> seulement l'envoi d'origine
+        envois = self.plan()
+        convocation = envois['CONVOCATION']
+        self.inscrire(self.marc)
+        self.valider(self.marc, a_venir=[self.a_venir(convocation, date(2027, 1, 12), time(14, 0))])
+        a_part = self.janvier.envois.get(a_part=True)
+        arrivee = self.inscrire(self.lea)[0]
+        ids = [l['id'] for l in arrivee['a_venir'] + arrivee['partis'] + arrivee['a_envoyer']]
+        self.assertIn(convocation.pk, ids)
+        self.assertNotIn(a_part.pk, ids)
+        # même si l'envoi à part est demandé, Léa n'y est pas ajoutée
+        reponse = self.valider(self.lea, a_venir=[self.a_venir(convocation), self.a_venir(a_part)])
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        self.assertIn(('APPRENANT', self.lea.pk), self.destinataires(convocation))
+        self.assertEqual(self.destinataires(a_part), {('APPRENANT', self.marc.pk)})
+
     def test_ca3_date_passee_refusee_rien_n_est_modifie(self):
         envois = self.plan()
         self.inscrire(self.marc)
@@ -267,6 +284,84 @@ class AjoutEnvoisALaMainTests(ArriveeBase):
         self.assertEqual((a_part.date_envoi, a_part.code_plan), (date(2027, 1, 6), ''))
         self.assertEqual(self.destinataires(a_part), {('APPRENANT', self.marc.pk)})
         self.assertEqual(list(a_part.elements.values_list('reference', flat=True)), ['CONVOCATION'])
+
+    def changer_date(self, apprenant, envoi, jour, heure='09:00'):
+        return self.client.post(f'/sessions/{self.janvier.pk}/apprenants/{apprenant.pk}/envois/{envoi.pk}/date',
+                                {'date': jour, 'heure': heure}, content_type='application/json')
+
+    def test_date_validee_envoi_a_part_cree_tout_de_suite_puis_mis_a_jour(self):
+        # KO local session 20 : la date n'était enregistrée qu'avec « Compris » (perdue avec Échap)
+        a_venir = self.programmer_a_la_main([{'categorie': 'APPRENANT', 'id': self.sophie.pk}])
+        self.inscrire(self.marc)
+        reponse = self.changer_date(self.marc, a_venir, '2027-01-06')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        a_part = self.janvier.envois.get(a_part=True)
+        self.assertEqual(reponse.json(), {'id': a_part.pk, 'date': '2027-01-06', 'heure': '09:00'})
+        self.assertEqual((a_part.origine_id, a_part.date_envoi), (a_venir.pk, date(2027, 1, 6)))
+        self.assertEqual(self.destinataires(a_part), {('APPRENANT', self.marc.pk)})
+        self.assertEqual(self.destinataires(a_venir), {('APPRENANT', self.sophie.pk)})
+        # date rechangée : le même envoi à part est mis à jour, pas de second envoi à part
+        reponse = self.changer_date(self.marc, a_venir, '2027-01-08', '14:30')
+        self.assertEqual(reponse.json(), {'id': a_part.pk, 'date': '2027-01-08', 'heure': '14:30'})
+        self.assertEqual(self.janvier.envois.count(), 2)
+        a_part.refresh_from_db()
+        self.assertEqual((a_part.date_envoi, a_part.heure_envoi), (date(2027, 1, 8), time(14, 30)))
+        self.assertEqual(self.destinataires(a_venir), {('APPRENANT', self.sophie.pk)})
+
+    def test_envoi_marque_a_part_sans_lien_jamais_pris_pour_un_envoi_normal(self):
+        # KO local session 20 (envoi 58) : un envoi à part reste exclu même sans lien vers son envoi d'origine
+        convocation = self.plan()['CONVOCATION']
+        self.inscrire(self.marc)
+        self.valider(self.marc, a_venir=[self.a_venir(convocation, date(2027, 1, 12), time(14, 0))])
+        a_la_main = self.programmer_a_la_main([{'categorie': 'APPRENANT', 'id': self.sophie.pk},
+                                               {'categorie': 'APPRENANT', 'id': self.marc.pk}])
+        self.changer_date(self.marc, a_la_main, '2027-01-06')
+        Envoi.objects.filter(a_part=True).update(origine=None)  # plus de lien
+        a_parts = list(self.janvier.envois.filter(a_part=True))
+        self.assertEqual(len(a_parts), 2)
+        arrivee = self.inscrire(self.lea)[0]
+        ids = [l['id'] for l in arrivee['a_venir'] + arrivee['partis'] + arrivee['a_envoyer']]
+        self.assertTrue({convocation.pk, a_la_main.pk} <= set(ids))
+        self.assertFalse({e.pk for e in a_parts} & set(ids))
+        reponse = self.valider(self.lea, a_venir=[self.a_venir(e) for e in a_parts])  # même demandés
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        for a_part in a_parts:
+            self.assertEqual(self.destinataires(a_part), {('APPRENANT', self.marc.pk)})
+        self.assertIn(('APPRENANT', self.lea.pk), self.destinataires(a_la_main))
+
+    def test_date_a_part_controles(self):
+        a_venir = self.programmer_a_la_main([{'categorie': 'APPRENANT', 'id': self.sophie.pk}])
+        self.inscrire(self.marc)
+        self.assertEqual(self.changer_date(self.marc, a_venir, '2020-01-06').json()['code'], 'DATE_PASSEE')
+        self.assertEqual(self.changer_date(self.marc, a_venir, 'demain').status_code, 400)
+        reponse = self.changer_date(self.lea, a_venir, '2027-01-06')
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (404, 'APPRENANT_INTROUVABLE'))
+        self.inscrire(self.lea)
+        a_venir.destinataires.filter(apprenant=self.lea).delete()
+        reponse = self.changer_date(self.lea, a_venir, '2027-01-06')
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (404, 'PAS_DESTINATAIRE'))
+        self.changer_date(self.marc, a_venir, '2027-01-06')
+        a_part = self.janvier.envois.get(a_part=True)
+        reponse = self.changer_date(self.marc, a_part, '2027-01-07')
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (409, 'ENVOI_DU_PLAN_TYPE'))
+        self.assertFalse(self.janvier.envois.filter(origine=a_part).exists())
+
+    def test_date_a_part_refusee_pour_le_plan_type(self):
+        envois = self.plan()
+        self.inscrire(self.marc)
+        reponse = self.changer_date(self.marc, envois['CONVOCATION'], '2027-01-12')
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (409, 'ENVOI_DU_PLAN_TYPE'))
+        self.assertFalse(self.janvier.envois.filter(a_part=True).exists())
+
+    def test_apprenant_inscrit_ensuite_pas_ajoute_a_l_envoi_a_part_cree_a_la_main(self):
+        a_venir = self.programmer_a_la_main([{'categorie': 'APPRENANT', 'id': self.sophie.pk}])
+        self.inscrire(self.marc)
+        self.valider(self.marc, a_venir=[self.a_venir(a_venir, date(2027, 1, 6))])
+        a_part = self.janvier.envois.get(a_part=True)
+        arrivee = self.inscrire(self.lea)[0]
+        self.assertEqual([l['id'] for l in arrivee['a_venir']], [a_venir.pk])
+        self.assertIn(('APPRENANT', self.lea.pk), self.destinataires(a_venir))
+        self.assertEqual(self.destinataires(a_part), {('APPRENANT', self.marc.pk)})
 
 
 class RetraitTests(ArriveeBase):

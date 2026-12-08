@@ -81,6 +81,9 @@ export const decalerEnvois = (id, corps) => appel(`/sessions/${encodeURIComponen
 // destinataire « À envoyer vous-même » (fenêtre Destinataires) -> l'envoi ; 400 ENVOI_IMPOSSIBLE, 409 PAS_A_ENVOYER
 export const envoisApprenantAjoute = (id, apprenant, corps) =>
   appel(`${urlApprenants(id)}${encodeURIComponent(apprenant)}/envois`, corps)
+// Envoi créé à la main : date changée pour lui -> son envoi à part, créé ou mis à jour tout de suite -> { id, date, heure }
+export const dateAPart = (id, apprenant, envoi, date, heure) =>
+  appel(`${urlApprenants(id)}${encodeURIComponent(apprenant)}/envois/${encodeURIComponent(envoi)}/date`, { date, heure })
 export const apercuRetrait = (id, apprenant) => appel(`${urlApprenants(id)}${encodeURIComponent(apprenant)}/retrait`)
 export const envoyerRappel = (id, envoi, destinataire) =>
   appel(`${urlEnvoi(id, envoi)}destinataires/${encodeURIComponent(destinataire)}/envoyer`, {})

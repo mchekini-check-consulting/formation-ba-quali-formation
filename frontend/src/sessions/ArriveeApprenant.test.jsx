@@ -57,6 +57,10 @@ function simulerBackend({ arrivee = ARRIVEE_PLAN, envois = [] } = {}) {
       return ok({ nombre_places: 8, apprenants: actuels, arrivees: [arrivee] }, 201)
     }
     if (url.endsWith('/sessions/5/apprenants/3/envois')) return ok({ recus: 1, ajoutes: 2 })
+    if (url.endsWith('/sessions/5/apprenants/3/envois/31/date')) {
+      const { date, heure } = JSON.parse(options.body)
+      return date === '2026-12-01' ? ok({ code: 'DATE_PASSEE', detail: 'Date passée (serveur).' }, 400) : ok({ id: 99, date, heure })
+    }
     if (url.endsWith('/sessions/5/apprenants/2/retrait')) {
       return ok({ envois: 5, supprimes: 1, bloques: 0, recus: 2, entreprise: null })
     }
@@ -141,6 +145,45 @@ describe('Apprenant ajouté en cours de route (SCRUM-199)', () => {
     await screen.findByRole('dialog', { name: /Destinataires/ })
   })
 
+  it('envois créés à la main : date enregistrée dès « Valider » de la petite fenêtre, Échap ne fait que fermer', async () => {
+    const fetchMock = await ouvrirOnglet('Apprenants', { arrivee: ARRIVEE_MAIN })
+    await ajouterMarc()
+    const fenetre = await screen.findByRole('dialog', { name: 'Marc Petit fait maintenant partie de la session' })
+    const changerDate = (jour) => {
+      fireEvent.click(within(fenetre).getByRole('button', { name: /Changer la date de Évaluation des acquis/ }))
+      const date = screen.getByRole('dialog', { name: 'Date d’envoi · Évaluation des acquis' })
+      fireEvent.change(within(date).getByLabelText('Date d’envoi'), { target: { value: jour } })
+      fireEvent.click(within(date).getByRole('button', { name: 'Valider' }))
+      return date
+    }
+    const appelsDate = () => fetchMock.mock.calls.filter(([url]) => url.endsWith('/envois/31/date'))
+    changerDate('2026-12-18')
+    await within(fenetre).findByText('Envoi à part pour Marc')
+    expect(JSON.parse(appelsDate()[0][1].body)).toEqual({ date: '2026-12-18', heure: '16:30' })
+    // date rechangée : nouvel enregistrement (le backend met à jour le même envoi à part)
+    changerDate('2026-12-19')
+    await within(fenetre).findByText(/19\/12 · 16:30/)
+    expect(appelsDate()).toHaveLength(2)
+    // refus du serveur : message dans la petite fenêtre, qui reste ouverte
+    vi.setSystemTime(new Date('2026-11-30T10:00:00+01:00'))
+    const date = changerDate('2026-12-01')
+    expect((await within(date).findByRole('alert')).textContent).toBe('Date passée (serveur).')
+    fireEvent.click(within(date).getByRole('button', { name: 'Annuler' }))
+    // Échap : la fenêtre se ferme, rien d'autre n'est envoyé
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(fetchMock.mock.calls.some(([url]) => url.endsWith('/apprenants/3/envois'))).toBe(false)
+  })
+
+  it('envois créés à la main : « Compris » ne fait que fermer', async () => {
+    const fetchMock = await ouvrirOnglet('Apprenants', { arrivee: ARRIVEE_MAIN })
+    await ajouterMarc()
+    const fenetre = await screen.findByRole('dialog', { name: 'Marc Petit fait maintenant partie de la session' })
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Compris' }))
+    await screen.findByText('Marc Petit fait partie des destinataires de 1 envoi à venir.')
+    expect(fetchMock.mock.calls.some(([url]) => url.includes('/apprenants/3/envois'))).toBe(false)
+  })
+
   it('CA6 : aucun envoi : pas de fenêtre', async () => {
     await ouvrirOnglet('Apprenants', { arrivee: { ...ARRIVEE_MAIN, a_envoyer: [], a_venir: [] } })
     await ajouterMarc()
@@ -192,7 +235,7 @@ describe('Règles SCRUM-199', () => {
     const lignes = lignesArrivee(ARRIVEE_PLAN)
     expect(lignes.partis.map((l) => l.coche)).toEqual([true, false])
     expect(resumeSelection(lignes)).toBe('3 sur 3 sélectionnés · 1 à envoyer maintenant · 2 à venir')
-    expect(corpsArrivee(lignesArrivee(ARRIVEE_MAIN))).toEqual({ envoyer: [], a_venir: [{ id: 31, date: '2026-12-16', heure: '16:30' }] })
+    expect(corpsArrivee(lignesArrivee(ARRIVEE_MAIN))).toEqual({ envoyer: [], a_venir: [] })
   })
 
   it('textes', () => {

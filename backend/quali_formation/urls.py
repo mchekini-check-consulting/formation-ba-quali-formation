@@ -50,6 +50,7 @@ urlpatterns = [
     # SCRUM-199 : apprenant ajouté ou retiré en cours de route
     path('sessions/<int:pk>/apprenants/<int:apprenant>/retrait', views.apercu_retrait_apprenant),
     path('sessions/<int:pk>/apprenants/<int:apprenant>/envois', views.envois_apprenant_ajoute),
+    path('sessions/<int:pk>/apprenants/<int:apprenant>/envois/<int:envoi>/date', views.date_a_part),
     # Entreprises d'une session (SCRUM-181) : calculées à partir des apprenants inscrits, lecture seule
     path('sessions/<int:pk>/entreprises/', views.entreprises_session),
     # Formateurs d'une session (SCRUM-180) : liste, ajout, retrait
