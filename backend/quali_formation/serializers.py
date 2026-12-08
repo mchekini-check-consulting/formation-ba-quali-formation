@@ -485,6 +485,13 @@ class DecalerEnvoisSerializer(serializers.Serializer):
     envois = serializers.ListField(child=DecalageEnvoiSerializer(), allow_empty=True, max_length=200)
 
 
+class DateAPartSerializer(serializers.Serializer):
+    """SCRUM-199 : POST /sessions/<id>/apprenants/<a>/envois/<envoi>/date : date de son envoi à part."""
+
+    date = serializers.DateField()
+    heure = serializers.TimeField()
+
+
 class EnvoisArriveeSerializer(serializers.Serializer):
     """SCRUM-199 : POST /sessions/<id>/apprenants/<a>/envois : envois du plan type déjà partis à lui envoyer
     maintenant, envois à venir (et leur date pour lui)."""

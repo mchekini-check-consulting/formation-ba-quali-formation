@@ -54,6 +54,7 @@ from quali_formation.serializers import (
     ApprenantInscritSerializer,
     ApprenantSerializer,
     CreerPlanSerializer,
+    DateAPartSerializer,
     DecalerEnvoisSerializer,
     EntrepriseCreationSerializer,
     EntrepriseSerializer,
@@ -353,6 +354,22 @@ def envois_apprenant_ajoute(request, utilisateur, pk, apprenant):
                                                           entree.validated_data['a_venir']))
     except ErreurMetier as e:
         return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def date_a_part(request, utilisateur, pk, apprenant, envoi):
+    """SCRUM-199 : POST /sessions/<id>/apprenants/<a>/envois/<envoi>/date {date, heure} (envoi créé à la main) ->
+    son envoi à part {id, date, heure} ; 400 DATE_PASSEE / corps invalide, 401, 404, 409."""
+    entree = DateAPartSerializer(data=request.data)
+    entree.is_valid(raise_exception=True)
+    try:
+        a_part = arrivee_apprenant_service.date_a_part(utilisateur, pk, apprenant, envoi, entree.validated_data['date'],
+                                                       entree.validated_data['heure'])
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response({'id': a_part.pk, 'date': a_part.date_envoi.isoformat(),
+                     'heure': a_part.heure_envoi.strftime('%H:%M')})
 
 
 @api_view(["POST"])

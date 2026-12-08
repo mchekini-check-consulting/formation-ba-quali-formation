@@ -30,11 +30,15 @@ export function resumeSelection({ partis, aVenir }) {
   return `${maintenant + venir} sur ${total} ${total > 1 ? 'sélectionnés' : 'sélectionné'} · ${maintenant} à envoyer maintenant · ${venir} à venir`
 }
 
-// Corps de « Valider » / « Compris » : envois partis cochés, envois à venir cochés (ceux créés à la main : toujours)
+// Corps de « Valider » (plan type) : envois partis cochés, envois à venir cochés. Envois créés à la main : rien, il y
+// est déjà ajouté et une date changée pour lui est enregistrée dès le « Valider » de la petite fenêtre « Date d'envoi »
 export const corpsArrivee = ({ partis, aVenir }) => ({
   envoyer: partis.filter((l) => l.coche).map((l) => l.id),
-  a_venir: aVenir.filter((l) => l.coche || l.ajoute).map((l) => ({ id: l.id, date: l.date, heure: l.heure })),
+  a_venir: aVenir.filter((l) => l.coche && !l.ajoute).map((l) => ({ id: l.id, date: l.date, heure: l.heure })),
 })
+
+// « Envoi à part pour … » : envoi à part déjà enregistré (envoi créé à la main) ou date changée (plan type, à « Valider »)
+export const aPart = (ligne) => Boolean(ligne.aPart) || dateChangee(ligne)
 
 export const dateChangee = (ligne) => ligne.date !== ligne.depart.date || ligne.heure !== ligne.depart.heure
 
