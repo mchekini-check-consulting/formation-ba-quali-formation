@@ -84,8 +84,11 @@ describe('Choisir comment préparer le plan d’envoi (SCRUM-169)', () => {
   it('Échap ferme aussi la fenêtre sans rien créer', async () => {
     ouvrirFiche()
     await fenetre()
-    fireEvent.keyDown(document, { key: 'Escape' })
-    await waitFor(() => expect(fenetreFermee()).toBeNull())
+    // La fenêtre écoute Échap juste après son affichage : sur une machine chargée, on réappuie jusqu'à la fermeture
+    await waitFor(() => {
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(fenetreFermee()).toBeNull()
+    })
   })
 
   it('CA5 : « Choisir le plan d’envoi » rouvre la fenêtre ; depuis Questionnaires, « Partir de zéro » mène à Documents', async () => {

@@ -461,6 +461,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .fdd-etat{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--ink-2)}
 .fdd-envoye{color:#115E59}
 .fdd-echec{color:#991B1B}
+.fdd-annule{color:var(--ink-3)}
 .fdd-email{font-weight:500;color:var(--fs-secondaire)}
 .fdd-documents{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:13px}
 .fdd-repondu{color:#115E59;font-weight:600}

@@ -128,6 +128,12 @@ class CriteresTests(AnnulationBase):
             reponse = getattr(self.client, methode)(self.url(fin), corps, content_type='application/json')
             self.assertEqual((reponse.status_code, reponse.json()['code']), (409, 'SESSION_ANNULEE'), (methode, fin))
         self.assertEqual(self.client.get(self.url('annulation')).json()['motif'], 'Cette session est déjà annulée.')
+        # Fenêtre « Destinataires » d'un envoi annulé : « Annulé » pour chaque destinataire (KO qualif session 33)
+        convocation = self.envois['CONVOCATION']
+        lignes = self.client.get(self.url(f'envois/{convocation.pk}/destinataires/')).json()
+        self.assertEqual(lignes['envoi']['statut'], 'ANNULE')
+        self.assertTrue(lignes['destinataires'])
+        self.assertEqual({d['etat'] for d in lignes['destinataires']}, {'ANNULE'})
 
     def test_ca6_seuls_les_destinataires_coches_recoivent_l_e_mail(self):
         reponse = self.annuler(True, [{'categorie': 'APPRENANT', 'id': self.sophie.pk},

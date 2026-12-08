@@ -379,6 +379,7 @@ export function etatDestinataire(destinataire, envoi) {
   }
   if (destinataire.etat === 'ECHEC') return `Échec : ${destinataire.motif || envoi.motif_non_envoi}`
   if (destinataire.etat === 'A_ENVOYER') return 'À envoyer vous-même' // SCRUM-199 : ajouté en cours de route
+  if (destinataire.etat === 'ANNULE') return 'Annulé' // SCRUM-32 : envoi d'une session annulée
   return `Programmé le ${dateFr(envoi.date).slice(0, 5)} à ${heureFr(envoi.heure)}`
 }
 
