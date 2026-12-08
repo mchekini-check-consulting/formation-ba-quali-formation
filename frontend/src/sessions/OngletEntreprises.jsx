@@ -10,7 +10,7 @@ import { entreprisesSession } from './serviceApi'
 // « + Nouvelle entreprise cliente » (demande de la BA) ouvre la fenêtre de création d'entreprise cliente de la SCRUM-113,
 // telle quelle ; l'entreprise créée apparaîtra dans la liste dès qu'un de ses salariés sera inscrit (SCRUM-179).
 // La liste est relue à chaque ouverture de l'onglet (après un ajout ou un retrait d'apprenant).
-export function OngletEntreprises({ session }) {
+export function OngletEntreprises({ session, lectureSeule = false }) {
   const [entreprises, setEntreprises] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
   const [creation, setCreation] = useState(false)
@@ -31,9 +31,11 @@ export function OngletEntreprises({ session }) {
     <section className="card oa-carte" aria-labelledby="oe-titre">
       <div className="oa-tete">
         <h2 id="oe-titre">Entreprises clientes <span className="oa-places">· {entreprises.length}</span></h2>
-        <button type="button" className="btn btn-line oe-inscrire" onClick={() => { setMessage(null); setCreation(true) }}>
-          + Nouvelle entreprise cliente
-        </button>
+        {!lectureSeule && (
+          <button type="button" className="btn btn-line oe-inscrire" onClick={() => { setMessage(null); setCreation(true) }}>
+            + Nouvelle entreprise cliente
+          </button>
+        )}
       </div>
       {message && (
         <div className="sp-bandeau oe-bandeau" role="status">

@@ -7,6 +7,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from quali_formation.annulation_session import annulation_session_service
 from quali_formation.arrivee_apprenant import arrivee_apprenant_service
 from quali_formation.destinataires_envoi import destinataires_envoi_service
 from quali_formation.documents_formation import document_formation_service
@@ -50,6 +51,7 @@ from quali_formation.serializers import (
     AjoutApprenantsSerializer,
     AjouterElementSerializer,
     AjoutFormateursSerializer,
+    AnnulationSessionSerializer,
     ApprenantCreationSerializer,
     ApprenantInscritSerializer,
     ApprenantSerializer,
@@ -352,6 +354,31 @@ def envois_apprenant_ajoute(request, utilisateur, pk, apprenant):
     try:
         return Response(arrivee_apprenant_service.valider(utilisateur, pk, apprenant, entree.validated_data['envoyer'],
                                                           entree.validated_data['a_venir']))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def apercu_annulation(request, utilisateur, pk):
+    """SCRUM-32 : GET /sessions/<id>/annulation -> {annulable, motif, envois, destinataires} ; 401, 404."""
+    try:
+        return Response(annulation_session_service.apercu(utilisateur, pk))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def annuler_session(request, utilisateur, pk):
+    """SCRUM-32 : POST /sessions/<id>/annuler {prevenir, destinataires} -> {annules, email, session} (fiche à jour) ;
+    400 AUCUN_DESTINATAIRE / DESTINATAIRE_INCONNU / corps invalide, 401, 404, 409 SESSION_ANNULEE / SESSION_COMMENCEE."""
+    entree = AnnulationSessionSerializer(data=request.data)
+    entree.is_valid(raise_exception=True)
+    try:
+        resultat = annulation_session_service.annuler(utilisateur, pk, entree.validated_data['prevenir'],
+                                                      entree.validated_data['destinataires'])
+        return Response({**resultat, 'session': session_service.fiche_session(utilisateur, pk)})
     except ErreurMetier as e:
         return _erreur(e)
 

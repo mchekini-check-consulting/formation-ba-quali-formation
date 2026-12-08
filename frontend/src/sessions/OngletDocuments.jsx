@@ -5,7 +5,9 @@ import { ConfirmDialog } from '../components/Modal'
 import { RappelAEnvoyer } from './FenetreApprenantAjoute'
 import { FenetreDestinataires } from './FenetreDestinataires'
 import { FenetreDocumentEnvoi } from './FenetreDocumentEnvoi'
+import { BandeauSessionAnnulee } from './AnnulationSession'
 import { EncartSansEnvoi } from './FenetrePlanEnvoi'
+import { estAnnulee } from './regleAnnulation'
 import { FriseEnvois } from './FriseEnvois'
 import { PanneauEnvoi } from './PanneauEnvoi'
 import { SignaturesSession } from './SignaturesSession'
@@ -25,9 +27,11 @@ import { dateFr, envoisSession, envoyerEnvoi, etatAdresseCentre, supprimerEnvoi 
 // SCRUM-173 : stylo -> panneau « Modifier l'envoi » ; corbeille -> « Supprimer cet envoi ? ». Frise mise à jour aussitôt.
 // SCRUM-169 : session sans aucun envoi -> encart « Choisir le plan d'envoi » (onChoisirPlan) ; ajoutOuvert : panneau
 // « Ajouter un envoi » ouvert dès l'affichage (« Partir de zéro »).
+// SCRUM-32 : session annulée : bandeau « Session annulée le … », ni ajout, ni encart, ni rappel, frise en lecture seule.
 export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false }) {
+  const lectureSeule = estAnnulee(session)
   const [reperes, setReperes] = useState(false)
-  const [panneau, setPanneau] = useState(ajoutOuvert)
+  const [panneau, setPanneau] = useState(ajoutOuvert && !lectureSeule)
   const [confirmation, setConfirmation] = useState(null)
   const [envois, setEnvois] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
@@ -77,10 +81,10 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
   if (envois === null) {
     contenu = erreurChargement ? <ErreurChargement erreur={erreurChargement} /> : <p className="chargement">Chargement des envois…</p>
   } else if (envois.length === 0) {
-    contenu = <EncartSansEnvoi onChoisirPlan={onChoisirPlan} />
+    contenu = lectureSeule ? <p className="fe-aucun">Aucun envoi pour cette session.</p> : <EncartSansEnvoi onChoisirPlan={onChoisirPlan} />
   } else {
     contenu = (
-      <FriseEnvois envois={envoisDocuments(envois)} session={session}
+      <FriseEnvois envois={envoisDocuments(envois)} session={session} lectureSeule={lectureSeule}
                    onRemplacer={(maj) => setEnvois((liste) => liste.map((e) => (e.id === maj.id ? maj : e)))}
                    onMessage={setConfirmation}
                    onModifier={(e) => { setConfirmation(null); setEnModification(e) }}
@@ -100,11 +104,14 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
                   onClick={() => setReperes(!reperes)}>
             {reperes ? 'Masquer les repères Qualiopi' : 'Voir les repères Qualiopi'}
           </button>
-          <button type="button" className="btn od-bouton" onClick={() => { setConfirmation(null); setPanneau(true) }}>
-            + Ajouter un document
-          </button>
+          {!lectureSeule && (
+            <button type="button" className="btn od-bouton" onClick={() => { setConfirmation(null); setPanneau(true) }}>
+              + Ajouter un document
+            </button>
+          )}
         </div>
-        {adresseCentre && <p className="od-adresse">{adresseCentre}</p>}
+        {lectureSeule && <BandeauSessionAnnulee session={session} />}
+        {adresseCentre && !lectureSeule && <p className="od-adresse">{adresseCentre}</p>}
         {confirmation && (
           <div className="sp-bandeau od-bandeau" role="status">
             <Icone nom="check" taille={18} epaisseur={2.4} /><span>{confirmation}</span>
@@ -112,7 +119,7 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
           </div>
         )}
         {/* SCRUM-199 (maquette 199_5) : apprenant ajouté en cours de route, documents déjà envoyés à ses camarades */}
-        {(envois ? rappelsParApprenant(envois) : []).map((g) => (
+        {(envois && !lectureSeule ? rappelsParApprenant(envois) : []).map((g) => (
           <RappelAEnvoyer key={g.cle} titre={titreRappels(g)}
                           texte="Ce rappel reste affiché tant que ces documents ne sont pas envoyés : ouvrez l’envoi puis cliquez sur « Envoyer »."
                           lignes={g.lignes.map((l) => ({ ...l, cle: l.destinataire, nom: libelleElements(l.envoi.elements) }))}

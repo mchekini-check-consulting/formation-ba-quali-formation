@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
+import { BandeauSessionAnnulee, FenetreAnnulerSession, MenuSession } from './AnnulationSession'
 import { OngletApprenants } from './OngletApprenants'
 import { OngletEmargement } from '../emargement/OngletEmargement'
 import { OngletDocuments } from './OngletDocuments'
@@ -16,6 +17,7 @@ import { OngletEntreprises } from './OngletEntreprises'
 import { OngletFormateurs } from './OngletFormateurs'
 import { OngletPlanning } from './OngletPlanning'
 import { PanneauModifierSession } from './PanneauModifierSession'
+import { estAnnulee, messageAnnulation } from './regleAnnulation'
 import { datesEtLieu, ONGLETS_FICHE, resumeParticipants } from './regleFiche'
 import { dateFr, envoisSession, ficheSession } from './serviceApi'
 import './sessions.css'
@@ -72,6 +74,15 @@ function Fiche({ id }) {
       // envois illisibles : la session est enregistrée, pas de fenêtre de décalage
     }
   }
+  // SCRUM-32 : menu « ⋯ » -> avertissement ; après l'annulation, la fiche renvoyée (statut « Annulée ») remplace
+  // l'ancienne et les onglets Documents et Questionnaires sont relus (envois annulés)
+  const [annulation, setAnnulation] = useState(false)
+  function sessionAnnulee(resultat) {
+    setAnnulation(false)
+    setSession(resultat.session)
+    setConfirmation(messageAnnulation(session, resultat))
+    setAjouts((x) => x + 1)
+  }
   const decalageTermine = (n) => {
     setConfirmation(`${decalage.message}${messageDecalage(n)}`)
     setDecalage(null)
@@ -94,15 +105,22 @@ function Fiche({ id }) {
       </div>
     )
   }
+  const annulee = estAnnulee(session)
   return (
     <div className="wrap fs-page">
       <Retour />
       <header className="fs-tete">
         <div className="ms-titre">
-          <h1>{session.formation_intitule}</h1>
-          <button type="button" className="btn btn-line ms-modifier" onClick={() => { setConfirmation(null); setModification(true) }}>
-            Modifier la session
-          </button>
+          <h1>{session.formation_intitule}{annulee && <span className="pill fs-badge-annulee">Annulée</span>}</h1>
+          {/* SCRUM-32 : session annulée en lecture seule : ni « Modifier la session », ni menu « ⋯ » */}
+          {!annulee && (
+            <span className="fs-tete-actions">
+              <button type="button" className="btn btn-line ms-modifier" onClick={() => { setConfirmation(null); setModification(true) }}>
+                Modifier la session
+              </button>
+              <MenuSession session={session} onAnnuler={() => { setConfirmation(null); setAnnulation(true) }} />
+            </span>
+          )}
         </div>
         <p className="fs-ligne">{datesEtLieu(session)}</p>
         <p className="fs-ligne fs-infos">
@@ -124,12 +142,14 @@ function Fiche({ id }) {
         ))}
       </div>
       <div role="tabpanel" id="fs-panneau" aria-labelledby={`fs-onglet-${onglet}`}>
+        {/* SCRUM-32 : bandeau de la session annulée (dans la carte des onglets Documents et Questionnaires) */}
+        {annulee && !['documents', 'questionnaires'].includes(onglet) && <BandeauSessionAnnulee session={session} />}
         {/* SCRUM-179 et 180 : après un ajout ou un retrait, l'en-tête et les nombres des onglets sont relus */}
         {onglet === 'apprenants' && (
-          <OngletApprenants sessionId={id} titreSession={session.formation_intitule} onModifie={relire} />
+          <OngletApprenants sessionId={id} titreSession={session.formation_intitule} onModifie={relire} lectureSeule={annulee} />
         )}
-        {onglet === 'formateurs' && <OngletFormateurs session={session} onModifie={relire} />}
-        {onglet === 'entreprises' && <OngletEntreprises session={session} />}
+        {onglet === 'formateurs' && <OngletFormateurs session={session} onModifie={relire} lectureSeule={annulee} />}
+        {onglet === 'entreprises' && <OngletEntreprises session={session} lectureSeule={annulee} />}
         {onglet === 'planning' && <OngletPlanning session={session} />}
         {onglet === 'emargement' && <OngletEmargement session={session} />}
         {onglet === 'documents' && (
@@ -148,6 +168,7 @@ function Fiche({ id }) {
         <PanneauModifierSession session={session} onFermer={() => setModification(false)}
           onEnregistre={(fiche) => void sessionModifiee(fiche)} />
       )}
+      {annulation && <FenetreAnnulerSession session={session} onRetour={() => setAnnulation(false)} onAnnulee={sessionAnnulee} />}
       {decalage && <FenetreDecalerEnvois session={session} ancien={decalage.ancien} nouveau={decalage.nouveau}
                                          lignesDepart={decalage.lignes} onTermine={decalageTermine} />}
     </div>

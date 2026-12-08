@@ -18,7 +18,7 @@ import { dateFr, envoyerEnvoi, modifierEnvoi, supprimerEnvoi } from './serviceAp
 // envoi qui contient aussi des documents : « Retirer les questionnaires de cet envoi ? », les documents restent
 // programmés). Envoi parti : compteur et pastille des réponses de chaque questionnaire (FriseEnvois `reponses`), qui
 // ouvrent la fenêtre « Destinataires ». Envoi mixte : « Envoyer » cite les documents qui partiront aussi. `envois` : tous les envois de la session ; `onChange(envois)` après chaque action, `onMessage(texte)`.
-export function EnvoisQuestionnaires({ session, envois, onChange, onMessage }) {
+export function EnvoisQuestionnaires({ session, envois, onChange, onMessage, lectureSeule = false }) {
   const [enModification, setEnModification] = useState(null)
   const [aSupprimer, setASupprimer] = useState(null)
   const [aEnvoyer, setAEnvoyer] = useState(null)
@@ -62,6 +62,7 @@ export function EnvoisQuestionnaires({ session, envois, onChange, onMessage }) {
   return (
     <>
       <FriseEnvois envois={affiches} session={session} reponses attente="QUESTIONNAIRE" onRemplacer={remplacer} onMessage={onMessage}
+                   lectureSeule={lectureSeule}
                    onModifier={(e) => { onMessage(null); setEnModification(complet(e)) }}
                    onSupprimer={(e) => { onMessage(null); setASupprimer(complet(e)) }}
                    onOuvrir={(e, numero) => setLecture({ envoi: complet(e), numero: numeroDansEnvoi(complet(e), numero) })}

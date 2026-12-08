@@ -47,6 +47,7 @@ class FicheSessionTests(TestCase):
             'formateurs': [{'id': self.session.formateurs.get().pk, 'prenom': 'Nadia', 'nom': 'Haddad'}],
             'entreprises': ['Atelier Leroy', 'Société Durand'],
             'nombre_apprenants': 3, 'nombre_formateurs': 1, 'nombre_entreprises': 2, 'nombre_jours': 3,
+            'statut': 'PREVUE', 'date_annulation': None,  # SCRUM-32
         })
 
     def test_distanciel_sans_entreprise_et_nom_saisi_non_compte(self):

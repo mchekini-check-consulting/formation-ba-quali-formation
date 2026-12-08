@@ -64,6 +64,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     # SCRUM-221 : compte sans centre, seules les routes du formulaire de première connexion répondent
     'quali_formation.acces.CentreRequisMiddleware',
+    # SCRUM-32 : session annulée en lecture seule, lien d'émargement du formateur refusé
+    'quali_formation.session_annulee.SessionAnnuleeMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]

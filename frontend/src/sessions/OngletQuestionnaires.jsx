@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { EnvoisQuestionnaires } from './EnvoisQuestionnaires'
+import { BandeauSessionAnnulee } from './AnnulationSession'
 import { EncartSansEnvoi } from './FenetrePlanEnvoi'
+import { estAnnulee } from './regleAnnulation'
 import { PanneauEnvoi } from './PanneauEnvoi'
 import { messageAdresseCentre, messageProgramme } from './regleEnvoi'
 import { envoisAvecQuestionnaires } from './regleQuestionnaires'
@@ -17,7 +19,9 @@ import { envoisSession, etatAdresseCentre } from './serviceApi'
 // SCRUM-170 orienté questionnaires ; après « Programmer », message de confirmation et l'envoi entre dans la frise.
 // Adresse e-mail du centre non renseignée : même message que l'onglet Documents (SCRUM-206).
 // SCRUM-169 : session sans aucun envoi (ni document ni questionnaire) -> encart « Choisir le plan d'envoi ».
+// SCRUM-32 : session annulée : bandeau, ni ajout ni encart, frise en lecture seule.
 export function OngletQuestionnaires({ session, onChoisirPlan }) {
+  const lectureSeule = estAnnulee(session)
   const [envois, setEnvois] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
   const [panneau, setPanneau] = useState(false)
@@ -35,21 +39,24 @@ export function OngletQuestionnaires({ session, onChoisirPlan }) {
   if (envois === null) {
     contenu = erreurChargement ? <ErreurChargement erreur={erreurChargement} /> : <p className="chargement">Chargement des envois…</p>
   } else if (envois.length === 0) {
-    contenu = <EncartSansEnvoi onChoisirPlan={onChoisirPlan} />
+    contenu = lectureSeule ? <p className="oq-vide">Aucun envoi pour cette session.</p> : <EncartSansEnvoi onChoisirPlan={onChoisirPlan} />
   } else if (envoisAvecQuestionnaires(envois).length === 0) {
     contenu = <p className="oq-vide">Aucun questionnaire envoyé ni programmé pour cette session.</p>
   } else {
-    contenu = <EnvoisQuestionnaires session={session} envois={envois} onChange={setEnvois} onMessage={setConfirmation} />
+    contenu = <EnvoisQuestionnaires session={session} envois={envois} onChange={setEnvois} onMessage={setConfirmation} lectureSeule={lectureSeule} />
   }
   return (
     <section className="card oa-carte" aria-labelledby="oq-titre">
       <div className="oa-tete">
         <h2 id="oq-titre">Questionnaires</h2>
-        <button type="button" className="btn od-bouton" onClick={() => { setConfirmation(null); setPanneau(true) }}>
-          + Ajouter un questionnaire
-        </button>
+        {!lectureSeule && (
+          <button type="button" className="btn od-bouton" onClick={() => { setConfirmation(null); setPanneau(true) }}>
+            + Ajouter un questionnaire
+          </button>
+        )}
       </div>
-      {adresseCentre && <p className="od-adresse">{adresseCentre}</p>}
+      {lectureSeule && <BandeauSessionAnnulee session={session} />}
+      {adresseCentre && !lectureSeule && <p className="od-adresse">{adresseCentre}</p>}
       {confirmation && (
         <div className="sp-bandeau od-bandeau" role="status">
           <Icone nom="check" taille={18} epaisseur={2.4} /><span>{confirmation}</span>

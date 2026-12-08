@@ -168,6 +168,14 @@ export function partiesFrise(envois, session) {
 // « Convocation + Règlement intérieur »
 export const libelleElements = (elements) => elements.map((e) => e.nom).join(' + ')
 
+// En-tête de la fenêtre « Destinataires » : « Apprenants · Programme · 07/12/2026 à 09:00 ». Envoi sans élément : son
+// nom (plan type). SCRUM-32 : e-mail d'annulation : « Annulation de la session · 08/12/2026 à 22:07 ».
+export function enteteDestinataires(envoi, groupe) {
+  const nom = libelleElements(envoi.elements) || envoi.nom_plan || 'Envoi'
+  const quand = `${dateFr(envoi.date)} à ${envoi.heure}`
+  return envoi.annulation_session ? `${nom} · ${quand}` : `${groupe} · ${nom} · ${quand}`
+}
+
 // « Entreprises (1) · Apprenants (3) · Formateurs (1) », dans l'ordre de l'étape « À qui ? »
 export function resumeDestinataires(destinataires) {
   return CATEGORIES
@@ -273,7 +281,14 @@ export function etatEnvoi({ statut, depart, motif_non_envoi: motif, echecs = 0 }
     return echecs > 0 ? { parti: true, echecs, texte: `${texte} · ${libelleEchecs(echecs)}` } : { parti: true, texte }
   }
   if (statut === 'NON_ENVOYE') return { parti: false, texte: `Non envoyé : ${motif}` }
+  if (statut === 'ANNULE') return { parti: false, annule: true, texte: 'Annulé' } // SCRUM-32 : session annulée
   return { parti: false, texte: '' }
+}
+
+// Classe de la ligne d'état : envoyé (vert), annulé (gris, SCRUM-32) ou non envoyé (rouge)
+export function classeStatut(etat) {
+  if (etat.parti) return 'fe-envoye'
+  return etat.annule ? 'fe-annule' : 'fe-non-envoye'
 }
 
 // ---- Convention (entreprises) et contrat de formation (particuliers) : mêmes messages que le backend ----

@@ -34,9 +34,13 @@ const parDebut = (a, b) => a.date_debut.localeCompare(b.date_debut) || a.id - b.
 // Passées : la plus récente d'abord
 const parFinDecroissante = (a, b) => b.date_fin.localeCompare(a.date_fin) || b.date_debut.localeCompare(a.date_debut) || b.id - a.id
 
+// SCRUM-32 : une session annulée n'est que dans « Toutes » (quelles que soient ses dates), avec « Annulée »
+const garder = (session, onglet, aujourdhui) =>
+  (session.statut === 'ANNULEE' ? onglet === 'toutes' : GARDER[onglet](etat(session, aujourdhui)))
+
 // Sessions de l'onglet, triées par date de début croissante (Passées : de la plus récente à la plus ancienne)
 export function sessionsOnglet(sessions, onglet, aujourdhui) {
-  return sessions.filter((s) => GARDER[onglet](etat(s, aujourdhui)))
+  return sessions.filter((s) => garder(s, onglet, aujourdhui))
     .sort(onglet === 'passees' ? parFinDecroissante : parDebut)
 }
 
@@ -44,8 +48,9 @@ export function sessionsOnglet(sessions, onglet, aujourdhui) {
 export const nombresOnglets = (sessions, aujourdhui) =>
   Object.fromEntries(ONGLETS.map(({ cle }) => [cle, sessionsOnglet(sessions, cle, aujourdhui).length]))
 
-// « Dans N jours », « Demain », « Jour X sur Y » ou « Terminée »
+// « Dans N jours », « Demain », « Jour X sur Y » ou « Terminée » ; SCRUM-32 : « Annulée » (reste dans la liste)
 export function avancement(session, aujourdhui) {
+  if (session.statut === 'ANNULEE') return 'Annulée'
   const e = etat(session, aujourdhui)
   if (e === 'PASSEE') return 'Terminée'
   if (e === 'A_VENIR') {
@@ -53,6 +58,12 @@ export function avancement(session, aujourdhui) {
     return n === 1 ? 'Demain' : `Dans ${n} jours`
   }
   return `Jour ${jours(session.date_debut, aujourdhui) + 1} sur ${jours(session.date_debut, session.date_fin) + 1}`
+}
+
+// Classe de l'avancement : « Annulée » en rouge (SCRUM-32), session en cours en couleur de marque
+export function classeAvancement(session, aujourdhui) {
+  if (session.statut === 'ANNULEE') return 'sp-avancement annulee'
+  return etat(session, aujourdhui) === 'EN_COURS' ? 'sp-avancement en-cours' : 'sp-avancement'
 }
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']

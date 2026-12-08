@@ -485,6 +485,19 @@ class DecalerEnvoisSerializer(serializers.Serializer):
     envois = serializers.ListField(child=DecalageEnvoiSerializer(), allow_empty=True, max_length=200)
 
 
+class DestinataireAnnulationSerializer(serializers.Serializer):
+    categorie = serializers.ChoiceField(choices=('APPRENANT', 'ENTREPRISE', 'FORMATEUR'))
+    id = serializers.IntegerField()
+
+
+class AnnulationSessionSerializer(serializers.Serializer):
+    """SCRUM-32 : POST /sessions/<id>/annuler : prévenir par e-mail, et qui."""
+
+    prevenir = serializers.BooleanField(default=False)
+    destinataires = serializers.ListField(child=DestinataireAnnulationSerializer(), allow_empty=True, required=False,
+                                          default=list, max_length=500)
+
+
 class DateAPartSerializer(serializers.Serializer):
     """SCRUM-199 : POST /sessions/<id>/apprenants/<a>/envois/<envoi>/date : date de son envoi à part."""
 
@@ -545,7 +558,8 @@ class EnvoiSerializer(serializers.ModelSerializer):
         model = Envoi
         fields = ('id', 'date', 'heure', 'mode', 'date_creation', 'elements', 'destinataires', 'statut',
                   'motif_non_envoi', 'depart', 'echecs', 'code_plan', 'nom_plan', 'attente', 'motif_blocage',
-                  'categories_plan', 'date_conseillee', 'heure_conseillee', 'date_choisie', 'reporte_lendemain', 'aussi', 'a_envoyer')
+                  'categories_plan', 'date_conseillee', 'heure_conseillee', 'date_choisie', 'reporte_lendemain',
+                  'annulation_session', 'aussi', 'a_envoyer')
 
     heure_conseillee = serializers.TimeField(format='%H:%M', allow_null=True)  # SCRUM-202
 

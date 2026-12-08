@@ -10,7 +10,7 @@ import { BarreRechercheSessions, EffacerFiltres } from '../sessions/RechercheSes
 import { CRITERES_VIDES, filtreActif, periodeInvalide } from '../sessions/regleRecherche'
 import { rechercherSessions } from '../sessions/serviceApi'
 import {
-  aujourdhuiParis, avancement, datesCourtes, etat, formateurs, inscrits, lieu, nombresOnglets, ONGLETS, remplissage, sessionsOnglet,
+  aujourdhuiParis, avancement, classeAvancement, datesCourtes, formateurs, inscrits, lieu, nombresOnglets, ONGLETS, remplissage, sessionsOnglet,
 } from '../sessions/listeSessions'
 import '../sessions/sessions.css'
 
@@ -115,7 +115,7 @@ function SessionsPlanning() {
                         <td className="sp-dates">{datesCourtes(s)}</td>
                         <td>
                           <Link className="sp-formation" to={`/sessions/${s.id}`}>{s.formation_intitule}</Link>
-                          <span className={`sp-avancement${etat(s, aujourdhui) === 'EN_COURS' ? ' en-cours' : ''}`}>{avancement(s, aujourdhui)}</span>
+                          <span className={classeAvancement(s, aujourdhui)}>{avancement(s, aujourdhui)}</span>
                         </td>
                         <td>{lieu(s)}</td>
                         <td>{formateurs(s)}</td>
