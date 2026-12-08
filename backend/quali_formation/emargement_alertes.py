@@ -78,6 +78,7 @@ def alerter_pas_ouvertes(a=None):
     a = a or maintenant()
     creees = 0
     feuilles = (FeuilleEmargement.objects.filter(date=a.date(), ouverte_le__isnull=True, cloturee_le__isnull=True)
+                .exclude(session__statut='ANNULEE')  # SCRUM-32 : session annulée, pas d'alerte
                 .select_related('session__formation__proprietaire'))
     for feuille in feuilles:
         if a < _moment(feuille.date, feuille.heure_debut) + PAS_OUVERTE_APRES:

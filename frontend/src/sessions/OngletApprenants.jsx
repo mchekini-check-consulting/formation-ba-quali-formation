@@ -204,7 +204,7 @@ function PanneauAjout({ titreSession, donnees, onFermer, onAjouter }) {
 // SCRUM-179 (maquettes SCRUM-179_01 à 04) : onglet Apprenants de la fiche session. Liste des inscrits (« Inscrit via » :
 // entreprise ou « Individuel »), ajout dans la limite des places, retrait confirmé (jamais le dernier apprenant).
 // `onModifie` : appelé après un ajout ou un retrait, pour mettre à jour l'en-tête et le nombre de l'onglet.
-export function OngletApprenants({ sessionId, titreSession, onModifie }) {
+export function OngletApprenants({ sessionId, titreSession, onModifie, lectureSeule = false }) {
   const [donnees, setDonnees] = useState(null)
   const [succes, setSucces] = useState(null) // SCRUM-199 : { texte, note } après un ajout ou un retrait
   const [arrivees, setArrivees] = useState([]) // SCRUM-199 : fenêtres « Que doit recevoir … ? » à ouvrir, une à la fois
@@ -286,9 +286,11 @@ export function OngletApprenants({ sessionId, titreSession, onModifie }) {
         <span className="oa-actions">
           {/* SCRUM-274 (RG-E33) : emplacement à confirmer par le métier ; composant autonome, déplaçable */}
           <EtatPresence sessionId={sessionId} />
-          <button type="button" className="btn btn-primary oa-ajouter" onClick={() => { setMessage(null); setPanneau(true) }}>
-            <Icone nom="plus" taille={16} epaisseur={2.4} />Ajouter des apprenants
-          </button>
+          {!lectureSeule && (
+            <button type="button" className="btn btn-primary oa-ajouter" onClick={() => { setMessage(null); setPanneau(true) }}>
+              <Icone nom="plus" taille={16} epaisseur={2.4} />Ajouter des apprenants
+            </button>
+          )}
         </span>
       </div>
       {succes && (
@@ -310,7 +312,7 @@ export function OngletApprenants({ sessionId, titreSession, onModifie }) {
                 <td className="oa-col-avatar"><span className={`ns-avatar ns-av${a.id % 5} oa-avatar`} aria-hidden="true">{initiales(a)}</span></td>
                 <td><b>{nomComplet(a)}</b><span>{a.email}</span></td>
                 <td><b>{via.titre}</b>{via.detail && <span>{via.detail}</span>}</td>
-                <td className="oa-col-actions"><MenuLigne apprenant={a} onRetirer={demanderRetrait} /></td>
+                <td className="oa-col-actions">{!lectureSeule && <MenuLigne apprenant={a} onRetirer={demanderRetrait} />}</td>
               </tr>
             )
           })}

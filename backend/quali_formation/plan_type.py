@@ -97,6 +97,10 @@ def _au_lendemain_si_passe(envoi, maintenant):
     return ['date_envoi', 'heure_envoi', 'date_programmation', 'date_choisie', 'reporte_lendemain']
 
 
+# SCRUM-32 : un envoi annulé (session annulée) ne se débloque jamais
+PARTIS_OU_ANNULES = (Envoi.Statut.ENVOYE, Envoi.Statut.ANNULE)
+
+
 def repere(jour, session):
     """« J-30 » avant la formation, « Jour 3 » pendant, « J+1 » après (comme la frise)."""
     if jour < session.date_debut:
@@ -231,7 +235,7 @@ class PlanTypeService:
         """Envois bloqués de la session (pas encore partis) dont un destinataire existe maintenant : ils reçoivent les
         destinataires de leur ligne et se débloquent ; leur date déjà passée, ils sont reprogrammés au lendemain à 09:00
         (même règle qu'à la création du plan type, « date conseillée dépassée »). Rend le nombre d'envois débloqués."""
-        bloques = list(session.envois.exclude(motif_blocage='').exclude(statut=Envoi.Statut.ENVOYE))
+        bloques = list(session.envois.exclude(motif_blocage='').exclude(statut__in=PARTIS_OU_ANNULES))
         if not bloques:
             return 0
         maintenant = maintenant or maintenant_paris()
@@ -251,7 +255,7 @@ class PlanTypeService:
     def debloquer_tous(self):
         """Planificateur : débloque les envois des sessions qui ont maintenant un destinataire (une entreprise ajoutée
         à la fiche d'un apprenant, par exemple)."""
-        sessions = {e.session for e in Envoi.objects.exclude(motif_blocage='').exclude(statut=Envoi.Statut.ENVOYE)
+        sessions = {e.session for e in Envoi.objects.exclude(motif_blocage='').exclude(statut__in=PARTIS_OU_ANNULES)
                     .select_related('session')}
         return sum(self.debloquer(s) for s in sessions)
 

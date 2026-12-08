@@ -63,12 +63,14 @@ function QuestionnaireRepondu({ envoi, element, numero, onOuvrir, onDestinataire
 // Date passée au moment de l'ajout : petite fenêtre « Date d'envoi » préremplie avec demain 09:00 ; « Annuler » : rien
 // n'est ajouté (décision BA). Envoi bloqué (aucun destinataire de sa catégorie) : pastille « Bloquée · … », pas
 // d'« Envoyer ». `onRemplacer(envoi)` : envoi mis à jour ; `onMessage(texte)` : erreur à afficher.
+// SCRUM-32 : `lectureSeule` (session annulée) : titre « Envois », ni bandeau ni action ; envoi annulé : nom barré et
+// « Annulé » ; e-mail d'annulation : « Annulation de la session » avec son état (envoyé, échecs).
 export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir, onEnvoyer, onDestinataires, reponses = false,
-  attente = 'DOCUMENT', onRemplacer = () => {}, onMessage = () => {} }) {
+  attente = 'DOCUMENT', onRemplacer = () => {}, onMessage = () => {}, lectureSeule = false }) {
   const maintenant = maintenantParis()
   const [dateDemandee, setDateDemandee] = useState(null) // { envoi, element }
   useBloquerOuvertureFichier() // fichier lâché à côté d'une carte : pas ouvert par le navigateur
-  const bandeau = bandeauAttente(envois, attente)
+  const bandeau = lectureSeule ? null : bandeauAttente(envois, attente)
 
   async function ajouter(envoi, element, date = null) {
     try {
@@ -84,7 +86,7 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
   }
   return (
     <section className="fe-carte" aria-labelledby="fe-titre">
-      <h2 id="fe-titre">Envois programmés <span className="fe-nombre">· {nombreEnvois(envois.length)}</span></h2>
+      <h2 id="fe-titre">{lectureSeule ? 'Envois' : 'Envois programmés'} <span className="fe-nombre">· {nombreEnvois(envois.length)}</span></h2>
       {bandeau && (
         <div className="fe-bandeau-attente" role="status">
           <Icone nom="alert" taille={18} /><span><b>{bandeau.titre}</b> {bandeau.texte}</span>
@@ -98,7 +100,7 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
               ? <p className="fe-aucun">Aucun envoi prévu.</p>
               : (
                 <ul className="fe-envois" aria-labelledby={`fe-${partie.cle}`}>
-                  {partie.envois.map((e) => ({ e, etat: etatEnvoi(e), incomplet: enAttente(e), bloque: estBloque(e) })).map(({ e, etat, incomplet, bloque }) => (
+                  {partie.envois.map((e) => ({ e, etat: etatEnvoi(e), incomplet: enAttente(e) && e.statut !== 'ANNULE', bloque: estBloque(e) && e.statut !== 'ANNULE' })).map(({ e, etat, incomplet, bloque }) => (
                     <CarteEnvoi key={e.id} className={`fe-envoi${incomplet ? ' fe-incomplet' : ''}`}
                                 depot={incomplet && e.attente === 'DOCUMENT' && !etat.parti} nom={e.nom_plan}
                                 onFichier={(fichier) => importerUnFichier(session, fichier).then((element) => choisi(e, element), (err) => onMessage(err.message))}>
@@ -107,8 +109,8 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
                         <span className="fe-delai">{delaiEnvoi(e.date, session)}</span>
                         {incomplet && <span className="fe-attente">{libelleAttente(e)}</span>}
                         {bloque && <span className="fe-bloquee"><Icone nom="cadenas" taille={12} /> {libelleBlocage(e)}</span>}
-                        {!incomplet && !bloque && aEnvoyer(e, maintenant) && <span className="fe-a-envoyer">À envoyer</span>}
-                        {!etat.parti && <span className="fe-actions">
+                        {!incomplet && !bloque && !lectureSeule && aEnvoyer(e, maintenant) && <span className="fe-a-envoyer">À envoyer</span>}
+                        {!etat.parti && !lectureSeule && <span className="fe-actions">
                           {!incomplet && !bloque && (
                             <button type="button" className="fe-envoyer" aria-label={`Envoyer l’envoi du ${dateFr(e.date)} à ${e.heure}`}
                                     onClick={() => onEnvoyer(e)}>
@@ -133,6 +135,8 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
                                                   onOuvrir={onOuvrir} onDestinataires={onDestinataires} />
                           ))}
                         </ul>
+                      ) : e.elements.length === 0 && !incomplet ? (
+                        <p className={`fe-quoi${etat.annule ? ' fe-barre' : ''}`}><b>{e.nom_plan || 'Envoi'}</b></p>
                       ) : incomplet ? (
                         <p className="fe-quoi fe-quoi-attente">
                           <b>{e.nom_plan}</b>
@@ -140,7 +144,7 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
                                          onChoisi={(element) => choisi(e, element)} />
                         </p>
                       ) : (
-                      <p className="fe-quoi">
+                      <p className={`fe-quoi${etat.annule ? ' fe-barre' : ''}`}>
                         {e.elements.map((el, i) => (
                           <span key={`${el.type}-${el.reference}`}>
                             {i > 0 && ' + '}
@@ -165,7 +169,7 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
                         <button type="button" className="fe-statut fe-echec" onClick={() => onDestinataires(e, null)}>{etat.texte}</button>
                       )}
                       {etat.texte && !etat.echecs && (
-                        <p className={`fe-statut ${etat.parti ? 'fe-envoye' : 'fe-non-envoye'}`}>{etat.texte}</p>
+                        <p className={`fe-statut ${etat.parti ? 'fe-envoye' : etat.annule ? 'fe-annule' : 'fe-non-envoye'}`}>{etat.texte}</p>
                       )}
                       {aussiEnvoye(e).map((texte) => <p key={texte} className="fe-statut fe-aussi">{texte}</p>)}
                     </CarteEnvoi>

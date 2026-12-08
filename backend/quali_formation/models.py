@@ -295,6 +295,7 @@ class Session(models.Model):
 
     class Statut(models.TextChoices):
         PREVUE = 'PREVUE', 'Prévue'
+        ANNULEE = 'ANNULEE', 'Annulée'  # SCRUM-32 : fiche en lecture seule, plus aucun envoi
 
     formation = models.ForeignKey(Formation, on_delete=models.CASCADE, related_name='sessions')
     date_debut = models.DateField()
@@ -311,6 +312,7 @@ class Session(models.Model):
     cofinancee_fse = models.BooleanField(default=False)
     nombre_places = models.PositiveIntegerField(null=True, blank=True)
     statut = models.CharField(max_length=10, choices=Statut.choices, default=Statut.PREVUE)
+    date_annulation = models.DateTimeField(null=True, blank=True)  # SCRUM-32
     formateurs = models.ManyToManyField(Formateur, related_name='sessions', blank=True)
     apprenants = models.ManyToManyField(Apprenant, related_name='sessions', blank=True)
     # SCRUM-267 (RG-E49) : modèle de la feuille d'émargement pour toute la session : par défaut celui des Documents
@@ -637,6 +639,7 @@ class Envoi(models.Model):
         PROGRAMME = 'PROGRAMME', 'Programmé'
         ENVOYE = 'ENVOYE', 'Envoyé'
         NON_ENVOYE = 'NON_ENVOYE', 'Non envoyé'  # décision BA : raison affichée, modifiable pour reprogrammer
+        ANNULE = 'ANNULE', 'Annulé'  # SCRUM-32 : session annulée, ne part jamais
 
     statut = models.CharField(max_length=10, choices=Statut.choices, default=Statut.PROGRAMME)
     date_envoi_reelle = models.DateTimeField(null=True, blank=True)  # SCRUM-175 : départ réel (ou tentative)
@@ -665,6 +668,8 @@ class Envoi(models.Model):
     # SCRUM-202 : reporté par l'application au lendemain 09:00 parce que sa date conseillée était passée (création du
     # plan type ou déblocage) : mention « Date conseillée dépassée » ; effacé à tout autre changement de date et au départ
     reporte_lendemain = models.BooleanField(default=False)
+    # SCRUM-32 : e-mail « Annulation de la session » (case « Prévenir par e-mail »), gardé dans l'historique des envois
+    annulation_session = models.BooleanField(default=False)
     # SCRUM-199 : envoi à part créé pour un seul apprenant (date changée pour lui) ; un apprenant inscrit ensuite n'y est
     # jamais ajouté (il l'est à l'envoi d'origine)
     a_part = models.BooleanField(default=False)

@@ -70,7 +70,7 @@ export const libelleBlocage = (envoi) => `Bloquée · ${envoi.motif_blocage.char
 // lendemain 09:00 parce que sa date conseillée était passée (création du plan type ou déblocage) ; marque effacée par
 // le serveur à tout autre changement de date et au départ
 export function conseilleeDepassee(envoi) {
-  if (!envoi.reporte_lendemain || !envoi.date_conseillee || envoi.statut === 'ENVOYE') return null
+  if (!envoi.reporte_lendemain || !envoi.date_conseillee || ['ENVOYE', 'ANNULE'].includes(envoi.statut)) return null
   return `Date conseillée dépassée · conseillée le ${jourMois(envoi.date_conseillee)}`
 }
 

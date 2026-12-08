@@ -10,7 +10,7 @@ import { feuillesSession } from './serviceEmargement'
 import './emargement.css'
 
 // Une demi-journée : période, horaires, pastille de statut et ses boutons (maquette : emSlot)
-function DemiJournee({ feuille, sessionId, formation }) {
+function DemiJournee({ feuille, sessionId, formation, lectureSeule }) {
   const navigate = useNavigate()
   const { texte, classe } = pastille(feuille)
   const matin = feuille.periode === 'MATIN'
@@ -32,7 +32,8 @@ function DemiJournee({ feuille, sessionId, formation }) {
           </div>
           <p className="em-aide">{['A_VENIR', 'A_LANCER'].includes(feuille.statut) ? attendus : feuille.formateur}</p>
         </div>
-        <div className="em-demi-actions">
+        {/* SCRUM-32 : session annulée : onglet en lecture seule, aucune action */}
+        {!lectureSeule && <div className="em-demi-actions">
         {['A_VENIR', 'A_LANCER'].includes(feuille.statut) && <button type="button" className="btn btn-line btn-sm" onClick={ouvrir}>Ouvrir</button>}
         {feuille.statut === 'A_LANCER' && <button type="button" className="btn btn-primary btn-sm" onClick={ecran}>▶ Lancer</button>}
         {feuille.statut === 'EN_COURS' && (
@@ -46,7 +47,7 @@ function DemiJournee({ feuille, sessionId, formation }) {
         {feuille.statut === 'CLOTUREE' && <FichiersFeuille sessionId={sessionId} feuille={feuille} formation={formation} />}
         {feuille.statut === 'CLOTUREE' && <button type="button" className="btn btn-line btn-sm" onClick={ouvrir}>Détail</button>}
         {feuille.statut === 'NON_EMARGEE' && <button type="button" className="btn btn-line btn-sm" onClick={ouvrir}>Voir</button>}
-        </div>
+        </div>}
       </div>
     </article>
   )
@@ -105,7 +106,8 @@ export function OngletEmargement({ session }) {
             <span className="em-jour-sous">{jour.feuilles.length} demi-journée{jour.feuilles.length > 1 ? 's' : ''}</span>
           </div>
           <div className="em-demis">
-            {jour.feuilles.map((f) => <DemiJournee key={f.id} feuille={f} sessionId={session.id} formation={session.formation_intitule} />)}
+            {jour.feuilles.map((f) => <DemiJournee key={f.id} feuille={f} sessionId={session.id} formation={session.formation_intitule}
+                                                 lectureSeule={session.statut === 'ANNULEE'} />)}
           </div>
         </div>
       ))}

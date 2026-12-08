@@ -4,9 +4,11 @@ import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
 import { telechargerWord } from '../modeles/serviceApi'
 import { ReponseEnLecture } from './ReponseEnLecture'
-import { CATEGORIES, etatDestinataire, etatQuestionnaire, libelleEchecs, libelleElements, TYPES_DESTINATAIRE } from './regleEnvoi'
 import {
-  adresseDocumentRecu, corrigerAdresse, dateFr, destinatairesEnvoi, envoyerRappel, lireDocumentRecu, renvoyerEnvoi,
+  CATEGORIES, enteteDestinataires, etatDestinataire, etatQuestionnaire, libelleEchecs, TYPES_DESTINATAIRE,
+} from './regleEnvoi'
+import {
+  adresseDocumentRecu, corrigerAdresse, destinatairesEnvoi, envoyerRappel, lireDocumentRecu, renvoyerEnvoi,
 } from './serviceApi'
 
 const affichable = (type) => type.startsWith('application/pdf') || type.startsWith('image/')
@@ -267,7 +269,7 @@ export function FenetreDestinataires({ sessionId, envoi, categorie, onFermer, on
         <header className="mod-fenetre-tete">
           <div>
             <h2 id="fdd-titre">Destinataires</h2>
-            <p className="sub">{groupe} · {libelleElements(envoi.elements)} · {dateFr(envoi.date)} à {envoi.heure}</p>
+            <p className="sub">{enteteDestinataires(envoi, groupe)}</p>
           </div>
           <button type="button" className="pa-croix ns-croix" aria-label="Fermer" onClick={onFermer}><Icone nom="x" taille={18} /></button>
         </header>

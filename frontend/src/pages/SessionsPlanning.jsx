@@ -115,7 +115,7 @@ function SessionsPlanning() {
                         <td className="sp-dates">{datesCourtes(s)}</td>
                         <td>
                           <Link className="sp-formation" to={`/sessions/${s.id}`}>{s.formation_intitule}</Link>
-                          <span className={`sp-avancement${etat(s, aujourdhui) === 'EN_COURS' ? ' en-cours' : ''}`}>{avancement(s, aujourdhui)}</span>
+                          <span className={`sp-avancement${s.statut === 'ANNULEE' ? ' annulee' : etat(s, aujourdhui) === 'EN_COURS' ? ' en-cours' : ''}`}>{avancement(s, aujourdhui)}</span>
                         </td>
                         <td>{lieu(s)}</td>
                         <td>{formateurs(s)}</td>

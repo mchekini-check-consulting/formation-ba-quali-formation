@@ -6,6 +6,7 @@ import re
 import secrets
 import unicodedata
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import mammoth
 import nh3
@@ -515,6 +516,10 @@ class SessionService:
             # Planning : nombre de jours, du premier au dernier inclus
             'nombre_jours': (session.date_fin - session.date_debut).days + 1,
             'demi_journees': self._demi_journees(session),
+            # SCRUM-32 : « Annulée » : fiche en lecture seule ; jour de l'annulation (heure de Paris)
+            'statut': session.statut,
+            'date_annulation': (timezone.localtime(session.date_annulation, ZoneInfo('Europe/Paris')).date()
+                                if session.date_annulation else None),
         }
 
     @staticmethod

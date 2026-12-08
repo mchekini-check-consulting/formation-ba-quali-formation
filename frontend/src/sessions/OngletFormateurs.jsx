@@ -142,7 +142,7 @@ function PanneauAjout({ titreSession, sousTitre, affectes, onFermer, onAjouter }
 // SCRUM-180 (pas de maquette jointe : style de l'onglet Apprenants, SCRUM-179, choix de la BA) : onglet Formateurs de la
 // fiche session. Une ligne par formateur (« Intervient » : durée et dates de la session), ajout sans limite, retrait
 // confirmé (jamais le dernier formateur). `session` : la fiche (dates, nombre de jours) ; `onModifie` : relit la fiche.
-export function OngletFormateurs({ session, onModifie }) {
+export function OngletFormateurs({ session, onModifie, lectureSeule = false }) {
   const [formateurs, setFormateurs] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
   const [message, setMessage] = useState(null)
@@ -194,9 +194,11 @@ export function OngletFormateurs({ session, onModifie }) {
     <section className="card oa-carte" aria-labelledby="of-titre">
       <div className="oa-tete">
         <h2 id="of-titre">Formateurs <span className="oa-places">· {formateurs.length}</span></h2>
-        <button type="button" className="btn btn-primary oa-ajouter" onClick={() => { setMessage(null); setPanneau(true) }}>
-          <Icone nom="plus" taille={16} epaisseur={2.4} />Ajouter des formateurs
-        </button>
+        {!lectureSeule && (
+          <button type="button" className="btn btn-primary oa-ajouter" onClick={() => { setMessage(null); setPanneau(true) }}>
+            <Icone nom="plus" taille={16} epaisseur={2.4} />Ajouter des formateurs
+          </button>
+        )}
       </div>
       {message && <p className="oa-message" role="alert">{message}</p>}
       <table className="oa-table">
@@ -211,11 +213,14 @@ export function OngletFormateurs({ session, onModifie }) {
               <td><b>{duree}</b><span>{dates}</span></td>
               <td className="oa-col-actions oa-col-actions--liens">
                 {/* « Renvoyer le lien », « Copier le lien », un petit trait, puis « ⋯ », sur une ligne, à droite */}
-                <div className="oa-actions-liens">
-                  <LienFormateur sessionId={session.id} formateur={f} onMessage={setMessage} />
-                  <span className="oa-separateur" aria-hidden="true" />
-                  <MenuLigne apprenant={f} onRetirer={demanderRetrait} />
-                </div>
+                {/* SCRUM-32 : session annulée : ni lien d'émargement, ni retrait */}
+                {!lectureSeule && (
+                  <div className="oa-actions-liens">
+                    <LienFormateur sessionId={session.id} formateur={f} onMessage={setMessage} />
+                    <span className="oa-separateur" aria-hidden="true" />
+                    <MenuLigne apprenant={f} onRetirer={demanderRetrait} />
+                  </div>
+                )}
               </td>
             </tr>
           ))}

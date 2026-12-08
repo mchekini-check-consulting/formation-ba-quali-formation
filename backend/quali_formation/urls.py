@@ -45,6 +45,8 @@ urlpatterns = [
     # Fiche d'une session (SCRUM-168) : en-tête et nombres des onglets
     path('sessions/<int:pk>/', views.fiche_session),
     # Apprenants d'une session (SCRUM-179) : liste, ajout, retrait
+    path('sessions/<int:pk>/annulation', views.apercu_annulation),  # SCRUM-32 : avertissement
+    path('sessions/<int:pk>/annuler', views.annuler_session),  # SCRUM-32
     path('sessions/<int:pk>/apprenants/', views.apprenants_session),
     path('sessions/<int:pk>/apprenants/<int:apprenant>/', views.retirer_apprenant_session),
     # SCRUM-199 : apprenant ajouté ou retiré en cours de route

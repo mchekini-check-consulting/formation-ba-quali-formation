@@ -84,6 +84,9 @@ export const envoisApprenantAjoute = (id, apprenant, corps) =>
 // Envoi créé à la main : date changée pour lui -> son envoi à part, créé ou mis à jour tout de suite -> { id, date, heure }
 export const dateAPart = (id, apprenant, envoi, date, heure) =>
   appel(`${urlApprenants(id)}${encodeURIComponent(apprenant)}/envois/${encodeURIComponent(envoi)}/date`, { date, heure })
+// SCRUM-32 : avertissement « Annuler la session » (nombre d'envois non partis, destinataires possibles), puis annulation
+export const apercuAnnulation = (id) => appel(`/sessions/${encodeURIComponent(id)}/annulation`)
+export const annulerSession = (id, corps) => appel(`/sessions/${encodeURIComponent(id)}/annuler`, corps)
 export const apercuRetrait = (id, apprenant) => appel(`${urlApprenants(id)}${encodeURIComponent(apprenant)}/retrait`)
 export const envoyerRappel = (id, envoi, destinataire) =>
   appel(`${urlEnvoi(id, envoi)}destinataires/${encodeURIComponent(destinataire)}/envoyer`, {})
