@@ -209,9 +209,13 @@ export function OngletFormateurs({ session, onModifie }) {
               <td className="oa-col-avatar"><span className={`ns-avatar ns-av${f.id % 5} oa-avatar`} aria-hidden="true">{initiales(f)}</span></td>
               <td><b>{nomComplet(f)}</b><span>{f.email}</span></td>
               <td><b>{duree}</b><span>{dates}</span></td>
-              <td className="oa-col-actions">
-                <LienFormateur sessionId={session.id} formateur={f} onMessage={setMessage} />
-                <MenuLigne apprenant={f} onRetirer={demanderRetrait} />
+              <td className="oa-col-actions oa-col-actions--liens">
+                {/* « Renvoyer le lien », « Copier le lien », un petit trait, puis « ⋯ », sur une ligne, à droite */}
+                <div className="oa-actions-liens">
+                  <LienFormateur sessionId={session.id} formateur={f} onMessage={setMessage} />
+                  <span className="oa-separateur" aria-hidden="true" />
+                  <MenuLigne apprenant={f} onRetirer={demanderRetrait} />
+                </div>
               </td>
             </tr>
           ))}

@@ -211,7 +211,7 @@ describe('Lien du formateur (SCRUM-264)', () => {
     const ecrire = vi.fn(async () => {})
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: ecrire }, configurable: true })
     afficher('/sessions/5', { onglet: 'formateurs' })
-    fireEvent.click(await screen.findByRole('button', { name: 'Renvoyer le lien' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Renvoyer le lien par e-mail' }))
     expect(await screen.findByText('Lien d’émargement renvoyé à Nadia Benali.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Copier le lien' }))
     expect(await screen.findByText('Lien d’émargement copié.')).toBeTruthy()

@@ -105,7 +105,16 @@
 .em-horaires{display:flex;flex-wrap:wrap;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 .em-horaires legend{font-weight:600;font-size:13px;padding:0 4px}
 .em-horaires label{display:flex;align-items:center;gap:6px}
-.em-lien-formateur{display:inline-flex;gap:6px;margin-right:6px;vertical-align:middle}
+.em-lien-formateur{display:inline-flex;gap:8px}
+.em-lien-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid #D9E1E7;border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.em-lien-btn svg{flex:none;color:#0F766E}
+.em-lien-btn:hover{background:var(--surface-2);border-color:#CBD5E1}
+.em-lien-btn:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+/* Petit écran : l'icône seule (le nom reste lu par le lecteur d'écran) */
+@media (max-width:900px){
+  .em-lien-btn{width:34px;padding:0;justify-content:center}
+  .em-lien-texte{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
 
 /* SCRUM-266 : modifier la feuille (gestionnaire) */
 .em-barre{display:flex;align-items:center;justify-content:flex-end;gap:10px}

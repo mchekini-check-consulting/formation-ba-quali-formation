@@ -188,6 +188,13 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .oa-col-avatar{width:46px}
 .ns-avatar.oa-avatar{width:34px;height:34px;font-size:12.5px;font-weight:800}
 .oa-col-actions{width:44px;padding-right:0 !important;text-align:right}
+/* Tableau Formateurs : liens d'émargement et « ⋯ » sur une ligne, alignés à droite (les autres tableaux gardent 44 px) */
+.oa-col-actions--liens{width:auto;white-space:nowrap;text-align:right}
+.oa-actions-liens{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.oa-separateur{flex:none;width:1px;height:20px;background:#E2E8F0}
+/* La règle générale des cellules (span en bloc, gris) ne s'applique pas aux boutons des liens */
+.oa-table td .oa-actions-liens .em-lien-formateur{display:inline-flex}
+.oa-table td .oa-actions-liens .em-lien-texte{display:inline;font-size:inherit;color:inherit}
 .oa-menu{position:relative;display:inline-block}
 .oa-points{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:10px;background:none;color:var(--ink-3);cursor:pointer}
 .oa-points:hover,.oa-points[aria-expanded="true"]{background:var(--surface-2);color:var(--ink)}
