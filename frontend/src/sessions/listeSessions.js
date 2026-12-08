@@ -60,6 +60,12 @@ export function avancement(session, aujourdhui) {
   return `Jour ${jours(session.date_debut, aujourdhui) + 1} sur ${jours(session.date_debut, session.date_fin) + 1}`
 }
 
+// Classe de l'avancement : « Annulée » en rouge (SCRUM-32), session en cours en couleur de marque
+export function classeAvancement(session, aujourdhui) {
+  if (session.statut === 'ANNULEE') return 'sp-avancement annulee'
+  return etat(session, aujourdhui) === 'EN_COURS' ? 'sp-avancement en-cours' : 'sp-avancement'
+}
+
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const jourMois = (iso) => `${Number(iso.slice(8, 10))} ${MOIS[Number(iso.slice(5, 7)) - 1]}`
 

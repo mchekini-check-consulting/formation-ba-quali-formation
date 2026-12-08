@@ -2,11 +2,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
-import { avancement, nombresOnglets, sessionsOnglet } from './listeSessions'
+import { avancement, classeAvancement, nombresOnglets, sessionsOnglet } from './listeSessions'
 import {
   cochesInitiales, commencee, corpsAnnulation, estAnnulee, messageAnnulation, texteEnvois, titreBandeau,
 } from './regleAnnulation'
-import { enteteDestinataires } from './regleEnvoi'
+import { classeStatut, enteteDestinataires, etatEnvoi } from './regleEnvoi'
 
 // SCRUM-32 « Annuler une session » (maquettes 32_1 à 32_5) : session Excel avancé du 11/01/2027 au 12/01/2027,
 // aujourd'hui 08/12/2026 10:00
@@ -209,6 +209,12 @@ describe('Règles SCRUM-32', () => {
     expect(messageAnnulation(FICHE, { annules: 0, email: { envoyes: 0, echecs: 0, motif: 'Adresse absente.' } }))
       .toBe('La session « Excel avancé » est annulée. L’e-mail d’annulation n’est pas parti : Adresse absente.')
     expect(avancement(ANNULEE, '2026-12-08')).toBe('Annulée')
+    expect(classeAvancement(ANNULEE, '2026-12-08')).toBe('sp-avancement annulee')
+    expect(classeAvancement(FICHE, '2027-01-11')).toBe('sp-avancement en-cours')
+    expect(classeAvancement(FICHE, '2026-12-08')).toBe('sp-avancement')
+    expect(classeStatut(etatEnvoi({ statut: 'ANNULE' }))).toBe('fe-annule')
+    expect(classeStatut(etatEnvoi(ENVOIS[0]))).toBe('fe-envoye')
+    expect(classeStatut(etatEnvoi({ statut: 'NON_ENVOYE', motif_non_envoi: 'Refus' }))).toBe('fe-non-envoye')
   })
 
   it('liste des sessions : une session annulée n’est que dans « Toutes », même une fois ses dates passées', () => {

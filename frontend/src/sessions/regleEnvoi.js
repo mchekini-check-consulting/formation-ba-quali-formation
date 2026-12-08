@@ -285,6 +285,12 @@ export function etatEnvoi({ statut, depart, motif_non_envoi: motif, echecs = 0 }
   return { parti: false, texte: '' }
 }
 
+// Classe de la ligne d'état : envoyé (vert), annulé (gris, SCRUM-32) ou non envoyé (rouge)
+export function classeStatut(etat) {
+  if (etat.parti) return 'fe-envoye'
+  return etat.annule ? 'fe-annule' : 'fe-non-envoye'
+}
+
 // ---- Convention (entreprises) et contrat de formation (particuliers) : mêmes messages que le backend ----
 // « A », « A et B », « A, B et C »
 export const listeNoms = (noms) => (noms.length === 1 ? noms[0] : `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}`)
