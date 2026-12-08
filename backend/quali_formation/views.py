@@ -1615,6 +1615,17 @@ def pdf_feuille(request, utilisateur, pk, feuille):
 
 @api_view(["GET"])
 @_connexion_requise
+def preuves_ecran(request, utilisateur, pk, feuille):
+    """GET /sessions/<id>/emargement/<feuille>/preuves : les preuves à l'écran ({signatures, lignes}, adresse IP
+    masquée) ; 409 PAS_CLOTUREE ; 401 ; 404. Gestionnaire seulement, jamais par le lien du formateur."""
+    try:
+        return Response(emargement_service.preuves(utilisateur, pk, feuille))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
 def preuves_feuille(request, utilisateur, pk, feuille):
     """GET /sessions/<id>/emargement/<feuille>/preuves.pdf : le fichier de preuves (téléchargé) ; 409 PAS_CLOTUREE ;
     401 ; 404. Données personnelles : gestionnaire seulement, jamais par le lien du formateur."""

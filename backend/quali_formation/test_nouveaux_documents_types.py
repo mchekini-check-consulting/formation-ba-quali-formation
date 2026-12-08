@@ -101,10 +101,10 @@ class NouvellesVariablesTests(TestCase):
         self.assertEqual(formation[0], 'formation_intitule')
 
     def test_tableau_d_emargement_a_la_fin_de_la_categorie_session_rg10(self):
-        # SCRUM-267 : puis les 3 variables de la demi-journée
+        # SCRUM-267 : puis les 3 variables de la demi-journée ; puis son formateur (feuille d'émargement, 0055)
         session = [v['code'] for v in self.variables if v['categorie'] == 'Session']
-        self.assertEqual(session[-4:], ['emargement_tableau', 'demi_journee_date', 'demi_journee_horaires',
-                                        'demi_journee_lieu'])
+        self.assertEqual(session[-5:], ['emargement_tableau', 'demi_journee_date', 'demi_journee_horaires',
+                                        'demi_journee_lieu', 'demi_journee_formateur'])
         categories = list(dict.fromkeys(v['categorie'] for v in self.variables))
         self.assertEqual(categories[:2], ['Session', 'Formation'])
 
@@ -120,7 +120,9 @@ class NouvellesVariablesTests(TestCase):
 
     def test_migration_rejouee_deux_fois_sans_doublon(self):
         # Base telle qu'à l'époque de cette migration : sans les variables de la demi-journée (SCRUM-267, ajoutées après)
+        # ni les initiales de l'organisme (feuille d'émargement, 0055)
         Variable.objects.filter(code__startswith='demi_journee_').delete()
+        Variable.objects.filter(code='org_initiales').delete()
         avant = (ModeleOrigine.objects.count(), Variable.objects.count(),
                  list(Variable.objects.order_by('code').values_list('code', 'ordre')))
         MIGRATION.charger(apps, None)

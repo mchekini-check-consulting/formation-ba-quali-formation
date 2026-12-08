@@ -2,11 +2,13 @@
 rattrapage des feuilles clôturées sans PDF, l'emblème FSE+, les droits et les journaux. L'heure est simulée."""
 
 import json
+from pathlib import Path
 from unittest import mock
 
-from django.test import Client
+from django.test import Client, TestCase
 
 from quali_formation import emargement_pdf
+from quali_formation.documents_session import initiales_organisme
 from quali_formation.emargement import cloturer_les_feuilles_dues
 from quali_formation.emargement_pdf import produire, produire_les_manquants
 from quali_formation.models import (
@@ -14,6 +16,7 @@ from quali_formation.models import (
     FeuilleEmargement,
     ModeleFormation,
     Session,
+    SignatureApprenant,
     TypeModele,
 )
 from quali_formation.test_cloture_emargement import ClotureBase
@@ -47,10 +50,16 @@ class CriteresTests(PdfBase):
         reponse, texte = self.texte()
         self.assertEqual(reponse['Content-Type'], 'application/pdf')
         self.assertIn('inline', reponse['Content-Disposition'])
-        for mention in ('FEUILLE D', 'Excel intermédiaire', '07/12/2026', 'Matin', '9h00 – 12h30',
-                        'En salle · Lyon, salle A', 'SIRET', '11755555555',
-                        'Paul Garnier', 'Présent · 9 h 04 · Parti à 11 h 30', 'Inès Moreau', 'Retard · arrivé à 10 h 12',
-                        'Présents : 2 · Absents : 0', 'Formateur', 'Ouverture à 9 h 00'):
+        # Présentation de la proposition (Feuille-emargement-proposition.pdf) : initiales et centre, titre, tableau
+        # des informations, tableau Apprenant · Présence · Signature, total, formateur, pied de page avec la page
+        for mention in ('CC Cap Compétences', "FEUILLE D'ÉMARGEMENT Demi-journée du 07/12/2026 · Matin",
+                        'Formation Excel intermédiaire', 'Date 07/12/2026 · Matin Horaires 9h00 – 12h30',
+                        'Lieu En salle · Lyon, salle A Formateur Nadia Benali', 'SIRET', '11755555555',
+                        'Apprenant Présence Signature', 'Paul Garnier Présent signé à 9 h 04 parti à 11 h 30',
+                        'Inès Moreau Retard arrivé à 10 h 12',
+                        'Présents : 2 · dont 1 en retard | Absents : 0 | Apprenants attendus : 2',
+                        'Formateur Ouverture Signature Nadia Benali 9 h 00',
+                        'Feuille produite par Quali-formation le ', 'conservées au moins 3 ans.', 'Page 1 / 1'):
             with self.subTest(mention=mention):
                 self.assertIn(mention, texte)
         self.assertNotIn('Cofinancé', texte)
@@ -63,7 +72,8 @@ class CriteresTests(PdfBase):
         self.cloturer()
         _, texte = self.texte()
         self.assertIn('Absent', texte)
-        self.assertIn('Présents : 0 · Absents : 2', texte)
+        self.assertIn('Paul Garnier Absent Inès Moreau Absent', texte)
+        self.assertIn('Présents : 0 | Absents : 2 | Apprenants attendus : 2', texte)
         self.assertNotIn(lea.nom, texte)
         self.assertIn('Remplaçant', texte)
 
@@ -197,3 +207,59 @@ class RattrapageEtDroitsTests(PdfBase):
         for secret in ('Garnier', '203.0.113.9', 'paul@exemple.fr'):
             self.assertNotIn(secret, journal)
         self.assertIn('Feuille d', journal)
+
+
+class PreuvesEcranTests(PdfBase):
+    """Onglet « Preuves » de la fenêtre de la feuille : les preuves à l'écran, adresse IP masquée (complète seulement
+    dans le fichier téléchargé), gestionnaire seulement."""
+
+    def test_preuves_a_l_ecran_formateur_puis_apprenants_ip_masquee(self):
+        self.signer_a(self.ines, 10, 12)  # retard
+        SignatureApprenant.objects.filter(apprenant=self.ines).update(adresse_ip='91.168.20.12', appareil='iOS 17 · Safari')
+        self.cloturer_matin()
+        corps = self.client.get(self.url('preuves')).json()
+        self.assertEqual(corps['signatures'], 3)
+        self.assertEqual([(ligne['signataire'], ligne['role'], ligne['heure']) for ligne in corps['lignes']],
+                         [('Nadia Benali', 'Formateur · ouverture', '9 h 00'), ('Paul Garnier', 'Apprenant', '9 h 04'),
+                          ('Inès Moreau', 'Apprenant · retard', '10 h 12')])
+        ines = corps['lignes'][2]
+        self.assertEqual((ines['date'], ines['mode'], ines['appareil'], ines['adresse_ip']),
+                         ('07/12/2026', 'Lien personnel', 'iOS 17 · Safari', '91.168.•••.12'))
+        self.assertEqual(corps['lignes'][0]['mode'], 'Écran formateur')
+        # Complète dans le fichier téléchargé
+        self.assertIn('91.168.20.12', ' '.join(texte_pdf(self.client.get(self.url('preuves.pdf')).content).split()))
+
+    def test_masquer_ip(self):
+        self.assertEqual(emargement_pdf.masquer_ip('80.12.3.45'), '80.12.•••.45')
+        self.assertEqual(emargement_pdf.masquer_ip('2a01:cb00:1:2::7'), '2a01:•••:7')
+        self.assertEqual(emargement_pdf.masquer_ip(None), '—')
+
+    def test_preuves_a_l_ecran_apres_la_cloture_et_gestionnaire_seulement(self):
+        self.assertEqual(self.client.get(self.url('preuves')).json()['code'], 'PAS_CLOTUREE')
+        self.cloturer_matin()
+        autre = Client()
+        connecter(autre, email='autre@centre.fr')
+        self.assertEqual(autre.get(self.url('preuves')).status_code, 404)
+        self.assertEqual(Client().get(self.url('preuves')).status_code, 401)
+        lien = self.chemin_formateur()
+        self.assertEqual(Client().get(f'/emargement/formateur/{lien}/feuilles/{self.matin.pk}/preuves').status_code, 404)
+
+
+class InitialesTests(TestCase):
+    def test_initiales_du_centre_a_la_place_du_logo(self):
+        self.assertEqual(initiales_organisme('NASSIBA BRAHIMI (ANASHOP)'), 'NB')
+        self.assertEqual(initiales_organisme('Élan formation'), 'EF')
+        self.assertEqual(initiales_organisme('Cap'), 'C')
+        self.assertEqual(initiales_organisme('3D Conseil'), 'DC')
+        self.assertEqual(initiales_organisme(''), '?')
+
+    def test_mise_en_page_pdf_meme_apres_l_editeur_et_modele_personnalise_garde(self):
+        reecrit = json.loads((Path(__file__).parent / 'donnees_tests' / 'modeles-origine-reecrits-par-l-editeur.json')
+                             .read_text(encoding='utf-8'))['EMARGEMENT'].replace('{{org_initiales}}', 'NB')
+        pdf = emargement_pdf.mise_en_page_pdf(reecrit)
+        self.assertIn('<table class="entete-feuille"><tr><td class="initiales">NB</td><td class="centre"><strong>{{org_nom}}'
+                      '</strong><br>{{org_adresse}}', pdf)
+        self.assertIn('<td class="titre"><h1>FEUILLE D\'ÉMARGEMENT</h1><p>Demi-journée du {{demi_journee_date}}</p></td>', pdf)
+        self.assertIn('<table class="infos" style="min-width: 100px;">', pdf)
+        maison = '<h1>NOTRE FEUILLE</h1><table class="perso"><tr><td>x</td></tr></table>'
+        self.assertEqual(emargement_pdf.mise_en_page_pdf(maison), maison)

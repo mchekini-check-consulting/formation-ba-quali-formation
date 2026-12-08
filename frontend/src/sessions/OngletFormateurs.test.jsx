@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -256,5 +258,46 @@ describe('Textes de l’onglet Formateurs', () => {
     expect(detailFormateur(NADIA)).toBe('Salarié · nadia@exemple.fr')
     expect(detailFormateur(PAUL)).toBe('Sous-traitant · NDA 11 75 12345 75 · paul@exemple.fr')
     expect(detailFormateur({ ...PAUL, numero_nda: '' })).toBe('Sous-traitant · paul@exemple.fr')
+  })
+})
+
+// Boutons de la ligne d'un formateur alignés (maquette Formateurs-boutons.png) : « Renvoyer le lien », « Copier le
+// lien », un petit trait, puis « ⋯ », sur une ligne à droite ; icône seule sous 900 px
+describe('Onglet Formateurs : boutons alignés', () => {
+  const lire = (fichier) => readFileSync(resolve(process.cwd(), fichier), 'utf-8')
+  const regle = (css, selecteur) => {
+    const debut = css.indexOf(`\n${selecteur}{`)
+    return debut < 0 ? '' : css.slice(css.indexOf('{', debut) + 1, css.indexOf('}', debut))
+  }
+
+  it('dans l’ordre : Renvoyer le lien, Copier le lien, le trait, « ⋯ » ; icônes ; noms lus', async () => {
+    await ouvrirOnglet()
+    const cellule = lignes()[0].lastElementChild
+    expect(cellule.className).toBe('oa-col-actions oa-col-actions--liens')
+    const rangee = cellule.firstElementChild
+    expect(rangee.className).toBe('oa-actions-liens')
+    expect([...rangee.children].map((e) => e.className)).toEqual(['em-lien-formateur', 'oa-separateur', 'oa-menu'])
+    const [renvoyer, copier] = within(rangee).getAllByRole('button').slice(0, 2)
+    expect([renvoyer.getAttribute('aria-label'), copier.getAttribute('aria-label')]).toEqual(['Renvoyer le lien par e-mail', 'Copier le lien'])
+    expect([renvoyer.textContent, copier.textContent]).toEqual(['Renvoyer le lien', 'Copier le lien'])
+    for (const b of [renvoyer, copier]) {
+      expect(b.firstElementChild.tagName.toLowerCase()).toBe('svg')
+      expect(b.firstElementChild.getAttribute('width')).toBe('15')
+    }
+    expect(screen.getByRole('button', { name: 'Actions pour Nadia Haddad' })).toBeTruthy()
+  })
+
+  it('styles : 44 px gardés pour les autres tableaux ; ligne à droite sans retour ; boutons de 34 px ; icône seule sous 900 px', () => {
+    const sessions = lire('src/sessions/sessions.css')
+    const emargement = lire('src/emargement/emargement.css')
+    expect(regle(sessions, '.oa-col-actions')).toContain('width:44px')
+    expect(regle(sessions, '.oa-col-actions--liens')).toBe('width:auto;white-space:nowrap;text-align:right')
+    expect(regle(sessions, '.oa-actions-liens')).toBe('display:flex;align-items:center;justify-content:flex-end;gap:8px')
+    expect(regle(sessions, '.oa-separateur')).toContain('width:1px;height:20px')
+    expect(regle(emargement, '.em-lien-formateur')).toBe('display:inline-flex;gap:8px')
+    const bouton = regle(emargement, '.em-lien-btn')
+    for (const morceau of ['height:34px', 'border-radius:8px', 'font-size:13px', 'font-weight:600']) expect(bouton).toContain(morceau)
+    expect(regle(emargement, '.em-lien-btn svg')).toContain('color:#0F766E')
+    expect(emargement).toMatch(/@media \(max-width:900px\)\{\s*\.em-lien-btn\{width:34px;padding:0;justify-content:center\}\s*\.em-lien-texte\{position:absolute/)
   })
 })

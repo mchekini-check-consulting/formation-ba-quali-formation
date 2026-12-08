@@ -94,6 +94,8 @@ export async function fichierFeuille(id, f, quoi) {
   }
   return reponse.blob()
 }
+// Preuves de signature à l'écran (onglet « Preuves » de la fenêtre de la feuille ; adresse IP masquée)
+export const preuvesFeuille = (id, f) => appel(`${feuille(id, f)}preuves`)
 export const presencesApprenant = (apprenant) => appel(`/apprenants/${encodeURIComponent(apprenant)}/presences`)
 export const envoyerLienParLien = (l, f, apprenant) =>
   appel(`${ecran(l)}feuilles/${encodeURIComponent(f)}/apprenants/${encodeURIComponent(apprenant)}/lien`, { methode: 'POST', corps: {} })

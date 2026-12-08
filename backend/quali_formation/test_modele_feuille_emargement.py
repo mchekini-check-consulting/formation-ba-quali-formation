@@ -64,13 +64,15 @@ class ModeleBase(Base):
 class NouveauModeleTests(ModeleBase):
     def test_nouveau_modele_d_origine_et_ses_variables(self):
         origine = ModeleOrigine.objects.get(type='EMARGEMENT')
-        self.assertEqual(origine.version, 2)
+        self.assertEqual(origine.version, 3)  # présentation de Feuille-emargement-proposition.pdf (migration 0055)
         for morceau in ('{{demi_journee_date}}', '{{demi_journee_horaires}}', '{{demi_journee_lieu}}',
+                        '{{demi_journee_formateur}}', '{{org_initiales}}', '{{org_nom}}',
                         '<div class="emtab"><p>{{emargement_tableau}}</p></div>', '{{formation_intitule}}'):
             self.assertIn(morceau, origine.contenu)
         self.assertNotIn('session_date_debut', origine.contenu)  # plus l'ancien modèle de toute la session
         self.assertEqual(set(Variable.objects.filter(code__startswith='demi_journee_').values_list('categorie', flat=True)),
                          {'Session'})
+        self.assertEqual(Variable.objects.get(code='org_initiales').categorie, 'Organisme')
 
     def test_rg_m23_plusieurs_modeles_de_feuille_pour_une_formation_avec_un_nom(self):
         self.assertEqual(self.copie('Feuille Lyon').status_code, 201)
@@ -100,7 +102,9 @@ class ModeleDeLaFeuilleTests(ModeleBase):
         self.assertIn('9h00 – 12h30', detail['presentation']['avant'])
         self.assertIn('En salle · Lyon, salle A', detail['presentation']['avant'])
         self.assertNotIn('{{', detail['presentation']['avant'])
-        self.assertIn('Une feuille par demi-journée', detail['presentation']['apres'])
+        self.assertIn('Nadia Benali', detail['presentation']['avant'])  # formateur de la demi-journée
+        self.assertIn('>CC<', detail['presentation']['avant'])  # initiales du centre, à la place du logo
+        self.assertEqual(detail['presentation']['apres'], '')  # la mention des preuves est dans le pied du PDF
         self.assertEqual(detail['modifiable']['modele'], True)
 
     def test_ca1_version_personnalisee_de_l_organisme(self):

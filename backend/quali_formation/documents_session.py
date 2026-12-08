@@ -222,10 +222,18 @@ class Contexte:
     date_generation: object = None
 
 
+def initiales_organisme(nom):
+    """« NASSIBA BRAHIMI (ANASHOP) » -> « NB » : premières lettres des 2 premiers mots (à la place du logo, pas encore
+    enregistré)."""
+    mots = re.findall(r'[^\W\d_]+', unicodedata.normalize('NFKD', nom or '').encode('ascii', 'ignore').decode())
+    return ''.join(m[0] for m in mots[:2]).upper() or '?'
+
+
 def _valeurs_organisme(o):
     if o is None:
         return {}
     return {
+        'org_initiales': initiales_organisme(o.raison_sociale),
         'org_nom': o.raison_sociale, 'org_adresse': o.adresse, 'org_siret': o.siret,
         'org_nda': o.numero_declaration_activite, 'org_region': o.region_nda, 'org_representant': o.representant_legal,
         'org_representant_fonction': o.fonction_representant, 'org_ville': o.ville_signature,
@@ -352,12 +360,13 @@ def appliquer_conditions(contenu, contexte, valeurs):
 
 def remplir(contenu, contexte):
     """Le contenu du modèle rempli pour ce destinataire : conditions appliquées, variables remplacées par leur valeur
-    (échappée), vide si absente (RG21). Pas encore de logo (Paramètres) : l'emplacement « LOGO » est retiré."""
+    (échappée), vide si absente (RG21). Pas encore de logo (Paramètres) : l'emplacement « LOGO » est retiré (celui qui
+    contient les initiales de l'organisme, feuille d'émargement, est gardé)."""
     valeurs = valeurs_document(contexte)
     contenu = appliquer_conditions(contenu or '', contexte, valeurs)
     if valeurs.get('session_nb_participants') == '1':
         contenu = ACCORD_EFFECTIF.sub(r'\1\2', contenu)
-    contenu = re.sub(r'<span class="logo-ph">.*?</span>', '', contenu, flags=re.DOTALL)
+    contenu = re.sub(r'<span class="logo-ph">\s*LOGO\s*</span>', '', contenu)
     # SCRUM-245 : un tableau seul dans son paragraphe le remplace (un tableau ne peut pas être dans un paragraphe)
     contenu = PARAGRAPHE_VARIABLE.sub(
         lambda m: valeurs.get(m.group(1), '') if m.group(1) in VARIABLES_HTML else m.group(0), contenu)
@@ -395,11 +404,11 @@ def _entete_en_tableau(contenu):
     return re.sub(r'<div class="eh">(.*?)</div>', remplacer, contenu, flags=re.DOTALL)
 
 
-def pdf_depuis_html(contenu, titre='', css=CSS_PDF):
+def pdf_depuis_html(contenu, titre='', css=CSS_PDF, pied=''):
     """Le document rempli en PDF (octets). Lève PdfImpossible si la conversion échoue. `css` : SCRUM-262, styles des
-    zones de signature en plus."""
+    zones de signature en plus. `pied` : bas de chaque page (bloc id="pied", placé par un @frame de `css`)."""
     page = (f'<html><head><meta charset="utf-8"><title>{html.escape(titre)}</title><style>{css}</style></head>'
-            f'<body>{_entete_en_tableau(contenu)}</body></html>')
+            f'<body>{pied}{_entete_en_tableau(contenu)}</body></html>')
     sortie = io.BytesIO()
     resultat = pisa.CreatePDF(page, dest=sortie, encoding='utf-8')
     if resultat.err:
