@@ -1,11 +1,15 @@
 """SCRUM-202 « Créer le plan d'envoi à partir du plan type » : GET / POST /sessions/<id>/plan/, envois sans fichier ou
 bloqués (ne partent pas), ajout du fichier, déblocage."""
 
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
+from importlib import import_module
 from unittest import mock
 
+from django.apps import apps as django_apps
+from django.utils import timezone
+
 from quali_formation.envois import PARIS
-from quali_formation.envois_automatiques import envois_dus, envoyer_maintenant
+from quali_formation.envois_automatiques import envois_dus, envoyer_maintenant, expedier
 from quali_formation.models import Apprenant, Envoi, FichierImporte, Session
 from quali_formation.notifications import creer_les_rappels
 from quali_formation.plan_type import PLAN_TYPE, plan_type_service, repere
@@ -202,6 +206,44 @@ class BlocageTests(PlanTypeBase):
         self.assertEqual(plan_type_service.debloquer_tous(), 2)  # devis et convention
         self.assertEqual(plan_type_service.debloquer(self.janvier), 0)
 
+    def passer_la_date(self, *codes):
+        """Les envois bloqués `codes` étaient prévus le 01/11/2026 à 09:00 (date passée)."""
+        Envoi.objects.filter(code_plan__in=codes).update(date_envoi=date(2026, 11, 1), heure_envoi=time(9, 0),
+                                                         mode=Envoi.Mode.AUTOMATIQUE, date_choisie=True)
+
+    def verifier_au_lendemain(self, code):
+        envoi = Envoi.objects.get(code_plan=code)
+        self.assertEqual((envoi.motif_blocage, envoi.date_envoi, envoi.heure_envoi, envoi.date_choisie,
+                          envoi.reporte_lendemain), ('', date(2026, 11, 29), time(9, 0), False, True))  # « maintenant » : 28/11/2026 10:00
+        self.assertEqual(envoi.date_programmation, MAINTENANT)
+        return envoi
+
+    def test_debloque_apres_sa_date_inscription_d_un_salarie_reprogramme_au_lendemain_9h(self):
+        # KO qualif session 15 : Convention et Devis débloqués restaient au 08/12 09:00 (date passée)
+        self.passer_la_date('CONVENTION', 'DEVIS')
+        self.convention.elements.create(type='DOCUMENT', reference='CONVENTION', nom='Convention')
+        avant = Envoi.objects.exclude(code_plan__in=['CONVENTION', 'DEVIS']).values_list('pk', 'date_envoi', 'heure_envoi')
+        self.client.post(f'/sessions/{self.janvier.pk}/apprenants/', {'apprenants': [self.sophie.pk]},
+                         content_type='application/json')
+        convention = self.verifier_au_lendemain('CONVENTION')
+        self.verifier_au_lendemain('DEVIS')
+        self.assertEqual([d.nom for d in convention.destinataires.all()], ['Atelier Leroy'])
+        self.assertNotIn(convention, envois_dus(MAINTENANT))  # ne part pas tout de suite
+        self.assertEqual(list(Envoi.objects.exclude(code_plan__in=['CONVENTION', 'DEVIS'])
+                              .values_list('pk', 'date_envoi', 'heure_envoi')), list(avant))
+
+    def test_debloque_apres_sa_date_entreprise_ajoutee_a_la_fiche_reprogramme_au_lendemain_9h(self):
+        self.passer_la_date('CONVENTION')
+        prevu = Envoi.objects.get(code_plan='DEVIS').date_envoi
+        self.convention.notifications.create(utilisateur=self.compte, type='VEILLE', echeance=MAINTENANT, texte='Rappel',
+                                             date=MAINTENANT)
+        self.thomas.entreprise_cliente = self.leroy
+        self.thomas.save()
+        self.assertEqual(plan_type_service.debloquer_tous(), 2)
+        self.assertFalse(self.verifier_au_lendemain('CONVENTION').notifications.exists())  # rappel de l'ancienne date
+        devis = Envoi.objects.get(code_plan='DEVIS')  # date à venir : inchangée
+        self.assertEqual((devis.motif_blocage, devis.date_envoi, devis.reporte_lendemain), ('', prevu, False))
+
     def test_un_envoi_bloque_ne_part_pas_meme_a_la_main(self):
         self.convention.date_envoi = date(2026, 11, 28)
         self.convention.heure_envoi = time(9, 0)
@@ -295,3 +337,93 @@ class EnvoiSansFichierTests(PlanTypeBase):
         self.client.post(f'/sessions/{self.janvier.pk}/apprenants/', {'apprenants': [nouveau.pk]},
                          content_type='application/json')
         self.assertEqual(self.convocation.destinataires.count(), 3)  # destinataires figés (décision BA)
+
+
+class ReportLendemainTests(PlanTypeBase):
+    """SCRUM-202 : marque « reporté au lendemain 09:00 » (mention « Date conseillée dépassée ») : posée seulement par
+    l'application (création du plan type, déblocage), effacée à tout autre changement de date et au départ."""
+
+    def setUp(self):
+        super().setUp()
+        lignes = self.tout(self.session)  # session du 03/12 au 05/12/2026 ; « maintenant » : 28/11/2026 10:00
+        for ligne in lignes:
+            if ligne['code'] == 'PROGRAMME':
+                ligne['date'] = '2026-12-01'  # date passée changée à la main : pas un report
+        self.assertEqual(self.creer(lignes, self.session).status_code, 201)
+        self.envois = {e.code_plan: e for e in self.session.envois.exclude(code_plan='')}
+
+    def test_creation_marque_seulement_les_envois_reportes_au_lendemain(self):
+        analyse, evaluation, programme = (self.envois[c] for c in ('ANALYSE_BESOIN', 'EVALUATION', 'PROGRAMME'))
+        self.assertEqual((analyse.date_envoi, analyse.heure_envoi, analyse.reporte_lendemain),
+                         (date(2026, 11, 29), time(9, 0), True))
+        self.assertFalse(evaluation.reporte_lendemain)  # date conseillée à venir : gardée
+        self.assertEqual((programme.date_choisie, programme.reporte_lendemain), (True, False))
+        donnees = self.client.get(f'/sessions/{self.session.pk}/envois/').json()['envois']
+        self.assertTrue(next(e for e in donnees if e['code_plan'] == 'ANALYSE_BESOIN')['reporte_lendemain'])
+
+    def test_modification_a_la_main_efface_la_marque(self):
+        analyse = self.envois['ANALYSE_BESOIN']
+        self.client.put(f'/sessions/{self.session.pk}/envois/{analyse.pk}/', {
+            'elements': [{'type': 'DOCUMENT', 'reference': 'CONVOCATION'}],
+            'destinataires': [{'categorie': 'APPRENANT', 'id': self.sophie.pk}],
+            'date': '2026-11-29', 'heure': '09:00', 'mode': 'AUTOMATIQUE'}, content_type='application/json')
+        analyse.refresh_from_db()
+        self.assertTrue(analyse.reporte_lendemain)  # même date : toujours le report
+        self.client.put(f'/sessions/{self.session.pk}/envois/{analyse.pk}/', {
+            'elements': [{'type': 'DOCUMENT', 'reference': 'CONVOCATION'}],
+            'destinataires': [{'categorie': 'APPRENANT', 'id': self.sophie.pk}],
+            'date': '2026-11-30', 'heure': '09:00', 'mode': 'AUTOMATIQUE'}, content_type='application/json')
+        analyse.refresh_from_db()
+        self.assertEqual((analyse.date_envoi, analyse.reporte_lendemain), (date(2026, 11, 30), False))
+
+    def test_decalage_scrum_198_efface_la_marque(self):
+        analyse, convocation = self.envois['ANALYSE_BESOIN'], self.envois['CONVOCATION']
+        reponse = self.client.post(f'/sessions/{self.session.pk}/envois/decaler', {'envois': [
+            {'id': analyse.pk, 'date': '2026-12-02', 'heure': '09:00'},
+            {'id': convocation.pk, 'date': '2026-11-29', 'heure': '09:00', 'date_choisie': False}]},
+            content_type='application/json')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        analyse.refresh_from_db()
+        convocation.refresh_from_db()
+        self.assertFalse(analyse.reporte_lendemain)
+        self.assertTrue(convocation.reporte_lendemain)  # date inchangée : toujours le report
+
+    def test_date_changee_a_l_ajout_du_fichier_efface_la_marque(self):
+        analyse, convocation = self.envois['ANALYSE_BESOIN'], self.envois['CONVOCATION']
+        url = f'/sessions/{self.session.pk}/envois/{{}}/element'
+        self.client.post(url.format(convocation.pk), {'type': 'DOCUMENT', 'reference': 'CONVOCATION'},
+                         content_type='application/json')
+        convocation.refresh_from_db()
+        self.assertTrue(convocation.reporte_lendemain)
+        Envoi.objects.filter(pk=analyse.pk).update(date_envoi=date(2026, 11, 27))  # date dépassée entre-temps
+        reponse = self.client.post(url.format(analyse.pk), {
+            'type': 'QUESTIONNAIRE', 'reference': f'origine-{self.questionnaire.code}', 'date': '2026-12-01', 'heure': '10:00'},
+            content_type='application/json')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        analyse.refresh_from_db()
+        self.assertFalse(analyse.reporte_lendemain)
+
+    def test_depart_efface_la_marque(self):
+        analyse = self.envois['ANALYSE_BESOIN']
+        with mock.patch('quali_formation.envois_automatiques.preparer'), \
+                mock.patch('quali_formation.envois_automatiques._expedier_tous', return_value=([], [])):
+            expedier(analyse)
+        analyse.refresh_from_db()
+        self.assertEqual((analyse.statut, analyse.reporte_lendemain), (Envoi.Statut.ENVOYE, False))
+
+    def test_envois_existants_marques_par_la_migration(self):
+        marquer = import_module('quali_formation.migrations.0057_envoi_reporte_lendemain').marquer_reportes
+        Envoi.objects.update(reporte_lendemain=False)
+        analyse = self.envois['ANALYSE_BESOIN']
+        creation = timezone.localtime(analyse.date_creation, PARIS)
+        lendemain = creation.date() + timedelta(days=1)
+        reporte = {'date_envoi': lendemain, 'heure_envoi': time(9, 0), 'date_choisie': False,
+                   'date_conseillee': creation.date() - timedelta(days=3), 'heure_conseillee': time(9, 0)}
+        cas = {'ANALYSE_BESOIN': {}, 'CONVOCATION': {'date_conseillee': lendemain},  # conseillée justement le lendemain
+               'DEVIS': {'date_choisie': True}, 'POSITIONNEMENT': {'statut': Envoi.Statut.ENVOYE},
+               'ATTESTATION': {'heure_envoi': time(10, 0)}}
+        for code, ecart in cas.items():
+            Envoi.objects.filter(pk=self.envois[code].pk).update(**{**reporte, **ecart})
+        marquer(django_apps, None)
+        self.assertEqual(set(Envoi.objects.filter(reporte_lendemain=True).values_list('code_plan', flat=True)),
+                         {'ANALYSE_BESOIN'})

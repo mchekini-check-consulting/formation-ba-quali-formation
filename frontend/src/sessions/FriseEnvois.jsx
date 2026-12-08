@@ -8,7 +8,9 @@ import {
   aEnvoyer, dateHeurePassee, delaiEnvoi, etatEnvoi, groupesDestinataires, maintenantParis, libelleMode, nombreEnvois, partiesFrise,
 } from './regleEnvoi'
 import { aussiEnvoye } from './regleArrivee'
-import { bandeauAttente, categoriesVides, enAttente, estBloque, lendemain, libelleAttente, libelleBlocage } from './reglePlanType'
+import {
+  bandeauAttente, categoriesVides, conseilleeDepassee, enAttente, estBloque, lendemain, libelleAttente, libelleBlocage,
+} from './reglePlanType'
 import { compteur, pastilleReponses } from './regleQuestionnaires'
 import { ajouterElementEnvoi, dateFr } from './serviceApi'
 
@@ -123,6 +125,7 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
                           </button>
                         </span>}
                       </div>
+                      {conseilleeDepassee(e) && <p className="fe-conseillee"><Icone nom="alert" taille={12} /> {conseilleeDepassee(e)}</p>}
                       {reponses && etat.parti ? (
                         <ul className="fe-quoi fe-reponses" aria-label="Réponses aux questionnaires">
                           {e.elements.map((el, i) => (

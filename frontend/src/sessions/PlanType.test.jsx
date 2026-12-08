@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
+import { conseilleeDepassee } from './reglePlanType'
 
 // SCRUM-202 « Créer le plan d'envoi à partir du plan type » (maquettes docs/maquettes/SCRUM-202/)
 const EXCEL = {
@@ -300,6 +301,29 @@ describe('Envois du plan type dans la frise (SCRUM-202)', () => {
     expect(await screen.findByText('1 envoi attend son questionnaire.')).toBeTruthy()
     expect(within(carte('Satisfaction à chaud')).getByText('Questionnaire à choisir')).toBeTruthy()
     expect(within(carte('Satisfaction à chaud')).getByRole('button', { name: 'Choisir un questionnaire : Satisfaction à chaud' })).toBeTruthy()
+  })
+
+  it('envoi reporté au lendemain 09:00 par l’application : « Date conseillée dépassée » sous la date de la carte', async () => {
+    // KO local session 18 : la mention ne doit pas apparaître sur un envoi simplement après sa date conseillée
+    // (Devis du 11/12, Convocation décalée par la SCRUM-198)
+    const conseille = { date_conseillee: '2026-12-05', heure_conseillee: '09:00', date_choisie: false,
+      elements: [{ type: 'DOCUMENT', reference: 'CONVENTION', nom: 'Convention' }] }
+    ouvrirFiche({ envois: [
+      envoi(4, 'CONVENTION', 'Convention', 'DOCUMENT', '2026-12-07', { ...conseille, reporte_lendemain: true }),
+      envoi(5, 'DEVIS', 'Devis', 'DOCUMENT', '2026-12-11', { ...conseille, reporte_lendemain: false }),
+    ], onglet: 'documents' })
+    const mention = await screen.findByText('Date conseillée dépassée · conseillée le 05/12')
+    expect(mention.closest('li').textContent).toContain('07/12/2026 · 09:00')
+    expect(screen.getAllByText(/Date conseillée dépassée/)).toHaveLength(1) // pas sur le Devis
+  })
+
+  it('« Date conseillée dépassée » : seulement avec la marque du report, pas parti', () => {
+    const reporte = envoi(4, 'CONVENTION', 'Convention', 'DOCUMENT', '2026-12-07',
+      { date_conseillee: '2026-12-05', heure_conseillee: '09:00', reporte_lendemain: true })
+    expect(conseilleeDepassee(reporte)).toBe('Date conseillée dépassée · conseillée le 05/12')
+    expect(conseilleeDepassee({ ...reporte, reporte_lendemain: false })).toBeNull()
+    expect(conseilleeDepassee({ ...reporte, statut: 'ENVOYE' })).toBeNull()
+    expect(conseilleeDepassee({ ...reporte, date_conseillee: null })).toBeNull()
   })
 
   it('CA6 : « + Ajouter le document » sur la carte : le fichier est ajouté et l’envoi redevient normal', async () => {

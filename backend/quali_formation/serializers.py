@@ -545,7 +545,7 @@ class EnvoiSerializer(serializers.ModelSerializer):
         model = Envoi
         fields = ('id', 'date', 'heure', 'mode', 'date_creation', 'elements', 'destinataires', 'statut',
                   'motif_non_envoi', 'depart', 'echecs', 'code_plan', 'nom_plan', 'attente', 'motif_blocage',
-                  'categories_plan', 'date_conseillee', 'heure_conseillee', 'date_choisie', 'aussi', 'a_envoyer')
+                  'categories_plan', 'date_conseillee', 'heure_conseillee', 'date_choisie', 'reporte_lendemain', 'aussi', 'a_envoyer')
 
     heure_conseillee = serializers.TimeField(format='%H:%M', allow_null=True)  # SCRUM-202
 
