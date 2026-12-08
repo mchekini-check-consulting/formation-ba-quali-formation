@@ -662,6 +662,9 @@ class Envoi(models.Model):
     # SCRUM-198 : date choisie par le gestionnaire (date changée dans la fenêtre du plan type, avec le crayon, dans la
     # fenêtre ou l'alerte de décalage, ou envoi créé à la main) ; un report automatique ne compte pas comme un choix
     date_choisie = models.BooleanField(default=False)
+    # SCRUM-202 : reporté par l'application au lendemain 09:00 parce que sa date conseillée était passée (création du
+    # plan type ou déblocage) : mention « Date conseillée dépassée » ; effacé à tout autre changement de date et au départ
+    reporte_lendemain = models.BooleanField(default=False)
     # SCRUM-199 : envoi à part créé pour un seul apprenant (date changée pour lui) ; un apprenant inscrit ensuite n'y est
     # jamais ajouté (il l'est à l'envoi d'origine)
     a_part = models.BooleanField(default=False)

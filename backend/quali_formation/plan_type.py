@@ -86,6 +86,17 @@ def date_proposee(jour, heure, maintenant=None):
     return jour, heure
 
 
+def _au_lendemain_si_passe(envoi, maintenant):
+    """Date de l'envoi déjà passée : lendemain à 09:00, report automatique (pas une date choisie) ; les rappels non lus
+    de l'ancienne date sont retirés (SCRUM-203). Rend les champs modifiés."""
+    if not depassee(envoi.date_envoi, envoi.heure_envoi, maintenant):
+        return []
+    envoi.date_envoi, envoi.heure_envoi = date_proposee(envoi.date_envoi, envoi.heure_envoi, maintenant)
+    envoi.date_programmation, envoi.date_choisie, envoi.reporte_lendemain = maintenant, False, True
+    envoi.notifications.filter(lue=False).delete()
+    return ['date_envoi', 'heure_envoi', 'date_programmation', 'date_choisie', 'reporte_lendemain']
+
+
 def repere(jour, session):
     """« J-30 » avant la formation, « Jour 3 » pendant, « J+1 » après (comme la frise)."""
     if jour < session.date_debut:
@@ -200,12 +211,15 @@ class PlanTypeService:
                 raise ErreurMetier('PLAN_DEJA_CREE', 'Cette session a déjà des envois : rechargez la page.', 409)
             crees = []
             for ligne, jour, heure, element in controlees:
+                conseillee, choisie = date_conseillee(ligne, session), self._date_changee(ligne, session, jour, heure,
+                                                                                          programmation)
                 envoi = Envoi.objects.create(
                     session=session, date_envoi=jour, heure_envoi=heure, mode=ligne.mode, cree_par=utilisateur,
                     date_programmation=programmation, code_plan=ligne.code, nom_plan=ligne.nom, attente=ligne.attente,
                     categories_plan=','.join(ligne.categories), motif_blocage=motif_blocage(ligne.categories, par_categorie),
-                    date_conseillee=date_conseillee(ligne, session), heure_conseillee=ligne.heure,
-                    date_choisie=self._date_changee(ligne, session, jour, heure, programmation))
+                    date_conseillee=conseillee, heure_conseillee=ligne.heure, date_choisie=choisie,
+                    # date proposée au lendemain 09:00 parce que la date conseillée était passée
+                    reporte_lendemain=not choisie and depassee(conseillee, ligne.heure, programmation))
                 if element is not None:
                     envoi_service._ecrire_contenu(envoi, [element], [])
                 _ecrire_destinataires(envoi, _destinataires_ligne(ligne.categories, par_categorie))
@@ -213,12 +227,14 @@ class PlanTypeService:
         return list(Envoi.objects.filter(pk__in=crees).prefetch_related('elements', 'destinataires'))
 
     @staticmethod
-    def debloquer(session):
+    def debloquer(session, maintenant=None):
         """Envois bloqués de la session (pas encore partis) dont un destinataire existe maintenant : ils reçoivent les
-        destinataires de leur ligne et se débloquent. Rend le nombre d'envois débloqués."""
+        destinataires de leur ligne et se débloquent ; leur date déjà passée, ils sont reprogrammés au lendemain à 09:00
+        (même règle qu'à la création du plan type, « date conseillée dépassée »). Rend le nombre d'envois débloqués."""
         bloques = list(session.envois.exclude(motif_blocage='').exclude(statut=Envoi.Statut.ENVOYE))
         if not bloques:
             return 0
+        maintenant = maintenant or maintenant_paris()
         par_categorie = destinataires_par_categorie(session)
         debloques = 0
         with transaction.atomic():
@@ -228,7 +244,7 @@ class PlanTypeService:
                 if retenus:
                     _ecrire_destinataires(envoi, retenus)
                     envoi.motif_blocage = ''
-                    envoi.save(update_fields=['motif_blocage'])
+                    envoi.save(update_fields=['motif_blocage', *_au_lendemain_si_passe(envoi, maintenant)])
                     debloques += 1
         return debloques
 
@@ -263,9 +279,9 @@ class PlanTypeService:
             if (jour, heure) != (envoi.date_envoi, envoi.heure_envoi):
                 envoi.notifications.filter(lue=False).delete()  # SCRUM-203 : les rappels suivent la nouvelle date
                 envoi.date_envoi, envoi.heure_envoi, envoi.date_programmation = jour, heure, maintenant_paris()
-                envoi.statut, envoi.motif_non_envoi = Envoi.Statut.PROGRAMME, ''
+                envoi.statut, envoi.motif_non_envoi, envoi.reporte_lendemain = Envoi.Statut.PROGRAMME, '', False
                 envoi.save(update_fields=['date_envoi', 'heure_envoi', 'date_programmation', 'statut',
-                                          'motif_non_envoi'])
+                                          'motif_non_envoi', 'reporte_lendemain'])
             envoi_service._ecrire_contenu(envoi, [choisi], [])
         return Envoi.objects.prefetch_related('elements', 'destinataires').get(pk=envoi.pk)
 
@@ -293,11 +309,11 @@ class PlanTypeService:
                     continue
                 if (jour, heure) != (envoi.date_envoi, envoi.heure_envoi):
                     envoi.notifications.filter(lue=False).delete()  # SCRUM-203 : les rappels suivent la nouvelle date
-                    envoi.date_programmation = programmation
+                    envoi.date_programmation, envoi.reporte_lendemain = programmation, False
                     envoi.statut, envoi.motif_non_envoi = Envoi.Statut.PROGRAMME, ''
                 envoi.date_envoi, envoi.heure_envoi, envoi.date_choisie = jour, heure, choisie
                 envoi.save(update_fields=['date_envoi', 'heure_envoi', 'date_programmation', 'statut',
-                                          'motif_non_envoi', 'date_choisie'])
+                                          'motif_non_envoi', 'date_choisie', 'reporte_lendemain'])
             for envoi in session.envois.exclude(statut=Envoi.Statut.ENVOYE).filter(code_plan__in=LIGNES):
                 envoi.date_conseillee = date_conseillee(LIGNES[envoi.code_plan], session)
                 envoi.save(update_fields=['date_conseillee'])

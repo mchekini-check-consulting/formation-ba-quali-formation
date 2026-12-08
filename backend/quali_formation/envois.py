@@ -307,6 +307,7 @@ class EnvoiService:
         with transaction.atomic():
             if (envoi.date_envoi, envoi.heure_envoi) != (date_envoi, heure_envoi):
                 envoi.date_choisie = True  # SCRUM-198 : date modifiée avec le crayon
+                envoi.reporte_lendemain = False  # SCRUM-202 : plus un report automatique
             if (envoi.date_envoi, envoi.heure_envoi, envoi.mode) != (date_envoi, heure_envoi, mode):
                 # SCRUM-203 : les rappels suivent la nouvelle date ; non lus de l'ancienne retirés (décision BA)
                 envoi.notifications.filter(lue=False).delete()
@@ -316,7 +317,8 @@ class EnvoiService:
             envoi.statut, envoi.motif_non_envoi, envoi.date_envoi_reelle = Envoi.Statut.PROGRAMME, '', None
             envoi.motif_blocage = ''  # SCRUM-202 : destinataires choisis à la main, l'envoi n'est plus bloqué
             envoi.save(update_fields=['date_envoi', 'heure_envoi', 'mode', 'statut', 'motif_non_envoi',
-                                      'date_envoi_reelle', 'date_programmation', 'motif_blocage', 'date_choisie'])
+                                      'date_envoi_reelle', 'date_programmation', 'motif_blocage', 'date_choisie',
+                                      'reporte_lendemain'])
             envoi.elements.all().delete()
             envoi.destinataires.all().delete()
             self._ecrire_contenu(envoi, choisis, retenus)

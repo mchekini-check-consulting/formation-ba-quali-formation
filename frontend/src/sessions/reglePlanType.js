@@ -66,6 +66,14 @@ export const libelleAttente = (envoi) => (envoi.attente === 'QUESTIONNAIRE' ? 'Q
 export const boutonAttente = (attente) => (attente === 'QUESTIONNAIRE' ? '+ Choisir un questionnaire' : '+ Ajouter le document')
 export const libelleBlocage = (envoi) => `Bloquée · ${envoi.motif_blocage.charAt(0).toLowerCase()}${envoi.motif_blocage.slice(1)}`
 
+// « Date conseillée dépassée · conseillée le 08/12 » : seulement si l'application a elle-même reporté l'envoi au
+// lendemain 09:00 parce que sa date conseillée était passée (création du plan type ou déblocage) ; marque effacée par
+// le serveur à tout autre changement de date et au départ
+export function conseilleeDepassee(envoi) {
+  if (!envoi.reporte_lendemain || !envoi.date_conseillee || envoi.statut === 'ENVOYE') return null
+  return `Date conseillée dépassée · conseillée le ${jourMois(envoi.date_conseillee)}`
+}
+
 // Onglet Documents : tout sauf les envois qui attendent un questionnaire (onglet Questionnaires)
 export const envoisDocuments = (envois) => envois.filter((e) => !(enAttente(e) && e.attente === 'QUESTIONNAIRE'))
 

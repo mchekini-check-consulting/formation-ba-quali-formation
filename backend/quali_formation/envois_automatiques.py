@@ -353,6 +353,7 @@ def expedier(envoi):
     try:
         destinataires, pdfs = _expedier_tous(preparer(envoi))
         envoi.statut, envoi.motif_non_envoi = Statut.ENVOYE, ''
+        envoi.reporte_lendemain = False  # SCRUM-202 : parti, plus de mention « Date conseillée dépassée »
         _enregistrer(destinataires, pdfs)
         nombre = sum(1 for d in destinataires if d.statut == DStatut.ENVOYE)
         _apres_depart(envoi, destinataires)
@@ -367,7 +368,7 @@ def expedier(envoi):
         logger.error('Envoi automatique refusé par le serveur d’e-mails',
                      extra={'envoi': envoi.pk, 'errorType': erreur_serveur})
     envoi.date_envoi_reelle = timezone.now()
-    envoi.save(update_fields=['statut', 'motif_non_envoi', 'date_envoi_reelle'])
+    envoi.save(update_fields=['statut', 'motif_non_envoi', 'date_envoi_reelle', 'reporte_lendemain'])
     logger.info('Envoi automatique traité', extra={'envoi': envoi.pk, 'statut': envoi.statut, 'nombre': nombre})
     return envoi.statut
 
