@@ -17,8 +17,8 @@ export const TYPES_ELEMENT = { DOCUMENT: 'Document', QUESTIONNAIRE: 'Questionnai
 export const cleElement = (e) => `${e.type}-${e.reference}`
 export const cleDestinataire = (d) => `${d.categorie}-${d.id}`
 
-// Éléments de la Bibliothèque proposés à l'étape « Quoi ? » : documents types puis questionnaires (pas de quiz,
-// décision BA) ; `modeles` : réponse de GET /modeles/, `formulaires` : réponse de GET /formulaires/?type=QUESTIONNAIRE
+// Éléments de la Bibliothèque proposés à l'étape « Quoi ? » : documents types puis questionnaires et quiz (SCRUM-277,
+// décision BA) ; `modeles` : réponse de GET /modeles/, `formulaires` : GET /formulaires/?type=QUESTIONNAIRE puis QUIZ
 // SCRUM-171 : chaque élément garde aussi son statut (libellé affiché dans « Choisir dans mes modèles ») et, pour un
 // questionnaire, s'il est fourni par l'application (`fourni`)
 // RG-M35 : `documentsFormation` : documents créés à partir de zéro pour la formation de la session (dossier de la
@@ -32,8 +32,8 @@ export function elementsBibliotheque(modeles, formulaires, documentsFormation = 
       type: 'DOCUMENT', reference: `formation-${d.id}`, nom: d.nom, statut: 'Créé pour la formation', aSigner: Boolean(d.signature),
     })),
     ...formulaires.map((f) => ({
-      type: 'QUESTIONNAIRE', reference: String(f.id), nom: f.nom, fourni: Boolean(f.code_origine),
-      statut: statutFormulaire({ type: 'QUESTIONNAIRE', statut: f.statut }) || STATUTS.ORIGINE,
+      type: 'QUESTIONNAIRE', reference: String(f.id), nom: f.nom, fourni: Boolean(f.code_origine), quiz: f.type === 'QUIZ',
+      statut: statutFormulaire({ type: f.type || 'QUESTIONNAIRE', statut: f.statut }) || STATUTS.ORIGINE,
     })),
   ]
 }

@@ -151,16 +151,17 @@ class EnvoiService:
 
     @staticmethod
     def _questionnaire_choisi(utilisateur, reference):
-        """Questionnaire du centre (pas de quiz, décision BA) ; None s'il n'existe pas."""
+        """Questionnaire ou quiz du centre (SCRUM-277 : les quiz s'envoient aussi, décision BA) ; None s'il n'existe
+        pas."""
         try:
             formulaire, origine = formulaire_service._trouver(utilisateur, reference)
         except FormulaireIntrouvable:
             return None
         source = formulaire or origine
-        return (str(reference), source.nom) if source.type == TypeFormulaire.QUESTIONNAIRE else None
+        return (str(reference), source.nom) if source.type in (TypeFormulaire.QUESTIONNAIRE, TypeFormulaire.QUIZ) else None
 
     def _element(self, utilisateur, type_element, reference, envoi=None, session=None):
-        """(type, référence, nom) d'un élément : document type ou questionnaire du centre (pas de quiz, décision BA), ou
+        """(type, référence, nom) d'un élément : document type, questionnaire ou quiz du centre (SCRUM-277), ou
         fichier importé par le centre (SCRUM-205), libre ou déjà rattaché à cet envoi, ou document créé pour la formation
         de la session (RG-M35). 400 ELEMENT_INTROUVABLE sinon. Découpé en trois (complexité SonarQube)."""
         if type_element == EnvoiElement.Type.FICHIER:

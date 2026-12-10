@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import './reponses.css'
 import {
-  CHOIX_MULTIPLE, CHOIX_UNIQUE, cle, dateFr, ECHELLES, NIVEAUX_OBJECTIFS, questionsManquantes, reponsesAEnvoyer,
+  CHOIX_MULTIPLE, CHOIX_UNIQUE, cle, dateFr, deplacer, ECHELLES, libelleScore, NIVEAUX_OBJECTIFS, nombreFr, ordreInitial,
+  questionsManquantes, REMETTRE_EN_ORDRE, reponsesAEnvoyer,
 } from './reglesReponse'
 import {
   envoyerReponses, lireQuestionnaire, MESSAGE_LIEN_INVALIDE, MESSAGE_MERCI, MESSAGE_OBLIGATOIRE, MESSAGE_OBLIGATOIRES,
@@ -98,9 +99,31 @@ function Texte({ question, id, valeur, onChange }) {
   )
 }
 
+// SCRUM-277 : « Remettre dans l'ordre » : éléments affichés dans le désordre, à déplacer avec Monter / Descendre
+function Ordre({ question, valeur, onChange }) {
+  const options = question.options || []
+  const ordre = valeur || ordreInitial(question)
+  return (
+    <ol className="rq-ordre">
+      {ordre.map((indice, place) => (
+        <li key={options[indice]} className="rq-ordre-element">
+          <span>{options[indice]}</span>
+          <span className="rq-ordre-boutons">
+            <button type="button" className="btn btn-line btn-sm rq-fleche" disabled={place === 0}
+                    aria-label={`Monter « ${options[indice]} »`} onClick={() => onChange(deplacer(ordre, place, -1))}>↑</button>
+            <button type="button" className="btn btn-line btn-sm rq-fleche" disabled={place === ordre.length - 1}
+                    aria-label={`Descendre « ${options[indice]} »`} onClick={() => onChange(deplacer(ordre, place, 1))}>↓</button>
+          </span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 // Zone de réponse d'une question, selon son type (mêmes types que la Bibliothèque)
 function Saisie({ question, id, valeur, onChange }) {
   const { type } = question
+  if (type === REMETTRE_EN_ORDRE) return <Ordre question={question} valeur={valeur} onChange={onChange} />
   if (CHOIX_UNIQUE.has(type) || CHOIX_MULTIPLE.has(type)) {
     return <Choix nom={id} options={question.options || []} valeur={valeur} multiple={CHOIX_MULTIPLE.has(type)} onChange={onChange} />
   }
@@ -194,21 +217,104 @@ export function QuestionnaireEnLecture({ donnees }) {
   )
 }
 
-// Message affiché à la place des questions (lien invalide, chargement, merci, déjà répondu), ou null
-function messageDeLaPage({ erreur, donnees, merci }) {
+// SCRUM-277 : pastille du palier (charte : verte, orange, rouge)
+const COULEURS_PALIER = { ACQUIS: 'rq-palier-acquis', EN_COURS: 'rq-palier-en-cours', NON_ACQUIS: 'rq-palier-non-acquis' }
+const pluriel = (n) => (Number(n) > 1 ? 's' : '')
+const points = ({ obtenus, sur }) => `${nombreFr(obtenus)} / ${nombreFr(sur)} pt${pluriel(sur)}`
+
+// Correction d'une question notée : réponses proposées avec la bonne et celle de l'apprenant, ou l'ordre attendu
+function ReponsesCorrigees({ question, reponse }) {
+  const options = question.options || []
+  if (question.type === REMETTRE_EN_ORDRE) {
+    const suite = (ordre) => (ordre || []).map((i) => options[i]).join(' → ')
+    return (
+      <>
+        <p className="rq-corr-ligne">Votre ordre : {suite(reponse)}</p>
+        <p className="rq-corr-ligne rq-corr-bonne">Ordre attendu : {suite(question.ordre)}</p>
+      </>
+    )
+  }
+  if (!options.length) return <p className="rq-corr-ligne">Votre réponse : {reponse || '—'}</p>
+  const choisies = Array.isArray(reponse) ? reponse : [reponse]
+  const bonnes = question.bonnes_reponses || []
+  return (
+    <ul className="rq-corr-options">
+      {options.map((o, i) => (
+        <li key={o} className={bonnes.includes(i) ? 'rq-corr-bonne' : undefined}>
+          {o}
+          {choisies.includes(i) && <span className="rq-corr-marque"> · votre réponse</span>}
+          {bonnes.includes(i) && <span className="rq-corr-marque"> · bonne réponse</span>}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+// Correction (si le quiz l'affiche) : chaque question notée, avec les points obtenus
+function Correction({ correction }) {
+  const sections = correction.questionnaire.sections || []
+  const debuts = debutsDesParties(sections)
+  return (
+    <section className="rq-correction" aria-label="Correction">
+      <h2>Correction</h2>
+      {sections.flatMap((partie, s) => (partie.questions || []).map((question, q) => {
+        const k = cle(s, q)
+        const note = correction.points[k]
+        if (!note) return null
+        return (
+          <div key={k} className="rq-question">
+            <p className="rq-corr-titre">
+              <span>{debuts[s] + q}. {question.texte}</span>
+              <span className="rq-corr-points">{note.a_corriger ? 'Corrigée par le formateur' : points(note)}</span>
+            </p>
+            <ReponsesCorrigees question={question} reponse={correction.reponses[k]} />
+          </div>
+        )
+      }))}
+    </section>
+  )
+}
+
+// SCRUM-277 : résultat du quiz : « 14 / 20 · 70 % », palier, puis la correction si le quiz l'affiche
+export function Resultat({ resultat }) {
+  const score = libelleScore(resultat)
+  return (
+    <div className="rq-resultat">
+      {score ? (
+        <p className="rq-score">
+          <span>Votre score : <strong>{score}</strong></span>
+          <span className={`rq-palier ${COULEURS_PALIER[resultat.palier] || ''}`}>{resultat.palier_libelle}</span>
+        </p>
+      ) : <p className="rq-score">Vos réponses seront corrigées par le formateur.</p>}
+      {resultat.correction && <Correction correction={resultat.correction} />}
+    </div>
+  )
+}
+
+// Message affiché à la place des questions (lien invalide, chargement, merci, déjà répondu), ou null ; quiz
+// (SCRUM-277) : avec son résultat
+function messageDeLaPage({ erreur, donnees, envoye }) {
   if (erreur) {
     const texte = erreur.code === 'LIEN_INVALIDE' ? MESSAGE_LIEN_INVALIDE : erreur.message
     return <p className="rq-message rq-erreur" role="alert">{texte}</p>
   }
   if (!donnees) return <p className="rq-message">Chargement du questionnaire…</p>
-  if (merci) return <p className="rq-message rq-merci" role="status">{MESSAGE_MERCI}</p>
-  if (donnees.deja_repondu) return <p className="rq-message" role="status">{donnees.message}</p>
-  return null
+  const fin = envoye || (donnees.deja_repondu ? donnees : null)
+  if (!fin) return null
+  return (
+    <>
+      {envoye
+        ? <p className="rq-message rq-merci" role="status">{MESSAGE_MERCI}</p>
+        : <p className="rq-message" role="status">{donnees.message}</p>}
+      {fin.resultat && <Resultat resultat={fin.resultat} />}
+    </>
+  )
 }
 
 // SCRUM-204 : page publique (sans menu ni connexion) ouverte par le lien personnel reçu par e-mail. Organisme, titre,
 // formation et dates, puis les questions ; « Envoyer mes réponses » : questions obligatoires vides signalées, rien n'est
 // envoyé (critère 3) ; une seule réponse, non modifiable (critère 4) ; lien modifié ou inconnu (critère 5).
+// SCRUM-277 : un quiz s'ouvre sur la même page ; après l'envoi ou à la réouverture du lien, son résultat s'affiche.
 export function RepondreQuestionnaire() {
   const { lien } = useParams()
   const [donnees, setDonnees] = useState(null)
@@ -217,7 +323,7 @@ export function RepondreQuestionnaire() {
   const [manquantes, setManquantes] = useState([])
   const [alerte, setAlerte] = useState('')
   const [envoiEnCours, setEnvoiEnCours] = useState(false)
-  const [merci, setMerci] = useState(false)
+  const [envoye, setEnvoye] = useState(null) // réponse du serveur après l'envoi (quiz : avec le résultat)
 
   useEffect(() => {
     let actif = true
@@ -235,8 +341,10 @@ export function RepondreQuestionnaire() {
   // Refus du serveur : questions à signaler, déjà répondu entre-temps, lien devenu invalide, autre erreur
   function traiterRefus(err) {
     if (err.code === 'QUESTIONS_OBLIGATOIRES') setManquantes(err.details.questions || [])
-    if (err.code === 'DEJA_REPONDU') setDonnees((d) => ({ ...d, deja_repondu: true, message: err.message }))
-    else if (err.code === 'LIEN_INVALIDE') setErreur(err)
+    if (err.code === 'DEJA_REPONDU') {
+      setDonnees((d) => ({ ...d, deja_repondu: true, message: err.message }))
+      if (donnees.quiz) lireQuestionnaire(lien).then(setDonnees).catch(() => {}) // SCRUM-277 : avec le résultat
+    } else if (err.code === 'LIEN_INVALIDE') setErreur(err)
     else setAlerte(err.message)
   }
 
@@ -252,8 +360,7 @@ export function RepondreQuestionnaire() {
     }
     setEnvoiEnCours(true)
     try {
-      await envoyerReponses(lien, reponsesAEnvoyer(sections, reponses))
-      setMerci(true)
+      setEnvoye(await envoyerReponses(lien, reponsesAEnvoyer(sections, reponses)))
     } catch (err) {
       traiterRefus(err)
     } finally {
@@ -261,7 +368,7 @@ export function RepondreQuestionnaire() {
     }
   }
 
-  const message = messageDeLaPage({ erreur, donnees, merci })
+  const message = messageDeLaPage({ erreur, donnees, envoye })
   return (
     <main className="rq-page">
       <div className="rq-carte">
