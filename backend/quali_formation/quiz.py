@@ -4,13 +4,14 @@ réponse (reponses.py, SCRUM-204).
 - Affichage : questions mélangées dans chaque partie si le paramètre « mélange » est activé (SCRUM-239 ; questions
   seulement, pas les réponses : décision BA). « Remettre dans l'ordre » : éléments toujours présentés dans le désordre
   (sinon la réponse est donnée). Le mélange dépend seulement du lien : la page affichée et la réponse envoyée voient
-  le même quiz. Les bonnes réponses ne partent jamais vers le navigateur avant l'envoi des réponses.
+  le même quiz : l'ordre est calculé à partir du lien (empreinte SHA-256), sans tirage au hasard. Les bonnes
+  réponses ne partent jamais vers le navigateur avant l'envoi des réponses.
 - Notation, sur les questions notées automatiquement (décisions BA) : choix unique et vrai / faux : tous les points
   si la réponse est bonne ; choix multiples : tout ou rien (tous les points seulement si exactement les bonnes réponses
-  sont cochées ; une bonne oubliée ou une mauvaise cochée : 0) ; remettre dans l'ordre : tous les points si l'ordre est exact. La réponse libre corrigée par le formateur est
-  hors du score. Palier selon le pourcentage et les paliers du quiz (RG57)."""
+  sont cochées ; une bonne oubliée ou une mauvaise cochée : 0) ; remettre dans l'ordre : tous les points si l'ordre
+  est exact. La réponse libre corrigée par le formateur est hors du score. Palier selon le pourcentage et les paliers du quiz (RG57)."""
 
-import random
+import hashlib
 from decimal import ROUND_HALF_UP, Decimal
 
 from quali_formation.services import PARAMETRES_QUIZ_DEFAUT
@@ -36,20 +37,24 @@ def parametres_du_quiz(source):
     return {**PARAMETRES_QUIZ_DEFAUT, **(getattr(source, 'parametres', None) or {})}
 
 
-def _desordre(hasard, nombre):
-    """Indices 0..nombre-1 dans un ordre différent de l'ordre exact (dès 2 éléments)."""
-    indices = list(range(nombre))
-    if nombre < 2:
-        return indices
-    while indices == sorted(indices):
-        hasard.shuffle(indices)
+def _melange(graine, nombre):
+    """Indices 0..nombre-1 mélangés, toujours dans le même ordre pour la même graine : chaque indice est classé selon
+    l'empreinte SHA-256 de « graine:indice » (pas de tirage au hasard)."""
+    return sorted(range(nombre), key=lambda i: hashlib.sha256(f'{graine}:{i}'.encode()).hexdigest())
+
+
+def _desordre(graine, nombre):
+    """Comme `_melange`, mais jamais dans l'ordre exact (dès 2 éléments) : décalé d'un cran s'il tombe dessus."""
+    indices = _melange(graine, nombre)
+    if nombre >= 2 and indices == sorted(indices):
+        return indices[1:] + indices[:1]
     return indices
 
 
-def _remettre_en_desordre(question, hasard):
+def _remettre_en_desordre(question, graine):
     """Éléments affichés dans le désordre ; `ordre` : indices affichés, dans le bon ordre (celui du modèle)."""
     options = question.get('options') or []
-    affiches = _desordre(hasard, len(options))
+    affiches = _desordre(graine, len(options))
     question['options'] = [options[i] for i in affiches]
     question[ORDRE] = [affiches.index(i) for i in range(len(options))]
 
@@ -57,14 +62,13 @@ def _remettre_en_desordre(question, hasard):
 def preparer(contenu, parametres, graine):
     """Le quiz tel qu'il est affiché pour ce lien (`graine`), bonnes réponses comprises (jamais servi tel quel avant
     l'envoi des réponses : voir `version_publique`)."""
-    hasard = random.Random(graine)  # NOSONAR : simple mélange d'affichage, pas de sécurité en jeu
-    for partie in contenu.get(SECTIONS, []):
+    for s, partie in enumerate(contenu.get(SECTIONS, [])):
         questions = partie.get(QUESTIONS, [])
         if parametres.get('melange'):
-            hasard.shuffle(questions)
-        for question in questions:
+            questions[:] = [questions[i] for i in _melange(f'{graine}:partie-{s}', len(questions))]
+        for q, question in enumerate(questions):
             if question.get('type') == REMETTRE_EN_ORDRE:
-                _remettre_en_desordre(question, hasard)
+                _remettre_en_desordre(question, f'{graine}:ordre-{s}-{q}')
     return contenu
 
 

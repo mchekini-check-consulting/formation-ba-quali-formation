@@ -1,7 +1,6 @@
 """SCRUM-277 « Passer un quiz reçu par e-mail » : règles du quiz (quiz.py) et page publique GET / POST /reponses/<lien>/
 pour un quiz : mélange, bonnes réponses cachées, score, palier, correction, une seule tentative."""
 
-import random
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -197,9 +196,22 @@ class ReglesQuizTests(SimpleTestCase):
         self.assertEqual(quiz._points({'points': 'deux'}), 1)
         self.assertEqual(quiz._points({}), 1)
 
-    def test_desordre(self):
-        self.assertEqual(quiz._desordre(random.Random(1), 1), [0])  # NOSONAR : test
-        self.assertNotEqual(quiz._desordre(random.Random(1), 2), [0, 1])  # NOSONAR : test
+    def test_melange_calcule_sans_hasard(self):
+        """Même graine (même lien) : même ordre ; graines différentes : ordres différents."""
+        self.assertEqual(quiz._melange('216-33', 6), quiz._melange('216-33', 6))
+        self.assertEqual(sorted(quiz._melange('216-33', 6)), list(range(6)))
+        self.assertGreater(len({tuple(quiz._melange(f'lien-{n}', 6)) for n in range(20)}), 1)
+
+    def test_desordre_jamais_dans_l_ordre_exact(self):
+        self.assertEqual(quiz._desordre('lien', 1), [0])
+        self.assertEqual(quiz._desordre('lien', 0), [])
+        graines = [f'lien-{n}' for n in range(20)]
+        # Des graines tombent sur l'ordre exact une fois mélangées : elles sont décalées d'un cran
+        self.assertTrue(any(quiz._melange(g, 2) == [0, 1] for g in graines))
+        for g in graines:
+            with self.subTest(graine=g):
+                self.assertNotEqual(quiz._desordre(g, 2), [0, 1])
+                self.assertEqual(sorted(quiz._desordre(g, 3)), [0, 1, 2])
 
     def test_parametres_par_defaut(self):
         self.assertEqual(quiz.parametres_du_quiz(SimpleNamespace())['acquis'], 70)
