@@ -78,7 +78,9 @@ jobs:
     strategy:
       matrix:
         component: ${{ fromJSON(needs.components.outputs.components) }}
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04 nommé : Playwright 1.65 ne sait pas installer ses polices sur Ubuntu 26.04 (« ubuntu-latest »
+    # depuis décembre 2026 : « Unable to locate package fonts-unifont… Failed to install browsers »)
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: mchekini-check-consulting/formation-ba-gitops/ci-template/integration-test@main
