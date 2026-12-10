@@ -11,11 +11,11 @@ test('Bibliothèque : 3 rubriques, tuile de la formation après « Enregistrer �
   // CA1 : le menu ouvre la Bibliothèque et ses 3 rectangles ; pas encore de formation avec un élément propre (RG60)
   await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Bibliothèque' }).click()
   await expect(page).toHaveURL(/\/bibliotheque$/)
-  // SCRUM-275 : petit titre « Bibliothèque » visible ; chaque tuile affiche son nom puis son nombre (SCRUM-276 : puis « Ouvrir → »)
-  await expect(page.getByRole('heading', { level: 1, name: 'Bibliothèque' })).not.toHaveClass('sr-only')
+  // Accueil-Bibliotheque-nouveau : bandeau « Vos documents sont prêts » ; chaque carte : nombre, nom, phrase, exemples, lien
+  await expect(page.getByRole('heading', { level: 1, name: 'Vos documents sont prêts' })).toBeVisible()
   const rubriques = page.getByRole('navigation', { name: 'Rubriques de la Bibliothèque' }).getByRole('link')
-  await expect(rubriques).toHaveText([/^Documents types\d+ modèles?Ouvrir\s*$/, /^Questionnaires\d+ questionnaires?Ouvrir\s*$/,
-    /^Quiz\d+ quizOuvrir\s*$/])
+  await expect(rubriques).toHaveText([/^\d+ modèles?Documents types.*Voir les documents\s*$/,
+    /^\d+ questionnaires?Questionnaires.*Voir les questionnaires\s*$/, /^\d+ quizQuiz.*(Créer un premier quiz|Voir les quiz)\s*$/])
   // RG-M01 : la grille ne contient que la carte « Créer un document » (attendue d'abord : la liste est chargée)
   await expect(page.locator('.bib-tuile-creer')).toBeVisible()
   await expect(page.getByRole('link', { name: /Ouvrir le dossier/ })).toHaveCount(0)
