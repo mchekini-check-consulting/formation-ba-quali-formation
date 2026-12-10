@@ -25,6 +25,9 @@ function simulerBackend() {
     if (url.includes('/formulaires/?type=QUESTIONNAIRE')) {
       return ok({ formulaires: [{ id: 'origine-SATISFACTION', nom: 'Satisfaction à chaud' }] })
     }
+    if (url.includes('/formulaires/?type=QUIZ')) { // SCRUM-277
+      return ok({ formulaires: [{ id: 12, type: 'QUIZ', nom: 'Quiz Excel', statut: 'CREE' }] })
+    }
     if (url.endsWith('/sessions/5/entreprises/')) {
       return ok({ entreprises: [{ id: 3, raison_sociale: 'Atelier Leroy', email: 'rh@leroy.fr' }] })
     }
@@ -93,9 +96,11 @@ describe('Panneau « Ajouter un envoi » (SCRUM-170)', () => {
     fireEvent.click(champElement(panneau))
     expect(listeElements(panneau)).toBeNull() // ni au clic dans le champ
     fireEvent.change(champElement(panneau), { target: { value: 'a' } })
-    // Documents types et questionnaires dont le nom correspond, pas de quiz
+    // Documents types, questionnaires et quiz dont le nom correspond
     expect(within(listeElements(panneau)).getAllByRole('button').map((b) => b.textContent))
       .toEqual(['Programme de la formationDocument', 'ConvocationDocument', 'Satisfaction à chaudQuestionnaire'])
+    fireEvent.change(champElement(panneau), { target: { value: 'quiz' } }) // SCRUM-277 : les quiz s'envoient aussi
+    expect(within(listeElements(panneau)).getAllByRole('button').map((b) => b.textContent)).toEqual(['Quiz ExcelQuiz'])
     fireEvent.change(champElement(panneau), { target: { value: 'prog' } })
     expect(within(listeElements(panneau)).getAllByRole('button').map((b) => b.textContent)).toEqual(['Programme de la formationDocument'])
     fireEvent.change(champElement(panneau), { target: { value: '   ' } })

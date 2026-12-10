@@ -44,7 +44,7 @@ function RechercheElement({ elements, choisis, onChoisir, textes }) {
           {proposes.map((e) => (
             <li key={cleElement(e)}>
               <button type="button" onClick={() => onChoisir(e)}>
-                <span>{e.nom}</span><span className="pe-type">{TYPES_ELEMENT[e.type]}</span>
+                <span>{e.nom}</span><span className="pe-type">{e.quiz ? 'Quiz' : TYPES_ELEMENT[e.type]}</span>
               </button>
             </li>
           ))}
@@ -93,7 +93,7 @@ function ListeInscrits({ categorie, personnes, choisis, onBasculer, onToutSelect
 }
 
 // SCRUM-170 : panneau latéral « Ajouter un envoi », ouvert par « + Ajouter un document ». Quoi (documents types et
-// questionnaires de la Bibliothèque, sans les quiz : décision BA), à qui (entreprises, apprenants, formateurs de la
+// questionnaires de la Bibliothèque ; SCRUM-277 : les quiz aussi, décision BA), à qui (entreprises, apprenants, formateurs de la
 // session), quand (suggestions, date, heure 09:00), comment (Automatique / Me le rappeler). Chaque étape s'affiche quand
 // la précédente est remplie. « Programmer » n'enregistre rien tant qu'une étape manque ou qu'un destinataire sélectionné
 // n'a pas d'adresse e-mail. `onProgramme(envoi)` : après l'enregistrement.
@@ -134,11 +134,13 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, que
   useEffect(() => {
     // RG-M35 : + les documents créés pour la formation de la session (pas les questionnaires ni les quiz : décision BA)
     const documentsFormation = session.formation_id ? dossierFormation(session.formation_id) : Promise.resolve({ modeles: [] })
+    // SCRUM-277 : les quiz s'envoient aussi (décision BA), à la suite des questionnaires
     Promise.all([listerModeles(), listerFormulaires('QUESTIONNAIRE'), entreprisesSession(session.id),
-      apprenantsSession(session.id), formateursSession(session.id), documentsFormation])
-      .then(([m, q, e, a, f, d]) => {
+      apprenantsSession(session.id), formateursSession(session.id), documentsFormation, listerFormulaires('QUIZ')])
+      .then(([m, q, e, a, f, d, z]) => {
         const inscrits = inscritsParCategorie({ entreprises: e.entreprises, apprenants: a.apprenants, formateurs: f.formateurs })
-        setDonnees({ bibliotheque: elementsBibliotheque(m.modeles, q.formulaires, d.modeles), inscrits })
+        const formulaires = [...q.formulaires, ...(z.formulaires || [])]
+        setDonnees({ bibliotheque: elementsBibliotheque(m.modeles, formulaires, d.modeles), inscrits })
         setDestinataires((d) => destinatairesActuels(d, inscrits)) // envoi modifié : adresses e-mail à jour
       })
       .catch(setErreurChargement)

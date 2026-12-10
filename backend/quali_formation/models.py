@@ -792,7 +792,14 @@ class ReponseQuestionnaire(models.Model):
     """SCRUM-204 : réponses d'un destinataire à un questionnaire d'un envoi, depuis son lien personnel (sans compte).
     Une seule réponse par destinataire et questionnaire, jamais modifiée. `questionnaire` : le questionnaire tel qu'il a
     été affiché (nom et contenu, variables remplacées), figé : il ne change pas si le modèle est modifié ensuite.
-    `reponses` : {"<partie>-<question>": valeur} (données personnelles possibles : jamais dans les logs)."""
+    `reponses` : {"<partie>-<question>": valeur} (données personnelles possibles : jamais dans les logs).
+    SCRUM-277 : pour un quiz, résultat calculé à l'envoi (quiz.py) : score et total des points notés automatiquement,
+    pourcentage et palier ; vides pour un questionnaire."""
+
+    class Palier(models.TextChoices):
+        ACQUIS = 'ACQUIS', 'Acquis'
+        EN_COURS = 'EN_COURS', 'En cours d’acquisition'
+        NON_ACQUIS = 'NON_ACQUIS', 'Non acquis'
 
     envoi = models.ForeignKey(Envoi, on_delete=models.CASCADE, related_name='reponses')
     destinataire = models.ForeignKey(EnvoiDestinataire, on_delete=models.CASCADE, related_name='reponses')
@@ -800,6 +807,10 @@ class ReponseQuestionnaire(models.Model):
     questionnaire = models.JSONField()
     reponses = models.JSONField()
     date_reception = models.DateTimeField(auto_now_add=True)
+    score = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)  # SCRUM-277
+    total = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
+    pourcentage = models.PositiveSmallIntegerField(null=True, blank=True)
+    palier = models.CharField(max_length=10, choices=Palier.choices, blank=True, default='')
 
     class Meta:
         db_table = 'reponse_questionnaire'

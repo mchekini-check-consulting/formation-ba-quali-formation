@@ -41,7 +41,7 @@ async function ouvrirOnglet() {
     if (url.endsWith('/sessions/5/envois/3/envoyer')) return ok({ ...FROID, statut: 'ENVOYE', depart: { date: '2026-11-20', heure: '10:00' } })
     if (url.endsWith('/sessions/5/envois/')) return ok({ envois: [MIXTE, DOCUMENTS, FROID] })
     if (url.endsWith('/modeles/')) return ok({ modeles: [{ type: 'CONVOCATION', nom: 'Convocation' }] })
-    if (url.includes('/formulaires/')) {
+    if (url.includes('/formulaires/?type=QUESTIONNAIRE')) {
       return ok({ formulaires: [{ id: 'origine-SAT', nom: 'Satisfaction à chaud' }, { id: 'origine-FROID', nom: 'Évaluation à froid' }] })
     }
     if (url.endsWith('/sessions/5/entreprises/')) return ok({ entreprises: [] })

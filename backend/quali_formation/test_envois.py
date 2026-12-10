@@ -134,7 +134,8 @@ class EnvoisSessionTests(EnvoisBase):
             self.assertEqual((reponse.status_code, reponse.json()['code']), (400, code), changement)
         self.assertFalse(Envoi.objects.exists())
 
-    def test_questionnaire_du_centre_accepte_quiz_refuse(self):
+    def test_questionnaire_et_quiz_du_centre_acceptes(self):
+        """SCRUM-277 : un quiz s'envoie comme un questionnaire (décision BA)."""
         org = self.compte.organisme
         cree = Formulaire.objects.create(organisme=org, type='QUESTIONNAIRE', nom='Mon questionnaire',
                                          contenu={'sections': []})
@@ -142,7 +143,7 @@ class EnvoisSessionTests(EnvoisBase):
         reponse = self.envoi(elements=[{'type': 'QUESTIONNAIRE', 'reference': str(cree.pk)}])
         self.assertEqual((reponse.status_code, reponse.json()['elements'][0]['nom']), (201, 'Mon questionnaire'))
         reponse = self.envoi(elements=[{'type': 'QUESTIONNAIRE', 'reference': str(quiz.pk)}])
-        self.assertEqual((reponse.status_code, reponse.json()['code']), (400, 'ELEMENT_INTROUVABLE'))
+        self.assertEqual((reponse.status_code, reponse.json()['elements'][0]['nom']), (201, 'Mon quiz'))
 
     def test_ca7_envoi_invisible_depuis_un_autre_centre(self):
         self.assertEqual(self.envoi().status_code, 201)

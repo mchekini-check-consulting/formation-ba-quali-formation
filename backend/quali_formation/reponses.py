@@ -1,7 +1,9 @@
 """SCRUM-204 « Répondre à un questionnaire reçu par e-mail » (couche service). Le lien personnel est un code signé
 (destinataire et questionnaire d'un envoi) : il ouvre le questionnaire sans connexion. Modifié, inconnu, ou dont l'envoi
 ou le destinataire a été supprimé : « Ce lien n'est pas valide. ». Une seule réponse par destinataire et questionnaire,
-jamais modifiée ; le questionnaire est enregistré tel qu'il a été affiché (SCRUM-175 mettra le lien dans l'e-mail)."""
+jamais modifiée ; le questionnaire est enregistré tel qu'il a été affiché (SCRUM-175 mettra le lien dans l'e-mail).
+SCRUM-277 : un quiz passe par la même page ; il est mélangé et noté selon ses paramètres (quiz.py), et son résultat
+(score, palier, correction si elle est affichée) est renvoyé à l'envoi et à chaque réouverture du lien."""
 
 import re
 from types import SimpleNamespace
@@ -10,6 +12,7 @@ from django.core import signing
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from quali_formation import quiz
 from quali_formation.documents_session import (
     VARIABLE,
     VARIABLES_HTML,
@@ -17,7 +20,12 @@ from quali_formation.documents_session import (
     date_fr,
     valeurs_document,
 )
-from quali_formation.models import EnvoiDestinataire, EnvoiElement, ReponseQuestionnaire
+from quali_formation.models import (
+    EnvoiDestinataire,
+    EnvoiElement,
+    ReponseQuestionnaire,
+    TypeFormulaire,
+)
 from quali_formation.services import (
     ErreurMetier,
     FormulaireIntrouvable,
@@ -122,6 +130,15 @@ def _auto_evaluation(question, valeur):
     return None if None in valeur else valeur
 
 
+def _ordre(question, valeur):
+    """Remettre dans l'ordre (SCRUM-277) : chaque élément affiché une fois, dans l'ordre choisi."""
+    if not isinstance(valeur, list) or not all(_entier_entre(v, 0, len(valeur) - 1) for v in valeur):
+        raise _invalide()
+    if sorted(valeur) != list(range(len(question.get('options') or []))):
+        raise _invalide()
+    return valeur
+
+
 def _nombre(question, valeur):
     texte = str(valeur).strip().replace(',', '.')
     if not re.fullmatch(r'-?\d+(\.\d+)?', texte):
@@ -142,6 +159,7 @@ _CONTROLE = {
     **dict.fromkeys(OUI_NON, _oui_non),
     'auto_evaluation_objectifs': _auto_evaluation,
     'nombre': _nombre,
+    quiz.REMETTRE_EN_ORDRE: _ordre,
 }
 
 
@@ -160,6 +178,11 @@ def _ajouter_objectifs(contenu, objectifs):
 
 def _cle(s, q):
     return f'{s}-{q}'
+
+
+def est_quiz(questionnaire):
+    """Vrai pour un quiz (SCRUM-277) ; un questionnaire enregistré avant n'a pas de type."""
+    return questionnaire.get('type') == TypeFormulaire.QUIZ
 
 
 class ReponseService:
@@ -198,8 +221,13 @@ class ReponseService:
                             apprenants=list(session.apprenants.all()), date_generation=timezone.localdate())
         contenu = _remplacer(source.contenu or {}, valeurs_document(contexte))
         _ajouter_objectifs(contenu, _objectifs(session.formation))
-        return {'nom': source.nom, 'introduction': contenu.get('introduction', ''),
-                SECTIONS: contenu.get(SECTIONS, [])}
+        if source.type != TypeFormulaire.QUIZ:
+            return {'nom': source.nom, 'introduction': contenu.get('introduction', ''),
+                    SECTIONS: contenu.get(SECTIONS, [])}
+        parametres = quiz.parametres_du_quiz(source)
+        quiz.preparer(contenu, parametres, f'{destinataire.pk}-{element.pk}')
+        return {'nom': source.nom, 'type': TypeFormulaire.QUIZ, 'introduction': contenu.get('introduction', ''),
+                SECTIONS: contenu.get(SECTIONS, []), 'parametres': parametres}
 
     @staticmethod
     def _entete(destinataire):
@@ -210,9 +238,13 @@ class ReponseService:
 
     @staticmethod
     def _deja_repondu(reponse):
-        return {'deja_repondu': True, 'date_reception': timezone.localtime(reponse.date_reception).date().isoformat(),
-                'message': f'Vous avez déjà répondu à ce questionnaire le '
-                           f'{date_fr(timezone.localtime(reponse.date_reception).date())}.'}
+        """Critère 4 ; quiz (SCRUM-277) : « Vous avez déjà passé ce quiz le … », avec le résultat."""
+        jour = timezone.localtime(reponse.date_reception).date()
+        if not est_quiz(reponse.questionnaire):
+            return {'deja_repondu': True, 'date_reception': jour.isoformat(),
+                    'message': f'Vous avez déjà répondu à ce questionnaire le {date_fr(jour)}.'}
+        return {'deja_repondu': True, 'date_reception': jour.isoformat(), 'quiz': True,
+                'message': f'Vous avez déjà passé ce quiz le {date_fr(jour)}.', 'resultat': quiz.resultat(reponse)}
 
     @staticmethod
     def _refus_deja_repondu(reponse):
@@ -229,6 +261,9 @@ class ReponseService:
         if reponse is not None:
             return {**entete, 'nom': reponse.questionnaire.get('nom', element.nom), **self._deja_repondu(reponse)}
         questionnaire = self._questionnaire(destinataire, element)
+        if est_quiz(questionnaire):  # SCRUM-277 : jamais les bonnes réponses avant l'envoi
+            return {**entete, 'nom': questionnaire['nom'], 'questionnaire': quiz.version_publique(questionnaire),
+                    'quiz': True, 'deja_repondu': False}
         return {**entete, 'nom': questionnaire['nom'], 'questionnaire': questionnaire, 'deja_repondu': False}
 
     @staticmethod
@@ -237,6 +272,23 @@ class ReponseService:
         if valeur is None or valeur == '' or valeur == []:
             return None
         return _CONTROLE.get(question.get('type'), _texte)(question, valeur)
+
+    def _reponses_retenues(self, questionnaire, reponses):
+        """Réponses nettoyées, par clé « <partie>-<question> » (vides retirées) ; 400 QUESTIONS_OBLIGATOIRES (liste
+        `questions` des clés obligatoires sans réponse) : rien n'est enregistré (critère 3)."""
+        recues = reponses if isinstance(reponses, dict) else {}
+        retenues, manquantes = {}, []
+        for s, partie in enumerate(questionnaire[SECTIONS]):
+            for q, question in enumerate(partie.get('questions', [])):
+                valeur = self._valeur(question, recues.get(_cle(s, q)))
+                if valeur is not None:
+                    retenues[_cle(s, q)] = valeur
+                elif question.get('obligatoire'):
+                    manquantes.append(_cle(s, q))
+        if manquantes:
+            raise ErreurMetier('QUESTIONS_OBLIGATOIRES', 'Répondez aux questions obligatoires signalées.',
+                               questions=manquantes)
+        return retenues
 
     def repondre(self, lien, reponses):
         """POST /reponses/<lien>/ {reponses: {"<partie>-<question>": valeur}} : enregistre les réponses avec le
@@ -247,29 +299,21 @@ class ReponseService:
         if existante is not None:
             raise self._refus_deja_repondu(existante)
         questionnaire = self._questionnaire(destinataire, element)
-        recues = reponses if isinstance(reponses, dict) else {}
-        retenues, manquantes = {}, []
-        for s, partie in enumerate(questionnaire[SECTIONS]):
-            for q, question in enumerate(partie.get('questions', [])):
-                valeur = self._valeur(question, recues.get(_cle(s, q)))
-                if valeur is None:
-                    if question.get('obligatoire'):
-                        manquantes.append(_cle(s, q))
-                else:
-                    retenues[_cle(s, q)] = valeur
-        if manquantes:
-            raise ErreurMetier('QUESTIONS_OBLIGATOIRES', 'Répondez aux questions obligatoires signalées.',
-                               questions=manquantes)
+        retenues = self._reponses_retenues(questionnaire, reponses)
+        note = {}
+        if est_quiz(questionnaire):  # SCRUM-277 : résultat enregistré avec les réponses
+            note = {k: v for k, v in quiz.noter(questionnaire, retenues).items() if k != 'points'}
         try:
             with transaction.atomic():
                 reponse = ReponseQuestionnaire.objects.create(envoi_id=destinataire.envoi_id, destinataire=destinataire,
                                                               element=element, questionnaire=questionnaire,
-                                                              reponses=retenues)
+                                                              reponses=retenues, **note)
         except IntegrityError:  # deux envois simultanés : la première réponse est gardée
             existante = ReponseQuestionnaire.objects.get(destinataire=destinataire, element=element)
             raise self._refus_deja_repondu(existante) from None
-        return {'message': 'Merci, vos réponses ont bien été enregistrées.',
-                'date_reception': timezone.localtime(reponse.date_reception).date().isoformat()}
+        merci = {'message': 'Merci, vos réponses ont bien été enregistrées.',
+                 'date_reception': timezone.localtime(reponse.date_reception).date().isoformat()}
+        return {**merci, 'resultat': quiz.resultat(reponse)} if note else merci
 
     @staticmethod
     def liens_de_l_element(element):

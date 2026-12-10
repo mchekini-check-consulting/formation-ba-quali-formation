@@ -39,3 +39,25 @@
   .rq-carte{padding:20px 16px}
   .rq-grille{display:block;overflow-x:auto}
 }
+/* SCRUM-277 : quiz : « Remettre dans l'ordre », résultat (pastilles de la charte) et correction */
+.rq-ordre{list-style:decimal inside;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rq-ordre-element{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid #CBD5E1;
+  border-radius:12px;padding:6px 8px 6px 14px;font-size:15px}
+.rq-ordre-element>span:first-child{flex:1}
+.rq-ordre-boutons{display:flex;gap:6px}
+.rq-fleche{width:36px;padding:0}
+.rq-resultat{margin-top:12px}
+.rq-score{display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-size:16px;color:var(--ink);margin:0 0 12px}
+.rq-score strong{font-size:20px}
+.rq-palier{border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600;background:#F1F5F9;color:#334155}
+.rq-palier-acquis{background:#F0FDFA;color:#115E59}
+.rq-palier-en-cours{background:#FFF7ED;color:#9A3412}
+.rq-palier-non-acquis{background:#FEF2F2;color:#991B1B}
+.rq-correction h2{font-size:18px;font-weight:700;color:var(--ink);margin:22px 0 10px}
+.rq-corr-titre{display:flex;justify-content:space-between;gap:12px;margin:0;font-size:15px;font-weight:600;color:var(--ink)}
+.rq-corr-points{flex:none;font-size:13px;color:#64748B}
+.rq-corr-options{margin:8px 0 0;padding-left:20px;font-size:15px;color:var(--ink-2)}
+.rq-corr-options li{margin:4px 0}
+.rq-corr-ligne{margin:8px 0 0;font-size:15px;color:var(--ink-2)}
+.rq-corr-bonne{color:#115E59;font-weight:600}
+.rq-corr-marque{font-size:13px;color:#64748B;font-weight:500}

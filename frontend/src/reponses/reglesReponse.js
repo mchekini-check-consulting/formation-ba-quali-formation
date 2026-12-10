@@ -10,9 +10,14 @@ export const ECHELLES = {
 export const NIVEAUX_OBJECTIFS = ['Je ne sais pas faire', 'J’ai des notions', 'Avec de l’aide', 'Je maîtrise']
 export const CHOIX_UNIQUE = new Set(['choix_unique', 'choix_unique_note', 'vrai_faux_note', 'niveau_4'])
 export const CHOIX_MULTIPLE = new Set(['choix_multiple', 'choix_multiple_note'])
+// SCRUM-277 : « Remettre dans l'ordre » : la réponse est la liste des éléments affichés, dans l'ordre choisi ; sans
+// déplacement, c'est l'ordre affiché (la question a donc toujours une réponse)
+export const REMETTRE_EN_ORDRE = 'ordre_note'
+export const ordreInitial = (question) => (question.options || []).map((_, i) => i)
 
 // Réponse vide : rien choisi ni saisi ; auto-évaluation : un objectif sans niveau
 export function estVide(question, valeur) {
+  if (question.type === REMETTRE_EN_ORDRE) return false
   if (valeur === undefined || valeur === null || valeur === '') return true
   if (Array.isArray(valeur)) {
     if (question.type === 'auto_evaluation_objectifs') {
@@ -43,11 +48,31 @@ export function reponsesAEnvoyer(sections, reponses) {
       if (valeur.some((v) => v !== undefined && v !== null)) {
         resultat[k] = (question.objectifs || []).map((_, i) => valeur[i] ?? null)
       }
+    } else if (question.type === REMETTRE_EN_ORDRE) {
+      resultat[k] = valeur || ordreInitial(question)
     } else if (!estVide(question, valeur)) {
       resultat[k] = valeur
     }
   }))
   return resultat
+}
+
+// SCRUM-277 : déplace l'élément à la place `de` d'un cran (`sens` -1 : monter, +1 : descendre)
+export function deplacer(ordre, de, sens) {
+  const vers = de + sens
+  if (vers < 0 || vers >= ordre.length) return ordre
+  const nouveau = [...ordre]
+  ;[nouveau[de], nouveau[vers]] = [nouveau[vers], nouveau[de]]
+  return nouveau
+}
+
+// SCRUM-277 : nombre à la française (« 13,5 »)
+export const nombreFr = (n) => String(n).replace('.', ',')
+
+// SCRUM-277 : « 14 / 20 · 70 % » ; sans question notée automatiquement : rien
+export function libelleScore({ score, total, pourcentage }) {
+  if (pourcentage === null || pourcentage === undefined) return ''
+  return `${nombreFr(score)} / ${nombreFr(total)} · ${pourcentage} %`
 }
 
 // « 03/12/2026 » depuis « 2026-12-03 »
