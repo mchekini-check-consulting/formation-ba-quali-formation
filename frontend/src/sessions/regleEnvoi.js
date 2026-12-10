@@ -199,7 +199,8 @@ export const MESSAGE_SUPPRIME = 'Envoi supprimé.'
 // Saisie du panneau à partir d'un envoi enregistré (stylo) : 4 étapes déjà remplies
 export function saisieDepuisEnvoi(envoi) {
   return {
-    elements: envoi.elements.map(({ type, reference, nom }) => ({ type, reference, nom })),
+    // SCRUM-278 : un quiz reste reconnu comme tel (`quiz`)
+    elements: envoi.elements.map(({ type, reference, nom, quiz }) => ({ type, reference, nom, ...(quiz ? { quiz } : {}) })),
     destinataires: envoi.destinataires.map(({ categorie, id, nom, email }) => ({ categorie, id, nom, email })),
     categories: CATEGORIES.map((c) => c.valeur).filter((v) => envoi.destinataires.some((d) => d.categorie === v)),
     date: envoi.date, heure: envoi.heure, mode: envoi.mode,
@@ -216,13 +217,14 @@ export const ONGLETS_CHOIX = [{ type: 'DOCUMENT', titre: 'Documents' }, { type: 
 
 // Groupes d'un onglet (décision BA) : documents, un groupe par type ; questionnaires, « Questionnaires fournis » puis
 // « Mes questionnaires ». Filtre par nom sans accents ni majuscules ; un groupe vide n'est pas affiché.
-export function groupesChoix(elements, type, filtre) {
+// SCRUM-278 (`quiz`) : « Quiz fournis » puis « Mes quiz »
+export function groupesChoix(elements, type, filtre, quiz = false) {
   const r = normaliser(filtre.trim())
   const retenus = elements.filter((e) => e.type === type && (!r || normaliser(e.nom).includes(r)))
   if (type === 'DOCUMENT') return retenus.map((e) => ({ titre: e.nom, elements: [e] }))
   return [
-    { titre: 'Questionnaires fournis', elements: retenus.filter((e) => e.fourni) },
-    { titre: 'Mes questionnaires', elements: retenus.filter((e) => !e.fourni) },
+    { titre: quiz ? 'Quiz fournis' : 'Questionnaires fournis', elements: retenus.filter((e) => e.fourni) },
+    { titre: quiz ? 'Mes quiz' : 'Mes questionnaires', elements: retenus.filter((e) => !e.fourni) },
   ].filter((g) => g.elements.length > 0)
 }
 
@@ -371,7 +373,7 @@ export const groupesDestinataires = (destinataires) => CATEGORIES
   .filter((g) => g.nombre > 0)
   .map(({ valeur, nombre, nom }) => ({ valeur, libelle: `${nom} (${nombre})` }))
 
-const heureFr = (heure) => heure.replace(':', ' h ')
+export const heureFr = (heure) => heure.replace(':', ' h ')
 // « Programmé le 02/12 à 09 h 00 » ; « Envoyé le 02/12/2026 à 09 h 00 » ; « Échec : <raison de l'envoi> »
 export function etatDestinataire(destinataire, envoi) {
   if (destinataire.etat === 'ENVOYE' && destinataire.envoye) {

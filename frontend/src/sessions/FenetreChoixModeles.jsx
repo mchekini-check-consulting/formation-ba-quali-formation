@@ -12,8 +12,9 @@ import { cleElement, groupesChoix, ONGLETS_CHOIX } from './regleEnvoi'
 // Complément SCRUM-172 : `types` ['QUESTIONNAIRE'] quand le panneau est ouvert depuis l'onglet Questionnaires : seul
 // l'onglet Questionnaires est affiché (demande de la BA : aucun document ne peut être choisi).
 // SCRUM-202 : `unique` (fichier d'une ligne du plan type) : un seul élément peut être coché, bouton « Choisir ».
-export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer, types = null, unique = false }) {
-  const onglets = ONGLETS_CHOIX.filter((o) => !types || types.includes(o.type))
+// SCRUM-278 : `quiz` (onglet Quiz de la fiche session) : un seul onglet « Quiz », la Bibliothèque reçue ne contient que des quiz.
+export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer, types = null, unique = false, quiz = false }) {
+  const onglets = quiz ? [{ type: 'QUESTIONNAIRE', titre: 'Quiz' }] : ONGLETS_CHOIX.filter((o) => !types || types.includes(o.type))
   const [onglet, setOnglet] = useState(onglets[0].type)
   const [filtre, setFiltre] = useState('')
   const [coches, setCoches] = useState([])
@@ -24,7 +25,7 @@ export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer
     if (cles.has(cleElement(e))) return c.filter((x) => cleElement(x) !== cleElement(e))
     return unique ? [e] : [...c, e]
   })
-  const groupes = groupesChoix(bibliotheque, onglet, filtre)
+  const groupes = groupesChoix(bibliotheque, onglet, filtre, quiz)
 
   return (
     <Modal onFermer={onFermer}>

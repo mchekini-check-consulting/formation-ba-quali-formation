@@ -8,6 +8,7 @@ import { estAnnulee } from './regleAnnulation'
 import { PanneauEnvoi } from './PanneauEnvoi'
 import { messageAdresseCentre, messageProgramme } from './regleEnvoi'
 import { envoisAvecQuestionnaires } from './regleQuestionnaires'
+import { envoisDeQuiz } from './regleQuiz'
 import { envoisSession, etatAdresseCentre } from './serviceApi'
 
 // SCRUM-172 « Consulter les réponses aux questionnaires d'une session » (pas de maquette : style des onglets de la
@@ -20,7 +21,15 @@ import { envoisSession, etatAdresseCentre } from './serviceApi'
 // Adresse e-mail du centre non renseignée : même message que l'onglet Documents (SCRUM-206).
 // SCRUM-169 : session sans aucun envoi (ni document ni questionnaire) -> encart « Choisir le plan d'envoi ».
 // SCRUM-32 : session annulée : bandeau, ni ajout ni encart, frise en lecture seule.
-export function OngletQuestionnaires({ session, onChoisirPlan }) {
+// SCRUM-278 (`quiz`) : onglet Quiz, même principe limité aux envois de quiz ; « + Ajouter un quiz » ne propose que des
+// quiz (les quiz ne s'envoient que d'ici, décision BA).
+const TEXTES = {
+  questionnaires: { titre: 'Questionnaires', ajouter: '+ Ajouter un questionnaire', aucun: 'Aucun questionnaire envoyé ni programmé pour cette session.', envois: envoisAvecQuestionnaires },
+  quiz: { titre: 'Quiz', ajouter: '+ Ajouter un quiz', aucun: 'Aucun quiz envoyé ni programmé pour cette session.', envois: envoisDeQuiz },
+}
+
+export function OngletQuestionnaires({ session, onChoisirPlan, quiz = false }) {
+  const textes = quiz ? TEXTES.quiz : TEXTES.questionnaires
   const lectureSeule = estAnnulee(session)
   const [envois, setEnvois] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
@@ -40,18 +49,18 @@ export function OngletQuestionnaires({ session, onChoisirPlan }) {
     contenu = erreurChargement ? <ErreurChargement erreur={erreurChargement} /> : <p className="chargement">Chargement des envois…</p>
   } else if (envois.length === 0) {
     contenu = lectureSeule ? <p className="oq-vide">Aucun envoi pour cette session.</p> : <EncartSansEnvoi onChoisirPlan={onChoisirPlan} />
-  } else if (envoisAvecQuestionnaires(envois).length === 0) {
-    contenu = <p className="oq-vide">Aucun questionnaire envoyé ni programmé pour cette session.</p>
+  } else if (textes.envois(envois).length === 0) {
+    contenu = <p className="oq-vide">{textes.aucun}</p>
   } else {
-    contenu = <EnvoisQuestionnaires session={session} envois={envois} onChange={setEnvois} onMessage={setConfirmation} lectureSeule={lectureSeule} />
+    contenu = <EnvoisQuestionnaires session={session} envois={envois} onChange={setEnvois} onMessage={setConfirmation} lectureSeule={lectureSeule} quiz={quiz} />
   }
   return (
     <section className="card oa-carte" aria-labelledby="oq-titre">
       <div className="oa-tete">
-        <h2 id="oq-titre">Questionnaires</h2>
+        <h2 id="oq-titre">{textes.titre}</h2>
         {!lectureSeule && (
           <button type="button" className="btn od-bouton" onClick={() => { setConfirmation(null); setPanneau(true) }}>
-            + Ajouter un questionnaire
+            {textes.ajouter}
           </button>
         )}
       </div>
@@ -65,7 +74,7 @@ export function OngletQuestionnaires({ session, onChoisirPlan }) {
       )}
       {contenu}
       {panneau && (
-        <PanneauEnvoi session={session} questionnaires onFermer={() => setPanneau(false)}
+        <PanneauEnvoi session={session} questionnaires={!quiz} quiz={quiz} onFermer={() => setPanneau(false)}
                       onProgramme={(envoi) => {
                         setPanneau(false)
                         setConfirmation(messageProgramme(envoi))

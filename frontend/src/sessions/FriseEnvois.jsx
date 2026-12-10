@@ -12,6 +12,7 @@ import {
   bandeauAttente, categoriesVides, conseilleeDepassee, enAttente, estBloque, lendemain, libelleAttente, libelleBlocage,
 } from './reglePlanType'
 import { compteur, pastilleReponses } from './regleQuestionnaires'
+import { compteurQuiz, pastilleQuiz } from './regleQuiz'
 import { ajouterElementEnvoi, dateFr } from './serviceApi'
 
 // SCRUM-177 : carte « Envois programmés · N envois », frise verticale (choix de la BA) en trois parties toujours affichées
@@ -26,7 +27,8 @@ import { ajouterElementEnvoi, dateFr } from './serviceApi'
 // SCRUM-208 : la pastille « Envoyé · 1 échec » ouvre tous les destinataires : `onDestinataires(envoi, null)`.
 // Demande de la BA (onglet Questionnaires, `reponses`) : sur un envoi parti, chaque questionnaire a son compteur
 // « 2 réponses sur 3 » et une pastille (« 1 en attente » / « Toutes les réponses reçues ») ; un clic sur l'un ou l'autre
-// ouvre la fenêtre « Destinataires » de l'envoi. Sans `reponses` (onglet Documents) : rien ne change.
+// ouvre la fenêtre « Destinataires » de l'envoi. Sans `reponses` (onglet Documents) : rien ne change. SCRUM-278 :
+// `reponses` = 'quiz' (onglet Quiz) : « 2 passés sur 3 », « 1 en attente » / « Tous les quiz passés ».
 // SCRUM-199 : envoi parti puis envoyé à un apprenant ajouté en cours de route : « Aussi envoyé à … le JJ/MM ».
 // SCRUM-202 : carte d'un envoi. `depot` : envoi « Document à ajouter » : un fichier glissé sur la carte est mis en
 // évidence puis ajouté comme avec « Importer un fichier » (`onFichier`) ; sinon curseur « interdit »
@@ -69,7 +71,7 @@ function QuoiEnvoi({ envoi, etat, incomplet, reponses, session, onOuvrir, onDest
     return (
       <ul className="fe-quoi fe-reponses" aria-label="Réponses aux questionnaires">
         {envoi.elements.map((el, i) => (
-          <QuestionnaireRepondu key={`${el.type}-${el.reference}`} envoi={envoi} element={el} numero={i + 1}
+          <QuestionnaireRepondu key={`${el.type}-${el.reference}`} envoi={envoi} element={el} numero={i + 1} quiz={reponses === 'quiz'}
                                 onOuvrir={onOuvrir} onDestinataires={onDestinataires} />
         ))}
       </ul>
@@ -104,15 +106,15 @@ function StatutEnvoi({ envoi, etat, onDestinataires }) {
   return etat.texte ? <p className={`fe-statut ${classeStatut(etat)}`}>{etat.texte}</p> : null
 }
 
-function QuestionnaireRepondu({ envoi, element, numero, onOuvrir, onDestinataires }) {
-  const pastille = pastilleReponses(element)
+function QuestionnaireRepondu({ envoi, element, numero, quiz, onOuvrir, onDestinataires }) {
+  const pastille = quiz ? pastilleQuiz(element) : pastilleReponses(element)
   return (
     <li>
       <button type="button" className="fe-document" onClick={() => onOuvrir(envoi, numero)}>{element.nom}</button>
       {element.attendus > 0 && (
         <>
           {' · '}
-          <button type="button" className="fe-destinataires" onClick={() => onDestinataires(envoi, null)}>{compteur(element)}</button>
+          <button type="button" className="fe-destinataires" onClick={() => onDestinataires(envoi, null)}>{quiz ? compteurQuiz(element) : compteur(element)}</button>
           <button type="button" className={`app-pastille fe-pastille ${pastille.classe}`} onClick={() => onDestinataires(envoi, null)}>
             {pastille.texte}
           </button>

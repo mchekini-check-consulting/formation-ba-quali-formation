@@ -96,11 +96,11 @@ describe('Panneau « Ajouter un envoi » (SCRUM-170)', () => {
     fireEvent.click(champElement(panneau))
     expect(listeElements(panneau)).toBeNull() // ni au clic dans le champ
     fireEvent.change(champElement(panneau), { target: { value: 'a' } })
-    // Documents types, questionnaires et quiz dont le nom correspond
+    // Documents types et questionnaires dont le nom correspond
     expect(within(listeElements(panneau)).getAllByRole('button').map((b) => b.textContent))
       .toEqual(['Programme de la formationDocument', 'ConvocationDocument', 'Satisfaction à chaudQuestionnaire'])
-    fireEvent.change(champElement(panneau), { target: { value: 'quiz' } }) // SCRUM-277 : les quiz s'envoient aussi
-    expect(within(listeElements(panneau)).getAllByRole('button').map((b) => b.textContent)).toEqual(['Quiz ExcelQuiz'])
+    fireEvent.change(champElement(panneau), { target: { value: 'quiz' } }) // SCRUM-278 : plus de quiz hors de l'onglet Quiz
+    expect(screen.getByText('Aucun document ni questionnaire ne correspond.')).toBeTruthy()
     fireEvent.change(champElement(panneau), { target: { value: 'prog' } })
     expect(within(listeElements(panneau)).getAllByRole('button').map((b) => b.textContent)).toEqual(['Programme de la formationDocument'])
     fireEvent.change(champElement(panneau), { target: { value: '   ' } })

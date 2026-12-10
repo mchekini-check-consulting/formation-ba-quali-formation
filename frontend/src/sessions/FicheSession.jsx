@@ -143,7 +143,7 @@ function Fiche({ id }) {
       </div>
       <div role="tabpanel" id="fs-panneau" aria-labelledby={`fs-onglet-${onglet}`}>
         {/* SCRUM-32 : bandeau de la session annulée (dans la carte des onglets Documents et Questionnaires) */}
-        {annulee && !['documents', 'questionnaires'].includes(onglet) && <BandeauSessionAnnulee session={session} />}
+        {annulee && !['documents', 'questionnaires', 'quiz'].includes(onglet) && <BandeauSessionAnnulee session={session} />}
         {/* SCRUM-179 et 180 : après un ajout ou un retrait, l'en-tête et les nombres des onglets sont relus */}
         {onglet === 'apprenants' && (
           <OngletApprenants sessionId={id} titreSession={session.formation_intitule} onModifie={relire} lectureSeule={annulee} />
@@ -156,7 +156,9 @@ function Fiche({ id }) {
           <OngletDocuments key={`documents-${ajouts}`} session={session} ajoutOuvert={ajoutAOuvrir} onChoisirPlan={choisirPlan} />
         )}
         {onglet === 'questionnaires' && <OngletQuestionnaires key={`questionnaires-${ajouts}`} session={session} onChoisirPlan={choisirPlan} />}
-        {!['apprenants', 'formateurs', 'entreprises', 'planning', 'emargement', 'documents', 'questionnaires'].includes(onglet) && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
+        {/* SCRUM-278 : résultats des quiz */}
+        {onglet === 'quiz' && <OngletQuestionnaires key={`quiz-${ajouts}`} session={session} onChoisirPlan={choisirPlan} quiz />}
+        {!['apprenants', 'formateurs', 'entreprises', 'planning', 'emargement', 'documents', 'questionnaires', 'quiz'].includes(onglet) && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
       </div>
       {/* SCRUM-36 : la fiche renvoyée par l'enregistrement remplace l'ancienne : en-tête, nombre de jours de l'onglet
           Planning et planning à jour sans recharger la page */}
