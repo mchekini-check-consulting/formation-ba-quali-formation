@@ -74,12 +74,19 @@ function FilAriane({ retour, etapes }) {
 
 const BIBLIOTHEQUE = { libelle: 'Bibliothèque', lien: LIEN_BIBLIOTHEQUE }
 const DOCUMENTS_TYPES = { libelle: 'Documents types', lien: LIEN_DOCUMENTS_TYPES }
-// Rubriques de la Bibliothèque (RG29) : rectangles compacts, sans flèche ni texte
-// SCRUM-275 : `nombre` : le mot du nombre (singulier, pluriel) ; `couleur` : carré de l'icône (vert, bleu, orange)
+// Rubriques de la Bibliothèque (RG29)
+// SCRUM-275 : `mot` : le mot du nombre (singulier, pluriel) ; `couleur` : couleur de la carte (vert, bleu, violet)
+// Accueil-Bibliotheque-nouveau : une phrase, des exemples en pastilles et le lien du bas (`voir`, `creer` si 0)
 const RUBRIQUES = [
-  { ...DOCUMENTS_TYPES, icone: 'doc', mot: ['modèle', 'modèles'], couleur: 'vert' },
-  { libelle: 'Questionnaires', lien: `${LIEN_BIBLIOTHEQUE}/questionnaires`, icone: 'questionnaire', mot: ['questionnaire', 'questionnaires'], couleur: 'canard' },
-  { libelle: 'Quiz', lien: `${LIEN_BIBLIOTHEQUE}/quiz`, icone: 'quiz', mot: ['quiz', 'quiz'], couleur: 'eau' },
+  { ...DOCUMENTS_TYPES, icone: 'doc', mot: ['modèle', 'modèles'], couleur: 'vert',
+    texte: 'Les documents officiels de vos formations, déjà conformes Qualiopi.',
+    exemples: ['Convention', 'Contrat', 'Convocation', 'Attestation'], voir: 'Voir les documents' },
+  { libelle: 'Questionnaires', lien: `${LIEN_BIBLIOTHEQUE}/questionnaires`, icone: 'questionnaire', mot: ['questionnaire', 'questionnaires'],
+    couleur: 'bleu', texte: 'Pour recueillir l’avis des apprenants, des clients et des financeurs.',
+    exemples: ['Analyse du besoin', 'Satisfaction à chaud', 'À froid'], voir: 'Voir les questionnaires' },
+  { libelle: 'Quiz', lien: `${LIEN_BIBLIOTHEQUE}/quiz`, icone: 'quiz', mot: ['quiz', 'quiz'], couleur: 'violet',
+    texte: 'Pour évaluer les acquis en début et en fin de formation.',
+    exemples: ['Positionnement', 'Évaluation finale'], voir: 'Voir les quiz', creer: 'Créer un premier quiz' },
 ]
 // SCRUM-275 : nombres des tuiles, lus dans les mêmes listes que les rubriques (le nombre est ce qu'on trouve en
 // ouvrant la tuile) ; une liste qui ne se charge pas : tuile sans nombre
@@ -92,9 +99,42 @@ const chargerBibliotheque = () => listerBibliotheque()
 const chargerListe = () => listerModeles()
 
 // « Ouvrir → » en bas des cartes (SCRUM-276) ; la flèche avance au survol
-const Ouvrir = () => (
-  <span className="bib-ouvrir" aria-hidden="true">Ouvrir <Icone nom="arrow" taille={15} /></span>
+const Ouvrir = ({ texte = 'Ouvrir' }) => (
+  <span className="bib-ouvrir" aria-hidden="true">{texte} <Icone nom="arrow" taille={15} /></span>
 )
+
+// Phrase du bandeau, avec les vrais nombres (formations : celles qui ont au moins un document) ; sans les nombres tant
+// qu'ils ne sont pas tous connus
+const SUITE_BANDEAU = 'Ils se remplissent tout seuls avec les informations de chaque session.'
+function phraseBandeau(nombres, formations) {
+  const [documents, questionnaires] = nombres ?? []
+  if (typeof documents !== 'number' || typeof questionnaires !== 'number' || !formations) {
+    return `Des documents types, des questionnaires et des documents propres à vos formations. ${SUITE_BANDEAU}`
+  }
+  const avecDocuments = formations.filter((f) => f.nombre_documents !== 0).length
+  return `${texteNombre(documents, ['document type', 'documents types'])}, ${texteNombre(questionnaires, ['questionnaire', 'questionnaires'])} `
+    + `et des documents propres à ${texteNombre(avecDocuments, ['formation', 'formations'])}. ${SUITE_BANDEAU}`
+}
+
+// Accueil-Bibliotheque-nouveau : carte d'une rubrique dans sa couleur : bandeau du haut (icône, nombre en pastille),
+// nom, phrase, exemples et lien du bas ; toute la carte ouvre la rubrique
+function CarteRubrique({ rubrique: r, nombre, charge }) {
+  const texte = typeof nombre === 'number' ? texteNombre(nombre, r.mot) : null
+  return (
+    <Link className={`bib-rubrique bib-rubrique-${r.couleur}`} to={r.lien} aria-label={texte ? `${r.libelle}, ${texte}` : r.libelle}>
+      <span className="bib-rubrique-haut" aria-hidden="true">
+        <span className={`bib-rubrique-ic bib-ic-${r.couleur}`}><Icone nom={r.icone} taille={30} /></span>
+        {(texte || !charge) && <span className="bib-rubrique-nombre">{charge ? texte : '…'}</span>}
+      </span>
+      <span className="bib-rubrique-bas" aria-hidden="true">
+        <b>{r.libelle}</b>
+        <span className="bib-rubrique-texte">{r.texte}</span>
+        <span className="bib-exemples">{r.exemples.map((e) => <span key={e}>{e}</span>)}</span>
+        <Ouvrir texte={r.creer && nombre === 0 ? r.creer : r.voir} />
+      </span>
+    </Link>
+  )
+}
 
 // Tuile d'une formation (RG30) ; SCRUM-276 : initiales dans un carré foncé de couleur fixe, nom (coupé avec « … »),
 // nombre de documents de son dossier et « Ouvrir → » ; le lecteur d'écran annonce le nom et le nombre
@@ -162,39 +202,29 @@ function FormationsBibliotheque({ formations }) {
 // phrase ; 3 grandes tuiles, toute la tuile ouvre la rubrique.
 // SCRUM-276 (maquette prototype-bibliotheque (1)) : deux cadres blancs : « Modèles communs » (3 grandes cartes : icône,
 // nom, nombre, « Ouvrir → ») puis « Formations » (carrés plus petits).
+// Accueil-Bibliotheque-nouveau (prototype-interface-amelioree) : bandeau vert clair « Vos documents sont prêts » avec les
+// vrais nombres, cartes des modèles communs chacune dans sa couleur ; cadre « Formations » inchangé.
 export function Bibliotheque() {
   const { donnee, erreur } = useChargement(chargerBibliotheque)
   const { donnee: nombres } = useChargement(chargerNombres)
   return (
     <div className="wrap modeles">
       <header className="bib-entete">
-        <h1>Bibliothèque</h1>
-        <p>Vos modèles, prêts à être utilisés dans chaque session.</p>
-      </header>
-      <section className="bib-cadre" aria-labelledby="bib-communs-titre">
-        <div className="bib-cadre-tete">
-          <div>
-            <h2 id="bib-communs-titre">Modèles communs</h2>
-            <p>Utilisés par toutes vos formations.</p>
-          </div>
+        <div>
+          <p className="bib-entete-surtitre">Bibliothèque</p>
+          <h1>Vos documents sont prêts</h1>
+          <p>{phraseBandeau(nombres, donnee?.formations)}</p>
         </div>
+        <div className="bib-pile" aria-hidden="true">
+          <span className="bib-feuille bib-feuille-3" />
+          <span className="bib-feuille bib-feuille-2" />
+          <span className="bib-feuille bib-feuille-1"><span /><span /><span /><span /></span>
+        </div>
+      </header>
+      <section className="bib-communs" aria-labelledby="bib-communs-titre">
+        <div className="bib-section-titre"><h2 id="bib-communs-titre">Modèles communs</h2><small>utilisés par toutes vos formations</small></div>
         <nav className="bib-rubriques" aria-label="Rubriques de la Bibliothèque">
-          {RUBRIQUES.map((r, i) => {
-            const nombre = nombres?.[i]
-            const texte = typeof nombre === 'number' ? texteNombre(nombre, r.mot) : null
-            return (
-              <Link key={r.lien} className="bib-rubrique" to={r.lien} aria-label={texte ? `${r.libelle}, ${texte}` : r.libelle}>
-                <span className={`bib-rubrique-ic bib-ic-${r.couleur}`} aria-hidden="true"><Icone nom={r.icone} taille={28} /></span>
-                <span className="bib-rubrique-bas" aria-hidden="true">
-                  <b>{r.libelle}</b>
-                  <span className="bib-ligne">
-                    <span className="bib-rubrique-nombre">{nombres ? texte : '…'}</span>
-                    <Ouvrir />
-                  </span>
-                </span>
-              </Link>
-            )
-          })}
+          {RUBRIQUES.map((r, i) => <CarteRubrique key={r.lien} rubrique={r} nombre={nombres?.[i]} charge={Boolean(nombres)} />)}
         </nav>
       </section>
       {donnee

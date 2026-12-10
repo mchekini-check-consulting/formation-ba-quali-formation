@@ -40,7 +40,7 @@ describe('Bibliothèque (SCRUM-234)', () => {
     const router = afficher('/tableau-de-bord')
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Menu principal' })).getByRole('link', { name: 'Bibliothèque' }))
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Bibliothèque' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Vos documents sont prêts' })).toBeTruthy()
     expect(router.state.location.pathname).toBe('/bibliotheque')
     expect(within(rubriques()).getAllByRole('link').map((l) => l.querySelector('b').textContent)).toEqual(['Documents types', 'Questionnaires', 'Quiz'])
     // RG13 : plus de message sur les informations de l'organisme dans la Bibliothèque
@@ -215,13 +215,23 @@ function simulerNombres({ documents = 9, questionnaires = 8, quiz = 0, enPanne =
 const tuiles = () => within(rubriques()).getAllByRole('link')
 
 describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
-  it('CA1 : petit titre « Bibliothèque » et la phrase, sans « ← Retour »', async () => {
-    simulerNombres()
+  it('CA1 : bandeau « BIBLIOTHÈQUE » / « Vos documents sont prêts » et la phrase, sans « ← Retour » (Accueil-Bibliotheque-nouveau)', async () => {
+    simulerNombres({ bibliotheque: [{ ...EXCEL, nombre_documents: 2 }, { ...AGILE, nombre_documents: 1 }] })
     afficher('/bibliotheque')
-    const titre = await screen.findByRole('heading', { level: 1, name: 'Bibliothèque' })
+    const titre = await screen.findByRole('heading', { level: 1, name: 'Vos documents sont prêts' })
     expect(titre.className).not.toContain('sr-only')
-    expect(regle('.bib-entete h1')).toContain('font-size:17px')
-    expect(screen.getByText('Vos modèles, prêts à être utilisés dans chaque session.')).toBeTruthy()
+    expect(titre.previousElementSibling.textContent).toBe('Bibliothèque')
+    expect(titre.previousElementSibling.className).toBe('bib-entete-surtitre')
+    expect(await screen.findByText('9 documents types, 8 questionnaires et des documents propres à 2 formations. '
+      + 'Ils se remplissent tout seuls avec les informations de chaque session.')).toBeTruthy()
+    expect(regle('.bib-entete')).toContain('background:#E6F4F1')
+    expect(regle('.bib-entete')).toContain('border-radius:20px')
+    expect(regle('.bib-entete')).toContain('padding:16px 24px')
+    expect(regle('.bib-entete h1')).toContain('font-size:20px')
+    expect(regle('.bib-entete h1')).toContain('color:#0B3B36')
+    expect(regle('.bib-entete-surtitre')).toContain('text-transform:uppercase')
+    expect(regle('.bib-entete-surtitre')).toContain('font-size:11px')
+    expect(within(titre.closest('header')).queryByRole('button')).toBeNull() // pas de bouton dans le bandeau
     expect(screen.queryByRole('button', { name: '← Retour' })).toBeNull()
   })
 
@@ -229,13 +239,12 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
     simulerNombres()
     afficher('/bibliotheque')
     await screen.findByRole('link', { name: 'Documents types, 9 modèles' })
-    expect(tuiles().map((t) => t.textContent))
-      .toEqual(['Documents types9 modèlesOuvrir ', 'Questionnaires8 questionnairesOuvrir ', 'Quiz0 quizOuvrir '])
+    expect(tuiles().map((t) => t.querySelector('.bib-rubrique-haut').textContent)).toEqual(['9 modèles', '8 questionnaires', '0 quiz'])
+    expect(tuiles().map((t) => t.querySelector('b').textContent)).toEqual(['Documents types', 'Questionnaires', 'Quiz'])
     expect(tuiles().map((t) => t.querySelector('.bib-rubrique-ic').className))
-      .toEqual(['bib-rubrique-ic bib-ic-vert', 'bib-rubrique-ic bib-ic-canard', 'bib-rubrique-ic bib-ic-eau'])
+      .toEqual(['bib-rubrique-ic bib-ic-vert', 'bib-rubrique-ic bib-ic-bleu', 'bib-rubrique-ic bib-ic-violet'])
     tuiles().forEach((t) => expect(t.querySelector('svg')).toBeTruthy())
     expect(regle('.bib-rubriques')).toContain('grid-template-columns:repeat(3,minmax(0,1fr))')
-    expect(regle('.bib-rubrique')).toContain('height:210px')
   })
 
   it('CA3 : les nombres viennent des listes des rubriques, singulier si 1', async () => {
@@ -252,7 +261,8 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
     afficher('/bibliotheque')
     await screen.findByRole('link', { name: 'Documents types, 9 modèles' })
     const quiz = screen.getByRole('link', { name: 'Quiz' })
-    expect(quiz.textContent).toBe('QuizOuvrir ')
+    expect(quiz.querySelector('.bib-rubrique-nombre')).toBeNull()
+    expect(quiz.querySelector('.bib-ouvrir').textContent).toBe('Voir les quiz ')
     expect(quiz.getAttribute('href')).toBe('/bibliotheque/quiz')
   })
 
@@ -329,14 +339,14 @@ describe('Cadres « Modèles communs » et « Formations » (SCRUM-276)', () => 
     await screen.findByRole('link', { name: /^Ouvrir le dossier Excel/ })
     const communs = cadre('Modèles communs')
     const formationsCadre = cadre(/^Formations/)
-    expect([communs.className, formationsCadre.className]).toEqual(['bib-cadre', 'bib-cadre bib-formations'])
-    expect(within(communs).getByText('Utilisés par toutes vos formations.')).toBeTruthy()
+    // Accueil-Bibliotheque-nouveau : « Modèles communs » n'est plus un cadre blanc, mais un titre de section avec sa précision
+    expect([communs.className, formationsCadre.className]).toEqual(['bib-communs', 'bib-cadre bib-formations'])
+    expect(within(communs).getByText('utilisés par toutes vos formations').tagName).toBe('SMALL')
     expect(within(formationsCadre).getByText('Les documents propres à chaque formation.')).toBeTruthy()
     expect(communs.compareDocumentPosition(formationsCadre) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(regle('.bib-cadre')).toContain('border:1px solid var(--line)')
     expect(regle('.bib-cadre')).toContain('border-radius:16px')
-    // En-tête inchangé
-    expect(screen.getByRole('heading', { level: 1, name: 'Bibliothèque' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Vos documents sont prêts' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: '← Retour' })).toBeNull()
   })
 
@@ -345,7 +355,7 @@ describe('Cadres « Modèles communs » et « Formations » (SCRUM-276)', () => 
     const router = afficher('/bibliotheque')
     const documents = await screen.findByRole('link', { name: 'Documents types, 1 modèle' })
     expect(within(cadre('Modèles communs')).getAllByRole('link')).toHaveLength(3)
-    expect(documents.querySelector('.bib-ouvrir').textContent).toBe('Ouvrir ')
+    expect(documents.querySelector('.bib-ouvrir').textContent).toBe('Voir les documents ')
     expect(documents.querySelector('.bib-ouvrir svg')).toBeTruthy()
     expect(regle('.bib-rubrique-ic')).toContain('width:60px')
     expect(regle('.bib-ic-vert')).toContain('#0F766E')
@@ -431,18 +441,82 @@ describe('Cadres « Modèles communs » et « Formations » (SCRUM-276)', () => 
 })
 
 // « Ouvrir → » en bas à droite de chaque carte, sur la même ligne que le nombre (prototype-bibliotheque).
+// Accueil-Bibliotheque-nouveau : seulement les carrés des formations (les cartes des modèles communs ont leur propre lien)
 describe('« Ouvrir → » à droite du nombre', () => {
-  it('cartes des modèles communs et carrés des formations : le nombre à gauche, « Ouvrir → » à droite, sur une ligne', async () => {
+  it('carrés des formations : le nombre à gauche, « Ouvrir → » à droite, sur une ligne', async () => {
     simulerNombres({ bibliotheque: [{ ...EXCEL, nombre_documents: 2 }] })
     afficher('/bibliotheque')
     const excel = await screen.findByRole('link', { name: 'Ouvrir le dossier Excel intermédiaire, 2 documents' })
-    for (const carte of [...tuiles(), excel]) {
-      const ligne = carte.querySelector('.bib-ligne')
-      expect([...ligne.children].map((e) => e.className)).toEqual([expect.stringMatching(/^bib-(rubrique-nombre|tuile-sous)$/), 'bib-ouvrir'])
-    }
-    expect(tuiles()[0].querySelector('.bib-ligne').textContent).toBe('9 modèlesOuvrir ')
+    expect([...excel.querySelector('.bib-ligne').children].map((e) => e.className)).toEqual(['bib-tuile-sous', 'bib-ouvrir'])
     expect(excel.querySelector('.bib-ligne').textContent).toBe('2 documentsOuvrir ')
     expect(regle('.bib-ligne')).toContain('justify-content:space-between')
     expect(regle('.bib-ouvrir')).toContain('margin-left:auto')
+  })
+})
+
+// Accueil-Bibliotheque-nouveau (prototype-interface-amelioree) : bandeau vert clair avec les vrais nombres, cartes des
+// modèles communs chacune dans sa couleur (phrase, exemples, lien du bas) ; cadre « Formations » inchangé.
+describe('Nouvel accueil de la Bibliothèque', () => {
+  const carte = (nom) => screen.getByRole('link', { name: new RegExp(`^${nom}`) })
+
+  it('phrase du bandeau : vrais nombres (singulier si 1), formations qui ont au moins un document', async () => {
+    simulerNombres({ documents: 1, questionnaires: 1, bibliotheque: [{ ...EXCEL, nombre_documents: 3 }, { ...AGILE, nombre_documents: 0 }] })
+    afficher('/bibliotheque')
+    expect(await screen.findByText(/^1 document type, 1 questionnaire et des documents propres à 1 formation\. /)).toBeTruthy()
+  })
+
+  it('pendant le chargement : la phrase sans les nombres', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    afficher('/bibliotheque')
+    expect(screen.getByText('Des documents types, des questionnaires et des documents propres à vos formations. '
+      + 'Ils se remplissent tout seuls avec les informations de chaque session.')).toBeTruthy()
+  })
+
+  it('3 feuilles empilées décoratives à droite du bandeau, cachées aux lecteurs d’écran et sur petit écran', async () => {
+    simulerNombres()
+    afficher('/bibliotheque')
+    const pile = (await screen.findByRole('heading', { level: 1, name: 'Vos documents sont prêts' })).closest('header').querySelector('.bib-pile')
+    expect(pile.getAttribute('aria-hidden')).toBe('true')
+    expect(pile.querySelectorAll('.bib-feuille')).toHaveLength(3)
+    expect(CSS).toContain('@media (max-width:640px){.bib-pile{display:none}')
+  })
+
+  it('chaque carte : bandeau coloré (icône blanche, pastille du nombre), nom, phrase, exemples, lien du bas', async () => {
+    simulerNombres()
+    afficher('/bibliotheque')
+    await screen.findByRole('link', { name: 'Documents types, 9 modèles' })
+    expect(tuiles().map((t) => t.className)).toEqual(['bib-rubrique bib-rubrique-vert', 'bib-rubrique bib-rubrique-bleu', 'bib-rubrique bib-rubrique-violet'])
+    expect(tuiles().map((t) => t.querySelector('.bib-rubrique-texte').textContent)).toEqual([
+      'Les documents officiels de vos formations, déjà conformes Qualiopi.',
+      'Pour recueillir l’avis des apprenants, des clients et des financeurs.',
+      'Pour évaluer les acquis en début et en fin de formation.',
+    ])
+    expect(tuiles().map((t) => [...t.querySelectorAll('.bib-exemples span')].map((e) => e.textContent))).toEqual([
+      ['Convention', 'Contrat', 'Convocation', 'Attestation'], ['Analyse du besoin', 'Satisfaction à chaud', 'À froid'],
+      ['Positionnement', 'Évaluation finale'],
+    ])
+    expect(tuiles().map((t) => t.querySelector('.bib-ouvrir').textContent))
+      .toEqual(['Voir les documents ', 'Voir les questionnaires ', 'Créer un premier quiz '])
+    expect(regle('.bib-rubrique-vert')).toBe('--c:#0F766E;--c-fond:#E6F4F1')
+    expect(regle('.bib-rubrique-bleu')).toBe('--c:#2563EB;--c-fond:#E8EFFD')
+    expect(regle('.bib-rubrique-violet')).toBe('--c:#7C3AED;--c-fond:#F1ECFD')
+    expect(regle('.bib-rubrique-haut')).toContain('background:var(--c-fond)')
+    expect(regle('.bib-rubrique-ic')).toContain('color:#fff')
+    expect(regle('.bib-rubrique-nombre')).toContain('background:#fff')
+    expect(regle('.bib-rubrique b')).toContain('font-size:19px')
+    expect(regle('.bib-rubrique .bib-ouvrir')).toContain('color:var(--c)')
+  })
+
+  it('Quiz : « Voir les quiz → » dès qu’il y a un quiz', async () => {
+    simulerNombres({ quiz: 2 })
+    afficher('/bibliotheque')
+    await screen.findByRole('link', { name: 'Quiz, 2 quiz' })
+    expect(carte('Quiz').querySelector('.bib-ouvrir').textContent).toBe('Voir les quiz ')
+  })
+
+  it('au survol : la carte monte de 2 px, ombre douce, bordure de sa couleur ; focus visible', () => {
+    expect(regle('.bib-rubrique:hover,.bib-tuile:hover')).toContain('transform:translateY(-2px)')
+    expect(regle('.bib-rubrique:hover')).toBe('border-color:var(--c)')
+    expect(regle('.bib-rubrique:focus-visible,.bib-tuile:focus-visible')).toContain('outline:3px solid')
   })
 })
