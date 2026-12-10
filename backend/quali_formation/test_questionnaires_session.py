@@ -21,9 +21,9 @@ QUESTIONNAIRE = {'nom': 'Satisfaction à chaud', 'introduction': 'Merci de votre
                  'sections': [{'titre': 'Votre avis', 'questions': [{'type': 'echelle_1_5', 'texte': 'Note globale'}]}]}
 
 
-class QuestionnairesSessionTests(EnvoisBase):
+class QuestionnairesSessionBase(EnvoisBase):
     """Questionnaire « Satisfaction à chaud » envoyé à Sophie Leroy, Paul Durand (apprenants), Nadia Haddad (formatrice)
-    et Atelier Leroy (entreprise de Sophie)."""
+    et Atelier Leroy (entreprise de Sophie). Préparation commune (aussi SCRUM-278), sans test."""
 
     def setUp(self):
         super().setUp()
@@ -56,6 +56,9 @@ class QuestionnairesSessionTests(EnvoisBase):
     def elements(self, envoi=None):
         envois = self.client.get(f'/sessions/{self.session.pk}/envois/').json()['envois']
         return next(e for e in envois if e['id'] == (envoi or self.parti).pk)['elements']
+
+
+class QuestionnairesSessionTests(QuestionnairesSessionBase):
 
     def test_compteur_des_reponses_de_chaque_questionnaire(self):
         positionnement = self.questionnaire_de(self.parti, 'Positionnement')

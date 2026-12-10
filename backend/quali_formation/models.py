@@ -617,6 +617,15 @@ class Formulaire(models.Model):
         return self.nom
 
 
+def reference_est_quiz(reference):
+    """SCRUM-278 : vrai si la référence d'un élément d'envoi « QUESTIONNAIRE » désigne un quiz (« origine-CODE » d'un
+    formulaire fourni ou identifiant d'un formulaire de la Bibliothèque) ; faux s'il n'existe plus."""
+    reference = str(reference)
+    if reference.startswith('origine-'):
+        return FormulaireOrigine.objects.filter(code=reference.removeprefix('origine-'), type=TypeFormulaire.QUIZ).exists()
+    return reference.isdigit() and Formulaire.objects.filter(pk=int(reference), type=TypeFormulaire.QUIZ).exists()
+
+
 class Envoi(models.Model):
     """SCRUM-170 : envoi programmé depuis l'onglet Documents d'une session : quoi (éléments), à qui (destinataires),
     quand (date et heure) et comment (mode). Visible seulement par le centre de la session."""

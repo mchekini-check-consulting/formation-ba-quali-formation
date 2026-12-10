@@ -3,7 +3,9 @@ import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
 import { telechargerWord } from '../modeles/serviceApi'
+import { classePalier } from '../reponses/reglesReponse'
 import { ReponseEnLecture } from './ReponseEnLecture'
+import { etatQuiz } from './regleQuiz'
 import {
   CATEGORIES, enteteDestinataires, etatDestinataire, etatQuestionnaire, libelleEchecs, TYPES_DESTINATAIRE,
 } from './regleEnvoi'
@@ -63,7 +65,7 @@ function ReponseRecue({ sessionId, destinataire, questionnaire, onRetour }) {
   return (
     <>
       <button type="button" className="fdd-retour" onClick={onRetour}>← Retour aux destinataires</button>
-      <p className="fdd-recu">{questionnaire.nom} · {destinataire.nom} · {etatQuestionnaire(questionnaire)} · lecture seule</p>
+      <p className="fdd-recu">{questionnaire.nom} · {destinataire.nom} · {questionnaire.quiz ? etatQuiz(questionnaire) : etatQuestionnaire(questionnaire)} · lecture seule</p>
       <ReponseEnLecture sessionId={sessionId} reponse={questionnaire.reponse} />
     </>
   )
@@ -97,12 +99,16 @@ function CorrectionAdresse({ sessionId, envoiId, destinataire, onCorrigee }) {
   )
 }
 
-// « Répondu le … » ouvre la réponse ; « En attente » n'est pas cliquable
+// « Répondu le … » ouvre la réponse ; « En attente » n'est pas cliquable. SCRUM-278 : quiz : « Passé le … · 14 / 20 ·
+// 70 % » et la pastille du palier ; un clic ouvre la copie corrigée
 function EtatQuestionnaire({ destinataire, questionnaire: q, onOuvrir }) {
+  const texte = q.quiz ? etatQuiz(q) : etatQuestionnaire(q)
+  const palier = q.resultat?.palier_libelle
+    ? <> <span className={classePalier(q.resultat.palier)}>{q.resultat.palier_libelle}</span></> : null
   if (q.repondu && q.reponse) {
-    return <button type="button" className="fe-document fdd-repondu" onClick={() => onOuvrir(destinataire, { questionnaire: q })}>{etatQuestionnaire(q)}</button>
+    return <><button type="button" className="fe-document fdd-repondu" onClick={() => onOuvrir(destinataire, { questionnaire: q })}>{texte}</button>{palier}</>
   }
-  return <span className={q.repondu ? 'fdd-repondu' : 'fdd-attente'}>{etatQuestionnaire(q)}</span>
+  return <span className={q.repondu ? 'fdd-repondu' : 'fdd-attente'}>{texte}</span>
 }
 
 function Recu({ destinataire: d, onOuvrir }) {

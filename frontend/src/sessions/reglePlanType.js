@@ -1,5 +1,6 @@
 // SCRUM-202 : règles de la fenêtre « Quels envois voulez-vous garder ? » (plan type) et des envois qui attendent leur
 // fichier ou sont bloqués (frise des onglets Documents et Questionnaires)
+import { sansQuiz } from './regleQuiz'
 import { dateFr } from './serviceApi'
 
 export const HEURE_LENDEMAIN = '09:00'
@@ -75,7 +76,8 @@ export function conseilleeDepassee(envoi) {
 }
 
 // Onglet Documents : tout sauf les envois qui attendent un questionnaire (onglet Questionnaires)
-export const envoisDocuments = (envois) => envois.filter((e) => !(enAttente(e) && e.attente === 'QUESTIONNAIRE'))
+// SCRUM-278 : sans les envois de quiz (onglet Quiz seulement, décision BA)
+export const envoisDocuments = (envois) => sansQuiz(envois).filter((e) => !(enAttente(e) && e.attente === 'QUESTIONNAIRE'))
 
 // Bandeau « 4 envois attendent leur document. » / « … leur questionnaire. »
 export function bandeauAttente(envois, attente) {

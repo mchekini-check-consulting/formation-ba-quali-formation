@@ -91,6 +91,8 @@ describe('Fiche d’une session (SCRUM-168)', () => {
   it('CA4 : un clic sur un onglet le rend actif et affiche « Bientôt disponible », sans recharger la page', async () => {
     afficher('/sessions/5')
     await screen.findByRole('heading', { level: 1, name: 'Excel avancé' })
+    // La cloche lit ses notifications au chargement, parfois juste après le titre (machine lente) : on l'attend avant de compter
+    await waitFor(() => expect(fetch.mock.calls.some(([u]) => u.endsWith('/notifications/'))).toBe(true))
     const appels = fetch.mock.calls.length
     for (const nom of [/Aperçu/, /Suivi des envois/]) { // Apprenants, Formateurs, Entreprises, Planning, Documents : SCRUM-178 à 201
       const onglet = screen.getByRole('tab', { name: nom })
