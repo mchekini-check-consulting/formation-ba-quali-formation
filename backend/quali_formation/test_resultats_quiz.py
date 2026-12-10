@@ -31,6 +31,8 @@ class ResultatsQuizTests(QuestionnairesSessionBase):
 
     def setUp(self):
         super().setUp()
+        # « Satisfaction à chaud » : questionnaire fourni (sa référence « 1 » ne doit pas désigner le quiz créé ci-dessous)
+        EnvoiElement.objects.filter(pk=self.element.pk).update(reference='origine-SAT')
         self.formulaire = Formulaire.objects.create(organisme=self.compte.organisme, type=TypeFormulaire.QUIZ,
                                                     nom='Quiz Excel', contenu={'sections': []})
         self.quiz = EnvoiElement.objects.create(envoi=self.parti, type=EnvoiElement.Type.QUESTIONNAIRE,
