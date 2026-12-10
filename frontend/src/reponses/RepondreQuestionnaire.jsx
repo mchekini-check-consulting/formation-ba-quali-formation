@@ -311,6 +311,11 @@ function messageDeLaPage({ erreur, donnees, envoye }) {
   )
 }
 
+// SCRUM-277 : quiz déjà passé entre-temps (autre onglet) : relu pour afficher son résultat
+function relireSiQuiz(donnees, lien, setDonnees) {
+  if (donnees.quiz) lireQuestionnaire(lien).then(setDonnees).catch(rien)
+}
+
 // SCRUM-204 : page publique (sans menu ni connexion) ouverte par le lien personnel reçu par e-mail. Organisme, titre,
 // formation et dates, puis les questions ; « Envoyer mes réponses » : questions obligatoires vides signalées, rien n'est
 // envoyé (critère 3) ; une seule réponse, non modifiable (critère 4) ; lien modifié ou inconnu (critère 5).
@@ -343,7 +348,7 @@ export function RepondreQuestionnaire() {
     if (err.code === 'QUESTIONS_OBLIGATOIRES') setManquantes(err.details.questions || [])
     if (err.code === 'DEJA_REPONDU') {
       setDonnees((d) => ({ ...d, deja_repondu: true, message: err.message }))
-      if (donnees.quiz) lireQuestionnaire(lien).then(setDonnees).catch(() => {}) // SCRUM-277 : avec le résultat
+      relireSiQuiz(donnees, lien, setDonnees)
     } else if (err.code === 'LIEN_INVALIDE') setErreur(err)
     else setAlerte(err.message)
   }

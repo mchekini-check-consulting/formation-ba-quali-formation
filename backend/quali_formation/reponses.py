@@ -273,6 +273,23 @@ class ReponseService:
             return None
         return _CONTROLE.get(question.get('type'), _texte)(question, valeur)
 
+    def _reponses_retenues(self, questionnaire, reponses):
+        """Réponses nettoyées, par clé « <partie>-<question> » (vides retirées) ; 400 QUESTIONS_OBLIGATOIRES (liste
+        `questions` des clés obligatoires sans réponse) : rien n'est enregistré (critère 3)."""
+        recues = reponses if isinstance(reponses, dict) else {}
+        retenues, manquantes = {}, []
+        for s, partie in enumerate(questionnaire[SECTIONS]):
+            for q, question in enumerate(partie.get('questions', [])):
+                valeur = self._valeur(question, recues.get(_cle(s, q)))
+                if valeur is not None:
+                    retenues[_cle(s, q)] = valeur
+                elif question.get('obligatoire'):
+                    manquantes.append(_cle(s, q))
+        if manquantes:
+            raise ErreurMetier('QUESTIONS_OBLIGATOIRES', 'Répondez aux questions obligatoires signalées.',
+                               questions=manquantes)
+        return retenues
+
     def repondre(self, lien, reponses):
         """POST /reponses/<lien>/ {reponses: {"<partie>-<question>": valeur}} : enregistre les réponses avec le
         questionnaire tel qu'affiché. 400 QUESTIONS_OBLIGATOIRES (liste `questions` des clés à remplir, rien n'est
@@ -282,19 +299,7 @@ class ReponseService:
         if existante is not None:
             raise self._refus_deja_repondu(existante)
         questionnaire = self._questionnaire(destinataire, element)
-        recues = reponses if isinstance(reponses, dict) else {}
-        retenues, manquantes = {}, []
-        for s, partie in enumerate(questionnaire[SECTIONS]):
-            for q, question in enumerate(partie.get('questions', [])):
-                valeur = self._valeur(question, recues.get(_cle(s, q)))
-                if valeur is None:
-                    if question.get('obligatoire'):
-                        manquantes.append(_cle(s, q))
-                else:
-                    retenues[_cle(s, q)] = valeur
-        if manquantes:
-            raise ErreurMetier('QUESTIONS_OBLIGATOIRES', 'Répondez aux questions obligatoires signalées.',
-                               questions=manquantes)
+        retenues = self._reponses_retenues(questionnaire, reponses)
         note = {}
         if est_quiz(questionnaire):  # SCRUM-277 : résultat enregistré avec les réponses
             note = {k: v for k, v in quiz.noter(questionnaire, retenues).items() if k != 'points'}
