@@ -1,13 +1,23 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
-import Icone from '../components/Icone'
 import {
   horaires, joursAffiches, joursDeLaPeriode, jourLisible, JOURS_EN_PLUS, nombreDeJours, pastille, periodeParDefaut, PERIODES, texteJours,
 } from './reglesEmargement'
 import { FichiersFeuille } from './FichiersFeuille'
 import { feuillesSession } from './serviceEmargement'
 import './emargement.css'
+
+// En cours et clôturée : petite barre et « 1 / 4 signés » (signes et attendus renvoyés par feuillesSession)
+function Progression({ feuille }) {
+  const part = feuille.attendus ? Math.min(100, Math.round((feuille.signes / feuille.attendus) * 100)) : 0
+  return (
+    <>
+      <span className="em-progres" aria-hidden="true"><span style={{ width: `${part}%` }} /></span>
+      <span className="em-signes">{feuille.signes} / {feuille.attendus} signés</span>
+    </>
+  )
+}
 
 // Une demi-journée : période, horaires, pastille de statut et ses boutons (maquette : emSlot)
 function DemiJournee({ feuille, sessionId, formation, lectureSeule }) {
@@ -17,23 +27,27 @@ function DemiJournee({ feuille, sessionId, formation, lectureSeule }) {
   const ouvrir = () => void navigate(`/sessions/${sessionId}/emargement/${feuille.id}`)
   const ecran = () => void navigate(`/sessions/${sessionId}/emargement/${feuille.id}/ecran`)
   const attendus = `${feuille.attendus} apprenant${feuille.attendus > 1 ? 's' : ''} attendu${feuille.attendus > 1 ? 's' : ''}`
+  const enCours = feuille.statut === 'EN_COURS'
   return (
-    <article className={`em-demi ${matin ? 'em-demi-matin' : 'em-demi-apres'}`} aria-label={`${feuille.periode_libelle} ${horaires(feuille)}`}>
-      {/* Carte (maquette prototype-sessions, emcard) : en haut l'icône (soleil le matin, coucher de soleil l'après-midi)
-          et la pastille ; en bas la demi-journée et les attendus (ou le formateur), les boutons à droite */}
+    <article className={`em-demi ${matin ? 'em-demi-matin' : 'em-demi-apres'}${enCours ? ' em-demi-en-cours' : ''}`}
+      aria-label={`${feuille.periode_libelle} ${horaires(feuille)}`}>
+      {/* Carte compacte (prototype-interface-amelioree) : en haut le carré « AM » / « PM », la demi-journée, ses
+          horaires et la pastille, puis la ligne d'aide (attendus ou formateur, progression) ; en bas les boutons */}
       <div className="em-demi-haut">
-        <span className="em-demi-ic" aria-hidden="true"><Icone nom={matin ? 'soleil' : 'coucher'} taille={24} /></span>
-        <span className={`pill ${classe}`}>{texte}</span>
-      </div>
-      <div className="em-demi-bas">
+        <span className="em-demi-ic" aria-hidden="true">{matin ? 'AM' : 'PM'}</span>
         <div className="em-demi-texte">
           <div className="em-demi-tete">
             <b>{feuille.periode_libelle}</b> <span className="em-aide">{horaires(feuille)}</span>
+            <span className={`pill ${classe}`}>{texte}</span>
           </div>
-          <p className="em-aide">{['A_VENIR', 'A_LANCER'].includes(feuille.statut) ? attendus : feuille.formateur}</p>
+          <p className="em-aide em-demi-sous">
+            <span>{['A_VENIR', 'A_LANCER'].includes(feuille.statut) ? attendus : feuille.formateur}</span>
+            {['EN_COURS', 'CLOTUREE'].includes(feuille.statut) && <Progression feuille={feuille} />}
+          </p>
         </div>
-        {/* SCRUM-32 : session annulée : onglet en lecture seule, aucune action */}
-        {!lectureSeule && <div className="em-demi-actions">
+      </div>
+      {/* SCRUM-32 : session annulée : onglet en lecture seule, aucune action */}
+      {!lectureSeule && <div className="em-demi-actions">
         {['A_VENIR', 'A_LANCER'].includes(feuille.statut) && <button type="button" className="btn btn-line btn-sm" onClick={ouvrir}>Ouvrir</button>}
         {feuille.statut === 'A_LANCER' && <button type="button" className="btn btn-primary btn-sm" onClick={ecran}>▶ Lancer</button>}
         {feuille.statut === 'EN_COURS' && (
@@ -47,8 +61,7 @@ function DemiJournee({ feuille, sessionId, formation, lectureSeule }) {
         {feuille.statut === 'CLOTUREE' && <FichiersFeuille sessionId={sessionId} feuille={feuille} formation={formation} />}
         {feuille.statut === 'CLOTUREE' && <button type="button" className="btn btn-line btn-sm" onClick={ouvrir}>Détail</button>}
         {feuille.statut === 'NON_EMARGEE' && <button type="button" className="btn btn-line btn-sm" onClick={ouvrir}>Voir</button>}
-        </div>}
-      </div>
+      </div>}
     </article>
   )
 }
@@ -85,14 +98,16 @@ export function OngletEmargement({ session }) {
   const tous = joursDeLaPeriode(feuilles, periode, aujourdHui)
   const jours = periode === 'avenir' ? joursAffiches(tous, nombreAVenir) : tous
   return (
-    <section className="card em-onglet" aria-label="Émargement de la session">
+    // Plus de cadre autour de l'onglet : un seul cadre par jour (pas de cadre dans un cadre)
+    <section className="em-onglet" aria-label="Émargement de la session">
       <div className="em-periodes" role="tablist" aria-label="Période">
         {PERIODES.map((p) => {
           const n = nombreDeJours(feuilles, p.cle, aujourdHui)
           return (
             <button key={p.cle} type="button" role="tab" aria-selected={periode === p.cle} disabled={n === 0}
-              className={`em-periode${periode === p.cle ? ' actif' : ''}`} onClick={() => setChoix(p.cle)}>
-              {p.libelle}{p.cle !== 'aujourdhui' && <span className="em-nombre">{n}</span>}
+              className={`em-periode em-periode-${p.cle}${periode === p.cle ? ' actif' : ''}`} onClick={() => setChoix(p.cle)}>
+              <span className="em-periode-point" aria-hidden="true" />{p.libelle}
+              {p.cle !== 'aujourdhui' && <span className="em-nombre">{n}</span>}
             </button>
           )
         })}

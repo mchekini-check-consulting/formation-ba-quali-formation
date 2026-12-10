@@ -6,8 +6,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OngletEmargement } from './OngletEmargement'
 
 // Affichage : pleine largeur du logiciel, et cartes des demi-journées dans un cadre par jour (maquette prototype-sessions ›
-// Émargement, emday2 / emcard) : la date et le nombre de demi-journées en haut du cadre ; dans chaque carte, l'icône et
-// la pastille en haut, la demi-journée et les attendus (ou le formateur) en bas, les boutons en bas à droite.
+// Émargement, emday2 / emcard) : la date et le nombre de demi-journées en haut du cadre.
+// Onglet plus professionnel (prototype-interface-amelioree) : périodes en boutons arrondis séparés, plus de cadre autour
+// de l'onglet ; carte compacte : carré « AM » / « PM », demi-journée, horaires et pastille sur une ligne, ligne d'aide
+// (avec la progression en cours et clôturée), boutons en bas à droite.
 const lire = (fichier) => readFileSync(resolve(process.cwd(), fichier), 'utf-8')
 const EMARGEMENT = lire('src/emargement/emargement.css')
 const INDEX = lire('src/index.css')
@@ -50,8 +52,10 @@ describe('Un cadre par jour, des cartes pour les demi-journées (prototype-sessi
     expect(jour.querySelector('.em-jour-sous').textContent).toBe('2 demi-journées')
     expect(jour.querySelectorAll('article')).toHaveLength(2)
     const cadre = regle(EMARGEMENT, '.em-jour')
-    expect(cadre).toContain('border:1px solid var(--line)')
+    expect(cadre).toContain('border:1px solid #E5EAED')
     expect(cadre).toContain('border-radius:16px')
+    // un seul cadre par jour : plus de cadre (card) autour de l'onglet
+    expect(jour.closest('.em-onglet').className).toBe('em-onglet')
     expect(regle(EMARGEMENT, '.em-jour-sous')).toContain('margin-left:auto')
   })
 
@@ -61,37 +65,82 @@ describe('Un cadre par jour, des cartes pour les demi-journées (prototype-sessi
     expect(carte.closest('.em-jour').querySelector('.em-jour-sous').textContent).toBe('1 demi-journée')
   })
 
-  it('matin : soleil sur fond vert, pastille en haut à droite ; en bas le texte puis les boutons', async () => {
+  it('matin : carré « AM » vert, « Matin », horaires et pastille sur une ligne ; la ligne d’aide ; les boutons en bas', async () => {
     afficher(feuille('A_LANCER'))
     const carte = await screen.findByRole('article', { name: 'Matin 9 h 00 – 12 h 30' })
     expect(carte.className).toBe('em-demi em-demi-matin')
-    const [haut, bas] = carte.children
-    expect(haut.firstElementChild.className).toBe('em-demi-ic')
-    expect(haut.lastElementChild.className).toMatch(/^pill /)
-    expect(haut.lastElementChild.textContent).toBe('À lancer')
-    expect(haut.querySelector('.em-demi-ic svg')).toBeTruthy()
-    expect(bas.querySelector('.em-demi-texte').textContent).toBe('Matin 9 h 00 – 12 h 302 apprenants attendus')
-    expect([...bas.querySelectorAll('.em-demi-actions button')].map((b) => b.textContent)).toEqual(['Ouvrir', '▶ Lancer'])
-    expect(regle(EMARGEMENT, '.em-demi-matin .em-demi-ic')).toContain('#0F766E')
+    const [haut, actions] = carte.children
+    const carre = haut.firstElementChild
+    expect([carre.className, carre.textContent, carre.getAttribute('aria-hidden')]).toEqual(['em-demi-ic', 'AM', 'true'])
+    const tete = haut.querySelector('.em-demi-tete')
+    expect(tete.textContent).toBe('Matin 9 h 00 – 12 h 30À lancer')
+    expect(tete.lastElementChild.className).toMatch(/^pill /)
+    expect(haut.querySelector('.em-demi-sous').textContent).toBe('2 apprenants attendus')
+    expect(haut.querySelector('.em-progres')).toBeNull()
+    expect(actions.className).toBe('em-demi-actions')
+    expect([...actions.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Ouvrir', '▶ Lancer'])
+    expect(regle(EMARGEMENT, '.em-demi-matin .em-demi-ic')).toBe('background:#0F766E')
+    expect(regle(EMARGEMENT, '.em-demi-ic')).toContain('color:#fff')
   })
 
-  it('après-midi en cours : coucher de soleil sur fond bleu canard, le formateur, « Voir la feuille » et « QR code »', async () => {
+  it('après-midi en cours : carré « PM » vert foncé, fond orange clair, le formateur, la barre et « 1 / 2 signés »', async () => {
     afficher(feuille('EN_COURS', { periode: 'APRES_MIDI', periode_libelle: 'Après-midi', heure_debut: '13h30', heure_fin: '17h00', signes: 1 }))
     const carte = await screen.findByRole('article', { name: 'Après-midi 13 h 30 – 17 h 00' })
-    expect(carte.className).toBe('em-demi em-demi-apres')
-    expect(carte.querySelector('.em-demi-texte p').textContent).toBe('Nadia Benali')
+    expect(carte.className).toBe('em-demi em-demi-apres em-demi-en-cours')
+    expect(carte.querySelector('.em-demi-ic').textContent).toBe('PM')
+    expect(carte.querySelector('.em-demi-sous').textContent).toBe('Nadia Benali1 / 2 signés')
+    expect(carte.querySelector('.em-progres span').style.width).toBe('50%')
+    expect(carte.querySelector('.em-progres').getAttribute('aria-hidden')).toBe('true')
     expect([...carte.querySelectorAll('.em-demi-actions button')].map((b) => b.textContent)).toEqual(['Voir la feuille', 'QR code'])
-    expect(regle(EMARGEMENT, '.em-demi-apres .em-demi-ic')).toContain('#0E7490')
+    expect(regle(EMARGEMENT, '.em-demi-apres .em-demi-ic')).toBe('background:#0B3B36')
+    expect(regle(EMARGEMENT, '.em-demi-en-cours')).toBe('border-color:#F2C27A;background:#FFFCF6')
+    expect(regle(EMARGEMENT, '.em-progres')).toContain('width:90px')
   })
 
-  it('cartes de 176 px, boutons de 36 px en bas à droite ; survol ; rien si animations réduites ; petit écran', () => {
-    expect(regle(EMARGEMENT, '.em-demi')).toContain('min-height:176px')
-    expect(regle(EMARGEMENT, '.em-demi-actions .btn')).toContain('height:36px')
-    expect(regle(EMARGEMENT, '.em-demi-actions')).toContain('margin-left:auto')
+  it('clôturée : la progression ; session annulée : pas de ligne de boutons', async () => {
+    afficher(feuille('CLOTUREE', { signes: 2 }))
+    const carte = await screen.findByRole('article', { name: 'Matin 9 h 00 – 12 h 30' })
+    expect(carte.querySelector('.em-signes').textContent).toBe('2 / 2 signés')
+    expect(carte.querySelector('.em-progres span').style.width).toBe('100%')
+    cleanup()
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ aujourd_hui: '2026-12-07', feuilles: [feuille('A_LANCER')] }) })))
+    render(<MemoryRouter><OngletEmargement session={{ id: 5, statut: 'ANNULEE' }} /></MemoryRouter>)
+    expect((await screen.findByRole('article', { name: 'Matin 9 h 00 – 12 h 30' })).querySelector('.em-demi-actions')).toBeNull()
+  })
+
+  it('cartes compactes, boutons de 32 px en bas à droite après un trait fin ; survol ; côte à côte puis empilées sous 1150 px', () => {
+    expect(regle(EMARGEMENT, '.em-demi')).not.toContain('min-height')
+    expect(regle(EMARGEMENT, '.em-demi-actions .btn')).toContain('height:32px')
+    expect(regle(EMARGEMENT, '.em-demi-actions')).toContain('justify-content:flex-end')
+    expect(regle(EMARGEMENT, '.em-demi-actions')).toContain('border-top:1px solid #EEF2F4')
     expect(regle(EMARGEMENT, '.em-demi:hover')).toContain('border-color:var(--brand)')
     expect(regle(EMARGEMENT, '.em-demi:hover')).toContain('box-shadow')
     expect(EMARGEMENT).toContain('@media (prefers-reduced-motion:reduce){.em-demi{transition:none}}')
-    expect(EMARGEMENT).toContain('@media (max-width:900px){.em-demis{grid-template-columns:1fr}}')
-    expect(EMARGEMENT).toMatch(/@media \(max-width:640px\)\{[^\n]*\.em-demi-bas\{flex-direction:column/)
+    expect(EMARGEMENT).toContain('@media (max-width:1150px){.em-demis{grid-template-columns:1fr}}')
+  })
+})
+
+describe('Choix de la période : boutons arrondis séparés', () => {
+  it('un point de couleur par période, compteur en pastille ; bouton actif vert ; rôle tab, désactivé si vide', async () => {
+    afficher([feuille('A_LANCER'), feuille('A_VENIR', { id: 2, date: '2026-12-09' })])
+    const aujourdhui = await screen.findByRole('tab', { name: 'Aujourd’hui' })
+    const avenir = screen.getByRole('tab', { name: /^À venir/ })
+    const passees = screen.getByRole('tab', { name: /^Passées/ })
+    expect(aujourdhui.getAttribute('aria-selected')).toBe('true')
+    expect(aujourdhui.className).toBe('em-periode em-periode-aujourdhui actif')
+    expect(passees.disabled).toBe(true)
+    expect(avenir.querySelector('.em-periode-point').getAttribute('aria-hidden')).toBe('true')
+    expect(avenir.querySelector('.em-nombre').textContent).toBe('1')
+    const bouton = regle(EMARGEMENT, '.em-periode')
+    expect(bouton).toContain('height:38px')
+    expect(bouton).toContain('border-radius:999px')
+    expect(bouton).toContain('font-size:14px')
+    expect(regle(EMARGEMENT, '.em-periode-aujourdhui .em-periode-point')).toBe('background:#0F766E')
+    expect(regle(EMARGEMENT, '.em-periode-avenir .em-periode-point')).toBe('background:#2563EB')
+    expect(regle(EMARGEMENT, '.em-periode-point')).toContain('background:#94A3B8')
+    expect(regle(EMARGEMENT, '.em-periode.actif')).toContain('background:#0F766E')
+    expect(regle(EMARGEMENT, '.em-periode.actif')).toContain('color:#fff')
+    expect(regle(EMARGEMENT, '.em-nombre')).toContain('background:#EEF2F4')
+    expect(regle(EMARGEMENT, '.em-periode:focus-visible')).toBe('outline:2px solid #0F766E;outline-offset:2px')
   })
 })

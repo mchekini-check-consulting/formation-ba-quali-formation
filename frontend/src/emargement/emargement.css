@@ -2,7 +2,7 @@
    page du QR code scanné, Paramètres › Émargement (maquette : prototype-sessions) */
 .em-aide{font-size:13px;color:var(--ink-3)}
 .em-lien{border:0;background:none;padding:0;color:var(--brand-text);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
-.em-nombre{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--surface-2);font-size:12px;font-weight:700;color:var(--ink-2)}
+.em-nombre{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#EEF2F4;font-size:11px;font-weight:700;color:#475569}
 .em-p-gris{background:var(--surface-2);color:var(--ink-3)}
 .em-p-attention{background:var(--warn-soft);color:var(--warn)}
 .em-p-info{background:var(--info-soft);color:var(--info)}
@@ -10,14 +10,24 @@
 .em-p-ko{background:var(--danger-soft);color:var(--danger)}
 
 /* Onglet Émargement */
-.em-onglet{display:flex;flex-direction:column;gap:16px}
-.em-periodes{display:inline-flex;align-self:flex-start;gap:4px;padding:4px;border-radius:12px;background:var(--surface-2)}
-.em-periode{border:0;background:none;padding:7px 14px;border-radius:9px;font:inherit;font-weight:600;color:var(--ink-2);cursor:pointer}
-.em-periode.actif{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0 / 8%)}
+.em-onglet{display:flex;flex-direction:column;gap:16px;padding-top:8px}
+/* Choix de la période (prototype-interface-amelioree) : boutons arrondis séparés, un point de couleur avant le texte ;
+   bouton actif en vert, texte et point blancs. Le compteur sur le bouton actif : pastille vert foncé (#0B5A54), car
+   le blanc à 22 % du modèle ne donne que 3,6:1 avec le texte blanc (4,5:1 demandé) */
+.em-periodes{display:flex;flex-wrap:wrap;align-self:flex-start;gap:8px}
+.em-periode{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
+.em-periode .em-nombre{margin-left:0}
+.em-periode-point{flex:none;width:8px;height:8px;border-radius:50%;background:#94A3B8}
+.em-periode-aujourdhui .em-periode-point{background:#0F766E}
+.em-periode-avenir .em-periode-point{background:#2563EB}
+.em-periode.actif{background:#0F766E;border-color:#0F766E;color:#fff;font-weight:600}
+.em-periode.actif .em-periode-point{background:#fff}
+.em-periode.actif .em-nombre{background:#0B5A54;color:#fff}
+.em-periode:focus-visible{outline:2px solid #0F766E;outline-offset:2px}
 .em-periode:disabled{opacity:.45;cursor:default}
 /* Un cadre blanc par jour, des cartes pour les demi-journées (maquette prototype-sessions, emday2 / emcard ;
    même style que l'accueil de la Bibliothèque) */
-.em-jour{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px 22px 22px}
+.em-jour{background:var(--surface);border:1px solid #E5EAED;border-radius:16px;padding:18px 20px}
 .em-jour-tete{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:14px}
 .em-jour h3{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0;font-size:16px}
 .em-jour-sous{margin-left:auto;font-size:13px;color:var(--ink-3);white-space:nowrap}
@@ -28,20 +38,29 @@
 .em-plus-b:hover{background:var(--brand-soft);border-color:var(--brand)}
 .em-plus-b:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .em-demis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-@media (max-width:900px){.em-demis{grid-template-columns:1fr}}
-.em-demi{min-width:0;min-height:176px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;padding:20px 22px;border:1px solid var(--line);border-radius:14px;background:var(--surface);transition:box-shadow .15s,border-color .15s}
+@media (max-width:1150px){.em-demis{grid-template-columns:1fr}}
+/* Carte compacte d'une demi-journée : carré « AM » / « PM » (texte blanc : 5,5:1 et 12:1), demi-journée, horaires et
+   pastille sur une ligne, ligne d'aide dessous ; boutons de 32 px en bas à droite, après un trait fin */
+.em-demi{min-width:0;display:flex;flex-direction:column;gap:14px;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface);transition:box-shadow .15s,border-color .15s}
 .em-demi:hover{box-shadow:0 8px 22px rgba(16,24,40,.07);border-color:var(--brand)}
-.em-demi-haut{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
-.em-demi-ic{flex:none;width:48px;height:48px;border-radius:13px;display:grid;place-items:center}
-.em-demi-matin .em-demi-ic{background:#E3F4EF;color:#0F766E}
-.em-demi-apres .em-demi-ic{background:#E0F2F7;color:#0E7490}
-.em-demi-bas{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 16px}
-.em-demi-texte{display:flex;flex-direction:column;gap:2px;flex:1 1 160px;min-width:0}
-.em-demi-tete b{font-size:17px}
-.em-demi p{margin:0;font-size:13.5px}
-.em-demi-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin-left:auto}
-.em-demi-actions .btn{height:36px;padding:0 14px}
-@media (max-width:640px){.em-jour{padding:16px}.em-demi{padding:16px}.em-demi-bas{flex-direction:column;align-items:stretch}.em-demi-texte{flex:none}.em-demi-actions{justify-content:flex-start;margin-left:0}}
+.em-demi-en-cours{border-color:#F2C27A;background:#FFFCF6}
+.em-demi-haut{display:flex;align-items:center;gap:14px;min-width:0}
+.em-demi-ic{flex:none;width:48px;height:48px;border-radius:12px;display:grid;place-items:center;color:#fff;font-size:14px;font-weight:700}
+.em-demi-matin .em-demi-ic{background:#0F766E}
+.em-demi-apres .em-demi-ic{background:#0B3B36}
+.em-demi-texte{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.em-demi-tete{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.em-demi-tete b{font-size:15px}
+.em-demi-tete .em-aide{font-size:13px}
+.em-demi-tete .pill{margin-left:auto;align-self:center}
+.em-demi p{margin:0;font-size:13px}
+.em-demi-sous{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.em-progres{flex:none;width:90px;height:6px;border-radius:999px;background:#E5EAED;overflow:hidden}
+.em-progres span{display:block;height:100%;border-radius:999px;background:#0F766E}
+.em-signes{font-size:12px;font-weight:600;color:var(--ink-2)}
+.em-demi-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid #EEF2F4}
+.em-demi-actions .btn{height:32px;padding:0 12px}
+@media (max-width:640px){.em-jour{padding:16px}.em-demi{padding:14px}.em-demi-actions{justify-content:flex-start}}
 @media (prefers-reduced-motion:reduce){.em-demi{transition:none}}
 
 /* Feuille en consultation : pleine largeur, présentation du PDF */
