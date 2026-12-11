@@ -49,7 +49,7 @@ describe('Page Sessions et planning', () => {
     afficher()
     const carte = (await screen.findByText('Excel avancé')).closest('article')
     expect(carte.textContent).toBe('18 – 19 nov.DemainExcel avancéLieuLyonFormateurNadia Haddad3 / 8 inscrits')
-    expect(carte.dataset.av).toBe('demain') // couleur « Demain »
+    expect(carte.dataset.av).toBe('avenir') // couleur « À venir »
     const barre = within(carte).getByRole('img', { name: '3 inscrits sur 8 places' })
     expect(barre.firstChild.style.width).toBe('38%')
     // Toute la carte ouvre la fiche : un seul lien, celui de la formation
@@ -60,7 +60,7 @@ describe('Page Sessions et planning', () => {
     expect(within(entete).getByRole('button', { name: /Nouvelle session/ })).toBeTruthy()
     expect(within(entete).getByRole('button', { name: /Parties prenantes/ })).toBeTruthy()
     expect(within(screen.getByRole('list', { name: 'Légende de l’avancement' })).getAllByRole('listitem').map((l) => l.textContent))
-      .toEqual(['En cours', 'Demain', 'Cette semaine', 'Plus tard'])
+      .toEqual(['En cours', 'À venir', 'Passée'])
   })
 
   it('onglets avec leur nombre ; « Passées » : la plus récente en tête, absente de « Toutes » (SCRUM-167)', async () => {

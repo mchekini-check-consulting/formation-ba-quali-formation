@@ -65,7 +65,7 @@
 
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{min-height:100%}
-body{font-family:var(--police);background:var(--fond);color:var(--texte);font-size:14.5px;line-height:1.55;-webkit-font-smoothing:antialiased}
+body{font-family:var(--police);background:var(--fond);color:var(--texte);font-size:13.5px;line-height:1.55;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -77,11 +77,11 @@ svg{flex-shrink:0}
 .app{display:flex;align-items:stretch;min-height:100vh}
 
 /* ---------- Barre latérale flottante : toute la hauteur de la fenêtre, fixe au défilement, défile en interne ---------- */
-.sidebar{position:sticky;top:12px;align-self:flex-start;flex:none;width:248px;height:calc(100vh - 24px);margin:12px 0 12px 12px;padding:16px 10px 10px;background:var(--carte);border-radius:16px;box-shadow:var(--sh-side);display:flex;flex-direction:column;gap:6px;overflow-y:auto}
-.logo{display:flex;align-items:center;gap:10px;padding:0 8px 12px;margin-bottom:2px;border-bottom:1px solid var(--line2);font-weight:700;font-size:14px;letter-spacing:-.01em}
-.logo-badge{width:28px;height:28px;border-radius:8px;background:var(--pri);color:#FFFFFF;display:grid;place-items:center;box-shadow:0 4px 12px rgba(15,118,110,.28)}
+.sidebar{position:sticky;top:12px;align-self:flex-start;flex:none;width:232px;height:calc(100vh - 24px);margin:12px 0 12px 12px;padding:16px 10px 10px;background:var(--carte);border-radius:16px;box-shadow:var(--sh-side);display:flex;flex-direction:column;gap:6px;overflow-y:auto}
+.logo{display:flex;align-items:center;gap:10px;padding:0 8px 12px;margin-bottom:2px;border-bottom:1px solid var(--line2);font-weight:700;font-size:13px;letter-spacing:-.01em}
+.logo-badge{width:26px;height:26px;border-radius:8px;background:var(--pri);color:#FFFFFF;display:grid;place-items:center;box-shadow:0 4px 12px rgba(15,118,110,.28)}
 .nav{display:flex;flex-direction:column;gap:2px}
-.nav a,.nav .nav-a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;font-weight:500;font-size:13.5px;color:var(--texte-2);transition:background .15s}
+.nav a,.nav .nav-a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;font-weight:500;font-size:13px;color:var(--texte-2);transition:background .15s}
 .nav a:hover{background:var(--line2);color:var(--texte)}
 .nav .nav-a{cursor:default}
 .nav-bas{margin-top:auto;padding-top:12px}
@@ -92,39 +92,39 @@ svg{flex-shrink:0}
 .contenu .wrap{max-width:none;margin:0}
 /* En-tête : carte blanche. À gauche le titre de la page et, à droite, ses boutons (déposés par la page dans
    .topbar-page : composant EnTetePage) ; puis un séparateur, la cloche et le profil */
-.topbar{display:flex;align-items:center;gap:12px;min-height:56px;margin-bottom:18px;padding:10px 12px 10px 20px;background:var(--carte);border-radius:14px;box-shadow:var(--sh-panel)}
+.topbar{display:flex;align-items:center;gap:12px;min-height:52px;margin-bottom:16px;padding:8px 10px 8px 18px;background:var(--carte);border-radius:14px;box-shadow:var(--sh-panel)}
 .topbar-page{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px}
 .topbar-page:empty{display:none}
-.topbar-page h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
+.topbar-page h1{margin:0;font-size:17.5px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
 .topbar-sep{flex:none;width:1px;height:24px;background:var(--line);margin:0 -6px 0 4px}
 .topbar-page:empty + .topbar-sep{display:none}
 .menu-btn{display:none;background:var(--carte);border:1px solid var(--bordure);border-radius:12px;padding:8px;color:var(--texte-2)}
 .topbar-droite{margin-left:auto;display:flex;align-items:center;gap:10px}
-.icone-btn{position:relative;width:36px;height:36px;border-radius:10px;background:var(--carte);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink2);cursor:pointer}
+.icone-btn{position:relative;width:32px;height:32px;border-radius:10px;background:var(--carte);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink2);cursor:pointer}
 .pastille{position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--vert);border:2px solid var(--carte)}
 .avatar{width:42px;height:42px;border-radius:50%;background:var(--pri-50);color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri-100);display:grid;place-items:center;font-weight:700}
 
 .entete{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:28px}
-.entete h1{font-size:22px;font-weight:700;letter-spacing:-.02em}
-.entete p{color:var(--texte-3);margin-top:2px;font-size:14px}
+.entete h1{font-size:20px;font-weight:700;letter-spacing:-.02em}
+.entete p{color:var(--texte-3);margin-top:2px;font-size:13px}
 
 /* Boutons : .btn, .btn-primary, .btn-line… viennent de styles/maquette.css */
 
 /* ---------- KPI ---------- */
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:32px}
 .kpi{background:var(--carte);border:1px solid var(--bordure);border-radius:var(--rayon-l);padding:20px;box-shadow:var(--ombre)}
-.kpi-label{color:var(--texte-3);font-size:14px;font-weight:600}
-.kpi-valeur{font-size:26px;font-weight:700;margin-top:6px;letter-spacing:-.02em}
+.kpi-label{color:var(--texte-3);font-size:13px;font-weight:600}
+.kpi-valeur{font-size:22px;font-weight:700;margin-top:6px;letter-spacing:-.02em}
 .kpi.mise-en-avant{background:var(--vert);border-color:var(--vert);color:var(--sur-vert)}
 .kpi.mise-en-avant .kpi-label{color:var(--sur-vert);opacity:.85}
 
 /* ---------- Modules ---------- */
-.section-titre{font-size:15.5px;font-weight:700;margin-bottom:14px}
+.section-titre{font-size:14.5px;font-weight:700;margin-bottom:14px}
 .modules{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:32px}
 .module{display:flex;align-items:center;gap:14px;background:var(--carte);border:1px solid var(--bordure);border-radius:var(--rayon);padding:14px 16px;transition:border-color .15s,box-shadow .15s}
 .module:hover{border-color:var(--vert-bordure);box-shadow:0 4px 12px rgba(15,118,110,.08)}
 .module-icone{width:40px;height:40px;border-radius:12px;background:var(--vert-doux);color:var(--vert-texte);display:grid;place-items:center}
-.module h3{font-size:13.5px;font-weight:700}
+.module h3{font-size:13px;font-weight:700}
 .module small{display:block;color:var(--texte-3);font-size:13px}
 .module .fleche{margin-left:auto;color:var(--bordure-forte)}
 .module:hover .fleche{color:var(--vert)}
@@ -133,10 +133,10 @@ svg{flex-shrink:0}
 .grille{display:grid;grid-template-columns:1.5fr 1fr;gap:16px}
 .carte{background:var(--carte);border:1px solid var(--bordure);border-radius:var(--rayon);padding:20px;box-shadow:var(--ombre);min-width:0}
 .carte-titre{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
-.carte-titre h2{font-size:14.5px;font-weight:700}
-.lien{color:var(--vert-texte);font-weight:600;font-size:13.5px}
+.carte-titre h2{font-size:13.5px;font-weight:700}
+.lien{color:var(--vert-texte);font-weight:600;font-size:13px}
 .lien:hover{text-decoration:underline}
-.ligne{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--bordure);font-size:13.5px}
+.ligne{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--bordure);font-size:13px}
 .carte-titre + .ligne{border-top:none}
 .ligne small{display:block;color:var(--texte-3);font-size:13px}
 .tag{font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
@@ -153,7 +153,7 @@ svg{flex-shrink:0}
 
 /* ---------- Responsive ---------- */
 @media (max-width:1200px){.kpis{grid-template-columns:repeat(2,1fr)}.modules{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:1000px){.sidebar{width:232px}.grille{grid-template-columns:1fr}}
+@media (max-width:1000px){.sidebar{width:216px}.grille{grid-template-columns:1fr}}
 /* Téléphone (760 px et moins) : la barre n'est plus fixe ; le bouton menu l'ouvre au-dessus du contenu */
 @media (max-width:760px){
   .sidebar{position:fixed;left:0;top:0;width:290px;height:auto;max-height:calc(100vh - 24px);margin:12px;z-index:20;transform:translateX(calc(-100% - 24px));transition:transform .2s;box-shadow:var(--ombre-forte)}
@@ -175,7 +175,7 @@ svg{flex-shrink:0}
 .nav{gap:2px}
 .nav-section{display:flex;flex-direction:column;gap:2px}
 .nav-titre{margin:0;padding:12px 10px 4px;font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
-.nav a,.nav .nav-a{gap:10px;height:34px;padding:0 10px;font-size:13.5px;font-weight:500;line-height:1.4;color:var(--ink2);white-space:nowrap}
+.nav a,.nav .nav-a{gap:10px;height:32px;padding:0 10px;font-size:13px;font-weight:500;line-height:1.4;color:var(--ink2);white-space:nowrap}
 .nav a svg,.nav .nav-a svg{flex-shrink:0;color:var(--faint)}
 .nav a[aria-current="page"]{background:var(--pri);color:#FFFFFF;font-weight:600;box-shadow:0 2px 8px rgba(15,118,110,.25)}
 .nav a[aria-current="page"] svg{color:#FFFFFF}
@@ -204,16 +204,16 @@ dialog{position:static;inset:auto;width:auto;height:auto;max-width:none;max-heig
 .bh-zone{position:relative}
 button.icone-btn{padding:0;font:inherit}
 .icone-btn[aria-expanded="true"],.bh-profil[aria-expanded="true"]{border-color:var(--vert-bordure);background:var(--vert-doux)}
-.bh-profil{display:flex;align-items:center;gap:4px;height:36px;padding:0 8px 0 4px;border:1px solid var(--line);border-radius:10px;background:var(--carte);color:var(--texte-2);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.bh-profil{display:flex;align-items:center;gap:4px;height:32px;padding:0 8px 0 4px;border:1px solid var(--line);border-radius:10px;background:var(--carte);color:var(--texte-2);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
 .bh-profil .avatar{width:26px;height:26px;font-size:10.5px}
 .bh-chev{display:grid;place-items:center;transition:transform .15s}
 .bh-chev.ouvert{transform:rotate(180deg)}
 .bh-panneau{position:absolute;z-index:30;right:0;top:calc(100% + 8px);min-width:260px;padding:8px;border:1px solid var(--bordure);border-radius:14px;background:var(--carte);box-shadow:0 16px 40px rgba(15,23,42,.16)}
 .bh-notifications{width:320px}
-.bh-notifications h2{font-size:14px;font-weight:700;margin:0;padding:8px 10px 10px;border-bottom:1px solid var(--bordure)}
+.bh-notifications h2{font-size:13px;font-weight:700;margin:0;padding:8px 10px 10px;border-bottom:1px solid var(--bordure)}
 .bh-pastille{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:var(--notif);color:#fff;font-size:10px;font-weight:700;line-height:14px;text-align:center;border:2px solid var(--carte)}
 .bh-liste{list-style:none;margin:0;padding:4px 0 0;max-height:360px;overflow:auto}
-.bh-notif{display:flex;align-items:flex-start;gap:8px;width:100%;padding:10px;border:0;border-radius:10px;background:none;text-align:left;font:inherit;font-size:14px;color:var(--texte-2);cursor:pointer}
+.bh-notif{display:flex;align-items:flex-start;gap:8px;width:100%;padding:10px;border:0;border-radius:10px;background:none;text-align:left;font:inherit;font-size:13px;color:var(--texte-2);cursor:pointer}
 .bh-notif:hover{background:var(--carte-2)}
 .bh-notif.non-lue{color:var(--texte);font-weight:600}
 .bh-point{flex-shrink:0;width:8px;height:8px;margin-top:6px;border-radius:50%;background:#EA580C}
@@ -222,7 +222,7 @@ button.icone-btn{padding:0;font:inherit}
 .bh-vide{margin:0;padding:22px 10px;text-align:center;color:var(--texte-2)}
 .bh-menu{display:flex;flex-direction:column}
 .bh-compte{margin:0 0 6px;padding:8px 10px 10px;border-bottom:1px solid var(--bordure);font-size:13px;color:var(--texte-2);overflow-wrap:anywhere}
-.bh-menu a,.bh-menu button{display:block;width:100%;padding:10px;border:0;border-radius:10px;background:none;text-align:left;font:inherit;font-size:13.5px;color:var(--texte);cursor:pointer;text-decoration:none}
+.bh-menu a,.bh-menu button{display:block;width:100%;padding:10px;border:0;border-radius:10px;background:none;text-align:left;font:inherit;font-size:13px;color:var(--texte);cursor:pointer;text-decoration:none}
 .bh-menu a:hover,.bh-menu button:hover{background:var(--carte-2)}
 .bh-deconnexion{color:var(--danger)!important}
 .bh-erreur{margin:6px 10px 4px;font-size:13px;color:var(--danger)}
@@ -230,6 +230,6 @@ button.icone-btn{padding:0;font:inherit}
 
 /* Page « Bientôt disponible » (SCRUM-19) */
 .bientot{padding:48px 24px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
-.bientot h2{font-size:18px;font-weight:700;margin:0}
+.bientot h2{font-size:16px;font-weight:700;margin:0}
 .bientot .sub{max-width:460px;margin:0}
 .bientot-ic{display:grid;place-items:center;width:60px;height:60px;border-radius:16px;background:var(--vert-doux);color:var(--vert-texte)}

@@ -19,7 +19,7 @@
 .bib-pastille svg{color:#fff}
 .bib-pastille-auto{background:rgba(16,185,129,.28);border-color:rgba(167,243,208,.6)}
 .bib-entete-surtitre{margin:0 0 2px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#A7F3D0}
-.bib-entete h1{margin:0;font-size:18px;font-weight:700;color:#fff}
+.bib-entete h1{margin:0;font-size:16px;font-weight:700;color:#fff}
 .bib-pile{position:relative;flex:none;width:150px;height:92px}
 .bib-feuille{position:absolute;top:4px;width:64px;height:84px;border-radius:9px}
 .bib-feuille-3{left:66px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);transform:rotate(9deg)}
@@ -32,13 +32,13 @@
 /* Titre de section « Modèles communs » et sa précision à côté */
 .bib-communs{margin-top:22px}
 .bib-section-titre{margin:0 0 14px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.bib-section-titre h2{margin:0;font-size:15.5px;font-weight:700;color:var(--ink)}
+.bib-section-titre h2{margin:0;font-size:14.5px;font-weight:700;color:var(--ink)}
 .bib-section-titre small{font-size:13px;font-weight:400;color:#64748B}
 /* SCRUM-276 (maquette prototype-bibliotheque (1)) : cadre blanc « Formations » */
 .bib-cadre{margin-top:18px;padding:22px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
 .bib-cadre-tete{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
-.bib-cadre-tete h2{margin:0;font-size:15.5px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px}
-.bib-cadre-tete p{margin:4px 0 0;font-size:13.5px;color:#64748B}
+.bib-cadre-tete h2{margin:0;font-size:14.5px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px}
+.bib-cadre-tete p{margin:4px 0 0;font-size:13px;color:#64748B}
 .bib-compte{background:#E6F4F1;color:#0F766E;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:700}
 .bib-rubriques{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 /* Accueil-Bibliotheque-nouveau : chaque carte dans sa couleur (--c, texte et icône ; --c-fond, bandeau du haut) :
@@ -55,10 +55,10 @@
 .bib-rubrique-filigrane{position:absolute;right:-6px;bottom:-56px;line-height:0;color:var(--c);opacity:.16}
 .bib-rubrique-haut>:not(.bib-rubrique-filigrane){position:relative}
 .bib-rubrique-bas{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0;padding:18px 20px 20px}
-.bib-rubrique b{font-weight:700;font-size:19px;overflow-wrap:anywhere}
+.bib-rubrique b{font-weight:700;font-size:17.5px;overflow-wrap:anywhere}
 .bib-rubrique-nombre{background:#fff;color:var(--c);font-weight:700;font-size:13px;border-radius:999px;padding:5px 12px;white-space:nowrap;box-shadow:0 2px 8px rgba(15,23,42,.08)}
-.bib-rubrique-nombre strong{font-size:14.5px}
-.bib-rubrique-texte{font-size:14px;line-height:1.5;color:var(--ink-3)}
+.bib-rubrique-nombre strong{font-size:13.5px}
+.bib-rubrique-texte{font-size:13px;line-height:1.5;color:var(--ink-3)}
 .bib-exemples{display:flex;flex-wrap:wrap;gap:6px}
 .bib-exemples span{font-size:12px;background:var(--c-teinte);color:var(--ink-2);border-radius:999px;padding:4px 10px}
 .bib-rubrique-ic{flex:none;width:60px;height:60px;border-radius:14px;display:grid;place-items:center;color:#fff;box-shadow:0 10px 20px var(--c-ombre)}
@@ -67,22 +67,22 @@
 .bib-ic-violet{background:linear-gradient(135deg,#7C3AED,#A78BFA)}
 /* Nombre à gauche, « Ouvrir → » à droite, sur la même ligne en bas de la carte */
 .bib-ligne{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;min-width:0}
-.bib-ouvrir{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:6px;color:#0F766E;font-weight:700;font-size:13.5px}
+.bib-ouvrir{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:6px;color:#0F766E;font-weight:700;font-size:13px}
 .bib-ouvrir svg{transition:transform .15s}
 .bib-rubrique:hover,.bib-tuile:hover{border-color:var(--brand);box-shadow:0 12px 26px rgba(16,24,40,.09);transform:translateY(-2px)}
 .bib-rubrique:hover{border-color:var(--c)}
 /* Lien du bas des cartes des modèles communs : en bas, dans la couleur de la carte */
 /* Bibliotheque-v3 : le lien du bas devient un petit bouton teinté de la couleur de la carte */
-.bib-rubrique .bib-ouvrir{align-self:flex-start;margin:auto 0 0;padding:7px 14px;border-radius:9px;background:var(--c-teinte-lien);color:var(--c);font-size:14px}
+.bib-rubrique .bib-ouvrir{align-self:flex-start;margin:auto 0 0;padding:7px 14px;border-radius:9px;background:var(--c-teinte-lien);color:var(--c);font-size:13px}
 .bib-rubrique:hover .bib-ouvrir svg,.bib-tuile:hover .bib-ouvrir svg{transform:translateX(3px)}
 .bib-rubrique:focus-visible,.bib-tuile:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
-.bib-recherche{width:min(280px,100%);padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px}
+.bib-recherche{width:min(280px,100%);padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px}
 .bib-recherche:focus{outline:2px solid var(--brand-line);border-color:var(--brand)}
 .bib-tuiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
 .bib-tuile{position:relative;min-width:0;height:180px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;color:var(--ink);text-decoration:none;transition:border-color .15s,box-shadow .15s,transform .15s}
-.bib-tuile-initiales{flex:none;width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:14.5px}
+.bib-tuile-initiales{flex:none;width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:13.5px}
 .bib-tuile-bas{display:flex;flex-direction:column;gap:3px;width:100%;min-width:0}
-.bib-tuile-nom{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.bib-tuile-nom{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 /* Bibliotheque-v3 : tuile d'une formation (couleurs du thème --t1, --t2) : liseré de 4 px en haut, halo derrière le
    carré des initiales, ombre colorée du carré, nombre de documents dans une pastille grise */
 .bib-tuile-formation{overflow:hidden}
@@ -107,11 +107,11 @@
 .crd-fenetre{width:min(600px,calc(100vw - 32px))}
 .crd-corps{display:flex;flex-direction:column;gap:14px}
 .crd-corps .field{display:flex;flex-direction:column;gap:6px}
-.crd-libelle{font-weight:600;font-size:13.5px;color:var(--ink);padding:0}
+.crd-libelle{font-weight:600;font-size:13px;color:var(--ink);padding:0}
 .crd-types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .crd-type{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .crd-type svg{color:var(--ink-3);margin-bottom:4px}
-.crd-type b{font-size:13.5px}
+.crd-type b{font-size:13px}
 .crd-type span{font-size:12px;color:var(--ink-3);line-height:1.35}
 .crd-type:hover{border-color:#94A3B8}
 .crd-type.on{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand);background:var(--brand-soft)}
@@ -125,11 +125,11 @@
 @media (max-width:520px){.crd-types{grid-template-columns:1fr}}
 /* Dossier d'une formation sans élément propre (RG-M34) */
 .mod-dossier-vide{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:40px 16px;border:1px dashed var(--line);border-radius:12px;color:var(--ink-3);margin-top:8px}
-.mod-dossier-vide b{color:var(--ink);font-size:14px}
-.mod-dossier-vide span{max-width:520px;font-size:13.5px}
+.mod-dossier-vide b{color:var(--ink);font-size:13px}
+.mod-dossier-vide span{max-width:520px;font-size:13px}
 
 /* Rubrique ou dossier ouvert : « ← Retour » et fil d'Ariane « Bibliothèque › … » */
-.mod-fil{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--ink-3)}
+.mod-fil{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--ink-3)}
 .mod-fil a{color:var(--brand-text);text-decoration:none}
 .mod-fil a:hover{text-decoration:underline}
 .mod-fil b{color:var(--ink);font-weight:600}
@@ -139,9 +139,9 @@
 .mod-titre{align-items:center;justify-content:flex-start}
 .mod-statut{font-size:12.5px;font-weight:600;color:var(--brand-text);background:var(--brand-soft);border-radius:999px;padding:3px 10px}
 .doc-zone{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:24px;overflow-x:auto}
-.doc-feuille{background:#FFFFFF;color:#111827;max-width:794px;margin:0 auto;padding:40px 48px;box-shadow:0 2px 10px rgba(16,24,40,.08);font-size:14px;line-height:1.6}
-.doc-feuille h1{font-size:18px;text-align:center;margin:18px 0 6px;letter-spacing:.01em}
-.doc-feuille h3{font-size:14px;margin:16px 0 6px}
+.doc-feuille{background:#FFFFFF;color:#111827;max-width:794px;margin:0 auto;padding:40px 48px;box-shadow:0 2px 10px rgba(16,24,40,.08);font-size:13px;line-height:1.6}
+.doc-feuille h1{font-size:16px;text-align:center;margin:18px 0 6px;letter-spacing:.01em}
+.doc-feuille h3{font-size:13px;margin:16px 0 6px}
 .doc-feuille p{margin:6px 0}
 .doc-feuille ul,.doc-feuille ol{margin:6px 0;padding-left:22px}
 .doc-entete{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:10px;border-bottom:2px solid #0F766E;text-align:right}
@@ -160,13 +160,13 @@
 .mod-mini-page{position:absolute;top:18px;left:50%;width:794px;margin-left:-119px;transform:scale(.3);transform-origin:top left;pointer-events:none}
 .mod-mini-page .doc-feuille{margin:0}
 .mod-mini::after{content:"";position:absolute;inset:0;background:rgba(16,24,40,0);transition:background .15s}
-.mod-mini-ouvrir{position:absolute;top:50%;left:50%;z-index:1;display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;background:var(--surface);color:var(--ink);font-weight:600;font-size:14px;box-shadow:0 2px 8px rgba(16,24,40,.15);transform:translate(-50%,-50%);opacity:0;transition:opacity .15s}
+.mod-mini-ouvrir{position:absolute;top:50%;left:50%;z-index:1;display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;background:var(--surface);color:var(--ink);font-weight:600;font-size:13px;box-shadow:0 2px 8px rgba(16,24,40,.15);transform:translate(-50%,-50%);opacity:0;transition:opacity .15s}
 .mod-mini:hover::after,.mod-mini:focus-visible::after{background:rgba(16,24,40,.28)}
 .mod-mini:hover .mod-mini-ouvrir,.mod-mini:focus-visible .mod-mini-ouvrir{opacity:1}
 
 /* Nom avec le repère de couleur du document, statut, puis lien et bouton */
 .mod-modele-corps{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px 16px 16px;flex:1}
-.mod-modele-nom{display:inline-flex;align-items:center;gap:8px;color:var(--ink);font-weight:600;font-size:14px;text-decoration:none}
+.mod-modele-nom{display:inline-flex;align-items:center;gap:8px;color:var(--ink);font-weight:600;font-size:13px;text-decoration:none}
 .mod-modele-nom:hover{text-decoration:underline}
 .mod-modele-nom::before{content:"";flex:none;width:10px;height:10px;border-radius:2px;background:var(--repere)}
 .mod-type-convention,.mod-type-contrat,.mod-type-contrat_sous_traitance{--repere:#9333EA}
@@ -182,7 +182,7 @@
 .mod-statut-importe{background:var(--ok-soft);color:var(--ok)}
 .mod-modele-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin-top:auto;flex-wrap:wrap}
 .mod-modele-actions .btn{margin-left:auto}
-.mod-retablir{padding:0;border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:var(--brand-text);text-decoration:underline}
+.mod-retablir{padding:0;border:0;background:none;font:inherit;font-size:13px;font-weight:600;color:var(--brand-text);text-decoration:underline}
 .mod-retablir:disabled,.mod-modele-actions .btn:disabled{opacity:.55;cursor:not-allowed}
 @media (prefers-reduced-motion:reduce){.mod-mini::after,.mod-mini-ouvrir{transition:none}}
 
@@ -193,7 +193,7 @@
 .mod-entete .mod-erreur{flex-basis:100%}
 .mod-actions{display:flex;flex-wrap:wrap;gap:8px}
 .mod-actions .btn:disabled,.mod-word:disabled{opacity:.55;cursor:not-allowed}
-.mod-erreur{margin:4px 0 0;color:var(--danger);font-weight:600;font-size:14px}
+.mod-erreur{margin:4px 0 0;color:var(--danger);font-weight:600;font-size:13px}
 /* SCRUM-249 (compléments) : colonne de droite élargie à 340 px pour que la carte « Signature électronique » soit lisible */
 .mod-editeur{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
 .edt{display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -204,7 +204,7 @@
 .edt-btn:disabled{opacity:.4;cursor:not-allowed}
 .edt-btn:focus-visible,.edt-style:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
 .edt-sep{width:1px;height:22px;margin:0 2px;background:var(--line)}
-.edt-style{height:34px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px}
+.edt-style{height:34px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px}
 .edt-couleur{grid-template-rows:auto 3px;gap:1px;align-content:center}
 .edt-couleur-barre{width:16px;height:3px;border-radius:2px}
 .edt-couleur input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
@@ -215,10 +215,10 @@
 .edt-feuille .doc-variable{cursor:default}
 .edt-feuille .ProseMirror-selectednode{outline:2px solid #2563EB;outline-offset:1px;border-radius:4px}
 .mod-variables{display:flex;flex-direction:column;gap:12px;position:sticky;top:0}
-.mod-word{cursor:pointer;padding:12px;border:1px dashed var(--brand-line);border-radius:10px;background:var(--surface);color:var(--brand-text);font:inherit;font-weight:600;font-size:14px}
+.mod-word{cursor:pointer;padding:12px;border:1px dashed var(--brand-line);border-radius:10px;background:var(--surface);color:var(--brand-text);font:inherit;font-weight:600;font-size:13px}
 /* Panneau Variables (SCRUM-214, maquette SCRUM-214-1) : catégories (RG10) et variables en étiquettes à cliquer ou glisser */
 .pv{padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;max-height:calc(100vh - 120px);overflow-y:auto}
-.pv h2{margin:0 0 8px;font-size:15.5px}
+.pv h2{margin:0 0 8px;font-size:14.5px}
 .pv-categorie h3{margin:18px 0 8px;font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
 .pv-liste{display:flex;flex-wrap:wrap;gap:6px}
 .pv-variable{border:0;font-family:inherit;font-size:13px;padding:3px 8px;cursor:grab;text-align:left}
@@ -227,7 +227,7 @@
 .pv-variable:disabled{opacity:.5;cursor:not-allowed}
 /* Barre : outils, puis la case « Aperçu avec des données d'exemple » ; aperçu : valeurs d'exemple en vert */
 .edt-outils{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:0;padding:0;border:0;min-width:0}
-.edt-apercu-case{display:inline-flex;align-items:center;gap:8px;margin-top:6px;font-size:14px;color:var(--ink-2);cursor:pointer}
+.edt-apercu-case{display:inline-flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;color:var(--ink-2);cursor:pointer}
 .edt-apercu-case input{width:16px;height:16px;accent-color:var(--brand)}
 .edt-apercu .doc-variable{background:#ECFDF5;color:#047857}
 @media (max-width:1100px){.mod-editeur{grid-template-columns:1fr}.mod-variables{position:static}}
@@ -236,23 +236,23 @@
 /* Import d'un document Word (SCRUM-215, maquette SCRUM-215-1) : guide orange, encadré « Document importé » */
 .mod-guide{display:flex;align-items:flex-start;gap:16px;padding:16px 20px;border:1px solid var(--warn-line);border-radius:12px;background:#FFF7ED;color:var(--ink)}
 .mod-guide>div{flex:1;min-width:0}
-.mod-guide h2{margin:0 0 6px;font-size:14px;font-weight:700}
-.mod-guide p{margin:0;color:var(--ink-2);font-size:14px}
-.mod-guide ol{margin:10px 0 0;padding-left:22px;font-size:14px;color:var(--ink-2)}
+.mod-guide h2{margin:0 0 6px;font-size:13px;font-weight:700}
+.mod-guide p{margin:0;color:var(--ink-2);font-size:13px}
+.mod-guide ol{margin:10px 0 0;padding-left:22px;font-size:13px;color:var(--ink-2)}
 .mod-guide li+li{margin-top:2px}
 .mod-guide .btn{flex:none;background:var(--surface)}
 .mod-importe{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;color:var(--ink-2)}
 .mod-importe svg{flex:none}
-.mod-importe p{flex:1;min-width:0;margin:0;display:flex;flex-direction:column;font-size:14px}
+.mod-importe p{flex:1;min-width:0;margin:0;display:flex;flex-direction:column;font-size:13px}
 .mod-importe p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-3)}
 
-.mod-word-petit{flex:none;padding:8px 12px;font-size:13.5px}
+.mod-word-petit{flex:none;padding:8px 12px;font-size:13px}
 @media (max-width:640px){.mod-guide{flex-direction:column}}
 
 /* SCRUM-217 : fenêtre « <Document> · Modèle d'origine » (maquettes SCRUM-217-1/2), lecture seule */
 .mod-fenetre{position:static;margin:0;padding:0;border:0;width:min(820px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--surface);color:var(--ink);border-radius:20px;box-shadow:var(--shadow)}
 .mod-fenetre-tete{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
-.mod-fenetre-tete h2{margin:0;font-size:14.5px;font-weight:700}
+.mod-fenetre-tete h2{margin:0;font-size:13.5px;font-weight:700}
 .mod-fenetre-doc{flex:1;min-height:0;overflow:auto;padding:16px;background:var(--bg)}
 .mod-fenetre-pied{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid var(--line)}
 .mod-fenetre-rappel{flex:1;min-width:200px;margin:0;font-size:12.5px;color:var(--ink-3)}
@@ -262,8 +262,8 @@
 /* SCRUM-218 : fenêtre « Dupliquer » (maquette SCRUM-218-1), pastille de la formation et bandeau de l'éditeur (218-2) */
 .mod-dup{width:min(440px,100%)}
 .mod-dup-corps{display:flex;flex-direction:column;gap:12px;padding:22px 22px 18px}
-.mod-dup-corps h2{margin:0;font-size:14.5px;font-weight:700}
-.mod-dup-corps p{margin:0;font-size:13.5px;color:var(--ink-2)}
+.mod-dup-corps h2{margin:0;font-size:13.5px;font-weight:700}
+.mod-dup-corps p{margin:0;font-size:13px;color:var(--ink-2)}
 .mod-dup-corps .field{display:flex;flex-direction:column;gap:6px}
 .mod-dup-corps label{font-size:12.5px;font-weight:600;color:var(--ink)}
 .mod-dup-corps select{width:100%;padding:8px 10px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
@@ -279,17 +279,17 @@
 .frm-barre-actions .btn:disabled,.mod-modele-actions .btn:disabled{opacity:.55;cursor:not-allowed}
 .frm-depart{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;max-width:620px;margin:24px auto 0}
 .frm-depart-carte{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 22px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font:inherit;color:var(--ink);text-align:center}
-.frm-depart-carte b{font-size:15.5px}
-.frm-depart-carte span:not(.frm-depart-ic){color:var(--ink-3);font-size:13.5px}
+.frm-depart-carte b{font-size:14.5px}
+.frm-depart-carte span:not(.frm-depart-ic){color:var(--ink-3);font-size:13px}
 .frm-depart-carte:disabled{cursor:not-allowed}
 .frm-depart-ic{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--brand-soft);color:var(--brand);margin-bottom:6px}
 
 /* Page d'un questionnaire ou d'un quiz (PageFormulaire) : même présentation pour tous, sans mise en forme (RG50) */
-.pf-page{background:#FFFFFF;color:#1E293B;max-width:794px;margin:0 auto;padding:40px 48px;box-shadow:0 2px 10px rgba(16,24,40,.08);font-size:13.5px;line-height:1.5}
+.pf-page{background:#FFFFFF;color:#1E293B;max-width:794px;margin:0 auto;padding:40px 48px;box-shadow:0 2px 10px rgba(16,24,40,.08);font-size:13px;line-height:1.5}
 .pf-entete{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:2px solid #0F766E;padding-bottom:10px;margin-bottom:16px;font-size:11.5px;color:#475569}
 .pf-logo{font-weight:700;letter-spacing:.12em;color:#0F766E}
-.pf-page h1{font-size:15.5px;text-align:center;letter-spacing:.04em;margin:6px 0 14px;color:#0F172A}
-.pf-page h2{font-size:14px;color:#0F766E;border-bottom:1px solid #E2E8F0;padding-bottom:4px;margin:18px 0 8px}
+.pf-page h1{font-size:14.5px;text-align:center;letter-spacing:.04em;margin:6px 0 14px;color:#0F172A}
+.pf-page h2{font-size:13px;color:#0F766E;border-bottom:1px solid #E2E8F0;padding-bottom:4px;margin:18px 0 8px}
 .pf-intro{color:#334155;margin:0 0 6px}
 .pf-question{margin:6px 0 10px}
 .pf-intitule{margin:0 0 4px;color:#0F172A;font-weight:600}
@@ -310,7 +310,7 @@
 
 /* SCRUM-236 : page d'un questionnaire ou d'un quiz (maquettes SCRUM-236-1/2/3) */
 .frm-titre{display:flex;flex-direction:column;gap:8px}
-.frm-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0;color:var(--ink-3);font-size:13.5px}
+.frm-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0;color:var(--ink-3);font-size:13px}
 .frm-outils{display:flex;align-items:center;gap:12px;margin:16px 0 12px;padding:8px 14px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
 .frm-outils .edt-apercu-case{margin-top:0}
 .frm-feuille{padding:24px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px}
@@ -332,16 +332,16 @@
 .frm-panneau .mod-word:disabled,.frm-panneau .pm-lien:disabled{opacity:.6;cursor:not-allowed}
 .frm-modele-excel{align-self:flex-end}
 .frm-types{display:flex;flex-wrap:wrap;gap:8px}
-.frm-type{padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
+.frm-type{padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
 .frm-type:hover{border-color:var(--brand);color:var(--brand-text)}
 .pm-champ,.pm-titre{width:100%;box-sizing:border-box;font:inherit;color:inherit;border:1px dashed transparent;border-radius:6px;background:transparent;padding:3px 6px;resize:none;box-shadow:none}
 .pm-champ:hover,.pm-titre:not(:disabled):hover{border-color:#CBD5E1}
 .pm-champ:focus,.pm-titre:focus{outline:none;border:1px solid #0F766E;background:#F8FAFC}
-.pm-titre{display:block;margin:6px 0 14px;font-size:15.5px;font-weight:700;text-align:center;color:#0F172A}
+.pm-titre{display:block;margin:6px 0 14px;font-size:14.5px;font-weight:700;text-align:center;color:#0F172A}
 .pm-titre:disabled{opacity:1;color:#0F172A;cursor:default}
 .pf-modification .pf-intro{display:block}
 .pm-partie{display:flex;align-items:center;gap:6px;border-bottom:1px solid #E2E8F0;margin:18px 0 8px}
-.pm-partie-titre{font-size:14px;font-weight:700;color:#0F766E}
+.pm-partie-titre{font-size:13px;font-weight:700;color:#0F766E}
 .pm-actions{display:inline-flex;gap:2px;margin-left:auto;flex:none}
 .pm-partie .pm-actions{opacity:0;transition:opacity .15s}
 .pm-partie:hover .pm-actions,.pm-partie:focus-within .pm-actions{opacity:1}
@@ -354,8 +354,8 @@
 .pm-question.pm-erreur{border-color:#FCA5A5;background:#FFF8F8}
 .pm-barre{display:none;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
 .pm-question:hover .pm-barre,.pm-question:focus-within .pm-barre{display:flex}
-.pm-barre select{font:inherit;font-size:13.5px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
-.pm-obligatoire{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer}
+.pm-barre select{font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.pm-obligatoire{display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
 .pm-obligatoire input{position:absolute;opacity:0;width:1px;height:1px}
 .pm-obligatoire span{position:relative;width:34px;height:20px;border-radius:999px;background:#CBD5E1;transition:background .15s}
 .pm-obligatoire span::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#FFFFFF;transition:left .15s}
@@ -368,16 +368,16 @@
 .pm-intitule .pf-obligatoire{padding-top:4px}
 .pm-options{display:flex;flex-direction:column;gap:4px;margin:4px 0 0 22px}
 .pm-option{display:flex;align-items:center;gap:8px}
-.pm-x{width:26px;height:26px;border:0;border-radius:50%;background:none;color:#64748B;font-size:16px;cursor:pointer;opacity:0}
+.pm-x{width:26px;height:26px;border:0;border-radius:50%;background:none;color:#64748B;font-size:15px;cursor:pointer;opacity:0}
 .pm-question:hover .pm-x,.pm-question:focus-within .pm-x{opacity:1}
 .pm-x:hover{background:#FEF3F2;color:#B42318}
-.pm-lien{align-self:flex-start;border:0;background:none;padding:4px 0;font:inherit;font-size:13.5px;color:var(--brand-text);text-decoration:underline;cursor:pointer}
+.pm-lien{align-self:flex-start;border:0;background:none;padding:4px 0;font:inherit;font-size:13px;color:var(--brand-text);text-decoration:underline;cursor:pointer}
 .pm-reponse{margin-left:4px}
 .pm-raison{margin:6px 0 0;color:#B42318;font-size:13px;font-weight:600}
-.pm-ajouter{display:inline-flex;align-items:center;gap:6px;margin:4px 0 8px;padding:4px 8px;border:1px dashed transparent;border-radius:8px;background:none;font:inherit;font-size:13.5px;color:var(--brand-text);cursor:pointer}
+.pm-ajouter{display:inline-flex;align-items:center;gap:6px;margin:4px 0 8px;padding:4px 8px;border:1px dashed transparent;border-radius:8px;background:none;font:inherit;font-size:13px;color:var(--brand-text);cursor:pointer}
 .pm-ajouter:hover{border-color:var(--brand-line);background:var(--brand-soft)}
 /* SCRUM-239 : quiz (maquettes SCRUM-239-1/2) : points, objectif, bonne réponse, paramètres */
-.pm-petit{display:inline-flex;align-items:center;gap:6px;font-size:13.5px}
+.pm-petit{display:inline-flex;align-items:center;gap:6px;font-size:13px}
 .pm-petit input{width:64px;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:8px}
 .pm-petit select{padding:4px 6px}
 .pm-bonne{flex:none;width:18px;height:18px;padding:0;border:2px solid #9AA7AD;border-radius:50%;background:#FFFFFF;cursor:pointer}
@@ -392,7 +392,7 @@
 .pf-bonne{background:#ECFDF5;border-radius:6px;font-weight:600}
 .pf-bonne-texte{margin-left:8px;font-size:12px;color:var(--brand);font-weight:600}
 .frm-parametres{display:flex;flex-direction:column;gap:10px}
-.frm-champ{display:flex;flex-direction:column;gap:4px;font-size:13.5px;font-weight:600;color:var(--ink-2)}
+.frm-champ{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--ink-2)}
 .frm-champ input{font:inherit;font-weight:400;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 @media (max-width:1100px){.frm-edition{grid-template-columns:1fr}.frm-panneau{position:static}}
 @media (max-width:760px){.pm-barre{display:flex}.pm-x,.pm-partie .pm-actions{opacity:1}}
@@ -404,7 +404,7 @@
 .frm-depot-survol{background:var(--brand-soft);border-style:solid}
 .frm-import .frm-modele-excel{align-self:flex-end;font-size:12.5px}
 .frm-bandeau-import{align-items:center}
-.frm-bandeau-import p{flex:1;margin:0;font-size:14px}
+.frm-bandeau-import p{flex:1;margin:0;font-size:13px}
 .pm-question.pm-a-verifier{border-color:#FCD34D;background:#FFFCF0}
 .pm-a-verifier-texte{margin:6px 0 0;color:#92400E;font-size:13px}
 .frm-fenetre-import{max-width:520px}
@@ -420,7 +420,7 @@
 
 /* SCRUM-249 : carte « Signature électronique » (au-dessus de « Variables ») et zones de signature en bas du document */
 .sig-carte{display:flex;flex-direction:column;gap:10px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
-.sig-carte h2{margin:0;font-size:15.5px}
+.sig-carte h2{margin:0;font-size:14.5px}
 /* Carte repliable : titre cliquable, résumé quand elle est fermée, flèche tournée quand elle est ouverte */
 .sig-bascule{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:10px;row-gap:2px;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .sig-bascule:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:4px}
@@ -433,8 +433,8 @@
 /* « Qui signe en premier ? » : poignée, numéro, nom, flèches ↑ ↓ */
 .sig-sous-titre{margin:0 0 6px;font-size:13px;font-weight:600}
 .sig-ordre{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
-.sig-ordre-ligne{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:14px;cursor:grab}
-.sig-poignee{color:var(--ink-3);font-size:14.5px;line-height:1}
+.sig-ordre-ligne{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13px;cursor:grab}
+.sig-poignee{color:var(--ink-3);font-size:13.5px;line-height:1}
 .sig-numero{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--brand);color:#fff;font-size:12px;font-weight:700}
 .sig-ordre-nom{flex:1;font-weight:600}
 .sig-fleche-ordre{width:28px;height:28px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink-2);font:inherit;cursor:pointer}
@@ -448,7 +448,7 @@
 .sig-yousign-ok .sig-point{background:var(--ok)}
 .sig-groupe{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0;min-width:0}
 .sig-groupe legend{padding:0;margin-bottom:6px;font-size:13px;font-weight:600}
-.sig-choix{display:grid;grid-template-columns:auto 1fr;align-items:start;column-gap:8px;font-size:14px;cursor:pointer}
+.sig-choix{display:grid;grid-template-columns:auto 1fr;align-items:start;column-gap:8px;font-size:13px;cursor:pointer}
 .sig-choix input{margin-top:3px;accent-color:var(--brand)}
 .sig-choix .sig-aide{grid-column:2}
 .sig-precision{font-weight:400}
@@ -469,7 +469,7 @@
 /* SCRUM-262 : fenêtre « Envoyer pour signature » (maquette : prototype-bibliotheque, envoi depuis le document ouvert) */
 .ens-fenetre{width:min(640px,calc(100vw - 32px))}
 .ens-corps{display:flex;flex-direction:column;gap:14px;padding:22px 24px;overflow-y:auto}
-.ens-corps h2{margin:0;font-size:18px}
+.ens-corps h2{margin:0;font-size:16px}
 .ens-document{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--brand)}
 .ens-document p{margin:0;display:flex;flex-direction:column;gap:2px;color:var(--ink)}
 .ens-aide{font-size:13px;color:var(--ink-3);font-weight:400}
@@ -490,7 +490,7 @@
 .ens-champ{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--ink-2)}
 .ens-champ input,.ens-champ select{font:inherit;font-weight:400;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 .ens-signataires p{margin:4px 0 0}
-.ens-note{margin:0;padding:10px 14px;border-radius:12px;background:var(--brand-soft);color:var(--ink-2);font-size:14px}
+.ens-note{margin:0;padding:10px 14px;border-radius:12px;background:var(--brand-soft);color:var(--ink-2);font-size:13px}
 .ens-reglages-champs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px}
 .ens-reglages-champs .ens-aide,.ens-reglages-champs .sig-avertissement{grid-column:1/-1;margin:0}
 .ens-blocage{margin:0}
