@@ -3,13 +3,13 @@ import { normaliser } from './regles'
 import { pluriel } from '../formations/catalogue'
 import { dateFr, MODALITES } from './serviceApi'
 
-// Onglets de la fiche, dans l'ordre des maquettes ; `nombre` : nombre affiché dans la pastille
+// Onglets de la fiche, dans l'ordre des maquettes ; plus de nombre à côté des libellés (maquette H1)
 export const ONGLETS_FICHE = [
   { cle: 'apercu', titre: 'Aperçu' },
-  { cle: 'apprenants', titre: 'Apprenants', nombre: (s) => s.nombre_apprenants },
-  { cle: 'formateurs', titre: 'Formateurs', nombre: (s) => s.nombre_formateurs },
-  { cle: 'entreprises', titre: 'Entreprises', nombre: (s) => s.nombre_entreprises },
-  { cle: 'planning', titre: 'Planning', nombre: (s) => `${s.nombre_jours} j` },
+  { cle: 'apprenants', titre: 'Apprenants' },
+  { cle: 'formateurs', titre: 'Formateurs' },
+  { cle: 'entreprises', titre: 'Entreprises' },
+  { cle: 'planning', titre: 'Planning' },
   { cle: 'emargement', titre: 'Émargement' }, // SCRUM-263 : juste après Planning (RG-E47)
   { cle: 'documents', titre: 'Documents' },
   { cle: 'questionnaires', titre: 'Questionnaires' },
@@ -24,15 +24,52 @@ export function datesEtLieu(s) {
     .filter(Boolean).join(' · ')
 }
 
-// « 3 / 8 inscrits », « Formateur : Nadia Haddad », « Atelier Leroy, Société Durand ». Aucune entreprise : rien n'est
-// affiché à la place (choix de la BA, à la place du « — » prévu au CA3)
-export function resumeParticipants(s) {
+// Ligne d'informations du bandeau (maquette H1) : « Du 03/12/2026 au 05/12/2026 », « Présentiel · Lyon » (« Distanciel »
+// seul à distance), « 3 / 8 inscrits », les noms des formateurs (« — » sans formateur, choix de la BA du 11/12/2026),
+// puis les entreprises des apprenants s'il y en a (SCRUM-168)
+export function ligneBandeau(s) {
   const inscrits = s.nombre_places
     ? `${s.nombre_apprenants} / ${s.nombre_places} inscrits`
     : `${s.nombre_apprenants} ${pluriel(s.nombre_apprenants, 'inscrit')}`
+  const [dates, ...lieu] = datesEtLieu(s).split(' · ')
   const noms = s.formateurs.map((f) => `${f.prenom} ${f.nom}`).join(', ') || '—'
-  return [inscrits, `${pluriel(s.formateurs.length, 'Formateur')} : ${noms}`, s.entreprises.join(', ')].filter(Boolean)
+  return [dates, lieu.join(' · '), inscrits, noms, s.entreprises.join(', ')].filter(Boolean)
 }
+
+// ---- Onglet Aperçu (SCRUM-231, maquette H1, en lecture seule) ----
+// « 35 h », « 10,5 h » ; « — » si la durée n'a pas été saisie
+export const heuresFr = (h) => (h === null || h === undefined ? '—' : `${String(Number(h)).replace('.', ',')} h`)
+const jours = (n) => `${n} ${n > 1 ? 'jours' : 'jour'}`
+
+// Trois cartes : Inscrits (« 3 / 8 » et remplissage en %), Places restantes, Durée. Sans nombre de places (choix de la BA
+// du 11/12/2026) : Inscrits « 3 » sans barre, Places restantes « — » et « pas de limite fixée »
+export function indicateursApercu(s) {
+  const places = s.nombre_places
+  return {
+    inscrits: places ? `${s.nombre_apprenants} / ${places}` : String(s.nombre_apprenants),
+    remplissage: places ? Math.min(100, Math.round((s.nombre_apprenants / places) * 100)) : null,
+    restantes: places ? String(Math.max(places - s.nombre_apprenants, 0)) : '—',
+    surPlaces: places ? `sur ${places} ${pluriel(places, 'place')}` : 'pas de limite fixée',
+    duree: heuresFr(s.duree_heures),
+    surJours: `sur ${jours(s.nombre_jours)}`,
+  }
+}
+
+// Bloc « Informations » : Formation, Dates (« Du … au … · 3 jours »), Modalité, Lieu, Entreprises (« — » si aucune).
+// Lieu : l'adresse en présentiel, le lien de la classe virtuelle à distance, les deux en mixte (choix de la BA du
+// 11/12/2026). Ni durée (dans sa carte) ni formateurs (dans le bandeau).
+export function lieuApercu(s) {
+  const adresse = s.modalite === 'DISTANCIEL' ? '' : (s.lieu || '').trim()
+  const lien = s.modalite === 'PRESENTIEL' ? '' : (s.lien_classe_virtuelle || '').trim()
+  return { adresse, lien }
+}
+export const informationsApercu = (s) => [
+  { cle: 'formation', icone: 'formations', titre: 'Formation', valeur: s.formation_intitule || '—' },
+  { cle: 'dates', icone: 'cal', titre: 'Dates', valeur: `Du ${dateFr(s.date_debut)} au ${dateFr(s.date_fin)} · ${jours(s.nombre_jours)}` },
+  { cle: 'modalite', icone: 'moyens', titre: 'Modalité', valeur: MODALITES[s.modalite] || s.modalite || '—' },
+  { cle: 'lieu', icone: 'organisation', titre: 'Lieu' },
+  { cle: 'entreprises', icone: 'batiment', titre: 'Entreprises', valeur: s.entreprises.join(', ') || '—' },
+]
 
 // ---- Onglet Apprenants (SCRUM-179) ----
 const LIBELLES_STATUT = {

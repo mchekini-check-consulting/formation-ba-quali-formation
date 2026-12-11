@@ -83,8 +83,9 @@ describe('Modifier une session (SCRUM-36)', () => {
     expect(url).toMatch(/\/sessions\/5\/$/)
     expect(JSON.parse(options.body)).toEqual({ formation: 1, date_debut: '2026-12-10', date_fin: '2026-12-13', duree_heures: '21',
       modalite: 'PRESENTIEL', lieu: 'Paris', lien_classe_virtuelle: '', cofinancee_fse: false, nombre_places: 12 })
-    expect(screen.getByText(/Du 10\/12\/2026 au 13\/12\/2026/)).toBeTruthy()
-    expect(screen.getByRole('tab', { name: /Planning/ }).textContent).toContain('4')
+    // Bandeau et Aperçu relus (maquette H1 : plus de nombre de jours dans l'onglet Planning)
+    expect(document.querySelector('.fs-infos').textContent).toContain('Du 10/12/2026 au 13/12/2026')
+    expect(screen.getByText('Du 10/12/2026 au 13/12/2026 · 4 jours')).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: /Planning/ }))
     expect(screen.getByRole('heading', { name: /Planning/ }).textContent).toContain('4 jours')
     // Le message se ferme ; il disparaît aussi à la prochaine ouverture du panneau
