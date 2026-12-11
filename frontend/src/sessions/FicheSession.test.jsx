@@ -91,7 +91,10 @@ describe('Fiche d’une session (SCRUM-168)', () => {
   it('CA4 : un clic sur un onglet le rend actif et affiche « Bientôt disponible », sans recharger la page', async () => {
     afficher('/sessions/5')
     await screen.findByRole('heading', { level: 1, name: 'Excel avancé' })
-    const appels = fetch.mock.calls.length
+    // Seules les lectures de la session comptent : la cloche des notifications (en-tête) se charge à part et peut
+    // arriver après le titre sur une machine lente
+    const appelsSession = () => fetch.mock.calls.filter(([url]) => url.includes('/sessions/')).length
+    const appels = appelsSession()
     for (const nom of [/Aperçu/, /Suivi des envois/]) { // Apprenants, Formateurs, Entreprises, Planning, Documents : SCRUM-178 à 201
       const onglet = screen.getByRole('tab', { name: nom })
       fireEvent.click(onglet)
@@ -100,7 +103,7 @@ describe('Fiche d’une session (SCRUM-168)', () => {
       expect(screen.getAllByRole('tab').filter((t) => t.getAttribute('aria-selected') === 'true')).toHaveLength(1)
       expect(screen.getByRole('tabpanel').textContent).toBe('Bientôt disponible')
     }
-    expect(fetch.mock.calls.length).toBe(appels) // rien n'est rechargé
+    expect(appelsSession()).toBe(appels) // rien n'est rechargé
   })
 
   it('CA5 : « ‹ Sessions » revient à la liste des sessions', async () => {

@@ -1,8 +1,5 @@
 // Bibliothèque (SCRUM-234) : tuiles des formations (RG30, RG36, RG37), même calcul que le prototype validé
 
-// Couleurs des tuiles : SCRUM-276 (maquette prototype-bibliotheque (1)) : carré foncé aux tons verts et bleu canard du
-// logiciel, initiales en blanc
-const PALETTE = [['#115E59', '#FFFFFF'], ['#0E7490', '#FFFFFF'], ['#0F766E', '#FFFFFF'], ['#0D9488', '#FFFFFF']]
 const MOTS_IGNORES = /^(de|du|des|la|le|les|et|en|d|l|à|a)$/i
 
 export const SEUIL_RECHERCHE = 12
@@ -38,14 +35,6 @@ export const normaliser = (texte) => String(texte).toLowerCase().normalize('NFD'
 export function initiales(nom) {
   const mots = String(nom).replace(/['’]/g, ' ').split(/\s+/).filter((m) => m && !MOTS_IGNORES.test(m))
   return normaliser(`${(mots[0] || '?').charAt(0)}${mots[1] ? mots[1].charAt(0) : ''}`).toUpperCase()
-}
-
-// Couleur fixe pour une formation, calculée à partir de son nom : { fond, texte }
-export function couleurTuile(nom) {
-  let somme = 0
-  for (const caractere of String(nom)) somme = (somme * 31 + caractere.charCodeAt(0)) >>> 0
-  const [fond, texte] = PALETTE[somme % PALETTE.length]
-  return { fond, texte }
 }
 
 // Formations dont le nom contient la recherche, sans tenir compte des majuscules ni des accents

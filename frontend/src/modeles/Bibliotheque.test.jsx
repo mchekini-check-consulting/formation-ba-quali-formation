@@ -4,8 +4,9 @@ import { resolve } from 'node:path'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
-import { adresseBibliotheque, couleurTuile, filtrerFormations, initiales, texteNombre } from './bibliotheque'
+import { adresseBibliotheque, filtrerFormations, initiales, texteNombre } from './bibliotheque'
 import { listerBibliotheque } from './serviceApi'
+import { ART_COL, themeDe } from '../formations/themes'
 
 // SCRUM-234 « Passer de « Modèles » à « Bibliothèque » » : GET /bibliotheque/ simulé, compte connecté (GET /auth/moi)
 const EXCEL = { id: 1, intitule: 'Excel intermédiaire' }
@@ -143,13 +144,6 @@ describe('Tuiles des formations (bibliotheque.js)', () => {
     expect(initiales('Les bases de l’anglais')).toBe('BA')
     expect(initiales('Écriture')).toBe('E')
     expect(initiales('')).toBe('?')
-  })
-
-  it('couleur fixe pour une formation, calculée à partir de son nom', () => {
-    expect(couleurTuile('Excel intermédiaire')).toEqual(couleurTuile('Excel intermédiaire'))
-    expect(couleurTuile('Excel intermédiaire')).toEqual({ fond: expect.stringMatching(/^#/), texte: expect.stringMatching(/^#/) })
-    const couleurs = new Set(formations(20).map((f) => couleurTuile(f.intitule).fond))
-    expect(couleurs.size).toBeGreaterThan(1)
   })
 
   it('recherche : « gestion » trouve « Gestion de projet agile », « EXCEL » trouve « Excel intermédiaire »', () => {
@@ -518,5 +512,35 @@ describe('Nouvel accueil de la Bibliothèque', () => {
     expect(regle('.bib-rubrique:hover,.bib-tuile:hover')).toContain('transform:translateY(-2px)')
     expect(regle('.bib-rubrique:hover')).toBe('border-color:var(--c)')
     expect(regle('.bib-rubrique:focus-visible,.bib-tuile:focus-visible')).toContain('outline:3px solid')
+  })
+})
+
+// Le carré des initiales prend le dégradé du thème de la formation (themes.js), comme sa carte sur la page Formations
+describe('Tuiles des formations : couleur du thème de la formation', () => {
+  // Le navigateur relit les couleurs en rgb(…) : « #EA580C » devient « rgb(234, 88, 12) »
+  const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
+  const degrade = (theme) => `linear-gradient(135deg, ${rgb(ART_COL[theme][0])}, ${rgb(ART_COL[theme][1])})`
+
+  it('« Testeur automaticien » : thème test (orange → jaune) ; « Business Analyst » : thème ba (vert → turquoise)', async () => {
+    simulerNombres({ bibliotheque: [{ id: 7, intitule: 'Testeur automaticien', nombre_documents: 1 },
+      { id: 8, intitule: 'Business Analyst', nombre_documents: 2 }] })
+    afficher('/bibliotheque')
+    const testeur = (await screen.findByRole('link', { name: /^Ouvrir le dossier Testeur automaticien/ })).querySelector('.bib-tuile-initiales')
+    const ba = screen.getByRole('link', { name: /^Ouvrir le dossier Business Analyst/ }).querySelector('.bib-tuile-initiales')
+    expect([themeDe('Testeur automaticien'), themeDe('Business Analyst')]).toEqual(['test', 'ba'])
+    expect(testeur.style.backgroundImage).toBe(degrade('test'))
+    expect(ba.style.backgroundImage).toBe(degrade('ba'))
+    expect([testeur.style.color, ba.style.color]).toEqual(['rgb(255, 255, 255)', 'rgb(255, 255, 255)'])
+    // le reste de la tuile ne change pas : initiales, nom
+    expect([testeur.textContent, ba.textContent]).toEqual(['TA', 'BA'])
+  })
+
+  it('formation sans métier reconnu : couleur par défaut du thème « def » ; les modèles communs ne changent pas', async () => {
+    simulerNombres({ bibliotheque: [{ ...EXCEL, intitule: 'Cuisine du monde', nombre_documents: 1 }] })
+    afficher('/bibliotheque')
+    const tuile = await screen.findByRole('link', { name: /^Ouvrir le dossier Cuisine du monde/ })
+    expect(tuile.querySelector('.bib-tuile-initiales').style.backgroundImage).toBe(degrade('def'))
+    expect(tuiles().map((t) => t.querySelector('.bib-rubrique-ic').className))
+      .toEqual(['bib-rubrique-ic bib-ic-vert', 'bib-rubrique-ic bib-ic-bleu', 'bib-rubrique-ic bib-ic-violet'])
   })
 })
