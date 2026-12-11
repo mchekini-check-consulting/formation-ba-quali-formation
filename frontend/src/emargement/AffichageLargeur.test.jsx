@@ -134,7 +134,7 @@ describe('Choix de la période : boutons arrondis séparés', () => {
     const bouton = regle(EMARGEMENT, '.em-periode')
     expect(bouton).toContain('height:38px')
     expect(bouton).toContain('border-radius:999px')
-    expect(bouton).toContain('font-size:14px')
+    expect(bouton).toContain('font-size:13px')
     expect(regle(EMARGEMENT, '.em-periode-aujourdhui .em-periode-point')).toBe('background:#0F766E')
     expect(regle(EMARGEMENT, '.em-periode-avenir .em-periode-point')).toBe('background:#2563EB')
     expect(regle(EMARGEMENT, '.em-periode-point')).toContain('background:#94A3B8')

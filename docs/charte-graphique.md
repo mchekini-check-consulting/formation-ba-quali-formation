@@ -22,32 +22,32 @@
 #CCFBF1/#115E59 · #E0F2FE/#0369A1 · #EDE9FE/#6D28D9 · #FFEDD5/#C2410C · #FCE7F3/#BE185D · #DCFCE7/#15803D
 
 ## Composants
-- Bouton principal : hauteur 36 px, fond #0F766E, texte blanc 13,5 px 600 (grand bouton d'appel : 42 px). Bouton secondaire : fond blanc, bordure #CBD5E1.
-- Champ (saisie, liste, recherche) : hauteur 36 px, texte 14 px, arrondi 10 px, bordure 1 px #CBD5E1.
+- Bouton principal : hauteur 32 px, fond #0F766E, texte blanc 13 px 600 (grand bouton d'appel : 42 px). Bouton secondaire : fond blanc, bordure #CBD5E1.
+- Champ (saisie, liste, recherche) : hauteur 32 px, texte 13 px, arrondi 10 px, bordure 1 px #CBD5E1.
 - Carte : fond blanc, bordure 1 px #E2E8F0, arrondi 16 px.
 - Encadré d'information : fond #F0FDFA, bordure #99F6E4, texte #115E59, arrondi 12 px.
 - Encadré d'erreur : fond #FEF2F2, bordure #FCA5A5, texte #991B1B.
 - Panneau latéral à droite pour les créations, fond assombri derrière.
 
 ## Échelle de texte (demande BA du 11/12/2026)
-Texte courant 14,5 px ; titres de page 22 px ; titres de carte 15,5 à 18 px ; boutons 13,5 px ; champs 14 px.
+Texte courant 13,5 px ; titres de page 20 px ; titres de carte 14,5 à 16 px ; boutons et champs 13 px.
 Les pages publiques (accueil, connexion, questionnaires des apprenants) gardent une base de 16 px.
 
 ## Coque de l'application (maquette E3 « Barre flottante »)
 Jetons dans `frontend/src/index.css` : `--pri` #0F766E, `--pri-h` #115E59, `--pri-50` #F0FDFA, `--pri-100` #CCFBF1,
 `--ink2` #334155, `--muted` #64748B, `--faint` #94A3B8, `--line2` #F1F5F9, `--bg` #EEF2F6, `--notif` #DC2626 (pastille de
 la cloche), ombres `--sh-side`, `--sh-panel`, `--sh-card`, `--sh-card-hover`.
-- Barre latérale flottante : 248 px (232 px sous 1 000 px), 12 px de marge, arrondi 16 px, entrées de 34 px en 13,5 px, ombre `--sh-side`, toute la hauteur de la fenêtre et fixe au
+- Barre latérale flottante : 232 px (216 px sous 1 000 px), 12 px de marge, arrondi 16 px, entrées de 32 px en 13 px, ombre `--sh-side`, toute la hauteur de la fenêtre et fixe au
   défilement. Entrée active : fond #0F766E, texte et icône blancs. « Bientôt » : grisée, pastille à contour. Compte : initiales,
   puis nom et organisme sur deux lignes. Sous 760 px : menu ouvert par le bouton ☰.
 - En-tête : carte blanche de 56 px (arrondi 14 px, ombre `--sh-panel`, titre 19 px) ; à gauche le titre de la page, à droite ses boutons, un
   séparateur, la cloche et le profil. Une page y place son titre et ses boutons avec `<EnTetePage>`
   (`frontend/src/components/EnTetePage.jsx`) ; sinon la carte n'affiche que la cloche et le profil.
-- Contenu : 1 180 px au plus, centré ; 16 à 18 px entre les blocs. Boutons et champs de toute l'application : 36 px de haut, 13,5 px, arrondi 10 px (tailles des logiciels de gestion courants, demande BA du 11/12/2026).
-- Cartes (liste des sessions) : arrondi 14 px, ombre `--sh-card`, 16 px de marge intérieure, 14 px entre les cartes, titre 15 px ; au survol,
-  elles se soulèvent de 2 px (ombre `--sh-card-hover`). Grille : 3 colonnes, 2 sous 1 180 px, 1 sous 760 px.
-- Couleurs de l'avancement d'une session (point, barre / texte) : en cours #0F766E / #0F766E ; demain #D97706 / #B45309 ;
-  dans 2 à 7 jours #2DD4BF / #0F766E ; plus tard ou terminée #94A3B8 / #64748B.
+- Contenu : 1 180 px au plus, centré ; 16 à 18 px entre les blocs. Boutons et champs de toute l'application : 32 px de haut, 13 px, arrondi 10 px (tailles des logiciels de gestion courants, demande BA du 11/12/2026).
+- Cartes (liste des sessions) : carrées (demande BA du 11/12/2026), 220 px au moins, autant par ligne que la largeur le permet
+  (une par ligne et à la hauteur du contenu sur téléphone) ; arrondi 14 px, ombre `--sh-card`, lieu et formateur l'un sous l'autre.
+- Couleur d'une session selon son état (point, barre des inscrits / texte) : en cours #0F766E / #0F766E ; à venir
+  #D97706 / #B45309 ; passée #2563EB / #1D4ED8 ; annulée #94A3B8 / #991B1B.
 
 ## Fiche à onglets (en-tête et onglets compacts)
 Règle à appliquer à toute page avec un en-tête et des onglets, même si la maquette de l'US montre plus grand

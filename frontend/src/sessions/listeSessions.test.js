@@ -102,14 +102,13 @@ describe('affichage d’une ligne', () => {
 
 // Maquette E3 : couleur de l'avancement
 describe('couleur de l’avancement', () => {
-  it('en cours, demain, cette semaine (2 à 7 jours), plus tard, terminée, annulée', () => {
+  it('en cours, à venir, passée, annulée', () => {
     const couleur = (debut, fin, autres) => couleurAvancement(session(1, debut, fin, autres), AUJOURDHUI)
     expect(couleur('2026-03-10', '2026-03-12')).toBe('cours')
-    expect(couleur('2026-03-12', '2026-03-12')).toBe('demain')
-    expect(couleur('2026-03-13', '2026-03-13')).toBe('semaine')
-    expect(couleur('2026-03-18', '2026-03-18')).toBe('semaine') // dans 7 jours
-    expect(couleur('2026-03-19', '2026-03-19')).toBe('tard') // dans 8 jours
-    expect(couleur('2026-03-01', '2026-03-02')).toBe('tard') // terminée
+    expect(couleur('2026-03-11', '2026-03-11')).toBe('cours') // premier et dernier jour
+    expect(couleur('2026-03-12', '2026-03-12')).toBe('avenir') // demain
+    expect(couleur('2026-04-20', '2026-04-21')).toBe('avenir')
+    expect(couleur('2026-03-09', '2026-03-10')).toBe('passee') // finie hier
     expect(couleur('2026-03-12', '2026-03-12', { statut: 'ANNULEE' })).toBe('annulee')
   })
 })

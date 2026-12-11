@@ -66,25 +66,20 @@ export function classeAvancement(session, aujourdhui) {
   return etat(session, aujourdhui) === 'EN_COURS' ? 'sp-avancement en-cours' : 'sp-avancement'
 }
 
-// Maquette E3 : couleur de l'avancement (point du calendrier, barre de remplissage et texte), à l'heure de Paris :
-// « cours » (début ≤ aujourd'hui ≤ fin), « demain » (début = aujourd'hui + 1), « semaine » (début dans 2 à 7 jours),
-// « tard » (début dans plus de 7 jours, ou session terminée) ; « annulee » pour une session annulée (SCRUM-32)
+// Couleur d'une carte de session (point du calendrier, texte d'avancement, barre des inscrits), selon son état à
+// l'heure de Paris (demande BA du 11/12/2026) : « cours » (vert), « avenir » (orange), « passee » (bleu) ;
+// « annulee » pour une session annulée (SCRUM-32)
+const COULEURS = { EN_COURS: 'cours', A_VENIR: 'avenir', PASSEE: 'passee' }
 export function couleurAvancement(session, aujourdhui) {
   if (session.statut === 'ANNULEE') return 'annulee'
-  const e = etat(session, aujourdhui)
-  if (e === 'EN_COURS') return 'cours'
-  if (e === 'PASSEE') return 'tard'
-  const n = jours(aujourdhui, session.date_debut)
-  if (n === 1) return 'demain'
-  return n <= 7 ? 'semaine' : 'tard'
+  return COULEURS[etat(session, aujourdhui)]
 }
 
 // Légende des couleurs, au-dessus des cartes
 export const LEGENDE_AVANCEMENT = [
   { cle: 'cours', titre: 'En cours' },
-  { cle: 'demain', titre: 'Demain' },
-  { cle: 'semaine', titre: 'Cette semaine' },
-  { cle: 'tard', titre: 'Plus tard' },
+  { cle: 'avenir', titre: 'À venir' },
+  { cle: 'passee', titre: 'Passée' },
 ]
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']

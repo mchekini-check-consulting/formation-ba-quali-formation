@@ -1,11 +1,11 @@
 /* SCRUM-248 : page Paramètres, carte « Signature électronique (Yousign) » (maquette : .ysg) */
 /* Les trois cartes (E-mails, Signature électronique, Émargement) : même cadre, mêmes marges, même largeur */
 .par-carte{display:flex;flex-direction:column;gap:16px;padding:22px 24px;min-width:0}
-.par-carte h2{font-size:16px;font-weight:700;margin:0}
+.par-carte h2{font-size:15px;font-weight:700;margin:0}
 .par-carte-tete{display:flex;flex-direction:column;gap:4px}
 .par-carte-tete p{margin:0}
 /* Une ligne par information : libellé à gauche (gris foncé, gras), valeur à droite, fin trait entre les lignes */
-.par-ysg{display:grid;grid-template-columns:200px minmax(0,1fr);font-size:14px;align-items:start;margin:0}
+.par-ysg{display:grid;grid-template-columns:200px minmax(0,1fr);font-size:13px;align-items:start;margin:0}
 .par-ysg dt,.par-ysg dd{padding:12px 0;border-top:1px solid var(--line)}
 .par-ysg dt:first-of-type,.par-ysg dt:first-of-type+dd{border-top:0;padding-top:0}
 .par-ysg dt{color:var(--ink-2);font-weight:600;padding-right:16px}
@@ -23,7 +23,7 @@
 .par-emails{display:flex;flex-direction:column;gap:18px;max-width:760px}
 .par-champ{display:flex;flex-direction:column;gap:8px}
 .par-champ label{font-size:13px;font-weight:600;color:var(--ink-2)}
-.par-champ input,.par-champ textarea{min-height:36px;border:1px solid #CBD5E1;border-radius:10px;padding:7px 12px;font:inherit;font-size:14px;background:var(--surface);color:var(--ink)}
+.par-champ input,.par-champ textarea{min-height:32px;border:1px solid #CBD5E1;border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;background:var(--surface);color:var(--ink)}
 .par-champ textarea{resize:vertical;line-height:1.5}
 .par-champ [aria-invalid="true"]{border-color:#FCA5A5}
 .par-err{font-size:13px;font-weight:600;color:#BE123C}
@@ -40,7 +40,7 @@
 .par-sec>.par-hint{margin:-6px 0 0}
 .par-grille{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 20px}
 .par-grille-2{grid-template-columns:repeat(2,minmax(0,1fr));max-width:760px}
-.par-champ .par-select,.par-heure{height:36px;border:1px solid #CBD5E1;border-radius:10px;padding:0 12px;font:inherit;font-size:14px;background:var(--surface);color:var(--ink);min-width:0}
+.par-champ .par-select,.par-heure{height:32px;border:1px solid #CBD5E1;border-radius:10px;padding:0 12px;font:inherit;font-size:13px;background:var(--surface);color:var(--ink);min-width:0}
 .par-horaires{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;min-width:0}
 .par-horaires legend{padding:0;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--ink-2)}
 .par-horaires-champs{display:flex;align-items:center;gap:8px}
