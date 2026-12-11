@@ -507,6 +507,9 @@ class SessionService:
             'heure_fin': session.heure_fin,
             'modalite': session.modalite,
             'lieu': session.lieu,
+            # SCRUM-231 (maquette H1) : Aperçu, carte Durée (heures, nombre ou null) et lien de la classe virtuelle
+            'lien_classe_virtuelle': session.lien_classe_virtuelle,
+            'duree_heures': float(session.duree_heures) if session.duree_heures is not None else None,
             'nombre_places': session.nombre_places,
             'formateurs': [{'id': f.pk, 'prenom': f.prenom, 'nom': f.nom} for f in formateurs],
             'entreprises': sorted(entreprises.values(), key=str.lower),

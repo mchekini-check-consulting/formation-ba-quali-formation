@@ -60,7 +60,8 @@ async function ouvrirOnglet(options) {
   return fetchMock
 }
 const lignes = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
-const nombreOnglet = () => within(screen.getByRole('tab', { name: /Formateurs/ })).getByText(/\d/).textContent
+// Maquette H1 : plus de nombre dans l'onglet ; le bandeau (noms des formateurs) est relu après un ajout
+const nombreOnglet = () => String(document.querySelectorAll('.fs-infos > span')[3].textContent.split(', ').length)
 const ouvrirMenu = (nom) => fireEvent.click(screen.getByRole('button', { name: `Actions pour ${nom}` }))
 
 describe('Onglet Formateurs de la fiche session (SCRUM-180)', () => {
@@ -91,7 +92,7 @@ describe('Onglet Formateurs de la fiche session (SCRUM-180)', () => {
     expect(JSON.parse(options.body)).toEqual({ formateurs: [2] })
     expect(lignes()).toHaveLength(2)
     await waitFor(() => expect(nombreOnglet()).toBe('2'))
-    expect(screen.getByText('Formateurs : Nadia Haddad, Paul Durand')).toBeTruthy()
+    expect(screen.getByText('Nadia Haddad, Paul Durand')).toBeTruthy()
   })
 
   it('aucun résultat ; tous les formateurs déjà affectés', async () => {
@@ -218,7 +219,7 @@ describe('Panneau « Ajouter des formateurs » (SCRUM-180, maquettes 02 à 04)',
     expect(JSON.parse(options.body)).toEqual({ formateurs: [20] })
     await waitFor(() => expect(lignes()).toHaveLength(2))
     await waitFor(() => expect(nombreOnglet()).toBe('2'))
-    expect(screen.getByText('Formateurs : Nadia Haddad, Zoé Roux')).toBeTruthy()
+    expect(screen.getByText('Nadia Haddad, Zoé Roux')).toBeTruthy()
   })
 
   it('création avec un CV puis ajout : le document est envoyé avant l’ajout à la session', async () => {

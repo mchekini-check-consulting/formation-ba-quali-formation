@@ -66,7 +66,8 @@ async function ouvrirOnglet(options) {
 const lignes = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
 const texteLignes = () => lignes().map((r) => r.textContent)
 const titre = () => screen.getByRole('heading', { level: 2, name: /Apprenants/ }).textContent
-const nombreOnglet = () => within(screen.getByRole('tab', { name: /Apprenants/ })).getByText(/\d/).textContent
+// Maquette H1 : plus de nombre dans l'onglet ; le bandeau (« 3 / 8 inscrits ») est relu après un ajout ou un retrait
+const nombreOnglet = () => document.querySelectorAll('.fs-infos > span')[2].textContent.split(' ')[0]
 const ouvrirMenu = (nom) => fireEvent.click(screen.getByRole('button', { name: `Actions pour ${nom}` }))
 
 describe('Onglet Apprenants de la fiche session (SCRUM-179)', () => {

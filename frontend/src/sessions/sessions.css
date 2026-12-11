@@ -152,27 +152,75 @@ a.sp-formation::after{content:"";position:absolute;inset:0;border-radius:14px}
 .sd-erreur{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#FEF2F2;color:#B91C1C;font-size:13px}
 @media (max-width:900px){.sd-table .row{grid-template-columns:1fr;gap:6px}.sd-table .row.head{display:none}.sd-action{text-align:left}}
 
-/* SCRUM-168 : fiche d'une session (maquettes SCRUM-168_01 à 04), en-tête compact remonté en haut de la page
-   (demande de la BA) : titre 24 px, informations 14 px, 9 onglets 13 px qui tiennent sur la largeur sans barre de
-   défilement (ils passent à la ligne sur un petit écran). */
-.fs-page{gap:0;--fs-secondaire:#64748B;--fs-pastille-active:#CCFBF1}
+/* SCRUM-168 : fiche d'une session ; maquette H1 : bandeau vert, 10 onglets en boutons sur une ligne, onglet Aperçu.
+   Contenu limité à 1 120 px, centré, 16 px entre les blocs. */
+/* Les blocs de la fiche sont espacés de 16 px : la marge haute propre au contenu de chaque onglet n'est plus utile */
+#fs-panneau>:first-child{margin-top:0}
+.fs-page{gap:16px;max-width:1120px;width:100%;margin:0 auto;--fs-secondaire:#64748B;--fs-pastille-active:#CCFBF1}
 :root[data-theme="dark"] .fs-page{--fs-secondaire:var(--ink-3);--fs-pastille-active:var(--brand-soft)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .fs-page{--fs-secondaire:var(--ink-3);--fs-pastille-active:var(--brand-soft)}}
-/* Maquette E3 : la fiche ne remonte plus sur la ligne de la cloche ; elle commence sous la carte d'en-tête de la coque */
+/* Lien de retour des pages sans bandeau (chargement, session introuvable, feuilles d'émargement) */
 a.fs-retour{align-self:flex-start;font-size:13px;line-height:20px;font-weight:600;color:var(--brand);text-decoration:none}
 a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
-.fs-tete h1{margin:10px 0 0;font-size:18px;line-height:30px;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
-.fs-ligne{margin:4px 0 0;font-size:13px;line-height:21px;color:var(--fs-secondaire)}
-.fs-ligne+.fs-ligne{margin-top:2px}
-.fs-infos{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px}
-.fs-infos>span+span::before{content:'·';margin-right:10px;color:#CBD5E1}
-.fs-onglets{display:flex;flex-wrap:wrap;gap:0 2px;margin-top:16px;border-bottom:1px solid var(--line)}
-.fs-onglet{display:inline-flex;align-items:center;gap:6px;padding:8px 9px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--ink-2);font:inherit;font-size:13px;line-height:20px;font-weight:500;cursor:pointer;white-space:nowrap}
-.fs-onglet:hover{color:var(--ink)}
-.fs-onglet.actif{color:var(--brand);border-bottom-color:var(--brand)}
-.fs-onglet:focus-visible{outline:3px solid var(--brand-line);outline-offset:-3px}
-.fs-nombre{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);font-size:12px;font-weight:600}
-.fs-onglet.actif .fs-nombre{background:var(--fs-pastille-active);color:var(--brand)}
+/* Bandeau : dégradé vert, fine trame diagonale à 4 %, arrondi 18 px (pas de overflow:hidden : le menu « ⋯ » en sort) */
+.fs-bandeau{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:14px 18px;border-radius:18px;background:linear-gradient(125deg,#0F766E 0%,#115E59 60%,#134E4A 100%);box-shadow:0 10px 26px rgba(15,118,110,.22);color:#FFFFFF}
+.fs-bandeau::after{content:"";position:absolute;inset:0;border-radius:inherit;background:repeating-linear-gradient(135deg,rgba(255,255,255,.04) 0 2px,transparent 2px 14px);pointer-events:none}
+.fs-bandeau>*{position:relative;z-index:1}
+.fs-bandeau-retour{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:10px;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);color:#FFFFFF}
+.fs-bandeau-retour:hover{background:rgba(255,255,255,.2);color:#FFFFFF}
+.fs-bandeau-retour:focus-visible,.fs-bandeau .fs-points:focus-visible,.fs-modifier:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
+.fs-bandeau-texte{flex:1 1 400px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.fs-bandeau h1{margin:0;font-size:18px;line-height:1.25;font-weight:700;letter-spacing:-.02em;color:#FFFFFF;overflow-wrap:anywhere}
+.fs-infos{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin:0;font-size:13px;line-height:20px;color:#CCFBF1}
+.fs-infos>span+span::before{content:"";display:inline-block;width:4px;height:4px;margin-right:10px;border-radius:50%;background:#5EEAD4;vertical-align:middle}
+.fs-bandeau .fs-badge-annulee{background:#FFFFFF;color:#991B1B}
+.fs-tete-actions{display:flex;align-items:center;gap:8px}
+.fs-modifier{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:10px;background:#FFFFFF;color:var(--pri-h,#115E59);font:inherit;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.15)}
+.fs-modifier:hover{background:#F0FDFA}
+.fs-bandeau .fs-points{margin:0;width:32px;min-height:32px;height:32px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#FFFFFF}
+.fs-bandeau .fs-points:hover{background:rgba(255,255,255,.2)}
+.fs-bandeau .fs-liste{color:var(--ink)}
+/* Onglets : chaque onglet est un bouton blanc qui grossit au survol ; actif en vert ; défilement sous 1 100 px */
+.fs-onglets{display:flex;flex-wrap:nowrap;gap:8px;padding:4px 2px}
+.fs-onglet{flex:1 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 10px;border:0;border-radius:10px;background:var(--carte,#FFFFFF);color:var(--ink2,#334155);font:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;box-shadow:0 0 0 1px rgba(15,23,42,.04),0 2px 6px rgba(15,23,42,.08),0 6px 16px rgba(15,23,42,.06);transition:transform .16s ease,box-shadow .16s ease,color .16s ease}
+.fs-onglet:hover{transform:scale(1.06);color:var(--ink);box-shadow:0 0 0 1px rgba(15,118,110,.10),0 6px 14px rgba(15,23,42,.12),0 12px 26px rgba(15,23,42,.10)}
+.fs-onglet:active{transform:scale(1.02)}
+.fs-onglet.actif{background:var(--pri,#0F766E);color:#FFFFFF;box-shadow:0 0 0 1px rgba(15,118,110,.2),0 4px 10px rgba(15,118,110,.30),0 10px 22px rgba(15,118,110,.22)}
+.fs-onglet.actif:hover{color:#FFFFFF}
+.fs-onglet:focus-visible{outline:2px solid var(--pri,#0F766E);outline-offset:2px}
+@media (max-width:1100px){.fs-onglets{overflow-x:auto;padding:6px 4px}.fs-onglet{flex:0 0 auto}}
+@media (prefers-reduced-motion:reduce){.fs-onglet{transition:none}.fs-onglet:hover,.fs-onglet:active{transform:none}}
+/* Onglet Aperçu (SCRUM-231) : trois cartes d'indicateurs, puis le bloc « Informations » repliable */
+.fa-apercu{display:flex;flex-direction:column;gap:16px}
+.fa-cartes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.fa-carte{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:14px;background:var(--carte,#FFFFFF);box-shadow:0 1px 2px rgba(15,23,42,.05),0 6px 18px rgba(15,23,42,.05)}
+.fa-carte-tete{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:var(--muted,#64748B)}
+.fa-carte-ic{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:var(--pri-50,#F0FDFA);color:var(--pri,#0F766E)}
+.fa-carte b{font-size:20px;line-height:1.1;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.fa-carte small{font-size:12px;color:var(--muted,#64748B)}
+.fa-barre{display:block;height:6px;margin-top:6px;border-radius:999px;background:var(--line2,#F1F5F9);overflow:hidden}
+.fa-barre span{display:block;height:100%;border-radius:999px;background:var(--pri,#0F766E)}
+.fa-infos{border-radius:14px;background:var(--carte,#FFFFFF);box-shadow:0 1px 2px rgba(15,23,42,.05),0 6px 18px rgba(15,23,42,.05);overflow:hidden}
+.fa-infos h2{margin:0}
+.fa-infos h2 button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:10px 12px 10px 16px;border:0;background:none;font:inherit;font-size:14.5px;font-weight:700;color:var(--ink);text-align:left;cursor:pointer}
+.fa-infos h2 button:hover{background:#FAFBFC}
+.fa-infos h2 button:focus-visible{outline:2px solid var(--pri,#0F766E);outline-offset:-2px}
+.fa-chev{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:var(--line2,#F1F5F9);color:var(--muted,#64748B);transform:rotate(-90deg);transition:transform .2s ease,background .2s}
+.fa-infos.ouvert .fa-chev{transform:none}
+.fa-infos h2 button:hover .fa-chev{background:var(--pri-50,#F0FDFA);color:var(--pri,#0F766E)}
+.fa-grille{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+.fa-grille[hidden]{display:none}
+.fa-info{display:flex;align-items:flex-start;gap:10px;min-width:0;padding:12px 16px;border-top:1px solid var(--line2,#F1F5F9)}
+.fa-info:nth-child(3n+2),.fa-info:nth-child(3n+3){border-left:1px solid var(--line2,#F1F5F9)}
+.fa-info-entreprises{grid-column:span 2}
+.fa-info svg{flex:none;margin-top:2px;color:var(--pri,#0F766E)}
+.fa-info>span{min-width:0}
+.fa-info dt{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint,#94A3B8)}
+.fa-info dd{margin:2px 0 0;font-size:13.5px;line-height:1.35;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.fa-info dd a{color:var(--pri,#0F766E)}
+@media (prefers-reduced-motion:reduce){.fa-chev{transition:none}}
+@media (max-width:1100px){.fa-grille{grid-template-columns:repeat(2,minmax(0,1fr))}.fa-info{border-left:0 !important}.fa-info-entreprises{grid-column:1 / -1}}
+@media (max-width:760px){.fa-cartes,.fa-grille{grid-template-columns:minmax(0,1fr)}.fs-bandeau{padding:16px}.fs-bandeau-texte{flex-basis:calc(100% - 58px)}}
 .fs-vide{margin-top:20px;padding:40px 24px;text-align:center}
 .fs-vide p{margin:0;font-size:15px;line-height:28px;font-weight:700;color:var(--ink)}
 .fs-introuvable{margin-top:20px}
@@ -424,7 +472,6 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 /* SCRUM-32 : annuler une session (maquettes 32_1 à 32_5) */
 .fe-annule{display:inline-block;padding:2px 10px;border-radius:999px;background:var(--surface-2);color:var(--ink-2)}
 .fe-barre b,.fe-barre .fe-document{text-decoration:line-through;color:var(--ink-3)}
-.fs-tete-actions{display:flex;align-items:center;gap:8px}
 .fs-points{margin-top:6px;min-height:38px;width:42px;padding:0;justify-content:center}
 .fs-liste{min-width:280px}
 .fs-liste button:disabled{color:var(--ink-3);cursor:not-allowed;background:none}

@@ -64,6 +64,9 @@ const ICONES = {
   coucher: 'M17 18a5 5 0 0 0-10 0M12 2v7M8 6l4 3 4-3M4.2 10.2l1.4 1.4M2 18h2M20 18h2M18.4 11.6l1.4-1.4M2 22h20',
   back: 'M19 12H5M11 6l-6 6 6 6',
   x: 'M6 6l12 12M18 6L6 18',
+  // Fiche session (maquette H1) : retour aux sessions, places restantes
+  gauche: 'M15 18l-6-6 6-6',
+  siege: 'M6 19v2M18 19v2M5 11V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v5M3 11h18v8H3z',
   alert: 'M12 3l9.5 17h-19zM12 10v4M12 17v.5',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.5-3.5',
   filtre: 'M4 5h16l-6 7.5V19l-4-2v-4.5z',

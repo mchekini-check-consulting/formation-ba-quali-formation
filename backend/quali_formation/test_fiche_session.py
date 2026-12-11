@@ -42,7 +42,7 @@ class FicheSessionTests(TestCase):
         self.assertEqual(fiche, {
             'id': self.session.pk, 'formation_id': self.formation.pk, 'formation_intitule': 'Excel avancé',
             'date_debut': '2026-12-03', 'date_fin': '2026-12-05', 'heure_debut': None, 'heure_fin': None,
-            'modalite': 'PRESENTIEL', 'lieu': 'Lyon',
+            'modalite': 'PRESENTIEL', 'lieu': 'Lyon', 'lien_classe_virtuelle': '', 'duree_heures': None,
             'nombre_places': 8,
             'formateurs': [{'id': self.session.formateurs.get().pk, 'prenom': 'Nadia', 'nom': 'Haddad'}],
             'entreprises': ['Atelier Leroy', 'Société Durand'],
@@ -66,6 +66,15 @@ class FicheSessionTests(TestCase):
                                                         entreprise='Acme'))
         fiche = self.lire(session.pk).json()
         self.assertEqual((fiche['entreprises'], fiche['nombre_entreprises']), ([], 0))
+
+    def test_apercu_duree_et_lien_de_la_classe_virtuelle(self):
+        # SCRUM-231 (maquette H1) : durée en heures (nombre) et lien de la classe virtuelle d'une session à distance
+        session = Session.objects.create(formation=self.formation, date_debut=date(2026, 12, 10),
+                                         date_fin=date(2026, 12, 11), modalite='DISTANCIEL', duree_heures='10.50',
+                                         lien_classe_virtuelle='https://visio.exemple.fr/abc', nombre_places=6)
+        fiche = self.lire(session.pk).json()
+        self.assertEqual((fiche['duree_heures'], fiche['lien_classe_virtuelle'], fiche['lieu']),
+                         (10.5, 'https://visio.exemple.fr/abc', ''))
 
     def test_horaires_des_anciennes_sessions(self):
         self.session.heure_debut, self.session.heure_fin = time(9), time(17, 30)
