@@ -221,6 +221,7 @@ export function Bibliotheque() {
           <span className="bib-feuille bib-feuille-3" />
           <span className="bib-feuille bib-feuille-2" />
           <span className="bib-feuille bib-feuille-1"><span /><span /><span /><span /></span>
+          <span className="bib-coche">✓</span>
         </div>
       </header>
       <section className="bib-communs" aria-labelledby="bib-communs-titre">

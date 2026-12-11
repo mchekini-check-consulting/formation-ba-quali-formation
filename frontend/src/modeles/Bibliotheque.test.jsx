@@ -218,11 +218,18 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
     expect(titre.previousElementSibling.className).toBe('bib-entete-surtitre')
     expect(await screen.findByText('9 documents types, 8 questionnaires et des documents propres à 2 formations. '
       + 'Ils se remplissent tout seuls avec les informations de chaque session.')).toBeTruthy()
-    expect(regle('.bib-entete')).toContain('background:#E6F4F1')
+    // Bandeau-haut-avant-apres : fond dégradé vert → bleu nuit avec deux halos, sans bordure, ombre douce
+    expect(regle('.bib-entete')).toContain('linear-gradient(120deg,#0F766E,#1E3A8A)')
+    expect(regle('.bib-entete')).toContain('radial-gradient(420px 220px at 85% 20%,rgba(236,72,153,.55),transparent 70%)')
+    expect(regle('.bib-entete')).toContain('radial-gradient(500px 260px at 30% 120%,rgba(6,182,212,.7),transparent 70%)')
+    expect(regle('.bib-entete')).toContain('border:none')
+    expect(regle('.bib-entete')).toContain('box-shadow:0 14px 40px rgba(15,23,42,.18)')
     expect(regle('.bib-entete')).toContain('border-radius:20px')
     expect(regle('.bib-entete')).toContain('padding:16px 24px')
     expect(regle('.bib-entete h1')).toContain('font-size:20px')
-    expect(regle('.bib-entete h1')).toContain('color:#0B3B36')
+    expect(regle('.bib-entete h1')).toContain('color:#fff')
+    expect(regle('.bib-entete p:not(.bib-entete-surtitre)')).toContain('color:rgba(255,255,255,.88)')
+    expect(regle('.bib-entete-surtitre')).toContain('color:#A7F3D0')
     expect(regle('.bib-entete-surtitre')).toContain('text-transform:uppercase')
     expect(regle('.bib-entete-surtitre')).toContain('font-size:11px')
     expect(within(titre.closest('header')).queryByRole('button')).toBeNull() // pas de bouton dans le bandeau
@@ -340,7 +347,9 @@ describe('Cadres « Modèles communs » et « Formations » (SCRUM-276)', () => 
     expect(communs.compareDocumentPosition(formationsCadre) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(regle('.bib-cadre')).toContain('border:1px solid var(--line)')
     expect(regle('.bib-cadre')).toContain('border-radius:16px')
+    // Bandeau (nouveau fond dégradé) : toujours le titre et les nombres calculés
     expect(screen.getByRole('heading', { level: 1, name: 'Vos documents sont prêts' })).toBeTruthy()
+    expect(document.querySelector('.bib-entete').textContent).toContain('9 documents types, 8 questionnaires et des documents propres à 3 formations.')
     expect(screen.queryByRole('button', { name: '← Retour' })).toBeNull()
   })
 
@@ -466,13 +475,20 @@ describe('Nouvel accueil de la Bibliothèque', () => {
       + 'Ils se remplissent tout seuls avec les informations de chaque session.')).toBeTruthy()
   })
 
-  it('3 feuilles empilées décoratives à droite du bandeau, cachées aux lecteurs d’écran et sur petit écran', async () => {
+  it('pile « verre » à droite du bandeau : 3 feuilles et une coche, cachée aux lecteurs d’écran et sous 900 px', async () => {
     simulerNombres()
     afficher('/bibliotheque')
     const pile = (await screen.findByRole('heading', { level: 1, name: 'Vos documents sont prêts' })).closest('header').querySelector('.bib-pile')
     expect(pile.getAttribute('aria-hidden')).toBe('true')
     expect(pile.querySelectorAll('.bib-feuille')).toHaveLength(3)
-    expect(CSS).toContain('@media (max-width:640px){.bib-pile{display:none}')
+    expect(pile.querySelector('.bib-feuille-1').children).toHaveLength(4) // 4 petites lignes sur la feuille de devant
+    expect(pile.querySelector('.bib-coche').textContent).toBe('✓')
+    expect(regle('.bib-feuille')).toContain('width:64px;height:84px;border-radius:9px')
+    expect(regle('.bib-feuille-3')).toBe('left:66px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);transform:rotate(9deg)')
+    expect(regle('.bib-feuille-2')).toBe('left:42px;background:rgba(255,255,255,.32);border:1px solid rgba(255,255,255,.5);transform:rotate(4deg)')
+    expect(regle('.bib-feuille-1')).toContain('box-shadow:0 10px 24px rgba(2,6,23,.25)')
+    expect(regle('.bib-coche')).toContain('background:#10B981;border:3px solid #fff')
+    expect(CSS).toContain('@media (max-width:900px){.bib-pile{display:none}}')
   })
 
   it('chaque carte : bandeau coloré (icône blanche, pastille du nombre), nom, phrase, exemples, lien du bas', async () => {
