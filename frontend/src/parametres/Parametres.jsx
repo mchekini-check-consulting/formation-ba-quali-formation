@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './carteYousign.css'
+import { EnTetePage } from '../components/EnTetePage'
 import { CarteEmails } from './CarteEmails'
 import { CarteEmargement } from '../emargement/CarteEmargement'
 import { lireConnexionYousign, resultatDuTest, testerConnexionYousign } from './serviceYousign'
@@ -84,7 +85,7 @@ function CarteYousign() {
 function Parametres() {
   return (
     <div className="wrap">
-      <div className="page-head"><h1>Paramètres</h1></div>
+      <EnTetePage titre="Paramètres" />
       <CarteEmails />
       <CarteYousign />
       <CarteEmargement />

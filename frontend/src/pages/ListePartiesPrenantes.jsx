@@ -3,6 +3,7 @@ import {
   classeBulle, libelleStatut, telephoneFr, texteSessions, VIDE,
 } from '../apprenants/apprenants'
 import ErreurChargement from '../components/ErreurChargement'
+import { EnTetePage } from '../components/EnTetePage'
 import { BoutonPresences } from '../emargement/PresencesApprenant'
 import OngletEntreprises from '../entreprises/OngletEntreprises'
 import { messageFichiersNonEnregistres } from '../formateurs/formateurs'
@@ -26,9 +27,9 @@ function ListePartiesPrenantes() {
   const [total, setTotal] = useState(null) // nombre d'apprenants du centre (onglet), sans la recherche
   return (
     <div className="wrap app-page">
-      <div className="page-head">
-        <div><h1>Parties prenantes</h1><p className="sub">Les apprenants, formateurs et entreprises clientes de votre organisme.</p></div>
-      </div>
+      {/* Harmonisation sur Sessions : titre dans la barre du haut, la phrase reste en haut de la page */}
+      <EnTetePage titre="Parties prenantes" />
+      <p className="sub page-sous-titre">Les apprenants, formateurs et entreprises clientes de votre organisme.</p>
       <div className="app-onglets" role="tablist" aria-label="Parties prenantes">
         {ONGLETS.map(({ cle, titre }) => (
           <button type="button" role="tab" key={cle} id={`onglet-${cle}`} aria-selected={onglet === cle} aria-controls={`panneau-${cle}`}
