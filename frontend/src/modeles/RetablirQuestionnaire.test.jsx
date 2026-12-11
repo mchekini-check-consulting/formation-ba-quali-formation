@@ -155,7 +155,11 @@ describe('Rétablir le modèle d’origine d’un questionnaire (SCRUM-241)', ()
   it('erreur du serveur : message dans la fenêtre, rien ne change', async () => {
     afficher('/bibliotheque/questionnaires')
     const carte = await screen.findByRole('article', { name: 'Satisfaction à chaud' })
-    vi.mocked(fetch).mockImplementationOnce(async () => ok({ code: 'FORMULAIRE_INTROUVABLE', detail: 'Questionnaire introuvable' }, 404))
+    // Refus seulement pour « Rétablir » (POST …/reinitialiser) : une autre requête de l'écran (notifications…) partie
+    // entre-temps ne doit pas recevoir ce refus à sa place
+    const normal = vi.mocked(fetch).getMockImplementation()
+    vi.mocked(fetch).mockImplementation(async (url, options) => (url.endsWith('/formulaires/12/reinitialiser')
+      ? ok({ code: 'FORMULAIRE_INTROUVABLE', detail: 'Questionnaire introuvable' }, 404) : normal(url, options)))
     fireEvent.click(within(carte).getByRole('button', { name: LIEN }))
     const fenetre = await confirmation()
     fireEvent.click(within(fenetre).getByRole('button', { name: LIEN }))
