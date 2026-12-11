@@ -113,7 +113,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: 9a7c319
-      qualif: 048c9ee
+      qualif: 9a7c319
       preprod: ""
       prod: ""
     containerPort: 8080
