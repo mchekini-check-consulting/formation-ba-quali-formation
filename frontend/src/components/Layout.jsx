@@ -3,6 +3,7 @@ import { Link, Navigate, NavLink, Outlet } from 'react-router-dom'
 import { initialesCompte, PAGE_PREMIERE_CONNEXION } from '../compte/centre'
 import { compteConnecte } from '../compte/serviceCompte'
 import BarreHaut from './BarreHaut'
+import { EmplacementEnTete } from './emplacementEnTete'
 import Icone from './Icone'
 import { ToastProvider } from './Toast'
 import { SECTIONS_MENU } from '../pages/fonctionnalites'
@@ -13,16 +14,19 @@ function EntreeMenu({ entree, onClick }) {
   if (entree.bientot) {
     return (
       <span className="nav-a nav-bientot" aria-disabled="true">
-        <Icone nom={entree.icone} taille={18} />{entree.titre}<span className="nav-badge">Bientôt</span>
+        <Icone nom={entree.icone} taille={16} /><span className="nav-libelle">{entree.titre}</span><span className="nav-badge">Bientôt</span>
       </span>
     )
   }
   return (
     <NavLink to={entree.lien} end={entree.code === 'tableau-de-bord'} onClick={onClick}>
-      <Icone nom={entree.icone} taille={18} />{entree.titre}
+      <Icone nom={entree.icone} taille={16} />{entree.titre}
     </NavLink>
   )
 }
+
+// Nom du compte connecté (« Prénom Nom »), vide s'il n'est pas encore renseigné
+const nomCompte = (compte) => [compte.prenom, compte.nom].filter(Boolean).join(' ')
 
 // Barre latérale + barre du haut, communes à toutes les pages
 function Layout() {
@@ -33,6 +37,8 @@ function Layout() {
   const menuBtnRef = useRef(null)
   // Compte connecté (GET /auth/moi) : profil du haut de page ; null si personne n'est connecté
   const [compte, setCompte] = useState(null)
+  // Maquette E3 : emplacement du titre et des boutons de la page, dans la carte d'en-tête (EnTetePage)
+  const [emplacementEnTete, setEmplacementEnTete] = useState(null)
 
   useEffect(() => {
     let actif = true
@@ -61,7 +67,7 @@ function Layout() {
         {/* ================= BARRE LATÉRALE ================= */}
         <aside className={`sidebar${menuOuvert ? ' ouverte' : ''}`} ref={sidebarRef}>
           {/* Le logo ramène à la landing page */}
-          <Link className="logo" to="/" onClick={fermerMenu}><div className="logo-badge"><Icone nom="qualiopi" taille={18} epaisseur={2.2} /></div>Quali-formation</Link>
+          <Link className="logo" to="/" onClick={fermerMenu}><div className="logo-badge"><Icone nom="qualiopi" taille={15} epaisseur={2.2} /></div>Quali-formation</Link>
 
           {/* SCRUM-209 : menu rangé par sections (maquette) */}
           <nav className="nav" aria-label="Menu principal">
@@ -73,14 +79,18 @@ function Layout() {
             ))}
           </nav>
 
-          {/* En bas : Paramètres, puis le compte connecté (SCRUM-221, critère 6) : bulle avec les initiales de l'utilisateur
-              et la raison sociale du centre, coupée avec « … » si elle est trop longue ; l'e-mail reste dans le profil (SCRUM-19) */}
+          {/* En bas : Paramètres, puis le compte connecté (SCRUM-221, critère 6) : bulle avec les initiales de l'utilisateur,
+              puis sur deux lignes (maquette E3) son nom et la raison sociale du centre, tels qu'enregistrés dans Paramètres,
+              coupés avec « … » s'ils sont trop longs ; l'e-mail reste dans le profil (SCRUM-19) */}
           <div className="nav nav-bas">
-            <NavLink to="/parametres" onClick={fermerMenu}><Icone nom="parametres" taille={18} />Paramètres</NavLink>
+            <NavLink to="/parametres" onClick={fermerMenu}><Icone nom="parametres" taille={16} />Paramètres</NavLink>
             {compte?.organisme && (
               <div className="nav-compte">
                 <span className="avatar" aria-hidden="true">{initialesCompte(compte)}</span>
-                <span className="nav-compte-nom" title={compte.organisme.raison_sociale}>{compte.organisme.raison_sociale}</span>
+                <span className="nav-compte-textes">
+                  {nomCompte(compte) && <span className="nav-compte-personne" title={nomCompte(compte)}>{nomCompte(compte)}</span>}
+                  <span className="nav-compte-nom" title={compte.organisme.raison_sociale}>{compte.organisme.raison_sociale}</span>
+                </span>
               </div>
             )}
           </div>
@@ -92,10 +102,14 @@ function Layout() {
             <button className="menu-btn" ref={menuBtnRef} aria-label="Ouvrir le menu" onClick={() => setMenuOuvert((o) => !o)}>
               <Icone nom="menu" taille={18} />
             </button>
+            <div className="topbar-page" ref={setEmplacementEnTete} />
+            <span className="topbar-sep" aria-hidden="true" />
             <BarreHaut compte={compte} />
           </div>
 
-          <Outlet />
+          <EmplacementEnTete.Provider value={emplacementEnTete}>
+            <Outlet />
+          </EmplacementEnTete.Provider>
         </main>
       </div>
     </ToastProvider>

@@ -306,7 +306,7 @@ describe('Paramètres › Émargement (SCRUM-263, RG-E34)', () => {
     expect(screen.queryByText('Réglages d’émargement enregistrés.')).toBeNull()
   })
 
-  it('l’interrupteur se règle au clavier (case à cocher) ; contours visibles ; listes de 40 px', async () => {
+  it('l’interrupteur se règle au clavier (case à cocher) ; contours visibles ; listes de 36 px', async () => {
     simulerBackend()
     afficher('/parametres')
     const carte = await carteChargee()
@@ -318,7 +318,7 @@ describe('Paramètres › Émargement (SCRUM-263, RG-E34)', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/parametres/carteYousign.css'), 'utf-8')
     expect(css).toContain('.par-interrupteur input:focus-visible+.par-switch{outline:3px solid var(--brand)')
     expect(css).toContain('.par-carte .btn:focus-visible{outline:3px solid var(--brand)')
-    expect(css).toContain('.par-champ .par-select,.par-heure{height:40px')
+    expect(css).toContain('.par-champ .par-select,.par-heure{height:36px')
     expect(css).toContain('@media (max-width:760px){.par-grille,.par-grille-2{grid-template-columns:1fr}}')
   })
 })

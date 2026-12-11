@@ -26,7 +26,7 @@ async function afficher(adresse = '/sessions') {
   await screen.findByRole('button', { name: 'Profil' })
   return router
 }
-const cloche = () => screen.getByRole('button', { name: 'Notifications' })
+const cloche = () => screen.getByRole('button', { name: /^Notifications/ })
 const profil = () => screen.getByRole('button', { name: 'Profil' })
 
 describe('Haut de page : cloche et profil', () => {

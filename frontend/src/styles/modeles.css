@@ -19,7 +19,7 @@
 .bib-pastille svg{color:#fff}
 .bib-pastille-auto{background:rgba(16,185,129,.28);border-color:rgba(167,243,208,.6)}
 .bib-entete-surtitre{margin:0 0 2px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#A7F3D0}
-.bib-entete h1{margin:0;font-size:20px;font-weight:700;color:#fff}
+.bib-entete h1{margin:0;font-size:18px;font-weight:700;color:#fff}
 .bib-pile{position:relative;flex:none;width:150px;height:92px}
 .bib-feuille{position:absolute;top:4px;width:64px;height:84px;border-radius:9px}
 .bib-feuille-3{left:66px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);transform:rotate(9deg)}
@@ -32,12 +32,12 @@
 /* Titre de section « Modèles communs » et sa précision à côté */
 .bib-communs{margin-top:22px}
 .bib-section-titre{margin:0 0 14px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.bib-section-titre h2{margin:0;font-size:17px;font-weight:700;color:var(--ink)}
+.bib-section-titre h2{margin:0;font-size:15.5px;font-weight:700;color:var(--ink)}
 .bib-section-titre small{font-size:13px;font-weight:400;color:#64748B}
 /* SCRUM-276 (maquette prototype-bibliotheque (1)) : cadre blanc « Formations » */
 .bib-cadre{margin-top:18px;padding:22px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
 .bib-cadre-tete{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
-.bib-cadre-tete h2{margin:0;font-size:17px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px}
+.bib-cadre-tete h2{margin:0;font-size:15.5px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px}
 .bib-cadre-tete p{margin:4px 0 0;font-size:13.5px;color:#64748B}
 .bib-compte{background:#E6F4F1;color:#0F766E;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:700}
 .bib-rubriques{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
@@ -57,7 +57,7 @@
 .bib-rubrique-bas{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0;padding:18px 20px 20px}
 .bib-rubrique b{font-weight:700;font-size:19px;overflow-wrap:anywhere}
 .bib-rubrique-nombre{background:#fff;color:var(--c);font-weight:700;font-size:13px;border-radius:999px;padding:5px 12px;white-space:nowrap;box-shadow:0 2px 8px rgba(15,23,42,.08)}
-.bib-rubrique-nombre strong{font-size:16px}
+.bib-rubrique-nombre strong{font-size:14.5px}
 .bib-rubrique-texte{font-size:14px;line-height:1.5;color:var(--ink-3)}
 .bib-exemples{display:flex;flex-wrap:wrap;gap:6px}
 .bib-exemples span{font-size:12px;background:var(--c-teinte);color:var(--ink-2);border-radius:999px;padding:4px 10px}
@@ -80,9 +80,9 @@
 .bib-recherche:focus{outline:2px solid var(--brand-line);border-color:var(--brand)}
 .bib-tuiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
 .bib-tuile{position:relative;min-width:0;height:180px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;color:var(--ink);text-decoration:none;transition:border-color .15s,box-shadow .15s,transform .15s}
-.bib-tuile-initiales{flex:none;width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:16px}
+.bib-tuile-initiales{flex:none;width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:14.5px}
 .bib-tuile-bas{display:flex;flex-direction:column;gap:3px;width:100%;min-width:0}
-.bib-tuile-nom{font-weight:700;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.bib-tuile-nom{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 /* Bibliotheque-v3 : tuile d'une formation (couleurs du thème --t1, --t2) : liseré de 4 px en haut, halo derrière le
    carré des initiales, ombre colorée du carré, nombre de documents dans une pastille grise */
 .bib-tuile-formation{overflow:hidden}
@@ -125,7 +125,7 @@
 @media (max-width:520px){.crd-types{grid-template-columns:1fr}}
 /* Dossier d'une formation sans élément propre (RG-M34) */
 .mod-dossier-vide{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:40px 16px;border:1px dashed var(--line);border-radius:12px;color:var(--ink-3);margin-top:8px}
-.mod-dossier-vide b{color:var(--ink);font-size:15px}
+.mod-dossier-vide b{color:var(--ink);font-size:14px}
 .mod-dossier-vide span{max-width:520px;font-size:13.5px}
 
 /* Rubrique ou dossier ouvert : « ← Retour » et fil d'Ariane « Bibliothèque › … » */
@@ -140,8 +140,8 @@
 .mod-statut{font-size:12.5px;font-weight:600;color:var(--brand-text);background:var(--brand-soft);border-radius:999px;padding:3px 10px}
 .doc-zone{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:24px;overflow-x:auto}
 .doc-feuille{background:#FFFFFF;color:#111827;max-width:794px;margin:0 auto;padding:40px 48px;box-shadow:0 2px 10px rgba(16,24,40,.08);font-size:14px;line-height:1.6}
-.doc-feuille h1{font-size:20px;text-align:center;margin:18px 0 6px;letter-spacing:.01em}
-.doc-feuille h3{font-size:15px;margin:16px 0 6px}
+.doc-feuille h1{font-size:18px;text-align:center;margin:18px 0 6px;letter-spacing:.01em}
+.doc-feuille h3{font-size:14px;margin:16px 0 6px}
 .doc-feuille p{margin:6px 0}
 .doc-feuille ul,.doc-feuille ol{margin:6px 0;padding-left:22px}
 .doc-entete{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:10px;border-bottom:2px solid #0F766E;text-align:right}
@@ -166,7 +166,7 @@
 
 /* Nom avec le repère de couleur du document, statut, puis lien et bouton */
 .mod-modele-corps{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px 16px 16px;flex:1}
-.mod-modele-nom{display:inline-flex;align-items:center;gap:8px;color:var(--ink);font-weight:600;font-size:15px;text-decoration:none}
+.mod-modele-nom{display:inline-flex;align-items:center;gap:8px;color:var(--ink);font-weight:600;font-size:14px;text-decoration:none}
 .mod-modele-nom:hover{text-decoration:underline}
 .mod-modele-nom::before{content:"";flex:none;width:10px;height:10px;border-radius:2px;background:var(--repere)}
 .mod-type-convention,.mod-type-contrat,.mod-type-contrat_sous_traitance{--repere:#9333EA}
@@ -218,7 +218,7 @@
 .mod-word{cursor:pointer;padding:12px;border:1px dashed var(--brand-line);border-radius:10px;background:var(--surface);color:var(--brand-text);font:inherit;font-weight:600;font-size:14px}
 /* Panneau Variables (SCRUM-214, maquette SCRUM-214-1) : catégories (RG10) et variables en étiquettes à cliquer ou glisser */
 .pv{padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;max-height:calc(100vh - 120px);overflow-y:auto}
-.pv h2{margin:0 0 8px;font-size:17px}
+.pv h2{margin:0 0 8px;font-size:15.5px}
 .pv-categorie h3{margin:18px 0 8px;font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
 .pv-liste{display:flex;flex-wrap:wrap;gap:6px}
 .pv-variable{border:0;font-family:inherit;font-size:13px;padding:3px 8px;cursor:grab;text-align:left}
@@ -236,7 +236,7 @@
 /* Import d'un document Word (SCRUM-215, maquette SCRUM-215-1) : guide orange, encadré « Document importé » */
 .mod-guide{display:flex;align-items:flex-start;gap:16px;padding:16px 20px;border:1px solid var(--warn-line);border-radius:12px;background:#FFF7ED;color:var(--ink)}
 .mod-guide>div{flex:1;min-width:0}
-.mod-guide h2{margin:0 0 6px;font-size:15px;font-weight:700}
+.mod-guide h2{margin:0 0 6px;font-size:14px;font-weight:700}
 .mod-guide p{margin:0;color:var(--ink-2);font-size:14px}
 .mod-guide ol{margin:10px 0 0;padding-left:22px;font-size:14px;color:var(--ink-2)}
 .mod-guide li+li{margin-top:2px}
@@ -252,7 +252,7 @@
 /* SCRUM-217 : fenêtre « <Document> · Modèle d'origine » (maquettes SCRUM-217-1/2), lecture seule */
 .mod-fenetre{position:static;margin:0;padding:0;border:0;width:min(820px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--surface);color:var(--ink);border-radius:20px;box-shadow:var(--shadow)}
 .mod-fenetre-tete{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
-.mod-fenetre-tete h2{margin:0;font-size:16px;font-weight:700}
+.mod-fenetre-tete h2{margin:0;font-size:14.5px;font-weight:700}
 .mod-fenetre-doc{flex:1;min-height:0;overflow:auto;padding:16px;background:var(--bg)}
 .mod-fenetre-pied{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid var(--line)}
 .mod-fenetre-rappel{flex:1;min-width:200px;margin:0;font-size:12.5px;color:var(--ink-3)}
@@ -262,7 +262,7 @@
 /* SCRUM-218 : fenêtre « Dupliquer » (maquette SCRUM-218-1), pastille de la formation et bandeau de l'éditeur (218-2) */
 .mod-dup{width:min(440px,100%)}
 .mod-dup-corps{display:flex;flex-direction:column;gap:12px;padding:22px 22px 18px}
-.mod-dup-corps h2{margin:0;font-size:16px;font-weight:700}
+.mod-dup-corps h2{margin:0;font-size:14.5px;font-weight:700}
 .mod-dup-corps p{margin:0;font-size:13.5px;color:var(--ink-2)}
 .mod-dup-corps .field{display:flex;flex-direction:column;gap:6px}
 .mod-dup-corps label{font-size:12.5px;font-weight:600;color:var(--ink)}
@@ -279,8 +279,8 @@
 .frm-barre-actions .btn:disabled,.mod-modele-actions .btn:disabled{opacity:.55;cursor:not-allowed}
 .frm-depart{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;max-width:620px;margin:24px auto 0}
 .frm-depart-carte{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 22px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font:inherit;color:var(--ink);text-align:center}
-.frm-depart-carte b{font-size:17px}
-.frm-depart-carte span:not(.frm-depart-ic){color:var(--ink-3);font-size:14.5px}
+.frm-depart-carte b{font-size:15.5px}
+.frm-depart-carte span:not(.frm-depart-ic){color:var(--ink-3);font-size:13.5px}
 .frm-depart-carte:disabled{cursor:not-allowed}
 .frm-depart-ic{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--brand-soft);color:var(--brand);margin-bottom:6px}
 
@@ -288,8 +288,8 @@
 .pf-page{background:#FFFFFF;color:#1E293B;max-width:794px;margin:0 auto;padding:40px 48px;box-shadow:0 2px 10px rgba(16,24,40,.08);font-size:13.5px;line-height:1.5}
 .pf-entete{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:2px solid #0F766E;padding-bottom:10px;margin-bottom:16px;font-size:11.5px;color:#475569}
 .pf-logo{font-weight:700;letter-spacing:.12em;color:#0F766E}
-.pf-page h1{font-size:17px;text-align:center;letter-spacing:.04em;margin:6px 0 14px;color:#0F172A}
-.pf-page h2{font-size:15px;color:#0F766E;border-bottom:1px solid #E2E8F0;padding-bottom:4px;margin:18px 0 8px}
+.pf-page h1{font-size:15.5px;text-align:center;letter-spacing:.04em;margin:6px 0 14px;color:#0F172A}
+.pf-page h2{font-size:14px;color:#0F766E;border-bottom:1px solid #E2E8F0;padding-bottom:4px;margin:18px 0 8px}
 .pf-intro{color:#334155;margin:0 0 6px}
 .pf-question{margin:6px 0 10px}
 .pf-intitule{margin:0 0 4px;color:#0F172A;font-weight:600}
@@ -310,7 +310,7 @@
 
 /* SCRUM-236 : page d'un questionnaire ou d'un quiz (maquettes SCRUM-236-1/2/3) */
 .frm-titre{display:flex;flex-direction:column;gap:8px}
-.frm-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0;color:var(--ink-3);font-size:14.5px}
+.frm-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0;color:var(--ink-3);font-size:13.5px}
 .frm-outils{display:flex;align-items:center;gap:12px;margin:16px 0 12px;padding:8px 14px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
 .frm-outils .edt-apercu-case{margin-top:0}
 .frm-feuille{padding:24px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px}
@@ -337,11 +337,11 @@
 .pm-champ,.pm-titre{width:100%;box-sizing:border-box;font:inherit;color:inherit;border:1px dashed transparent;border-radius:6px;background:transparent;padding:3px 6px;resize:none;box-shadow:none}
 .pm-champ:hover,.pm-titre:not(:disabled):hover{border-color:#CBD5E1}
 .pm-champ:focus,.pm-titre:focus{outline:none;border:1px solid #0F766E;background:#F8FAFC}
-.pm-titre{display:block;margin:6px 0 14px;font-size:17px;font-weight:700;text-align:center;color:#0F172A}
+.pm-titre{display:block;margin:6px 0 14px;font-size:15.5px;font-weight:700;text-align:center;color:#0F172A}
 .pm-titre:disabled{opacity:1;color:#0F172A;cursor:default}
 .pf-modification .pf-intro{display:block}
 .pm-partie{display:flex;align-items:center;gap:6px;border-bottom:1px solid #E2E8F0;margin:18px 0 8px}
-.pm-partie-titre{font-size:15px;font-weight:700;color:#0F766E}
+.pm-partie-titre{font-size:14px;font-weight:700;color:#0F766E}
 .pm-actions{display:inline-flex;gap:2px;margin-left:auto;flex:none}
 .pm-partie .pm-actions{opacity:0;transition:opacity .15s}
 .pm-partie:hover .pm-actions,.pm-partie:focus-within .pm-actions{opacity:1}
@@ -368,7 +368,7 @@
 .pm-intitule .pf-obligatoire{padding-top:4px}
 .pm-options{display:flex;flex-direction:column;gap:4px;margin:4px 0 0 22px}
 .pm-option{display:flex;align-items:center;gap:8px}
-.pm-x{width:26px;height:26px;border:0;border-radius:50%;background:none;color:#64748B;font-size:18px;cursor:pointer;opacity:0}
+.pm-x{width:26px;height:26px;border:0;border-radius:50%;background:none;color:#64748B;font-size:16px;cursor:pointer;opacity:0}
 .pm-question:hover .pm-x,.pm-question:focus-within .pm-x{opacity:1}
 .pm-x:hover{background:#FEF3F2;color:#B42318}
 .pm-lien{align-self:flex-start;border:0;background:none;padding:4px 0;font:inherit;font-size:13.5px;color:var(--brand-text);text-decoration:underline;cursor:pointer}
@@ -420,7 +420,7 @@
 
 /* SCRUM-249 : carte « Signature électronique » (au-dessus de « Variables ») et zones de signature en bas du document */
 .sig-carte{display:flex;flex-direction:column;gap:10px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
-.sig-carte h2{margin:0;font-size:17px}
+.sig-carte h2{margin:0;font-size:15.5px}
 /* Carte repliable : titre cliquable, résumé quand elle est fermée, flèche tournée quand elle est ouverte */
 .sig-bascule{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:10px;row-gap:2px;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .sig-bascule:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:4px}
@@ -434,7 +434,7 @@
 .sig-sous-titre{margin:0 0 6px;font-size:13px;font-weight:600}
 .sig-ordre{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
 .sig-ordre-ligne{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:14px;cursor:grab}
-.sig-poignee{color:var(--ink-3);font-size:16px;line-height:1}
+.sig-poignee{color:var(--ink-3);font-size:14.5px;line-height:1}
 .sig-numero{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--brand);color:#fff;font-size:12px;font-weight:700}
 .sig-ordre-nom{flex:1;font-weight:600}
 .sig-fleche-ordre{width:28px;height:28px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink-2);font:inherit;cursor:pointer}
@@ -469,7 +469,7 @@
 /* SCRUM-262 : fenêtre « Envoyer pour signature » (maquette : prototype-bibliotheque, envoi depuis le document ouvert) */
 .ens-fenetre{width:min(640px,calc(100vw - 32px))}
 .ens-corps{display:flex;flex-direction:column;gap:14px;padding:22px 24px;overflow-y:auto}
-.ens-corps h2{margin:0;font-size:20px}
+.ens-corps h2{margin:0;font-size:18px}
 .ens-document{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--brand)}
 .ens-document p{margin:0;display:flex;flex-direction:column;gap:2px;color:var(--ink)}
 .ens-aide{font-size:13px;color:var(--ink-3);font-weight:400}

@@ -28,12 +28,12 @@ function afficher(f) {
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('Pleine largeur du logiciel', () => {
-  it('le contenu prend toute la largeur à côté du menu, même marge à gauche et à droite', () => {
+  // Maquette E3 : contenu limité à 1 180 px et centré, même marge à gauche et à droite
+  it('le contenu fait 1 180 px au plus, centré à côté du menu, même marge à gauche et à droite', () => {
     const contenu = regle(INDEX, '.contenu')
-    expect(contenu).not.toContain('max-width')
-    expect(contenu).not.toContain('margin:0 auto')
-    expect(contenu).toContain('padding:24px 32px 48px')
-    expect(INDEX).toContain('.contenu{padding:24px 24px 48px}')
+    expect(contenu).toContain('max-width:calc(1180px + 48px)')
+    expect(contenu).toContain('margin:0 auto')
+    expect(contenu).toContain('padding:12px 24px 48px')
   })
 
   it('le formulaire de la formation garde une largeur de lecture, aligné à gauche', () => {

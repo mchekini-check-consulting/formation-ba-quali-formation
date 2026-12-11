@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  aujourdhuiParis, avancement, datesCourtes, etat, formateurs, inscrits, lieu, nombresOnglets, remplissage, sessionsOnglet,
+  aujourdhuiParis, avancement, couleurAvancement, datesCourtes, etat, formateurs, inscrits, lieu, nombresOnglets, remplissage, sessionsOnglet,
 } from './listeSessions'
 
 // SCRUM-167 : règles de la liste des sessions
@@ -97,5 +97,19 @@ describe('affichage d’une ligne', () => {
     // Anciennes sessions sans nombre de places
     expect(inscrits({ nombre_apprenants: 2, nombre_places: null })).toBe('2')
     expect(remplissage({ nombre_apprenants: 2, nombre_places: null })).toBe(0)
+  })
+})
+
+// Maquette E3 : couleur de l'avancement
+describe('couleur de l’avancement', () => {
+  it('en cours, demain, cette semaine (2 à 7 jours), plus tard, terminée, annulée', () => {
+    const couleur = (debut, fin, autres) => couleurAvancement(session(1, debut, fin, autres), AUJOURDHUI)
+    expect(couleur('2026-03-10', '2026-03-12')).toBe('cours')
+    expect(couleur('2026-03-12', '2026-03-12')).toBe('demain')
+    expect(couleur('2026-03-13', '2026-03-13')).toBe('semaine')
+    expect(couleur('2026-03-18', '2026-03-18')).toBe('semaine') // dans 7 jours
+    expect(couleur('2026-03-19', '2026-03-19')).toBe('tard') // dans 8 jours
+    expect(couleur('2026-03-01', '2026-03-02')).toBe('tard') // terminée
+    expect(couleur('2026-03-12', '2026-03-12', { statut: 'ANNULEE' })).toBe('annulee')
   })
 })
