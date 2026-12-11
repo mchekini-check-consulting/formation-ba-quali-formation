@@ -1,6 +1,6 @@
 /* SCRUM-248 : page Paramètres, carte « Signature électronique (Yousign) » (maquette : .ysg) */
 /* Les trois cartes (E-mails, Signature électronique, Émargement) : même cadre, mêmes marges, même largeur */
-.par-carte{display:flex;flex-direction:column;gap:16px;padding:22px 24px;min-width:0}
+.par-carte{display:flex;flex-direction:column;gap:14px;padding:16px;min-width:0}
 .par-carte h2{font-size:15px;font-weight:700;margin:0}
 .par-carte-tete{display:flex;flex-direction:column;gap:4px}
 .par-carte-tete p{margin:0}

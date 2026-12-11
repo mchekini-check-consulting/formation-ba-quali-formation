@@ -4,6 +4,7 @@ import { ConfirmerQuitter } from '../components/ConfirmerQuitter'
 import { PageEnChargement } from '../components/ErreurChargement'
 import { useProtectionQuitter } from '../components/protectionQuitter'
 import { ConfirmDialog, Modal } from '../components/Modal'
+import { EnTetePage } from '../components/EnTetePage'
 import Icone from '../components/Icone'
 import { useToast } from '../components/toastContext'
 import { ART_COL, themeDe } from '../formations/themes'
@@ -229,10 +230,12 @@ export function Bibliotheque() {
   const { donnee: nombres } = useChargement(chargerNombres)
   return (
     <div className="wrap modeles">
+      {/* Harmonisation sur Sessions : le titre de la page dans la barre du haut ; le bandeau garde son texte */}
+      <EnTetePage titre="Bibliothèque" />
       <header className="bib-entete">
         <div>
           <p className="bib-entete-surtitre">Bibliothèque</p>
-          <h1>Vos documents sont prêts</h1>
+          <h2>Vos documents sont prêts</h2>
           <PastillesBandeau nombres={nombres} formations={donnee?.formations} />
         </div>
         <div className="bib-pile" aria-hidden="true">

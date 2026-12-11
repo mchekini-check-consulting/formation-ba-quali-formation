@@ -12,7 +12,7 @@ test('créer un document à signer et un questionnaire pour une formation, depui
 
   // CA2 : première carte « Créer un document » ; SCRUM-275 : accueil sans « ← Retour », titres visibles
   await page.goto('/bibliotheque')
-  await expect(page.getByRole('heading', { level: 1, name: 'Vos documents sont prêts' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Vos documents sont prêts' })).toBeVisible()
   await expect(page.getByRole('button', { name: '← Retour' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Formations' })).toBeVisible()
   const premiere = page.locator('.bib-tuiles > *').first()

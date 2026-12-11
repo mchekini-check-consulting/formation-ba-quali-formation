@@ -8,18 +8,18 @@
    empilées décoratives, masquées sur petit écran.
    Bandeau-haut-avant-apres : fond dégradé vert → bleu nuit avec deux halos (rose, cyan), textes clairs ; mêmes couleurs
    en mode sombre. Pile « verre » : deux feuilles translucides derrière, une blanche devant, avec une coche verte */
-.bib-entete{position:relative;display:flex;justify-content:space-between;align-items:center;gap:24px;padding:16px 24px;border:none;border-radius:20px;overflow:hidden;background:radial-gradient(420px 220px at 85% 20%,rgba(236,72,153,.55),transparent 70%),radial-gradient(500px 260px at 30% 120%,rgba(6,182,212,.7),transparent 70%),linear-gradient(120deg,#0F766E,#1E3A8A);box-shadow:0 14px 40px rgba(15,23,42,.18)}
+.bib-entete{position:relative;display:flex;justify-content:space-between;align-items:center;gap:24px;padding:14px 18px;border:none;border-radius:14px;overflow:hidden;background:radial-gradient(420px 220px at 85% 20%,rgba(236,72,153,.55),transparent 70%),radial-gradient(500px 260px at 30% 120%,rgba(6,182,212,.7),transparent 70%),linear-gradient(120deg,#0F766E,#1E3A8A);box-shadow:0 14px 40px rgba(15,23,42,.18)}
 .bib-entete>div:first-child{max-width:820px;min-width:0}
 /* Bibliotheque-v3 : grille très légère sur la droite du bandeau, qui s'efface vers la gauche */
 .bib-entete::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:28px 28px;-webkit-mask-image:linear-gradient(90deg,transparent 35%,#000 75%);mask-image:linear-gradient(90deg,transparent 35%,#000 75%)}
 .bib-entete>*{position:relative}
 /* Pastilles sous le titre : chiffres calculés en gras ; passent à la ligne sur petit écran */
-.bib-pastilles{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;padding:0;list-style:none}
+.bib-pastilles{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0;padding:0;list-style:none}
 .bib-pastille{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:12.5px;white-space:nowrap}
 .bib-pastille svg{color:#fff}
 .bib-pastille-auto{background:rgba(16,185,129,.28);border-color:rgba(167,243,208,.6)}
 .bib-entete-surtitre{margin:0 0 2px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#A7F3D0}
-.bib-entete h1{margin:0;font-size:16px;font-weight:700;color:#fff}
+.bib-entete h2{margin:0;font-size:16px;font-weight:700;color:#fff}
 .bib-pile{position:relative;flex:none;width:150px;height:92px}
 .bib-feuille{position:absolute;top:4px;width:64px;height:84px;border-radius:9px}
 .bib-feuille-3{left:66px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);transform:rotate(9deg)}
@@ -31,16 +31,16 @@
 .bib-coche{position:absolute;left:68px;top:66px;width:26px;height:26px;border-radius:50%;background:#10B981;border:3px solid #fff;color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center}
 /* Titre de section « Modèles communs » et sa précision à côté */
 .bib-communs{margin-top:22px}
-.bib-section-titre{margin:0 0 14px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.bib-section-titre{margin:0 0 12px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .bib-section-titre h2{margin:0;font-size:14.5px;font-weight:700;color:var(--ink)}
 .bib-section-titre small{font-size:13px;font-weight:400;color:#64748B}
 /* SCRUM-276 (maquette prototype-bibliotheque (1)) : cadre blanc « Formations » */
-.bib-cadre{margin-top:18px;padding:22px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
+.bib-cadre{margin-top:16px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
 .bib-cadre-tete{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
 .bib-cadre-tete h2{margin:0;font-size:14.5px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px}
 .bib-cadre-tete p{margin:4px 0 0;font-size:13px;color:#64748B}
 .bib-compte{background:#E6F4F1;color:#0F766E;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:700}
-.bib-rubriques{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.bib-rubriques{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 /* Accueil-Bibliotheque-nouveau : chaque carte dans sa couleur (--c, texte et icône ; --c-fond, bandeau du haut) :
    bandeau (icône blanche dans un carré de 60 px, nombre en pastille blanche), nom, phrase, exemples, lien du bas */
 /* Bibliotheque-v3 : couleur (--c → --c2), bandeau en dégradé clair (--c-fond → --c-fond2), ombre de l'icône (--c-ombre,
@@ -48,20 +48,21 @@
 .bib-rubrique-vert{--c:#0F766E;--c2:#14B8A6;--c-fond:#D1FAE5;--c-fond2:#ECFDF5;--c-ombre:rgba(15,118,110,.35);--c-ombre-carte:rgba(15,118,110,.1);--c-ligne:rgba(15,118,110,.2);--c-teinte:rgba(15,118,110,.08);--c-teinte-lien:rgba(15,118,110,.12)}
 .bib-rubrique-bleu{--c:#2563EB;--c2:#60A5FA;--c-fond:#DBEAFE;--c-fond2:#EFF6FF;--c-ombre:rgba(37,99,235,.35);--c-ombre-carte:rgba(37,99,235,.1);--c-ligne:rgba(37,99,235,.2);--c-teinte:rgba(37,99,235,.08);--c-teinte-lien:rgba(37,99,235,.1)}
 .bib-rubrique-violet{--c:#7C3AED;--c2:#A78BFA;--c-fond:#EDE9FE;--c-fond2:#F5F3FF;--c-ombre:rgba(124,58,237,.35);--c-ombre-carte:rgba(124,58,237,.1);--c-ligne:rgba(124,58,237,.2);--c-teinte:rgba(124,58,237,.08);--c-teinte-lien:rgba(124,58,237,.1)}
-.bib-rubrique{min-width:0;display:flex;flex-direction:column;overflow:hidden;background:var(--surface);border:1px solid var(--c-ligne);border-radius:18px;box-shadow:0 10px 28px var(--c-ombre-carte);color:var(--ink);text-decoration:none;transition:border-color .15s,box-shadow .15s,transform .15s}
-.bib-rubrique-haut{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:20px;background:linear-gradient(120deg,var(--c-fond),var(--c-fond2))}
+.bib-rubrique{min-width:0;display:flex;flex-direction:column;overflow:hidden;background:var(--surface);border:1px solid var(--c-ligne);border-radius:14px;box-shadow:0 10px 28px var(--c-ombre-carte);color:var(--ink);text-decoration:none;transition:border-color .15s,box-shadow .15s,transform .15s}
+.bib-rubrique-haut{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:16px;background:linear-gradient(120deg,var(--c-fond),var(--c-fond2))}
 /* Décor du bandeau de la carte : grand rond blanc en haut à droite, icône de la carte en filigrane en bas à droite */
-.bib-rubrique-haut::before{content:"";position:absolute;top:-50px;right:-30px;width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.45)}
-.bib-rubrique-filigrane{position:absolute;right:-6px;bottom:-56px;line-height:0;color:var(--c);opacity:.16}
+.bib-rubrique-haut::before{content:"";position:absolute;top:-44px;right:-26px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.45)}
+.bib-rubrique-filigrane{position:absolute;right:-4px;bottom:-40px;line-height:0;color:var(--c);opacity:.16}
+.bib-rubrique-filigrane svg{width:96px;height:96px}
 .bib-rubrique-haut>:not(.bib-rubrique-filigrane){position:relative}
-.bib-rubrique-bas{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0;padding:18px 20px 20px}
-.bib-rubrique b{font-weight:700;font-size:17.5px;overflow-wrap:anywhere}
-.bib-rubrique-nombre{background:#fff;color:var(--c);font-weight:700;font-size:13px;border-radius:999px;padding:5px 12px;white-space:nowrap;box-shadow:0 2px 8px rgba(15,23,42,.08)}
+.bib-rubrique-bas{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0;padding:14px 16px 16px}
+.bib-rubrique b{font-weight:700;font-size:15px;overflow-wrap:anywhere}
+.bib-rubrique-nombre{background:#fff;color:var(--c);font-weight:700;font-size:12.5px;border-radius:999px;padding:3px 10px;white-space:nowrap;box-shadow:0 2px 8px rgba(15,23,42,.08)}
 .bib-rubrique-nombre strong{font-size:13.5px}
 .bib-rubrique-texte{font-size:13px;line-height:1.5;color:var(--ink-3)}
 .bib-exemples{display:flex;flex-wrap:wrap;gap:6px}
 .bib-exemples span{font-size:12px;background:var(--c-teinte);color:var(--ink-2);border-radius:999px;padding:4px 10px}
-.bib-rubrique-ic{flex:none;width:60px;height:60px;border-radius:14px;display:grid;place-items:center;color:#fff;box-shadow:0 10px 20px var(--c-ombre)}
+.bib-rubrique-ic{flex:none;width:48px;height:48px;border-radius:12px;display:grid;place-items:center;color:#fff;box-shadow:0 10px 20px var(--c-ombre)}
 .bib-ic-vert{background:linear-gradient(135deg,#0F766E,#14B8A6)}
 .bib-ic-bleu{background:linear-gradient(135deg,#2563EB,#60A5FA)}
 .bib-ic-violet{background:linear-gradient(135deg,#7C3AED,#A78BFA)}
@@ -73,14 +74,14 @@
 .bib-rubrique:hover{border-color:var(--c)}
 /* Lien du bas des cartes des modèles communs : en bas, dans la couleur de la carte */
 /* Bibliotheque-v3 : le lien du bas devient un petit bouton teinté de la couleur de la carte */
-.bib-rubrique .bib-ouvrir{align-self:flex-start;margin:auto 0 0;padding:7px 14px;border-radius:9px;background:var(--c-teinte-lien);color:var(--c);font-size:13px}
+.bib-rubrique .bib-ouvrir{align-self:flex-start;margin:auto 0 0;padding:6px 12px;border-radius:9px;background:var(--c-teinte-lien);color:var(--c);font-size:13px}
 .bib-rubrique:hover .bib-ouvrir svg,.bib-tuile:hover .bib-ouvrir svg{transform:translateX(3px)}
 .bib-rubrique:focus-visible,.bib-tuile:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
 .bib-recherche{width:min(280px,100%);padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px}
 .bib-recherche:focus{outline:2px solid var(--brand-line);border-color:var(--brand)}
-.bib-tuiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
-.bib-tuile{position:relative;min-width:0;height:180px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;color:var(--ink);text-decoration:none;transition:border-color .15s,box-shadow .15s,transform .15s}
-.bib-tuile-initiales{flex:none;width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:13.5px}
+.bib-tuiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.bib-tuile{position:relative;min-width:0;height:160px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:16px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--sh-card);border-radius:14px;color:var(--ink);text-decoration:none;transition:border-color .15s,box-shadow .15s,transform .15s}
+.bib-tuile-initiales{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:13.5px}
 .bib-tuile-bas{display:flex;flex-direction:column;gap:3px;width:100%;min-width:0}
 .bib-tuile-nom{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 /* Bibliotheque-v3 : tuile d'une formation (couleurs du thème --t1, --t2) : liseré de 4 px en haut, halo derrière le
@@ -99,7 +100,7 @@
 .bib-tuile-creer{border:1.5px dashed #CBD5E1;background:#FBFCFD;box-shadow:none;cursor:pointer;font:inherit;text-align:left;align-items:flex-start}
 .bib-tuile-creer:hover{border-color:var(--brand);background:var(--surface)}
 .bib-tuile-creer:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
-.bib-tuile-plus{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;background:#F1F5F9;color:#0F766E}
+.bib-tuile-plus{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#F1F5F9;color:#0F766E}
 .bib-tuile-texte{display:flex;flex-direction:column;gap:3px;min-width:0;max-width:100%}
 .bib-tuile-creer .bib-tuile-nom{white-space:normal}
 .bib-tuile-sous{font-size:13px;color:#64748B}

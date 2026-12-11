@@ -41,7 +41,9 @@ describe('Bibliothèque (SCRUM-234)', () => {
     const router = afficher('/tableau-de-bord')
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Menu principal' })).getByRole('link', { name: 'Bibliothèque' }))
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Vos documents sont prêts' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Vos documents sont prêts' })).toBeTruthy()
+    // Harmonisation sur Sessions : le titre de la page « Bibliothèque » est dans la barre du haut
+    expect(document.querySelector('.topbar-page h1').textContent).toBe('Bibliothèque')
     expect(router.state.location.pathname).toBe('/bibliotheque')
     expect(within(rubriques()).getAllByRole('link').map((l) => l.querySelector('b').textContent)).toEqual(['Documents types', 'Questionnaires', 'Quiz'])
     // RG13 : plus de message sur les informations de l'organisme dans la Bibliothèque
@@ -212,7 +214,7 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
   it('CA1 : bandeau « BIBLIOTHÈQUE » / « Vos documents sont prêts » et la phrase, sans « ← Retour » (Accueil-Bibliotheque-nouveau)', async () => {
     simulerNombres({ bibliotheque: [{ ...EXCEL, nombre_documents: 2 }, { ...AGILE, nombre_documents: 1 }] })
     afficher('/bibliotheque')
-    const titre = await screen.findByRole('heading', { level: 1, name: 'Vos documents sont prêts' })
+    const titre = await screen.findByRole('heading', { level: 2, name: 'Vos documents sont prêts' })
     expect(titre.className).not.toContain('sr-only')
     expect(titre.previousElementSibling.textContent).toBe('Bibliothèque')
     expect(titre.previousElementSibling.className).toBe('bib-entete-surtitre')
@@ -225,10 +227,10 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
     expect(regle('.bib-entete')).toContain('radial-gradient(500px 260px at 30% 120%,rgba(6,182,212,.7),transparent 70%)')
     expect(regle('.bib-entete')).toContain('border:none')
     expect(regle('.bib-entete')).toContain('box-shadow:0 14px 40px rgba(15,23,42,.18)')
-    expect(regle('.bib-entete')).toContain('border-radius:20px')
-    expect(regle('.bib-entete')).toContain('padding:16px 24px')
-    expect(regle('.bib-entete h1')).toContain('font-size:16px')
-    expect(regle('.bib-entete h1')).toContain('color:#fff')
+    expect(regle('.bib-entete')).toContain('border-radius:14px')
+    expect(regle('.bib-entete')).toContain('padding:14px 18px')
+    expect(regle('.bib-entete h2')).toContain('font-size:16px')
+    expect(regle('.bib-entete h2')).toContain('color:#fff')
     const pastille = regle('.bib-pastille')
     for (const morceau of ['height:28px', 'padding:0 12px', 'border-radius:999px', 'background:rgba(255,255,255,.14)',
       'border:1px solid rgba(255,255,255,.3)', 'color:#fff', 'font-size:12.5px']) expect(pastille).toContain(morceau)
@@ -356,9 +358,9 @@ describe('Cadres « Modèles communs » et « Formations » (SCRUM-276)', () => 
     expect(within(formationsCadre).getByText('Les documents propres à chaque formation.')).toBeTruthy()
     expect(communs.compareDocumentPosition(formationsCadre) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(regle('.bib-cadre')).toContain('border:1px solid var(--line)')
-    expect(regle('.bib-cadre')).toContain('border-radius:16px')
+    expect(regle('.bib-cadre')).toContain('border-radius:14px')
     // Bandeau (nouveau fond dégradé) : toujours le titre et les nombres calculés
-    expect(screen.getByRole('heading', { level: 1, name: 'Vos documents sont prêts' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'Vos documents sont prêts' })).toBeTruthy()
     await waitFor(() => expect([...document.querySelectorAll('.bib-pastille')].map((e) => e.textContent))
       .toEqual(['9 documents types', '8 questionnaires', '3 formations', 'Remplis automatiquement à chaque session']))
     expect([...document.querySelectorAll('.bib-pastille b')].map((b) => b.textContent)).toEqual(['9', '8', '3']) // en gras
@@ -373,7 +375,7 @@ describe('Cadres « Modèles communs » et « Formations » (SCRUM-276)', () => 
     expect(within(cadre('Modèles communs')).getAllByRole('link')).toHaveLength(3)
     expect(documents.querySelector('.bib-ouvrir').textContent).toBe('Voir les documents ')
     expect(documents.querySelector('.bib-ouvrir svg')).toBeTruthy()
-    expect(regle('.bib-rubrique-ic')).toContain('width:60px')
+    expect(regle('.bib-rubrique-ic')).toContain('width:48px')
     expect(regle('.bib-ic-vert')).toContain('#0F766E')
     expect(regle('.bib-ouvrir')).toContain('color:#0F766E')
     fireEvent.click(documents.querySelector('.bib-ouvrir'))
@@ -387,8 +389,8 @@ describe('Cadres « Modèles communs » et « Formations » (SCRUM-276)', () => 
     expect(excel.textContent).toBe('EIExcel intermédiaire2 documentsOuvrir ')
     expect(screen.getByRole('link', { name: 'Ouvrir le dossier Gestion de projet agile, 1 document' })).toBeTruthy()
     expect(excel.querySelector('.bib-tuile-initiales').style.color).toBe('rgb(255, 255, 255)')
-    expect(regle('.bib-tuile')).toContain('height:180px')
-    expect(regle('.bib-tuiles')).toContain('minmax(190px,1fr)')
+    expect(regle('.bib-tuile')).toContain('height:160px')
+    expect(regle('.bib-tuiles')).toContain('minmax(220px,1fr)')
     expect(regle('.bib-tuile-nom')).toContain('text-overflow:ellipsis')
     const long = screen.getByRole('link', { name: /^Ouvrir le dossier Management/ })
     expect(long.querySelector('.bib-tuile-nom').getAttribute('title')).toBe(FORMATIONS_276[2].intitule)
@@ -492,7 +494,7 @@ describe('Nouvel accueil de la Bibliothèque', () => {
   it('pile « verre » à droite du bandeau : 3 feuilles et une coche, cachée aux lecteurs d’écran et sous 900 px', async () => {
     simulerNombres()
     afficher('/bibliotheque')
-    const pile = (await screen.findByRole('heading', { level: 1, name: 'Vos documents sont prêts' })).closest('header').querySelector('.bib-pile')
+    const pile = (await screen.findByRole('heading', { level: 2, name: 'Vos documents sont prêts' })).closest('header').querySelector('.bib-pile')
     expect(pile.getAttribute('aria-hidden')).toBe('true')
     expect(pile.querySelectorAll('.bib-feuille')).toHaveLength(3)
     expect(pile.querySelector('.bib-feuille-1').children).toHaveLength(4) // 4 petites lignes sur la feuille de devant
@@ -528,7 +530,7 @@ describe('Nouvel accueil de la Bibliothèque', () => {
     expect(regle('.bib-rubrique-haut')).toContain('background:linear-gradient(120deg,var(--c-fond),var(--c-fond2))')
     expect(regle('.bib-rubrique-ic')).toContain('color:#fff')
     expect(regle('.bib-rubrique-nombre')).toContain('background:#fff')
-    expect(regle('.bib-rubrique b')).toContain('font-size:17.5px')
+    expect(regle('.bib-rubrique b')).toContain('font-size:15px')
     expect(regle('.bib-rubrique .bib-ouvrir')).toContain('color:var(--c)')
   })
 
@@ -600,16 +602,16 @@ describe('Accueil de la Bibliothèque v3 : cartes et tuiles', () => {
   })
 
   it('styles des cartes : rond blanc, filigrane, icône en dégradé avec ombre, lien en petit bouton, bordure et ombre teintées', () => {
-    expect(regle('.bib-rubrique-haut::before')).toContain('width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.45)')
+    expect(regle('.bib-rubrique-haut::before')).toContain('width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.45)')
     expect(regle('.bib-rubrique-filigrane')).toContain('opacity:.16')
-    expect(regle('.bib-rubrique-ic')).toContain('border-radius:14px')
+    expect(regle('.bib-rubrique-ic')).toContain('border-radius:12px')
     expect(regle('.bib-rubrique-ic')).toContain('box-shadow:0 10px 20px var(--c-ombre)')
     expect(regle('.bib-ic-vert')).toBe('background:linear-gradient(135deg,#0F766E,#14B8A6)')
     expect(regle('.bib-ic-bleu')).toBe('background:linear-gradient(135deg,#2563EB,#60A5FA)')
     expect(regle('.bib-ic-violet')).toBe('background:linear-gradient(135deg,#7C3AED,#A78BFA)')
     expect(regle('.bib-rubrique-nombre strong')).toBe('font-size:13.5px')
     expect(regle('.bib-exemples span')).toContain('background:var(--c-teinte)')
-    expect(regle('.bib-rubrique .bib-ouvrir')).toContain('padding:7px 14px;border-radius:9px;background:var(--c-teinte-lien);color:var(--c)')
+    expect(regle('.bib-rubrique .bib-ouvrir')).toContain('padding:6px 12px;border-radius:9px;background:var(--c-teinte-lien);color:var(--c)')
     expect(regle('.bib-rubrique')).toContain('border:1px solid var(--c-ligne)')
     expect(regle('.bib-rubrique')).toContain('box-shadow:0 10px 28px var(--c-ombre-carte)')
     expect(regle('.bib-rubrique-vert')).toContain('--c-ombre:rgba(15,118,110,.35);--c-ombre-carte:rgba(15,118,110,.1)')

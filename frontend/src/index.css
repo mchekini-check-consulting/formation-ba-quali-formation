@@ -98,6 +98,9 @@ svg{flex-shrink:0}
 .topbar-page h1{margin:0;font-size:17.5px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
 .topbar-sep{flex:none;width:1px;height:24px;background:var(--line);margin:0 -6px 0 4px}
 .topbar-page:empty + .topbar-sep{display:none}
+/* Harmonisation sur Sessions : une page sans titre dans la barre (pages pas encore reprises) n'a plus de barre blanche
+   vide, seulement la cloche et le profil à droite */
+.topbar:has(> .topbar-page:empty){min-height:40px;padding:0;background:none;box-shadow:none}
 .menu-btn{display:none;background:var(--carte);border:1px solid var(--bordure);border-radius:12px;padding:8px;color:var(--texte-2)}
 .topbar-droite{margin-left:auto;display:flex;align-items:center;gap:10px}
 .icone-btn{position:relative;width:32px;height:32px;border-radius:10px;background:var(--carte);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink2);cursor:pointer}

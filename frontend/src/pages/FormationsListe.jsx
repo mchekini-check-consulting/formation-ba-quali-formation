@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
+import { EnTetePage } from '../components/EnTetePage'
 import Icone from '../components/Icone'
 import { ConfirmDialog } from '../components/Modal'
 import { useToast } from '../components/toastContext'
@@ -78,11 +79,14 @@ function FormationsListe() {
     return <div className="wrap">{erreur ? <ErreurChargement erreur={erreur} /> : <p className="chargement">Chargement des formations…</p>}</div>
   }
 
+  // Harmonisation sur Sessions : titre et « Créer une formation » dans la barre du haut ; la phrase reste dans la page
   const entete = (
-    <div className="page-head">
-      <div><h1>Formations</h1><p className="sub">{formations.length ? 'Retrouvez toutes vos formations et ce qu’il reste à faire pour chacune.' : 'Votre catalogue de formations.'}</p></div>
-      {formations.length > 0 && <button type="button" className="btn btn-primary" onClick={() => navigate('/formations/nouvelle')}><Icone nom="plus" taille={18} epaisseur={2.4} />Créer une formation</button>}
-    </div>
+    <>
+      <EnTetePage titre="Formations">
+        {formations.length > 0 && <button type="button" className="btn btn-primary" onClick={() => navigate('/formations/nouvelle')}><Icone nom="plus" taille={18} epaisseur={2.4} />Créer une formation</button>}
+      </EnTetePage>
+      <p className="sub page-sous-titre">{formations.length ? 'Retrouvez toutes vos formations et ce qu’il reste à faire pour chacune.' : 'Votre catalogue de formations.'}</p>
+    </>
   )
   const lienDemo = service.modeDemo && (
     <p className="demo-note">Démo : <button type="button" className="reset" onClick={() => executer(service.chargerExemples(), 'Formations d’exemple chargées.')}>charger des exemples</button>
