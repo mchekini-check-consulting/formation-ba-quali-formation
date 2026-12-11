@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
@@ -216,8 +216,9 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
     expect(titre.className).not.toContain('sr-only')
     expect(titre.previousElementSibling.textContent).toBe('Bibliothèque')
     expect(titre.previousElementSibling.className).toBe('bib-entete-surtitre')
-    expect(await screen.findByText('9 documents types, 8 questionnaires et des documents propres à 2 formations. '
-      + 'Ils se remplissent tout seuls avec les informations de chaque session.')).toBeTruthy()
+    // Bibliotheque-v3 : la phrase devient une ligne de pastilles, les nombres calculés en gras
+    await waitFor(() => expect([...document.querySelectorAll('.bib-pastille')].map((e) => e.textContent))
+      .toEqual(['9 documents types', '8 questionnaires', '2 formations', 'Remplis automatiquement à chaque session']))
     // Bandeau-haut-avant-apres : fond dégradé vert → bleu nuit avec deux halos, sans bordure, ombre douce
     expect(regle('.bib-entete')).toContain('linear-gradient(120deg,#0F766E,#1E3A8A)')
     expect(regle('.bib-entete')).toContain('radial-gradient(420px 220px at 85% 20%,rgba(236,72,153,.55),transparent 70%)')
@@ -228,7 +229,16 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
     expect(regle('.bib-entete')).toContain('padding:16px 24px')
     expect(regle('.bib-entete h1')).toContain('font-size:20px')
     expect(regle('.bib-entete h1')).toContain('color:#fff')
-    expect(regle('.bib-entete p:not(.bib-entete-surtitre)')).toContain('color:rgba(255,255,255,.88)')
+    const pastille = regle('.bib-pastille')
+    for (const morceau of ['height:28px', 'padding:0 12px', 'border-radius:999px', 'background:rgba(255,255,255,.14)',
+      'border:1px solid rgba(255,255,255,.3)', 'color:#fff', 'font-size:12.5px']) expect(pastille).toContain(morceau)
+    expect(regle('.bib-pastilles')).toContain('flex-wrap:wrap') // passent à la ligne sur petit écran
+    expect(regle('.bib-pastilles')).toContain('gap:8px')
+    expect(regle('.bib-pastille-auto')).toBe('background:rgba(16,185,129,.28);border-color:rgba(167,243,208,.6)')
+    // grille très légère à droite, qui s'efface vers la gauche
+    expect(regle('.bib-entete::before')).toContain('rgba(255,255,255,.06)')
+    expect(regle('.bib-entete::before')).toContain('background-size:28px 28px')
+    expect(regle('.bib-entete::before')).toContain('mask-image:linear-gradient(90deg,transparent 35%,#000 75%)')
     expect(regle('.bib-entete-surtitre')).toContain('color:#A7F3D0')
     expect(regle('.bib-entete-surtitre')).toContain('text-transform:uppercase')
     expect(regle('.bib-entete-surtitre')).toContain('font-size:11px')
@@ -349,7 +359,10 @@ describe('Cadres « Modèles communs » et « Formations » (SCRUM-276)', () => 
     expect(regle('.bib-cadre')).toContain('border-radius:16px')
     // Bandeau (nouveau fond dégradé) : toujours le titre et les nombres calculés
     expect(screen.getByRole('heading', { level: 1, name: 'Vos documents sont prêts' })).toBeTruthy()
-    expect(document.querySelector('.bib-entete').textContent).toContain('9 documents types, 8 questionnaires et des documents propres à 3 formations.')
+    await waitFor(() => expect([...document.querySelectorAll('.bib-pastille')].map((e) => e.textContent))
+      .toEqual(['9 documents types', '8 questionnaires', '3 formations', 'Remplis automatiquement à chaque session']))
+    expect([...document.querySelectorAll('.bib-pastille b')].map((b) => b.textContent)).toEqual(['9', '8', '3']) // en gras
+    document.querySelectorAll('.bib-pastille').forEach((e) => expect(e.querySelector('svg').getAttribute('width')).toBe('14'))
     expect(screen.queryByRole('button', { name: '← Retour' })).toBeNull()
   })
 
@@ -462,17 +475,18 @@ describe('« Ouvrir → » à droite du nombre', () => {
 describe('Nouvel accueil de la Bibliothèque', () => {
   const carte = (nom) => screen.getByRole('link', { name: new RegExp(`^${nom}`) })
 
-  it('phrase du bandeau : vrais nombres (singulier si 1), formations qui ont au moins un document', async () => {
+  it('pastilles du bandeau : vrais nombres (singulier si 1), formations qui ont au moins un document', async () => {
     simulerNombres({ documents: 1, questionnaires: 1, bibliotheque: [{ ...EXCEL, nombre_documents: 3 }, { ...AGILE, nombre_documents: 0 }] })
     afficher('/bibliotheque')
-    expect(await screen.findByText(/^1 document type, 1 questionnaire et des documents propres à 1 formation\. /)).toBeTruthy()
+    await waitFor(() => expect([...document.querySelectorAll('.bib-pastille')].map((e) => e.textContent))
+      .toEqual(['1 document type', '1 questionnaire', '1 formation', 'Remplis automatiquement à chaque session']))
   })
 
-  it('pendant le chargement : la phrase sans les nombres', () => {
+  it('pendant le chargement : les pastilles sans les nombres', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
     afficher('/bibliotheque')
-    expect(screen.getByText('Des documents types, des questionnaires et des documents propres à vos formations. '
-      + 'Ils se remplissent tout seuls avec les informations de chaque session.')).toBeTruthy()
+    expect([...document.querySelectorAll('.bib-pastille')].map((e) => e.textContent))
+      .toEqual(['documents types', 'questionnaires', 'formations', 'Remplis automatiquement à chaque session'])
   })
 
   it('pile « verre » à droite du bandeau : 3 feuilles et une coche, cachée aux lecteurs d’écran et sous 900 px', async () => {
@@ -507,10 +521,11 @@ describe('Nouvel accueil de la Bibliothèque', () => {
     ])
     expect(tuiles().map((t) => t.querySelector('.bib-ouvrir').textContent))
       .toEqual(['Voir les documents ', 'Voir les questionnaires ', 'Créer un premier quiz '])
-    expect(regle('.bib-rubrique-vert')).toBe('--c:#0F766E;--c-fond:#E6F4F1')
-    expect(regle('.bib-rubrique-bleu')).toBe('--c:#2563EB;--c-fond:#E8EFFD')
-    expect(regle('.bib-rubrique-violet')).toBe('--c:#7C3AED;--c-fond:#F1ECFD')
-    expect(regle('.bib-rubrique-haut')).toContain('background:var(--c-fond)')
+    // Bibliotheque-v3 : couleur de la carte en dégradé, bandeau en dégradé clair
+    expect(regle('.bib-rubrique-vert')).toContain('--c:#0F766E;--c2:#14B8A6;--c-fond:#D1FAE5;--c-fond2:#ECFDF5')
+    expect(regle('.bib-rubrique-bleu')).toContain('--c:#2563EB;--c2:#60A5FA;--c-fond:#DBEAFE;--c-fond2:#EFF6FF')
+    expect(regle('.bib-rubrique-violet')).toContain('--c:#7C3AED;--c2:#A78BFA;--c-fond:#EDE9FE;--c-fond2:#F5F3FF')
+    expect(regle('.bib-rubrique-haut')).toContain('background:linear-gradient(120deg,var(--c-fond),var(--c-fond2))')
     expect(regle('.bib-rubrique-ic')).toContain('color:#fff')
     expect(regle('.bib-rubrique-nombre')).toContain('background:#fff')
     expect(regle('.bib-rubrique b')).toContain('font-size:19px')
@@ -558,5 +573,67 @@ describe('Tuiles des formations : couleur du thème de la formation', () => {
     expect(tuile.querySelector('.bib-tuile-initiales').style.backgroundImage).toBe(degrade('def'))
     expect(tuiles().map((t) => t.querySelector('.bib-rubrique-ic').className))
       .toEqual(['bib-rubrique-ic bib-ic-vert', 'bib-rubrique-ic bib-ic-bleu', 'bib-rubrique-ic bib-ic-violet'])
+  })
+})
+
+// Bibliotheque-v3 (Bibliotheque-v3-avant-apres.png) : cartes des modèles communs et tuiles des formations plus vivantes,
+// mêmes textes, mêmes liens
+describe('Accueil de la Bibliothèque v3 : cartes et tuiles', () => {
+  it('les 3 cartes gardent leur titre, leur compteur (chiffre en gras) et leur lien (même destination)', async () => {
+    simulerNombres()
+    const router = afficher('/bibliotheque')
+    await screen.findByRole('link', { name: 'Documents types, 9 modèles' })
+    expect(tuiles().map((t) => [t.querySelector('b').textContent, t.querySelector('.bib-rubrique-nombre').textContent,
+      t.querySelector('.bib-ouvrir').textContent, t.getAttribute('href')])).toEqual([
+      ['Documents types', '9 modèles', 'Voir les documents ', '/bibliotheque/documents-types'],
+      ['Questionnaires', '8 questionnaires', 'Voir les questionnaires ', '/bibliotheque/questionnaires'],
+      ['Quiz', '0 quiz', 'Créer un premier quiz ', '/bibliotheque/quiz'],
+    ])
+    expect(tuiles().map((t) => t.querySelector('.bib-rubrique-nombre strong').textContent)).toEqual(['9', '8', '0'])
+    // grande icône en filigrane, décorative (dans le bandeau aria-hidden)
+    tuiles().forEach((t) => {
+      expect(t.querySelector('.bib-rubrique-filigrane svg').getAttribute('width')).toBe('130')
+      expect(t.querySelector('.bib-rubrique-filigrane').closest('[aria-hidden="true"]')).toBeTruthy()
+    })
+    fireEvent.click(tuiles()[1].querySelector('.bib-ouvrir'))
+    expect(router.state.location.pathname).toBe('/bibliotheque/questionnaires')
+  })
+
+  it('styles des cartes : rond blanc, filigrane, icône en dégradé avec ombre, lien en petit bouton, bordure et ombre teintées', () => {
+    expect(regle('.bib-rubrique-haut::before')).toContain('width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.45)')
+    expect(regle('.bib-rubrique-filigrane')).toContain('opacity:.16')
+    expect(regle('.bib-rubrique-ic')).toContain('border-radius:14px')
+    expect(regle('.bib-rubrique-ic')).toContain('box-shadow:0 10px 20px var(--c-ombre)')
+    expect(regle('.bib-ic-vert')).toBe('background:linear-gradient(135deg,#0F766E,#14B8A6)')
+    expect(regle('.bib-ic-bleu')).toBe('background:linear-gradient(135deg,#2563EB,#60A5FA)')
+    expect(regle('.bib-ic-violet')).toBe('background:linear-gradient(135deg,#7C3AED,#A78BFA)')
+    expect(regle('.bib-rubrique-nombre strong')).toBe('font-size:16px')
+    expect(regle('.bib-exemples span')).toContain('background:var(--c-teinte)')
+    expect(regle('.bib-rubrique .bib-ouvrir')).toContain('padding:7px 14px;border-radius:9px;background:var(--c-teinte-lien);color:var(--c)')
+    expect(regle('.bib-rubrique')).toContain('border:1px solid var(--c-ligne)')
+    expect(regle('.bib-rubrique')).toContain('box-shadow:0 10px 28px var(--c-ombre-carte)')
+    expect(regle('.bib-rubrique-vert')).toContain('--c-ombre:rgba(15,118,110,.35);--c-ombre-carte:rgba(15,118,110,.1)')
+    // mode sombre : bandeaux plus sombres, textes clairs
+    expect(CSS).toContain(':root[data-theme="dark"] .bib-rubrique-haut{background:linear-gradient(120deg,var(--c-ombre),var(--c-ombre-carte))}')
+    expect(CSS).toMatch(/@media \(prefers-color-scheme:dark\)\{:root:not\(\[data-theme="light"\]\) \.bib-rubrique-haut\{/)
+  })
+
+  it('tuiles des formations : couleur de thème gardée, liseré et halo, nombre de documents en pastille grise ; « Créer » inchangée', async () => {
+    simulerNombres({ bibliotheque: [{ id: 7, intitule: 'Testeur automaticien', nombre_documents: 1 },
+      { id: 8, intitule: 'Business Analyst', nombre_documents: 3 }] })
+    afficher('/bibliotheque')
+    const testeur = await screen.findByRole('link', { name: 'Ouvrir le dossier Testeur automaticien, 1 document' })
+    const ba = screen.getByRole('link', { name: 'Ouvrir le dossier Business Analyst, 3 documents' })
+    expect([testeur.style.getPropertyValue('--t1'), testeur.style.getPropertyValue('--t2')]).toEqual([ART_COL.test[0], ART_COL.test[1]])
+    expect([ba.style.getPropertyValue('--t1'), ba.style.getPropertyValue('--t2')]).toEqual([ART_COL.ba[0], ART_COL.ba[1]])
+    expect(testeur.querySelector('.bib-tuile-initiales').style.backgroundImage).toContain('linear-gradient(135deg')
+    expect([testeur, ba].map((t) => t.querySelector('.bib-tuile-sous').textContent)).toEqual(['1 document', '3 documents'])
+    expect(testeur.className).toBe('bib-tuile bib-tuile-formation')
+    expect(document.querySelector('.bib-tuile-creer').className).toBe('bib-tuile bib-tuile-creer')
+    expect(regle('.bib-tuile-formation::before')).toContain('height:4px;background:linear-gradient(90deg,var(--t1),var(--t2))')
+    expect(regle('.bib-tuile-formation::after')).toContain('color-mix(in srgb,var(--t1) 12%,transparent)')
+    expect(regle('.bib-tuile-formation .bib-tuile-initiales')).toBe('box-shadow:0 8px 18px color-mix(in srgb,var(--t1) 30%,transparent)')
+    expect(regle('.bib-tuile-initiales')).toContain('border-radius:12px')
+    expect(regle('.bib-tuile-formation .bib-tuile-sous')).toContain('border-radius:999px;background:var(--surface-2);color:var(--ink-3)')
   })
 })
