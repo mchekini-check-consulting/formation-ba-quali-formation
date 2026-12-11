@@ -23,13 +23,13 @@
 .ent-resultats{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
 .ent-resultat{display:flex;flex-direction:column;gap:6px;width:100%;padding:16px 20px;border:1px solid var(--c-bordure);border-radius:12px;
   background:var(--c-carte);color:var(--c-texte);font:inherit;text-align:left;cursor:pointer}
-.ent-resultat b{font-size:16px;font-weight:700}
+.ent-resultat b{font-size:14.5px;font-weight:700}
 .ent-resultat span{font-size:14px;color:var(--c-texte-2)}
 .ent-resultat:hover{border-color:var(--c-principale);background:var(--c-evidence)}
 .ent-resultat:focus-visible{outline:3px solid var(--c-actif-fond);outline-offset:2px}
 .ent-aucun{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:18px 20px;border:1px solid var(--c-orange-bordure);
   border-radius:12px;background:var(--c-pastille-orange-fond)}
 .ent-aucun b{color:var(--c-pastille-orange);font-weight:700}
-.ent-case{display:flex;align-items:center;gap:12px;font-size:15px;color:var(--c-texte);cursor:pointer}
+.ent-case{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--c-texte);cursor:pointer}
 .ent-case input{width:20px;height:20px;margin:0;accent-color:var(--c-principale);cursor:pointer}
 @media (max-width:560px){.ent-recherche-ligne{flex-direction:column}}

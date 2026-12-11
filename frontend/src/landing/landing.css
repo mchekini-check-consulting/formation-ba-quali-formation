@@ -3,7 +3,7 @@
 .lp{
   --lp-accent:#0F766E;
   font-family:'Plus Jakarta Sans',system-ui,sans-serif;
-  color:#1E293B; background:#FFFFFF; line-height:1.55; width:100%;
+  color:#1E293B; background:#FFFFFF; font-size:16px; line-height:1.55; width:100%;
   color-scheme:light;
 }
 .lp a{color:#115E59;text-decoration:none}

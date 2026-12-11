@@ -29,7 +29,7 @@
    même style que l'accueil de la Bibliothèque) */
 .em-jour{background:var(--surface);border:1px solid #E5EAED;border-radius:16px;padding:18px 20px}
 .em-jour-tete{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:14px}
-.em-jour h3{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0;font-size:16px}
+.em-jour h3{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0;font-size:14.5px}
 .em-jour-sous{margin-left:auto;font-size:13px;color:var(--ink-3);white-space:nowrap}
 /* « À venir » : « 1 jour sur 6 » et « Voir plus » sous la liste (maquette prototype-sessions, em-more) */
 .em-plus{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:14px;padding-top:12px;border-top:1px solid var(--line)}
@@ -50,7 +50,7 @@
 .em-demi-apres .em-demi-ic{background:#0B3B36}
 .em-demi-texte{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
 .em-demi-tete{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
-.em-demi-tete b{font-size:15px}
+.em-demi-tete b{font-size:14px}
 .em-demi-tete .em-aide{font-size:13px}
 .em-demi-tete .pill{margin-left:auto;align-self:center}
 .em-demi p{margin:0;font-size:13px}
@@ -68,7 +68,7 @@
 .em-feuille{display:flex;flex-direction:column;gap:14px;min-width:0;padding:24px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .em-feuille-tete{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .em-feuille-tete div{display:flex;flex-direction:column;gap:2px}
-.em-feuille-titre{margin:0;text-align:center;font-size:20px;letter-spacing:.04em}
+.em-feuille-titre{margin:0;text-align:center;font-size:18px;letter-spacing:.04em}
 .em-infos,.em-table{width:100%;border-collapse:collapse}
 .em-infos th,.em-infos td,.em-table th,.em-table td{border:1px solid var(--line);padding:8px 10px;text-align:left}
 .em-infos th{width:160px;background:var(--surface-2);font-weight:600}
@@ -79,10 +79,10 @@
 /* Écran du formateur */
 .em-public{max-width:1100px;margin:0 auto;padding:20px 16px;display:flex;flex-direction:column;gap:16px;color:var(--ink);background:var(--bg);min-height:100vh}
 .em-ecran{display:flex;flex-direction:column;gap:16px}
-.em-ecran-tete h1{margin:6px 0 4px;font-size:22px}
+.em-ecran-tete h1{margin:6px 0 4px;font-size:19px}
 .em-ecran-tete p{margin:0}
 .em-bloc{display:flex;flex-direction:column;gap:12px;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
-.em-bloc h2{margin:0;font-size:18px}
+.em-bloc h2{margin:0;font-size:16px}
 .em-bloc p{margin:0}
 .em-message{display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:14px;background:var(--brand-soft)}
 .em-message-ko{background:var(--warn-soft);color:var(--warn)}
@@ -94,7 +94,7 @@
 .em-qr img{width:min(320px,80vw);height:auto;background:#fff;padding:8px;border-radius:12px}
 .em-qr figcaption{font-size:13px;color:var(--ink-3)}
 .em-suivi{display:flex;flex-direction:column;gap:8px;flex:1 1 280px}
-.em-compteur{font-size:18px}
+.em-compteur{font-size:16px}
 .em-apprenants{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .em-apprenants li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
 .em-plein-ecran{position:fixed;inset:0;z-index:50;border-radius:0;overflow:auto}
@@ -105,19 +105,19 @@
 .em-telephone{max-width:480px}
 /* SCRUM-268 : téléphone de l'apprenant (maquette prototype-sessions › Démo) */
 .em-tel-tete{display:flex;flex-direction:column;gap:2px}
-.em-tel-tete b{font-size:16px}
+.em-tel-tete b{font-size:14.5px}
 .em-tel-etape{display:flex;flex-direction:column;gap:12px}
-.em-tel-etape h2{margin:0;font-size:18px}
+.em-tel-etape h2{margin:0;font-size:16px}
 .em-tel-etape p{margin:0}
 .em-tel-noms{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
 .em-tel-nom{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:52px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-weight:600;text-align:left;cursor:pointer}
 .em-tel-nom span{font-weight:400;font-size:13px;color:var(--ink-3)}
 .em-tel-nom:hover{border-color:var(--brand)}
 .em-tel-nom:focus-visible,.em-tel-code:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
-.em-tel-code{width:100%;max-width:220px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:22px;letter-spacing:6px}
+.em-tel-code{width:100%;max-width:220px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:19px;letter-spacing:6px}
 .em-tel-liens{display:flex;flex-wrap:wrap;gap:16px}
 .em-tel-fin{align-items:center;text-align:center;padding:28px 16px}
-.em-tel-fin .em-tel-coche{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--ok-soft);color:var(--ok);font-size:26px}
+.em-tel-fin .em-tel-coche{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--ok-soft);color:var(--ok);font-size:22px}
 .em-signee{display:flex;flex-direction:column;gap:2px}
 
 /* Paramètres › Émargement */
@@ -139,7 +139,7 @@
 .em-barre{display:flex;align-items:center;justify-content:flex-end;gap:10px}
 .em-actions{width:48px;text-align:center}
 .em-menu{position:relative;display:inline-block}
-.em-points{border:0;background:none;padding:4px 8px;border-radius:8px;font-size:16px;line-height:1;cursor:pointer;color:var(--ink-2)}
+.em-points{border:0;background:none;padding:4px 8px;border-radius:8px;font-size:14.5px;line-height:1;cursor:pointer;color:var(--ink-2)}
 .em-points:hover,.em-points[aria-expanded="true"]{background:var(--surface-2)}
 .em-menu-liste{position:absolute;right:0;top:100%;z-index:5;min-width:200px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
 .em-menu-liste button{display:block;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;text-align:left;font:inherit;cursor:pointer;color:var(--ink)}
@@ -158,7 +158,7 @@
 .em-nouveau-champs{display:flex;flex-wrap:wrap;gap:8px}
 .em-champ-email{display:flex;flex-direction:column;gap:4px;flex:1 1 220px}
 .em-nouveau-actions{display:flex;gap:8px}
-.em-modifications h3{margin:0 0 6px;font-size:15px}
+.em-modifications h3{margin:0 0 6px;font-size:14px}
 .em-modifications ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px}
 .em-bandeau-ko{background:var(--warn-soft) !important;color:var(--warn) !important}
 .em-suggestions-liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
@@ -176,7 +176,7 @@
 .em-feuille .doc-entete{justify-content:flex-start;align-items:center;gap:14px;text-align:left;padding-bottom:12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink-2,#334155)}
 .em-feuille .doc-entete>span:last-child{display:block}
 .em-feuille .doc-entete>span:last-child::first-line{font-weight:700;color:var(--ink)}
-.em-feuille .doc-feuille h1{margin:16px 0 12px;font-size:18px;letter-spacing:.06em;text-align:center}
+.em-feuille .doc-feuille h1{margin:16px 0 12px;font-size:16px;letter-spacing:.06em;text-align:center}
 .em-feuille .doc-feuille table{width:100%;margin:0;table-layout:auto}
 .em-feuille .doc-feuille th,.em-feuille .doc-feuille td{border:1px solid var(--line);padding:8px 10px}
 .em-feuille .doc-feuille th{width:120px;background:var(--surface-2);color:var(--ink-3);font-weight:600;overflow-wrap:normal}
@@ -213,7 +213,7 @@
 .em-case .em-statuts{margin-top:4px}
 .em-depart{width:min(420px,calc(100vw - 32px))}
 .em-depart-corps{display:flex;flex-direction:column;gap:12px;padding:20px}
-.em-depart-corps h2{margin:0;font-size:17px}
+.em-depart-corps h2{margin:0;font-size:15.5px}
 .em-depart-retirer{margin-right:auto}
 
 /* SCRUM-271 : « Clôturer » (confirmation avant l'heure de fin) et commentaire d'une feuille non émargée */
@@ -221,7 +221,7 @@
 .em-cloture-confirmer p{margin:0;font-weight:600}
 .em-cloture-boutons{display:flex;flex-wrap:wrap;gap:8px}
 .em-commentaire{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
-.em-commentaire h3{margin:0;font-size:15px}
+.em-commentaire h3{margin:0;font-size:14px}
 .em-commentaire p{margin:0}
 .em-commentaire-form{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .em-commentaire-form textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
@@ -230,7 +230,7 @@
 /* Feuille PDF et preuves : fenêtre plein écran (maquette prototype-sessions, .fv) ; page blanche sur fond gris */
 .fv{position:fixed;inset:0;z-index:200;background:#525A63;display:flex;flex-direction:column}
 .fv-haut{display:flex;align-items:center;gap:14px;padding:12px 20px;background:#1F2933;color:#fff;flex-wrap:wrap}
-.fv-haut h2{margin:0;font-size:15px;font-weight:600;flex:1;min-width:0;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fv-haut h2{margin:0;font-size:14px;font-weight:600;flex:1;min-width:0;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fv-x{width:38px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}
 .fv-x:hover{background:rgba(255,255,255,.1)}
 .fv-onglets{display:flex;gap:4px;background:rgba(255,255,255,.08);border-radius:10px;padding:4px}

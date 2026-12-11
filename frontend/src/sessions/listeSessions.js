@@ -66,6 +66,27 @@ export function classeAvancement(session, aujourdhui) {
   return etat(session, aujourdhui) === 'EN_COURS' ? 'sp-avancement en-cours' : 'sp-avancement'
 }
 
+// Maquette E3 : couleur de l'avancement (point du calendrier, barre de remplissage et texte), à l'heure de Paris :
+// « cours » (début ≤ aujourd'hui ≤ fin), « demain » (début = aujourd'hui + 1), « semaine » (début dans 2 à 7 jours),
+// « tard » (début dans plus de 7 jours, ou session terminée) ; « annulee » pour une session annulée (SCRUM-32)
+export function couleurAvancement(session, aujourdhui) {
+  if (session.statut === 'ANNULEE') return 'annulee'
+  const e = etat(session, aujourdhui)
+  if (e === 'EN_COURS') return 'cours'
+  if (e === 'PASSEE') return 'tard'
+  const n = jours(aujourdhui, session.date_debut)
+  if (n === 1) return 'demain'
+  return n <= 7 ? 'semaine' : 'tard'
+}
+
+// Légende des couleurs, au-dessus des cartes
+export const LEGENDE_AVANCEMENT = [
+  { cle: 'cours', titre: 'En cours' },
+  { cle: 'demain', titre: 'Demain' },
+  { cle: 'semaine', titre: 'Cette semaine' },
+  { cle: 'tard', titre: 'Plus tard' },
+]
+
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const jourMois = (iso) => `${Number(iso.slice(8, 10))} ${MOIS[Number(iso.slice(5, 7)) - 1]}`
 

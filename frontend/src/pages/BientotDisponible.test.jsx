@@ -48,6 +48,7 @@ describe('Menu latéral (SCRUM-209)', () => {
     expect(await within(bas).findByText('MA')).toBeTruthy()
     const centre = within(bas).getByText('HiTech Formation')
     expect(centre.getAttribute('title')).toBe('HiTech Formation') // texte complet si coupé avec « … »
+    expect(within(bas).getByText('Marie Arnaud')).toBeTruthy() // maquette E3 : nom et organisme sur deux lignes
     expect(bas.textContent).not.toContain('marie.arnaud@hitech.fr')
   })
 
@@ -59,7 +60,7 @@ describe('Menu latéral (SCRUM-209)', () => {
   it('CA2 : une entrée « Bientôt » est grisée et un clic n’ouvre aucune page', () => {
     const router = afficher()
     for (const titre of ['E-learning', 'Signature électronique', 'Qualiopi']) {
-      const entree = within(menu()).getByText(titre)
+      const entree = within(menu()).getByText(titre).closest('.nav-bientot')
       expect(entree.closest('a')).toBeNull()
       expect(entree.getAttribute('aria-disabled')).toBe('true')
       fireEvent.click(entree)

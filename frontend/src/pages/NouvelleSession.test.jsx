@@ -44,13 +44,23 @@ async function allerEtape3() {
 }
 
 describe('Page Sessions et planning', () => {
-  it('liste les sessions : dates, formation et avancement, lieu, formateur, inscrits (SCRUM-167)', async () => {
+  it('une carte par session : dates, avancement, formation, lieu, formateur, inscrits (SCRUM-167, maquette E3)', async () => {
     installerFauxBackend()
     afficher()
-    const ligne = (await screen.findByText('Excel avancé')).closest('tr')
-    expect([...ligne.cells].map((c) => c.textContent)).toEqual(['18 – 19 nov.', 'Excel avancéDemain', 'Lyon', 'Nadia Haddad', '3 / 8'])
-    expect(within(ligne).getByRole('progressbar', { name: 'Inscrits : 3 / 8' }).getAttribute('aria-valuenow')).toBe('38')
-    expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Dates', 'Formation', 'Lieu', 'Formateur', 'Inscrits'])
+    const carte = (await screen.findByText('Excel avancé')).closest('article')
+    expect(carte.textContent).toBe('18 – 19 nov.DemainExcel avancéLieuLyonFormateurNadia Haddad3 / 8 inscrits')
+    expect(carte.dataset.av).toBe('demain') // couleur « Demain »
+    const barre = within(carte).getByRole('img', { name: '3 inscrits sur 8 places' })
+    expect(barre.firstChild.style.width).toBe('38%')
+    // Toute la carte ouvre la fiche : un seul lien, celui de la formation
+    expect(within(carte).getByRole('link').getAttribute('href')).toBe('/sessions/1')
+    // Titre et boutons dans la carte d'en-tête de la coque ; légende des couleurs
+    const entete = document.querySelector('.topbar')
+    expect(within(entete).getByRole('heading', { level: 1, name: 'Sessions' })).toBeTruthy()
+    expect(within(entete).getByRole('button', { name: /Nouvelle session/ })).toBeTruthy()
+    expect(within(entete).getByRole('button', { name: /Parties prenantes/ })).toBeTruthy()
+    expect(within(screen.getByRole('list', { name: 'Légende de l’avancement' })).getAllByRole('listitem').map((l) => l.textContent))
+      .toEqual(['En cours', 'Demain', 'Cette semaine', 'Plus tard'])
   })
 
   it('onglets avec leur nombre ; « Passées » : la plus récente en tête, absente de « Toutes » (SCRUM-167)', async () => {

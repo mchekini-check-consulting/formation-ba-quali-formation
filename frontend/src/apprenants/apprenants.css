@@ -24,27 +24,27 @@
   --c-erreur:#FCA5A5; --c-erreur-fond:#3F1515; --c-erreur-bordure:#7F1D1D; --c-erreur-texte:#FCA5A5;
   --c-pastille-verte-fond:#123A36; --c-pastille-verte:#7FE0D3}
 
-.app-page .page-head h1{font-size:28px;font-weight:700;color:var(--c-texte)}
-.app-page .page-head .sub{color:var(--c-texte-2);font-size:16px}
+.app-page .page-head h1{font-size:22px;font-weight:700;color:var(--c-texte)}
+.app-page .page-head .sub{color:var(--c-texte-2);font-size:14.5px}
 
 /* Onglets */
 .app-onglets{display:flex;gap:8px;border-bottom:1px solid var(--c-bordure);overflow-x:auto}
-.app-onglet{display:inline-flex;align-items:center;gap:10px;padding:12px 20px;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;
-  background:none;color:var(--c-texte-2);font:inherit;font-size:16px;font-weight:600;cursor:pointer;white-space:nowrap}
+.app-onglet{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;
+  background:none;color:var(--c-texte-2);font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
 .app-onglet:hover{color:var(--c-texte)}
 .app-onglet.actif{color:var(--c-principale);border-bottom-color:var(--c-principale)}
-.app-onglet-nombre{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 8px;border-radius:999px;
-  background:var(--c-actif-fond);color:var(--c-principale);font-size:13px;font-weight:600}
+.app-onglet-nombre{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;
+  background:var(--c-actif-fond);color:var(--c-principale);font-size:12px;font-weight:600}
 
 /* Carte */
 .app-carte{background:var(--c-carte);border:1px solid var(--c-bordure);border-radius:16px;padding:28px 24px;display:flex;flex-direction:column;gap:16px}
 .app-carte-tete{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
-.app-carte-tete h2{font-size:18px;font-weight:700;color:var(--c-texte);margin:0}
-.app-nombre{font-weight:500;color:var(--c-texte-2);font-size:15px}
+.app-carte-tete h2{font-size:16px;font-weight:700;color:var(--c-texte);margin:0}
+.app-nombre{font-weight:500;color:var(--c-texte-2);font-size:14px}
 
 /* Boutons */
-.app-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 22px;border-radius:999px;
-  font:inherit;font-size:15px;font-weight:600;cursor:pointer;white-space:nowrap}
+.app-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border-radius:999px;
+  font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}
 .app-btn-principal{background:var(--c-principale);color:var(--c-sur-principale);border:1px solid var(--c-principale)}
 .app-btn-principal:hover:not(:disabled){background:var(--c-survol);border-color:var(--c-survol)}
 .app-btn-principal:disabled{opacity:.6;cursor:default}
@@ -53,18 +53,18 @@
 .app-btn:focus-visible,.app-onglet:focus-visible{outline:3px solid var(--c-actif-fond);outline-offset:2px}
 
 /* Champs */
-.app-inp{width:100%;height:44px;padding:0 14px;border:1px solid var(--c-bordure-champ);border-radius:12px;background:var(--c-carte);
-  color:var(--c-texte);font:inherit;font-size:15px}
+.app-inp{width:100%;height:36px;padding:0 12px;border:1px solid var(--c-bordure-champ);border-radius:12px;background:var(--c-carte);
+  color:var(--c-texte);font:inherit;font-size:14px}
 .app-inp::placeholder{color:var(--c-attenue)}
 .app-inp:focus{outline:none;border-color:var(--c-principale);box-shadow:0 0 0 3px var(--c-actif-fond)}
 .app-inp-err,.app-inp-err:focus{border:2px solid var(--c-erreur)}
 select.app-inp{padding-right:10px;cursor:pointer}
-.app-recherche{font-size:15px}
+.app-recherche{font-size:14px}
 
 /* Liste : une ligne par apprenant, sans en-tête */
 .app-liste{list-style:none;margin:0;padding:0}
 .app-ligne{display:grid;grid-template-columns:40px minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.4fr) minmax(90px,.7fr);
-  align-items:center;gap:16px;padding:14px 16px;border-top:1px solid var(--c-bordure);border-radius:12px;color:var(--c-texte);font-size:15px}
+  align-items:center;gap:16px;padding:14px 16px;border-top:1px solid var(--c-bordure);border-radius:12px;color:var(--c-texte);font-size:14px}
 .app-ligne-nouvelle{background:var(--c-evidence)}
 .app-col-nom{display:flex;flex-direction:column;min-width:0}
 .app-col-nom b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -72,7 +72,7 @@ select.app-inp{padding-right:10px;cursor:pointer}
 .app-col{min-width:0;color:var(--c-texte)}
 .app-sessions{text-align:right;color:var(--c-texte-2)}
 .app-vide{padding:56px 16px;text-align:center}
-.app-vide h3{font-size:18px;font-weight:700;color:var(--c-texte);margin:0 0 8px}
+.app-vide h3{font-size:16px;font-weight:700;color:var(--c-texte);margin:0 0 8px}
 .app-vide p,.app-vide-texte{margin:0;color:var(--c-texte-2)}
 .app-vide-texte{padding:24px 16px;text-align:center}
 @media (max-width:900px){
@@ -97,13 +97,13 @@ select.app-inp{padding-right:10px;cursor:pointer}
 /* Fenêtre « Nouvel apprenant » : panneau latéral à droite, fond assombri derrière */
 .pa.app-panneau{width:min(560px,100%);background:var(--c-carte);color:var(--c-texte)}
 .app-tete{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:28px 32px 20px;border-bottom:1px solid var(--c-bordure)}
-.app-tete h2{font-size:28px;font-weight:700;margin:0 0 6px}
-.app-tete p{margin:0;font-size:15px;color:var(--c-texte-2)}
+.app-tete h2{font-size:22px;font-weight:700;margin:0 0 6px}
+.app-tete p{margin:0;font-size:14px;color:var(--c-texte-2)}
 .app-croix{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:var(--c-evidence);color:var(--c-texte);cursor:pointer;flex-shrink:0}
 .app-croix:hover{background:var(--c-actif-fond)}
 .app-corps{flex:1;overflow:auto;padding:28px 32px;display:flex;flex-direction:column;gap:32px}
 .app-corps section{display:flex;flex-direction:column;gap:14px}
-.app-corps h3{font-size:18px;font-weight:700;margin:0}
+.app-corps h3{font-size:16px;font-weight:700;margin:0}
 .app-ligne-champs{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
 .app-champ{display:flex;flex-direction:column;gap:8px;min-width:0}
 .app-lbl{font-size:13px;font-weight:600;color:var(--c-label)}
@@ -124,8 +124,8 @@ select.app-inp{padding-right:10px;cursor:pointer}
 .app-pied-retour .app-retour{margin-right:auto}
 .pa.app-panneau-simple{width:min(520px,100%)}
 .app-panneau-simple .app-tete{padding:28px 28px 20px}
-.app-panneau-simple .app-tete h2{font-size:24px;line-height:32px;margin:0 0 4px}
-.app-panneau-simple .app-tete p{font-size:14.5px}
+.app-panneau-simple .app-tete h2{font-size:20px;line-height:32px;margin:0 0 4px}
+.app-panneau-simple .app-tete p{font-size:13.5px}
 .app-panneau-simple .app-corps{padding:24px 28px}
 .app-panneau-simple .app-pied-retour{padding:16px 28px}
 /* SCRUM-180 : en-tête « Créer un formateur » (titre et sous-titre empilés), comme « Créer un apprenant » */

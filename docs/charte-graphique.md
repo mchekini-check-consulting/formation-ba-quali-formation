@@ -7,7 +7,7 @@
 ## Couleurs
 - Principale (boutons, onglet actif, liens) : #0F766E ; survol : #115E59.
 - Texte : #0F172A ; texte secondaire : #64748B ; texte atténué : #94A3B8.
-- Fond de page : #F8FAFC ; cartes : #FFFFFF ; bordures : #E2E8F0 ; bordure des champs : #CBD5E1.
+- Fond de page : #EEF2F6 (maquette E3) ; cartes : #FFFFFF ; bordures : #E2E8F0 ; bordure des champs : #CBD5E1.
 - Élément de menu actif : fond #CCFBF1, texte #0F766E.
 - Ligne mise en évidence : fond #F0FDFA.
 - Erreur : #B91C1C (bordure du champ 2 px + message sous le champ).
@@ -22,17 +22,37 @@
 #CCFBF1/#115E59 · #E0F2FE/#0369A1 · #EDE9FE/#6D28D9 · #FFEDD5/#C2410C · #FCE7F3/#BE185D · #DCFCE7/#15803D
 
 ## Composants
-- Bouton principal : hauteur 44 px, pilule, fond #0F766E, texte blanc 15 px 600. Bouton secondaire : fond blanc, bordure #CBD5E1.
-- Champ : hauteur 44 px, arrondi 12 px, bordure 1 px #CBD5E1.
+- Bouton principal : hauteur 36 px, fond #0F766E, texte blanc 13,5 px 600 (grand bouton d'appel : 42 px). Bouton secondaire : fond blanc, bordure #CBD5E1.
+- Champ (saisie, liste, recherche) : hauteur 36 px, texte 14 px, arrondi 10 px, bordure 1 px #CBD5E1.
 - Carte : fond blanc, bordure 1 px #E2E8F0, arrondi 16 px.
 - Encadré d'information : fond #F0FDFA, bordure #99F6E4, texte #115E59, arrondi 12 px.
 - Encadré d'erreur : fond #FEF2F2, bordure #FCA5A5, texte #991B1B.
 - Panneau latéral à droite pour les créations, fond assombri derrière.
 
+## Échelle de texte (demande BA du 11/12/2026)
+Texte courant 14,5 px ; titres de page 22 px ; titres de carte 15,5 à 18 px ; boutons 13,5 px ; champs 14 px.
+Les pages publiques (accueil, connexion, questionnaires des apprenants) gardent une base de 16 px.
+
+## Coque de l'application (maquette E3 « Barre flottante »)
+Jetons dans `frontend/src/index.css` : `--pri` #0F766E, `--pri-h` #115E59, `--pri-50` #F0FDFA, `--pri-100` #CCFBF1,
+`--ink2` #334155, `--muted` #64748B, `--faint` #94A3B8, `--line2` #F1F5F9, `--bg` #EEF2F6, `--notif` #DC2626 (pastille de
+la cloche), ombres `--sh-side`, `--sh-panel`, `--sh-card`, `--sh-card-hover`.
+- Barre latérale flottante : 248 px (232 px sous 1 000 px), 12 px de marge, arrondi 16 px, entrées de 34 px en 13,5 px, ombre `--sh-side`, toute la hauteur de la fenêtre et fixe au
+  défilement. Entrée active : fond #0F766E, texte et icône blancs. « Bientôt » : grisée, pastille à contour. Compte : initiales,
+  puis nom et organisme sur deux lignes. Sous 760 px : menu ouvert par le bouton ☰.
+- En-tête : carte blanche de 56 px (arrondi 14 px, ombre `--sh-panel`, titre 19 px) ; à gauche le titre de la page, à droite ses boutons, un
+  séparateur, la cloche et le profil. Une page y place son titre et ses boutons avec `<EnTetePage>`
+  (`frontend/src/components/EnTetePage.jsx`) ; sinon la carte n'affiche que la cloche et le profil.
+- Contenu : 1 180 px au plus, centré ; 16 à 18 px entre les blocs. Boutons et champs de toute l'application : 36 px de haut, 13,5 px, arrondi 10 px (tailles des logiciels de gestion courants, demande BA du 11/12/2026).
+- Cartes (liste des sessions) : arrondi 14 px, ombre `--sh-card`, 16 px de marge intérieure, 14 px entre les cartes, titre 15 px ; au survol,
+  elles se soulèvent de 2 px (ombre `--sh-card-hover`). Grille : 3 colonnes, 2 sous 1 180 px, 1 sous 760 px.
+- Couleurs de l'avancement d'une session (point, barre / texte) : en cours #0F766E / #0F766E ; demain #D97706 / #B45309 ;
+  dans 2 à 7 jours #2DD4BF / #0F766E ; plus tard ou terminée #94A3B8 / #64748B.
+
 ## Fiche à onglets (en-tête et onglets compacts)
 Règle à appliquer à toute page avec un en-tête et des onglets, même si la maquette de l'US montre plus grand
 (modèle : fiche session SCRUM-168, classes `fs-*` de `frontend/src/sessions/sessions.css`).
-- En-tête remonté tout en haut : sur grand écran (≥ 1001 px), le lien de retour se place sur la ligne de la cloche et du profil.
+- En-tête juste sous la carte d'en-tête de la coque (maquette E3 : il ne remonte plus sur la ligne de la cloche et du profil).
 - Lien de retour « ‹ … » : 14 px, 600, #0F766E.
 - Titre : 24 px, 700, à 10 px sous le lien de retour (au lieu des 28 px du titre de page).
 - Lignes d'informations : 14 px, #64748B, 4 px sous le titre, 2 px entre elles ; éléments séparés par « · » (#CBD5E1).
