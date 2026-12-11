@@ -6,8 +6,9 @@ import { useProtectionQuitter } from '../components/protectionQuitter'
 import { ConfirmDialog, Modal } from '../components/Modal'
 import Icone from '../components/Icone'
 import { useToast } from '../components/toastContext'
+import { ART_COL, themeDe } from '../formations/themes'
 import {
-  adresseBibliotheque, couleurTuile, filtrerFormations, initiales, LIEN_BIBLIOTHEQUE, LIEN_DOCUMENTS_TYPES, lienDocumentType,
+  adresseBibliotheque, filtrerFormations, initiales, LIEN_BIBLIOTHEQUE, LIEN_DOCUMENTS_TYPES, lienDocumentType,
   LIEN_QUESTIONNAIRES, LIEN_QUIZ, lienCopieFormulaire, lienDocumentFormation, lienDossier, lienFormulaire, lienModeleFormation,
   lienNouvelleCopie, SEUIL_RECHERCHE, FEUILLE_EMARGEMENT, texteNombre,
 } from './bibliotheque'
@@ -136,16 +137,17 @@ function CarteRubrique({ rubrique: r, nombre, charge }) {
   )
 }
 
-// Tuile d'une formation (RG30) ; SCRUM-276 : initiales dans un carré foncé de couleur fixe, nom (coupé avec « … »),
-// nombre de documents de son dossier et « Ouvrir → » ; le lecteur d'écran annonce le nom et le nombre
+// Tuile d'une formation (RG30) ; SCRUM-276 : initiales dans un carré, nom (coupé avec « … »), nombre de documents de
+// son dossier et « Ouvrir → » ; le lecteur d'écran annonce le nom et le nombre. Le carré prend le dégradé du thème de
+// la formation (themes.js), comme le bandeau de sa carte sur la page Formations, initiales en blanc
 function TuileFormation({ formation }) {
-  const { fond, texte } = couleurTuile(formation.intitule)
+  const [debut, fin] = ART_COL[themeDe(formation.intitule)]
   const nombre = formation.nombre_documents
   const documents = typeof nombre === 'number' ? texteNombre(nombre, ['document', 'documents']) : null
   return (
     <Link className="bib-tuile" to={lienDossier(formation.id)}
       aria-label={`Ouvrir le dossier ${formation.intitule}${documents ? `, ${documents}` : ''}`}>
-      <span className="bib-tuile-initiales" style={{ background: fond, color: texte }} aria-hidden="true">{initiales(formation.intitule)}</span>
+      <span className="bib-tuile-initiales" style={{ backgroundImage: `linear-gradient(135deg, ${debut}, ${fin})`, color: '#fff' }} aria-hidden="true">{initiales(formation.intitule)}</span>
       <span className="bib-tuile-bas" aria-hidden="true">
         <span className="bib-tuile-nom" title={formation.intitule}>{formation.intitule}</span>
         {/* Le nombre à gauche, « Ouvrir → » à droite, sur la même ligne (prototype-bibliotheque) */}
