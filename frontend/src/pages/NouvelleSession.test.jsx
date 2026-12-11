@@ -54,13 +54,47 @@ describe('Page Sessions et planning', () => {
     expect(barre.firstChild.style.width).toBe('38%')
     // Toute la carte ouvre la fiche : un seul lien, celui de la formation
     expect(within(carte).getByRole('link').getAttribute('href')).toBe('/sessions/1')
-    // Titre et boutons dans la carte d'en-tête de la coque ; légende des couleurs
+    // Titre seul dans la carte d'en-tête de la coque (avec la cloche et l'avatar) ; légende des couleurs
     const entete = document.querySelector('.topbar')
     expect(within(entete).getByRole('heading', { level: 1, name: 'Sessions' })).toBeTruthy()
-    expect(within(entete).getByRole('button', { name: /Nouvelle session/ })).toBeTruthy()
-    expect(within(entete).getByRole('button', { name: /Parties prenantes/ })).toBeTruthy()
+    expect(within(entete).queryByRole('button', { name: /Nouvelle session/ })).toBeNull()
     expect(within(screen.getByRole('list', { name: 'Légende de l’avancement' })).getAllByRole('listitem').map((l) => l.textContent))
       .toEqual(['En cours', 'À venir', 'Passée'])
+  })
+
+  it('plus de bouton « Parties prenantes » ; « + Nouvelle session » tout à droite de la ligne des onglets et des filtres (demande BA du 11/12/2026)', async () => {
+    installerFauxBackend()
+    afficher()
+    await screen.findByText('Excel avancé')
+    expect(screen.queryByRole('button', { name: /Parties prenantes/ })).toBeNull()
+    expect(screen.queryByRole('menu')).toBeNull()
+    // La page Parties prenantes reste dans le menu de gauche
+    expect(screen.getByRole('link', { name: 'Parties prenantes' }).getAttribute('href')).toBe('/parties-prenantes')
+    // Une seule ligne : onglets, recherche, « Filtrer », puis « + Nouvelle session » en dernier
+    const ligne = document.querySelector('.sr-barre')
+    expect(within(ligne).getByRole('tablist', { name: 'Sessions' })).toBeTruthy()
+    expect(within(ligne).getByRole('searchbox', { name: 'Rechercher une session' })).toBeTruthy()
+    const boutons = within(ligne).getAllByRole('button').filter((b) => b.getAttribute('role') !== 'tab').map((b) => b.textContent)
+    expect(boutons).toEqual(['Filtrer', 'Nouvelle session'])
+    expect(within(ligne).getAllByRole('button').at(-1).className).toContain('sp-nouvelle')
+  })
+
+  it('« Filtrer » : les 4 filtres se répartissent en colonnes de même largeur sur toute la barre (demande BA du 11/12/2026)', async () => {
+    installerFauxBackend()
+    afficher()
+    fireEvent.click(await screen.findByRole('button', { name: 'Filtrer' }))
+    const filtres = document.getElementById('sr-filtres')
+    expect(filtres.hidden).toBe(false)
+    expect(filtres.querySelectorAll(':scope > .sr-filtre')).toHaveLength(4)
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync('src/sessions/sessions.css', 'utf8').replace(/\r\n/g, '\n')
+    // 4 colonnes égales (2 sous 1 100 px, 1 sur téléphone) ; chaque liste prend toute la largeur de sa colonne
+    expect(css).toContain('.sr-filtres{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));')
+    expect(css).toContain('@media (max-width:1100px){.sr-filtres{grid-template-columns:repeat(2,minmax(0,1fr))}}')
+    expect(css).toContain('.sr-filtres{grid-template-columns:minmax(0,1fr)}')
+    expect(css).toContain('.sr-filtre select.app-inp{flex:1 1 0;width:auto;min-width:0;')
+    expect(css).toContain('.sr-periode .sr-periode-bouton{flex:1 1 0;min-width:0}')
+    expect(css).not.toMatch(/\.sr-filtre select\.app-inp\{[^}]*max-width:220px/)
   })
 
   it('onglets avec leur nombre ; « Passées » : la plus récente en tête, absente de « Toutes » (SCRUM-167)', async () => {

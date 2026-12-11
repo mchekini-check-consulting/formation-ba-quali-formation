@@ -44,6 +44,10 @@ la cloche), ombres `--sh-side`, `--sh-panel`, `--sh-card`, `--sh-card-hover`.
   séparateur, la cloche et le profil. Une page y place son titre et ses boutons avec `<EnTetePage>`
   (`frontend/src/components/EnTetePage.jsx`) ; sinon la carte n'affiche que la cloche et le profil.
 - Contenu : 1 180 px au plus, centré ; 16 à 18 px entre les blocs. Boutons et champs de toute l'application : 32 px de haut, 13 px, arrondi 10 px (tailles des logiciels de gestion courants, demande BA du 11/12/2026).
+- Page Sessions (demande BA du 11/12/2026) : l'en-tête ne porte que le titre (avec la cloche et l'avatar) ; une seule ligne
+  sous l'en-tête : onglets à gauche, recherche, « Filtrer » puis « + Nouvelle session » tout à droite (elle passe sur deux lignes
+  si la place manque, les boutons restent à droite). « Filtrer » ouvre 4 filtres en colonnes de même largeur sur toute la
+  barre (2 colonnes sous 1 100 px, 1 sur téléphone).
 - Cartes (liste des sessions) : carrées (demande BA du 11/12/2026), 220 px au moins, autant par ligne que la largeur le permet
   (une par ligne et à la hauteur du contenu sur téléphone) ; arrondi 14 px, ombre `--sh-card`, lieu et formateur l'un sous l'autre.
 - Couleur d'une session selon son état (point, barre des inscrits / texte) : en cours #0F766E / #0F766E ; à venir

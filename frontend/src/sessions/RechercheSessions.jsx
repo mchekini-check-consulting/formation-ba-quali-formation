@@ -18,8 +18,9 @@ export function EffacerFiltres({ onEffacer }) {
   return <button type="button" className="btn btn-line sr-effacer" onClick={onEffacer}>Effacer les filtres</button>
 }
 
-// `avant` (maquette E3) : les onglets de la page, sur la même ligne, à gauche ; un espace les sépare de la recherche
-export function BarreRechercheSessions({ criteres, onChanger, avant = null }) {
+// `avant` (maquette E3) : les onglets de la page, sur la même ligne, à gauche ; un espace les sépare de la recherche.
+// `apres` : le bouton principal de la page (« + Nouvelle session »), tout à droite de la ligne, après « Filtrer ».
+export function BarreRechercheSessions({ criteres, onChanger, avant = null, apres = null }) {
   const [formations, setFormations] = useState([])
   const [formateurs, setFormateurs] = useState([])
   useEffect(() => {
@@ -49,6 +50,7 @@ export function BarreRechercheSessions({ criteres, onChanger, avant = null }) {
             <Icone nom="filtre" taille={16} />Filtrer
             {appliques > 0 && <span className="sr-nombre" aria-label={`${appliques} filtre${appliques > 1 ? 's' : ''} appliqué${appliques > 1 ? 's' : ''}`}>{appliques}</span>}
           </button>
+          {apres}
         </div>
       </div>
       <div className="sr-filtres" id="sr-filtres" hidden={!ouvert}>
