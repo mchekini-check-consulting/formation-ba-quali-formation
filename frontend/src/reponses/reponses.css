@@ -1,6 +1,6 @@
 /* SCRUM-204 : page publique de réponse à un questionnaire (charte graphique : carte blanche, bordure #E2E8F0,
    arrondi 16 px ; champs 44 px, arrondi 12 px, bordure #CBD5E1 ; bouton principal #0F766E) */
-.rq-page{min-height:100vh;font-size:16px;background:var(--bg);padding:32px 16px;display:flex;justify-content:center}
+.rq-page{min-height:calc(100vh / var(--echelle));font-size:16px;background:var(--bg);padding:32px 16px;display:flex;justify-content:center}
 .rq-carte{width:100%;max-width:760px;background:var(--surface);border:1px solid #E2E8F0;border-radius:16px;padding:28px 32px;
   align-self:flex-start}
 .rq-entete{border-bottom:2px solid var(--brand);padding-bottom:14px;margin-bottom:18px}
@@ -19,7 +19,7 @@
 .rq-option input,.rq-note input,.rq-grille input{width:18px;height:18px;accent-color:var(--brand);margin:0}
 .rq-echelle{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px}
 .rq-note{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;cursor:pointer}
-.rq-bout{font-size:12px;color:#64748B}
+.rq-bout{font-size:max(12px,var(--texte-min));color:#64748B}
 .rq-texte{width:100%;box-sizing:border-box;margin-top:8px;min-height:44px;border:1px solid #CBD5E1;border-radius:12px;
   padding:10px 14px;font:inherit;font-size:15px;background:var(--surface);color:var(--ink)}
 .rq-court{max-width:360px}

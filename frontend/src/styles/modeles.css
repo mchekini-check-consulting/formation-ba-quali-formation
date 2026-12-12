@@ -15,10 +15,10 @@
 .bib-entete>*{position:relative}
 /* Pastilles sous le titre : chiffres calculés en gras ; passent à la ligne sur petit écran */
 .bib-pastilles{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0;padding:0;list-style:none}
-.bib-pastille{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:12.5px;white-space:nowrap}
+.bib-pastille{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:max(12.5px,var(--texte-min));white-space:nowrap}
 .bib-pastille svg{color:#fff}
 .bib-pastille-auto{background:rgba(16,185,129,.28);border-color:rgba(167,243,208,.6)}
-.bib-entete-surtitre{margin:0 0 2px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#A7F3D0}
+.bib-entete-surtitre{margin:0 0 2px;font-size:max(11px,var(--texte-min));font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#A7F3D0}
 .bib-entete h2{margin:0;font-size:16px;font-weight:700;color:#fff}
 .bib-pile{position:relative;flex:none;width:150px;height:92px}
 .bib-feuille{position:absolute;top:4px;width:64px;height:84px;border-radius:9px}
@@ -28,7 +28,7 @@
 .bib-feuille-1 span{height:4px;border-radius:2px;background:#E2E8F0}
 .bib-feuille-1 span:first-child{width:45%;background:#0F766E}
 .bib-feuille-1 span:last-child{width:70%}
-.bib-coche{position:absolute;left:68px;top:66px;width:26px;height:26px;border-radius:50%;background:#10B981;border:3px solid #fff;color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center}
+.bib-coche{position:absolute;left:68px;top:66px;width:26px;height:26px;border-radius:50%;background:#10B981;border:3px solid #fff;color:#fff;font-size:max(12px,var(--texte-min));font-weight:700;line-height:20px;text-align:center}
 /* Titre de section « Modèles communs » et sa précision à côté */
 .bib-communs{margin-top:22px}
 .bib-section-titre{margin:0 0 12px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
@@ -39,7 +39,7 @@
 .bib-cadre-tete{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
 .bib-cadre-tete h2{margin:0;font-size:14.5px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px}
 .bib-cadre-tete p{margin:4px 0 0;font-size:13px;color:#64748B}
-.bib-compte{background:#E6F4F1;color:#0F766E;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:700}
+.bib-compte{background:#E6F4F1;color:#0F766E;border-radius:999px;padding:1px 9px;font-size:max(12.5px,var(--texte-min));font-weight:700}
 .bib-rubriques{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 /* Accueil-Bibliotheque-nouveau : chaque carte dans sa couleur (--c, texte et icône ; --c-fond, bandeau du haut) :
    bandeau (icône blanche dans un carré de 60 px, nombre en pastille blanche), nom, phrase, exemples, lien du bas */
@@ -57,11 +57,11 @@
 .bib-rubrique-haut>:not(.bib-rubrique-filigrane){position:relative}
 .bib-rubrique-bas{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0;padding:14px 16px 16px}
 .bib-rubrique b{font-weight:700;font-size:15px;overflow-wrap:anywhere}
-.bib-rubrique-nombre{background:#fff;color:var(--c);font-weight:700;font-size:12.5px;border-radius:999px;padding:3px 10px;white-space:nowrap;box-shadow:0 2px 8px rgba(15,23,42,.08)}
+.bib-rubrique-nombre{background:#fff;color:var(--c);font-weight:700;font-size:max(12.5px,var(--texte-min));border-radius:999px;padding:3px 10px;white-space:nowrap;box-shadow:0 2px 8px rgba(15,23,42,.08)}
 .bib-rubrique-nombre strong{font-size:13.5px}
 .bib-rubrique-texte{font-size:13px;line-height:1.5;color:var(--ink-3)}
 .bib-exemples{display:flex;flex-wrap:wrap;gap:6px}
-.bib-exemples span{font-size:12px;background:var(--c-teinte);color:var(--ink-2);border-radius:999px;padding:4px 10px}
+.bib-exemples span{font-size:max(12px,var(--texte-min));background:var(--c-teinte);color:var(--ink-2);border-radius:999px;padding:4px 10px}
 .bib-rubrique-ic{flex:none;width:48px;height:48px;border-radius:12px;display:grid;place-items:center;color:#fff;box-shadow:0 10px 20px var(--c-ombre)}
 .bib-ic-vert{background:linear-gradient(135deg,#0F766E,#14B8A6)}
 .bib-ic-bleu{background:linear-gradient(135deg,#2563EB,#60A5FA)}
@@ -91,7 +91,7 @@
 .bib-tuile-formation::after{content:"";position:absolute;left:-30px;top:-30px;width:140px;height:140px;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--t1) 12%,transparent),transparent);pointer-events:none}
 .bib-tuile-formation>*{position:relative;z-index:1}
 .bib-tuile-formation .bib-tuile-initiales{box-shadow:0 8px 18px color-mix(in srgb,var(--t1) 30%,transparent)}
-.bib-tuile-formation .bib-tuile-sous{padding:2px 9px;border-radius:999px;background:var(--surface-2);color:var(--ink-3);font-size:12.5px}
+.bib-tuile-formation .bib-tuile-sous{padding:2px 9px;border-radius:999px;background:var(--surface-2);color:var(--ink-3);font-size:max(12.5px,var(--texte-min))}
 @media (max-width:1000px){.bib-rubriques{grid-template-columns:1fr}}
 @media (max-width:900px){.bib-pile{display:none}}
 @media (max-width:640px){.bib-entete{padding:16px}.bib-cadre{padding:16px}.bib-tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}.bib-tuile{height:170px;padding:14px}}
@@ -105,7 +105,7 @@
 .bib-tuile-creer .bib-tuile-nom{white-space:normal}
 .bib-tuile-sous{font-size:13px;color:#64748B}
 /* Fenêtre « Créer un document » */
-.crd-fenetre{width:min(600px,calc(100vw - 32px))}
+.crd-fenetre{width:min(600px,calc(calc(100vw / var(--echelle)) - 32px))}
 .crd-corps{display:flex;flex-direction:column;gap:14px}
 .crd-corps .field{display:flex;flex-direction:column;gap:6px}
 .crd-libelle{font-weight:600;font-size:13px;color:var(--ink);padding:0}
@@ -113,7 +113,7 @@
 .crd-type{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .crd-type svg{color:var(--ink-3);margin-bottom:4px}
 .crd-type b{font-size:13px}
-.crd-type span{font-size:12px;color:var(--ink-3);line-height:1.35}
+.crd-type span{font-size:max(12px,var(--texte-min));color:var(--ink-3);line-height:1.35}
 .crd-type:hover{border-color:#94A3B8}
 .crd-type.on{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand);background:var(--brand-soft)}
 .crd-type.on svg{color:var(--brand)}
@@ -122,7 +122,7 @@
 .crd-depart,.crd-signe{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
 .crd-depart input,.crd-signe input{grid-row:span 2;margin-top:3px;accent-color:var(--brand)}
 .crd-depart:has(input:disabled){opacity:.6;cursor:not-allowed}
-.crd-aide{font-size:12.5px;color:var(--ink-3)}
+.crd-aide{font-size:max(12.5px,var(--texte-min));color:var(--ink-3)}
 @media (max-width:520px){.crd-types{grid-template-columns:1fr}}
 /* Dossier d'une formation sans élément propre (RG-M34) */
 .mod-dossier-vide{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:40px 16px;border:1px dashed var(--line);border-radius:12px;color:var(--ink-3);margin-top:8px}
@@ -138,7 +138,7 @@
 
 /* Modèle ouvert (SCRUM-211) : titre et statut, puis le document comme une feuille */
 .mod-titre{align-items:center;justify-content:flex-start}
-.mod-statut{font-size:12.5px;font-weight:600;color:var(--brand-text);background:var(--brand-soft);border-radius:999px;padding:3px 10px}
+.mod-statut{font-size:max(12.5px,var(--texte-min));font-weight:600;color:var(--brand-text);background:var(--brand-soft);border-radius:999px;padding:3px 10px}
 .doc-zone{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:24px;overflow-x:auto}
 .doc-feuille{background:#FFFFFF;color:#111827;max-width:794px;margin:0 auto;padding:40px 48px;box-shadow:0 2px 10px rgba(16,24,40,.08);font-size:13px;line-height:1.6}
 .doc-feuille h1{font-size:16px;text-align:center;margin:18px 0 6px;letter-spacing:.01em}
@@ -177,7 +177,7 @@
 .mod-type-emargement,.mod-type-certificat{--repere:#9333EA}
 .mod-type-attestation{--repere:#DB2777}
 /* Statuts (RG4) : gris « Modèle d'origine », bleu « Personnalisé », vert « Mon document » */
-.mod-statut-pastille{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 10px;background:var(--muted-soft);color:var(--ink-3)}
+.mod-statut-pastille{display:inline-flex;align-items:center;gap:6px;font-size:max(12.5px,var(--texte-min));font-weight:600;border-radius:999px;padding:3px 10px;background:var(--muted-soft);color:var(--ink-3)}
 .mod-statut-pastille::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .mod-statut-personnalise{background:var(--info-soft);color:var(--info)}
 .mod-statut-importe{background:var(--ok-soft);color:var(--ok)}
@@ -218,9 +218,9 @@
 .mod-variables{display:flex;flex-direction:column;gap:12px;position:sticky;top:0}
 .mod-word{cursor:pointer;padding:12px;border:1px dashed var(--brand-line);border-radius:10px;background:var(--surface);color:var(--brand-text);font:inherit;font-weight:600;font-size:13px}
 /* Panneau Variables (SCRUM-214, maquette SCRUM-214-1) : catégories (RG10) et variables en étiquettes à cliquer ou glisser */
-.pv{padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;max-height:calc(100vh - 120px);overflow-y:auto}
+.pv{padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;max-height:calc(calc(100vh / var(--echelle)) - 120px);overflow-y:auto}
 .pv h2{margin:0 0 8px;font-size:14.5px}
-.pv-categorie h3{margin:18px 0 8px;font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.pv-categorie h3{margin:18px 0 8px;font-size:max(12.5px,var(--texte-min));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
 .pv-liste{display:flex;flex-wrap:wrap;gap:6px}
 .pv-variable{border:0;font-family:inherit;font-size:13px;padding:3px 8px;cursor:grab;text-align:left}
 .pv-variable:hover:not(:disabled){background:#BAE6FD}
@@ -256,7 +256,7 @@
 .mod-fenetre-tete h2{margin:0;font-size:13.5px;font-weight:700}
 .mod-fenetre-doc{flex:1;min-height:0;overflow:auto;padding:16px;background:var(--bg)}
 .mod-fenetre-pied{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid var(--line)}
-.mod-fenetre-rappel{flex:1;min-width:200px;margin:0;font-size:12.5px;color:var(--ink-3)}
+.mod-fenetre-rappel{flex:1;min-width:200px;margin:0;font-size:max(12.5px,var(--texte-min));color:var(--ink-3)}
 .mod-fenetre-pied .mod-erreur{flex-basis:100%;margin:0}
 .mod-retablir:not(:disabled){cursor:pointer}
 
@@ -266,11 +266,11 @@
 .mod-dup-corps h2{margin:0;font-size:13.5px;font-weight:700}
 .mod-dup-corps p{margin:0;font-size:13px;color:var(--ink-2)}
 .mod-dup-corps .field{display:flex;flex-direction:column;gap:6px}
-.mod-dup-corps label{font-size:12.5px;font-weight:600;color:var(--ink)}
+.mod-dup-corps label{font-size:max(12.5px,var(--texte-min));font-weight:600;color:var(--ink)}
 .mod-dup-corps select{width:100%;padding:8px 10px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
-.mod-dup-corps .mod-dup-note{font-size:12.5px;color:var(--ink-3)}
+.mod-dup-corps .mod-dup-note{font-size:max(12.5px,var(--texte-min));color:var(--ink-3)}
 .mod-dup-corps .mod-dup-aucune{color:var(--warn)}
-.mod-formation-pastille{display:inline-block;margin-left:10px;padding:2px 10px;border-radius:999px;background:var(--ok-soft);color:var(--ok);font-size:12px;font-weight:600;vertical-align:middle}
+.mod-formation-pastille{display:inline-block;margin-left:10px;padding:2px 10px;border-radius:999px;background:var(--ok-soft);color:var(--ok);font-size:max(12px,var(--texte-min));font-weight:600;vertical-align:middle}
 
 
 /* SCRUM-235 : questionnaires et quiz (maquettes SCRUM-235-1/2) */
@@ -287,7 +287,7 @@
 
 /* Page d'un questionnaire ou d'un quiz (PageFormulaire) : même présentation pour tous, sans mise en forme (RG50) */
 .pf-page{background:#FFFFFF;color:#1E293B;max-width:794px;margin:0 auto;padding:40px 48px;box-shadow:0 2px 10px rgba(16,24,40,.08);font-size:13px;line-height:1.5}
-.pf-entete{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:2px solid #0F766E;padding-bottom:10px;margin-bottom:16px;font-size:11.5px;color:#475569}
+.pf-entete{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:2px solid #0F766E;padding-bottom:10px;margin-bottom:16px;font-size:max(11.5px,var(--texte-min));color:#475569}
 .pf-logo{font-weight:700;letter-spacing:.12em;color:#0F766E}
 .pf-page h1{font-size:14.5px;text-align:center;letter-spacing:.04em;margin:6px 0 14px;color:#0F172A}
 .pf-page h2{font-size:13px;color:#0F766E;border-bottom:1px solid #E2E8F0;padding-bottom:4px;margin:18px 0 8px}
@@ -299,9 +299,9 @@
 .pf-options li{display:flex;align-items:center;gap:10px}
 .pf-r{width:15px;height:15px;border:2px solid #9AA7AD;border-radius:50%;flex:none;display:inline-block}
 .pf-r.pf-carre{border-radius:4px}
-.pf-echelle{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-left:18px;font-size:12.5px;color:#64748B}
+.pf-echelle{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-left:18px;font-size:max(12.5px,var(--texte-min));color:#64748B}
 .pf-echelle-n{display:flex;flex-direction:column;align-items:center;gap:4px;color:#1E293B}
-.pf-grille{width:calc(100% - 18px);margin-left:18px;border-collapse:collapse;table-layout:fixed;font-size:12px;color:#64748B}
+.pf-grille{width:calc(100% - 18px);margin-left:18px;border-collapse:collapse;table-layout:fixed;font-size:max(12px,var(--texte-min));color:#64748B}
 .pf-grille th{font-weight:500;padding:4px 6px;text-align:center}
 .pf-grille td{padding:6px;text-align:center;border-top:1px solid #E2E8F0}
 .pf-grille td:first-child{text-align:left;color:#1E293B}
@@ -387,11 +387,11 @@
 .pm-bonne-oui{border-color:var(--brand);background:radial-gradient(circle,var(--brand) 45%,transparent 50%)}
 .pm-bonne-oui.pf-carre{background:var(--brand)}
 .pm-option-bonne{background:#ECFDF5;border-radius:8px}
-.pm-bonne-texte{flex:none;font-size:12px;font-weight:600;color:var(--brand)}
-.pm-ordre{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#F1F5F9;font-size:12px;font-weight:700;color:#475569}
+.pm-bonne-texte{flex:none;font-size:max(12px,var(--texte-min));font-weight:600;color:var(--brand)}
+.pm-ordre{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#F1F5F9;font-size:max(12px,var(--texte-min));font-weight:700;color:#475569}
 .pm-champ:disabled{color:inherit;opacity:1}
 .pf-bonne{background:#ECFDF5;border-radius:6px;font-weight:600}
-.pf-bonne-texte{margin-left:8px;font-size:12px;color:var(--brand);font-weight:600}
+.pf-bonne-texte{margin-left:8px;font-size:max(12px,var(--texte-min));color:var(--brand);font-weight:600}
 .frm-parametres{display:flex;flex-direction:column;gap:10px}
 .frm-champ{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--ink-2)}
 .frm-champ input{font:inherit;font-weight:400;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
@@ -403,7 +403,7 @@
 .frm-import{display:flex;flex-direction:column;gap:6px}
 .frm-depot{display:flex;align-items:center;justify-content:center;gap:6px;width:100%}
 .frm-depot-survol{background:var(--brand-soft);border-style:solid}
-.frm-import .frm-modele-excel{align-self:flex-end;font-size:12.5px}
+.frm-import .frm-modele-excel{align-self:flex-end;font-size:max(12.5px,var(--texte-min))}
 .frm-bandeau-import{align-items:center}
 .frm-bandeau-import p{flex:1;margin:0;font-size:13px}
 .pm-question.pm-a-verifier{border-color:#FCD34D;background:#FFFCF0}
@@ -412,7 +412,7 @@
 .frm-fenetre-import .field{display:flex;flex-direction:column;gap:6px}
 .frm-fenetre-import .hint{margin:0;font-size:13px}
 .frm-depot-fenetre{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;padding:22px 16px;border:1.5px dashed var(--brand-line);border-radius:12px;background:var(--surface);color:var(--ink-2);font:inherit;cursor:pointer}
-.frm-depot-fenetre small{color:var(--ink-3);font-size:12.5px}
+.frm-depot-fenetre small{color:var(--ink-3);font-size:max(12.5px,var(--texte-min))}
 .frm-depot-fenetre.frm-depot-choisi,.frm-depot-fenetre.frm-depot-survol{border-style:solid;background:var(--brand-soft)}
 .frm-facultatif{color:var(--ink-3);font-weight:400}
 
@@ -436,7 +436,7 @@
 .sig-ordre{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
 .sig-ordre-ligne{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13px;cursor:grab}
 .sig-poignee{color:var(--ink-3);font-size:13.5px;line-height:1}
-.sig-numero{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--brand);color:#fff;font-size:12px;font-weight:700}
+.sig-numero{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--brand);color:#fff;font-size:max(12px,var(--texte-min));font-weight:700}
 .sig-ordre-nom{flex:1;font-weight:600}
 .sig-fleche-ordre{width:28px;height:28px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink-2);font:inherit;cursor:pointer}
 .sig-fleche-ordre:disabled{opacity:.4;cursor:not-allowed}
@@ -459,16 +459,16 @@
 .sig-avertissement{margin:0;padding:8px 10px;border-radius:8px;background:#FFF7ED;color:#9A3412;font-size:13px}
 .mod-a-signer{background:#E0F2FE;color:#0369A1}
 .doc-sigz{margin-top:26px;padding-top:12px;border-top:1px dashed #cbd5e1;user-select:none}
-.doc-sigz-h{margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#64748b}
+.doc-sigz-h{margin:0 0 10px;font-size:max(11px,var(--texte-min));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#64748b}
 .doc-sigz-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
-.doc-sgb{display:flex;flex-direction:column;gap:5px;min-height:104px;padding:10px 12px;border:1.5px dashed #94a3b8;border-radius:10px;background:#f8fafc;font-size:12.5px;line-height:1.45}
+.doc-sgb{display:flex;flex-direction:column;gap:5px;min-height:104px;padding:10px 12px;border:1.5px dashed #94a3b8;border-radius:10px;background:#f8fafc;font-size:max(12.5px,var(--texte-min));line-height:1.45}
 .doc-sgb p{margin:0}
 .doc-sgt{font-weight:700}
-.doc-sgl{margin-top:auto!important;display:flex;align-items:center;gap:6px;color:#94a3b8;font-size:11.5px}
+.doc-sgl{margin-top:auto!important;display:flex;align-items:center;gap:6px;color:#94a3b8;font-size:max(11.5px,var(--texte-min))}
 .doc-sgl::before{content:"";flex:1;border-bottom:1px solid #cbd5e1}
 
 /* SCRUM-262 : fenêtre « Envoyer pour signature » (maquette : prototype-bibliotheque, envoi depuis le document ouvert) */
-.ens-fenetre{width:min(640px,calc(100vw - 32px))}
+.ens-fenetre{width:min(640px,calc(calc(100vw / var(--echelle)) - 32px))}
 .ens-corps{display:flex;flex-direction:column;gap:14px;padding:22px 24px;overflow-y:auto}
 .ens-corps h2{margin:0;font-size:16px}
 .ens-document{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--brand)}
@@ -502,7 +502,7 @@
 .doc-feuille th,.edt-feuille th{background:#f1f5f9;font-weight:600;width:110px}
 .doc-feuille td p,.doc-feuille th p,.edt-feuille td p,.edt-feuille th p{margin:0}
 .doc-emtab{margin:12px 0;padding:10px;border:1.5px dashed #94a3b8;border-radius:10px;background:#f8fafc;user-select:none}
-.doc-emtab-h{margin:0 0 6px;font-size:12px;font-weight:700;color:#475569}
+.doc-emtab-h{margin:0 0 6px;font-size:max(12px,var(--texte-min));font-weight:700;color:#475569}
 .doc-emtab table{margin:6px 0}
 /* Bibliotheque-v3, mode sombre : bandeaux des cartes plus sombres (même teinte), pastille du nombre sombre */
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bib-rubrique-haut{background:linear-gradient(120deg,var(--c-ombre),var(--c-ombre-carte))}:root:not([data-theme="light"]) .bib-rubrique-haut::before{background:rgba(255,255,255,.06)}:root:not([data-theme="light"]) .bib-rubrique-nombre{background:var(--surface);color:var(--ink)}:root:not([data-theme="light"]) .bib-rubrique .bib-ouvrir{color:var(--ink)}}

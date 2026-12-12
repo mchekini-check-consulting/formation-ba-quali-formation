@@ -57,7 +57,7 @@ describe('Feuille d’émargement en pleine largeur, comme le prototype', () => 
     expect(entete).toContain('border-bottom:1px solid')
     expect(regle(CSS, '.em-feuille .doc-feuille h1')).toContain('text-align:center')
     expect(regle(CSS, '.em-feuille .doc-feuille th')).toContain('background:var(--surface-2)')
-    expect(regle(CSS, '.em-feuille-bas .doc-feuille')).toContain('font-size:12px')
+    expect(regle(CSS, '.em-feuille-bas .doc-feuille')).toContain('font-size:max(12px,var(--texte-min))')
     // Petit écran : pas de débordement (le texte passe à la ligne)
     expect(regle(CSS, '.em-feuille')).toContain('min-width:0')
     expect(regle(CSS, '.em-feuille .doc-feuille')).toContain('overflow-wrap:anywhere')

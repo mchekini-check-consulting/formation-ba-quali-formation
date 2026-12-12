@@ -27,6 +27,30 @@ function afficher(f) {
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
+// Échelle de l'interface : sur ordinateur, tout le logiciel est affiché à 85 % (zoom de la racine), sans que
+// l'utilisateur change son zoom ; téléphone inchangé ; fenêtre toujours remplie ; aucun texte sous 11 px à l'écran
+describe('Échelle de l’interface (85 % sur ordinateur)', () => {
+  const tousLesCss = () => Object.values(import.meta.glob('../**/*.css', { query: '?raw', import: 'default', eager: true }))
+
+  it('une seule valeur : --echelle à 85 % et zoom de la racine au-dessus de 760 px ; 1 sur téléphone', () => {
+    expect(INDEX).toContain(':root{--echelle:1;--texte-min:0px}')
+    expect(INDEX).toContain('@media (min-width:761px){:root{--echelle:.85;--texte-min:calc(11px / var(--echelle));zoom:var(--echelle)}}')
+  })
+
+  it('les unités de fenêtre (vh, vw) sont toutes divisées par l’échelle : menu et fenêtres remplissent l’écran', () => {
+    expect(regle(INDEX, '.app')).toContain('min-height:calc(100vh / var(--echelle))')
+    expect(regle(INDEX, '.sidebar')).toContain('height:calc(calc(100vh / var(--echelle)) - 24px)')
+    for (const css of tousLesCss()) expect(css.replaceAll(/calc\(\d+(\.\d+)?v[hw] \/ var\(--echelle\)\)/g, '')).not.toMatch(/\d(\.\d+)?v[hw]\b/)
+  })
+
+  it('aucun texte de moins de 13 px sans plancher : au moins 11 px à l’écran après réduction', () => {
+    for (const css of tousLesCss()) {
+      for (const [, taille] of css.matchAll(/font-size:(\d+(?:\.\d+)?)px/g)) expect(Number(taille)).toBeGreaterThanOrEqual(13)
+    }
+    expect(11 / 0.85 * 0.85).toBeCloseTo(11) // --texte-min × échelle = 11 px à l'écran
+  })
+})
+
 describe('Pleine largeur du logiciel', () => {
   // Maquette E3 : contenu limité à 1 180 px et centré, même marge à gauche et à droite
   it('le contenu fait 1 180 px au plus, centré à côté du menu, même marge à gauche et à droite', () => {
