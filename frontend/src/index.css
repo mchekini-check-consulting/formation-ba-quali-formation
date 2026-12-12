@@ -86,14 +86,6 @@ svg{flex-shrink:0}
 .app{display:flex;align-items:stretch;min-height:calc(100vh / var(--echelle))}
 
 /* ---------- Barre latérale flottante : toute la hauteur de la fenêtre, fixe au défilement, défile en interne ---------- */
-.sidebar{position:sticky;top:12px;align-self:flex-start;flex:none;width:232px;height:calc(calc(100vh / var(--echelle)) - 24px);margin:12px 0 12px 12px;padding:16px 10px 10px;background:var(--carte);border-radius:16px;box-shadow:var(--sh-side);display:flex;flex-direction:column;gap:6px;overflow-y:auto}
-.logo{display:flex;align-items:center;gap:10px;padding:0 8px 12px;margin-bottom:2px;border-bottom:1px solid var(--line2);font-weight:700;font-size:13px;letter-spacing:-.01em}
-.logo-badge{width:26px;height:26px;border-radius:8px;background:var(--pri);color:#FFFFFF;display:grid;place-items:center;box-shadow:0 4px 12px rgba(15,118,110,.28)}
-.nav{display:flex;flex-direction:column;gap:2px}
-.nav a,.nav .nav-a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;font-weight:500;font-size:13px;color:var(--texte-2);transition:background .15s}
-.nav a:hover{background:var(--line2);color:var(--texte)}
-.nav .nav-a{cursor:default}
-.nav-bas{margin-top:auto;padding-top:12px}
 
 /* ---------- Contenu : 1 180 px au plus, centré ; 22 px entre l'en-tête et la page ---------- */
 .contenu{flex:1 1 auto;min-width:0;max-width:calc(1180px + 48px);margin:0 auto;padding:12px 24px 48px}
@@ -163,13 +155,74 @@ svg{flex-shrink:0}
 .chargement{padding:48px 24px;text-align:center;color:var(--texte-3)}
 .chargement a{color:var(--vert-texte);font-weight:600;text-decoration:underline}
 
+/* ---------- Menu latéral flottant (Prototype-menu-lateral) ----------
+   Décollé du bord, toute la hauteur de la fenêtre (avec l'échelle), fixe au défilement ; léger halo vert et violet en
+   haut. Une couleur par section (--c, posée par Layout) : petit carré devant le titre, carré de l'icône des entrées.
+   Entrée active sans couleur : fond gris clair, texte en gras. Bouton rond sur le bord : menu réduit en icônes (68 px). */
+.sidebar{position:sticky;top:12px;align-self:flex-start;flex:none;width:316px;height:calc(calc(100vh / var(--echelle)) - 24px);margin:12px 0 12px 12px;padding:14px 12px 10px;background:linear-gradient(180deg,#FFFFFF 0%,#FBFCFE 100%);border:1px solid #E7ECF1;border-radius:18px;box-shadow:0 18px 40px rgba(15,23,42,.10),0 2px 6px rgba(15,23,42,.05);display:flex;flex-direction:column;gap:6px;transition:width .2s}
+.sidebar::before{content:"";position:absolute;left:0;right:0;top:0;height:170px;border-radius:18px 18px 0 0;background:radial-gradient(260px 140px at 0% 0%,rgba(20,184,166,.14),transparent 70%),radial-gradient(240px 140px at 100% 0%,rgba(124,58,237,.10),transparent 70%);pointer-events:none}
+.sidebar>:not(.sb-plier){position:relative}
+.sb-plier{position:absolute;right:-12px;top:22px;z-index:6;width:24px;height:24px;padding:0;border-radius:50%;border:1px solid #E2E8F0;background:#fff;display:grid;place-items:center;color:#64748B;box-shadow:0 2px 6px rgba(15,23,42,.08);cursor:pointer}
+.sb-plier:hover{color:#0F172A}
+.sb-plier svg{transition:transform .2s}
+.sidebar.reduite .sb-plier svg{transform:rotate(180deg)}
+.logo{display:flex;align-items:center;gap:10px;padding:4px 6px 12px;font-weight:700;font-size:15px;letter-spacing:-.01em;color:#0F172A}
+.logo-badge{width:36px;height:36px;flex:none;border-radius:9px;background:linear-gradient(135deg,#0F766E,#06B6D4 60%,#6366F1);color:#FFFFFF;display:grid;place-items:center;box-shadow:0 4px 10px rgba(15,118,110,.25)}
+.nav{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.nav-section{display:flex;flex-direction:column;gap:2px}
+.nav-section+.nav-section{margin-top:10px}
+.nav-titre{display:flex;align-items:center;gap:7px;margin:0;padding:4px 10px;font-size:max(11px,var(--texte-min));font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#94A3B8}
+.nav-titre i{flex:none;width:6px;height:6px;border-radius:2px;background:var(--c)}
+.nav a,.nav .nav-a{position:relative;display:flex;align-items:center;gap:10px;height:40px;padding:0 8px;border-radius:10px;font-size:14px;font-weight:500;line-height:1.3;color:#334155;white-space:nowrap;transition:background .15s}
+.nav a:hover{background:#F4F6F9;color:#0F172A}
+.nav-ico{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 12%,#fff)}
+.nav a[aria-current="page"]{background:#F1F5F9;color:#0F172A;font-weight:700}
+.nav .nav-bientot{cursor:default;color:#A5AFBF}
+.nav .nav-bientot .nav-ico{background:#F1F5F9;color:#CBD5E1}
+.nav-libelle{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.nav-badge{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:999px;background:#F5F3FF;color:#7C3AED;font-size:max(10.5px,var(--texte-min));font-weight:700;line-height:1}
+/* Agent IA : icône « étincelles » blanche sur un dégradé, texte en dégradé violet */
+.nav .nav-ia .nav-ico{background:linear-gradient(135deg,#7C3AED,#EC4899 60%,#F59E0B);color:#FFFFFF}
+.nav .nav-ia .nav-libelle{background:linear-gradient(90deg,#7C3AED,#DB2777);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:600}
+/* Compteurs : nombre de formations (couleur de la section), sessions en cours (orange) */
+.nav-compteur{margin-left:auto;flex-shrink:0;padding:1px 7px;border-radius:999px;font-size:max(11px,var(--texte-min));font-weight:700;background:color-mix(in srgb,var(--c) 12%,#fff);color:color-mix(in srgb,var(--c) 80%,#000)}
+.nav-compteur-encours{background:#FEF3E2;color:#B45309}
+/* Bas du menu : « Besoin d'aide ? », puis le compte (avatar en dégradé avec un point vert, nom et rôle) */
+.nav-bas{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid #EEF2F6}
+.nav-aide{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:linear-gradient(135deg,#F5F3FF,#ECFEFF);border:1px solid #EDE9FE;color:#0F172A}
+.nav-aide-ic{flex:none;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,#7C3AED,#EC4899);color:#FFFFFF}
+.nav-aide-textes{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+.nav-aide-textes b{font-size:13px}
+.nav-aide-textes span{font-size:max(12px,var(--texte-min));color:#64748B}
+.nav-compte{display:flex;align-items:center;gap:10px;padding:6px;min-width:0}
+.nav-compte .avatar{position:relative;flex-shrink:0;width:34px;height:34px;color:#FFFFFF;background:linear-gradient(135deg,#0F766E,#7C3AED);box-shadow:none;font-size:max(11.5px,var(--texte-min));font-weight:800}
+.nav-compte .avatar::after{content:"";position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:#22C55E;border:2px solid #FFFFFF}
+.nav-compte-textes{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+.nav-compte-personne{font-size:13px;font-weight:700;color:#0F172A;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-compte-role{font-size:max(12px,var(--texte-min));color:#64748B}
+/* Menu réduit (ordinateur seulement) : logo, carrés d'icônes et avatar ; le nom de l'entrée reste lu par le lecteur
+   d'écran et apparaît dans une bulle au survol */
+@media (min-width:761px){
+  .sidebar.reduite{width:68px;padding:14px 8px 10px}
+  .sidebar.reduite .logo{justify-content:center;padding:4px 0 12px}
+  .sidebar.reduite .logo-nom,.sidebar.reduite .nav-titre,.sidebar.reduite .nav-badge,.sidebar.reduite .nav-compteur,.sidebar.reduite .nav-aide,.sidebar.reduite .nav-compte-textes{display:none}
+  .sidebar.reduite .nav-libelle{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .sidebar.reduite .nav{overflow:visible}
+  .sidebar.reduite .nav a,.sidebar.reduite .nav .nav-a{justify-content:center;padding:0}
+  .sidebar.reduite .nav-section+.nav-section{margin-top:6px}
+  .sidebar.reduite .nav-compte{justify-content:center;padding:6px 0}
+  .sidebar.reduite [data-bulle]:hover::after{content:attr(data-bulle);position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);z-index:9;padding:5px 9px;border-radius:7px;background:#0F172A;color:#FFFFFF;font-size:max(12px,var(--texte-min));font-weight:600;white-space:nowrap;pointer-events:none}
+}
+@media (prefers-reduced-motion:reduce){.sidebar,.sb-plier svg{transition:none}}
+
 /* ---------- Responsive ---------- */
 @media (max-width:1200px){.kpis{grid-template-columns:repeat(2,1fr)}.modules{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:1000px){.sidebar{width:216px}.grille{grid-template-columns:1fr}}
+@media (max-width:1000px){.sidebar{width:260px}.grille{grid-template-columns:1fr}}
 /* Téléphone (760 px et moins) : la barre n'est plus fixe ; le bouton menu l'ouvre au-dessus du contenu */
 @media (max-width:760px){
   .sidebar{position:fixed;left:0;top:0;width:290px;height:auto;max-height:calc(calc(100vh / var(--echelle)) - 24px);margin:12px;z-index:20;transform:translateX(calc(-100% - 24px));transition:transform .2s;box-shadow:var(--ombre-forte)}
   .sidebar.ouverte{transform:none}
+  .sb-plier{display:none}
   .menu-btn{display:grid;place-items:center}
   .contenu{padding:12px 12px 40px}
   .topbar{flex-wrap:wrap;padding:12px 14px;gap:10px}
@@ -178,31 +231,11 @@ svg{flex-shrink:0}
 }
 @media (max-width:480px){.kpis,.modules{grid-template-columns:1fr}}
 
+
 /* Liens « Démo : charger des exemples · vider » (repris de la maquette) */
 .demo-note{text-align:center}
 .reset{font-size:13px;color:var(--texte-3);background:none;border:0;text-decoration:underline;padding:0}
 
-/* Menu par sections (SCRUM-209), présentation de la maquette E3 : titres de section gris clair, entrée en cours en vert
-   plein (texte et icône blancs), entrées « Bientôt » grisées et non cliquables, avec une pastille à contour */
-.nav{gap:2px}
-.nav-section{display:flex;flex-direction:column;gap:2px}
-.nav-titre{margin:0;padding:12px 10px 4px;font-size:max(10.5px,var(--texte-min));font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
-.nav a,.nav .nav-a{gap:10px;height:32px;padding:0 10px;font-size:13px;font-weight:500;line-height:1.4;color:var(--ink2);white-space:nowrap}
-.nav a svg,.nav .nav-a svg{flex-shrink:0;color:var(--faint)}
-.nav a[aria-current="page"]{background:var(--pri);color:#FFFFFF;font-weight:600;box-shadow:0 2px 8px rgba(15,118,110,.25)}
-.nav a[aria-current="page"] svg{color:#FFFFFF}
-.nav .nav-bientot{color:#A5AFBF}
-.nav .nav-bientot svg{color:#CBD5E1}
-.nav-badge{margin-left:auto;display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:999px;border:1px solid var(--line);color:var(--faint);font-size:max(10.5px,var(--texte-min));font-weight:600;line-height:1}
-.nav-libelle{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.nav-badge{flex-shrink:0}
-.nav-bas{gap:4px}
-/* Compte : initiales, puis le nom et l'organisme sur deux lignes */
-.nav-compte{display:flex;align-items:center;gap:10px;padding:8px 10px;margin-top:4px;border-radius:12px;background:var(--line2);min-width:0}
-.nav-compte .avatar{width:30px;height:30px;font-size:max(11px,var(--texte-min));flex-shrink:0}
-.nav-compte-textes{display:flex;flex-direction:column;min-width:0;line-height:1.35}
-.nav-compte-personne{font-size:13px;font-weight:600;color:var(--texte);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nav-compte-nom{font-size:max(12px,var(--texte-min));color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Pop-ups des blocs : toutes de la même taille ; un contenu plus long défile à l'intérieur (.wiz-body) */
 .wiz{height:min(720px,100%)}

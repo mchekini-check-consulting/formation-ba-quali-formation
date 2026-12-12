@@ -1,42 +1,83 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate, NavLink, Outlet } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { initialesCompte, PAGE_PREMIERE_CONNEXION } from '../compte/centre'
 import { compteConnecte } from '../compte/serviceCompte'
+import { life } from '../formations/catalogue'
+import { listerFormations } from '../formations/donnees'
+import { aujourdhuiParis, sessionsOnglet } from '../sessions/listeSessions'
+import { listerSessions } from '../sessions/serviceApi'
 import BarreHaut from './BarreHaut'
 import { EmplacementEnTete } from './emplacementEnTete'
 import Icone from './Icone'
 import { ToastProvider } from './Toast'
-import { SECTIONS_MENU } from '../pages/fonctionnalites'
+import { lienBientot, PAGE_AIDE, SECTIONS_MENU } from '../pages/fonctionnalites'
 
-// Entrée du menu : lien vers sa page, mis en évidence sur la page en cours (CA3) ;
-// « Bientôt » : grisée, non cliquable (CA2)
-function EntreeMenu({ entree, onClick }) {
+// Menu réduit en icônes (Prototype-menu-lateral) : choix gardé dans le navigateur ; sans stockage, menu ouvert
+const CLE_MENU_REDUIT = 'quali-formation.menu-reduit'
+function lireMenuReduit() {
+  try { return window.localStorage.getItem(CLE_MENU_REDUIT) === 'oui' } catch { return false }
+}
+function garderMenuReduit(reduit) {
+  try { window.localStorage.setItem(CLE_MENU_REDUIT, reduit ? 'oui' : 'non') } catch { /* stockage indisponible */ }
+}
+
+// Compteurs du menu : nombre de formations (hors archivées, comme « Toutes ») et de sessions en cours ; une liste qui
+// ne se charge pas : pas de compteur
+async function lireCompteurs() {
+  const [formations, sessions] = await Promise.allSettled([listerFormations(), listerSessions()])
+  const liste = (r) => (r.status === 'fulfilled' && Array.isArray(r.value) ? r.value : null)
+  const f = liste(formations)
+  const s = liste(sessions)
+  return {
+    formations: f ? f.filter((x) => life(x) !== 'archivee').length : null,
+    sessions: s ? sessionsOnglet(s, 'en-cours', aujourdhuiParis()).length : null,
+  }
+}
+
+// Pastille à droite d'une entrée (décorative : le lecteur d'écran lit le nom de l'entrée) ; rien si zéro ou inconnu
+function Compteur({ type, compteurs }) {
+  const n = compteurs?.[type]
+  if (!n) return null
+  if (type === 'sessions') return <span className="nav-compteur nav-compteur-encours" aria-hidden="true">{n} en cours</span>
+  return <span className="nav-compteur" aria-hidden="true">{n}</span>
+}
+
+// Entrée du menu : lien vers sa page, mis en évidence sur la page en cours (CA3) ; « Bientôt » : grisée, non cliquable
+// (CA2). Carré de l'icône teinté de la couleur de la section ; nom en bulle au survol quand le menu est réduit
+function EntreeMenu({ entree, compteurs, onClick }) {
+  const icone = <span className="nav-ico" aria-hidden="true"><Icone nom={entree.icone} taille={16} /></span>
   if (entree.bientot) {
     return (
-      <span className="nav-a nav-bientot" aria-disabled="true">
-        <Icone nom={entree.icone} taille={16} /><span className="nav-libelle">{entree.titre}</span><span className="nav-badge">Bientôt</span>
+      <span className={`nav-a nav-bientot${entree.ia ? ' nav-ia' : ''}`} aria-disabled="true" data-bulle={entree.titre}>
+        {icone}<span className="nav-libelle">{entree.titre}</span><span className="nav-badge">Bientôt</span>
       </span>
     )
   }
   return (
-    <NavLink to={entree.lien} end={entree.code === 'tableau-de-bord'} onClick={onClick}>
-      <Icone nom={entree.icone} taille={16} />{entree.titre}
+    <NavLink to={entree.lien} end={entree.code === 'tableau-de-bord'} onClick={onClick} data-bulle={entree.titre}>
+      {icone}<span className="nav-libelle">{entree.titre}</span>
+      {entree.compteur && <Compteur type={entree.compteur} compteurs={compteurs} />}
     </NavLink>
   )
 }
 
-// Nom du compte connecté (« Prénom Nom »), vide s'il n'est pas encore renseigné
+// Nom du compte connecté (« Prénom Nom »), vide s'il n'est pas encore renseigné ; rôle en clair
 const nomCompte = (compte) => [compte.prenom, compte.nom].filter(Boolean).join(' ')
+const ROLES = { GESTIONNAIRE: 'Gestionnaire' }
+const roleCompte = (compte) => ROLES[compte.role] || 'Gestionnaire'
 
 // Barre latérale + barre du haut, communes à toutes les pages
 function Layout() {
   const [menuOuvert, setMenuOuvert] = useState(false)
+  const [menuReduit, setMenuReduit] = useState(lireMenuReduit)
   const sidebarRef = useRef(null)
+  const { pathname } = useLocation()
   // Un clic sur un lien du menu referme le menu (téléphone)
   const fermerMenu = () => setMenuOuvert(false)
   const menuBtnRef = useRef(null)
   // Compte connecté (GET /auth/moi) : profil du haut de page ; null si personne n'est connecté
   const [compte, setCompte] = useState(null)
+  const [compteurs, setCompteurs] = useState(null)
   // Maquette E3 : emplacement du titre et des boutons de la page, dans la carte d'en-tête (EnTetePage)
   const [emplacementEnTete, setEmplacementEnTete] = useState(null)
 
@@ -45,6 +86,15 @@ function Layout() {
     compteConnecte().then((c) => { if (actif) setCompte(c) })
     return () => { actif = false }
   }, [])
+
+  // Compteurs du menu, relus à chaque changement de page (une formation ou une session a pu être créée)
+  const connecte = Boolean(compte?.organisme)
+  useEffect(() => {
+    if (!connecte) return undefined
+    let actif = true
+    lireCompteurs().then((c) => { if (actif) setCompteurs(c) }).catch(() => {})
+    return () => { actif = false }
+  }, [connecte, pathname])
 
   // Menu dépliable sur téléphone : un clic en dehors le referme
   useEffect(() => {
@@ -57,6 +107,8 @@ function Layout() {
     return () => document.removeEventListener('click', fermer)
   }, [])
 
+  const basculerReduit = () => setMenuReduit((r) => { garderMenuReduit(!r); return !r })
+
   // SCRUM-221 (critère 2) : tant que le centre n'est pas enregistré, toute page ramène au formulaire de première connexion
   if (compte && compte.organisme === null) return <Navigate to={PAGE_PREMIERE_CONNEXION} replace />
 
@@ -64,32 +116,42 @@ function Layout() {
     <ToastProvider>
       <div className="app">
 
-        {/* ================= BARRE LATÉRALE ================= */}
-        <aside className={`sidebar${menuOuvert ? ' ouverte' : ''}`} ref={sidebarRef}>
+        {/* ================= BARRE LATÉRALE (menu flottant, Prototype-menu-lateral) ================= */}
+        <aside className={`sidebar${menuOuvert ? ' ouverte' : ''}${menuReduit ? ' reduite' : ''}`} ref={sidebarRef}>
+          {/* Petit bouton rond sur le bord : réduit le menu en icônes, puis le rouvre */}
+          <button type="button" className="sb-plier" onClick={basculerReduit} aria-expanded={!menuReduit}
+                  aria-label={menuReduit ? 'Déplier le menu latéral' : 'Réduire le menu latéral'}>
+            <Icone nom="back" taille={14} />
+          </button>
           {/* Le logo ramène à la landing page */}
-          <Link className="logo" to="/" onClick={fermerMenu}><div className="logo-badge"><Icone nom="qualiopi" taille={15} epaisseur={2.2} /></div>Quali-formation</Link>
+          <Link className="logo" to="/" onClick={fermerMenu}>
+            <div className="logo-badge"><Icone nom="qualiopi" taille={18} epaisseur={2.2} /></div>
+            <span className="logo-nom">Quali-formation</span>
+          </Link>
 
-          {/* SCRUM-209 : menu rangé par sections (maquette) */}
+          {/* SCRUM-209 : menu rangé par sections ; une couleur par section */}
           <nav className="nav" aria-label="Menu principal">
-            {SECTIONS_MENU.map((section) => (
-              <div className="nav-section" key={section.titre || 'accueil'}>
-                {section.titre && <p className="nav-titre">{section.titre}</p>}
-                {section.entrees.map((e) => <EntreeMenu entree={e} onClick={fermerMenu} key={e.code} />)}
+            {SECTIONS_MENU.map((section, i) => (
+              <div className="nav-section" key={section.titre || `sans-titre-${i}`} style={{ '--c': section.couleur }}>
+                {section.titre && <p className="nav-titre"><i aria-hidden="true" />{section.titre}</p>}
+                {section.entrees.map((e) => <EntreeMenu entree={e} compteurs={compteurs} onClick={fermerMenu} key={e.code} />)}
               </div>
             ))}
           </nav>
 
-          {/* En bas : Paramètres, puis le compte connecté (SCRUM-221, critère 6) : bulle avec les initiales de l'utilisateur,
-              puis sur deux lignes (maquette E3) son nom et la raison sociale du centre, tels qu'enregistrés dans Paramètres,
-              coupés avec « … » s'ils sont trop longs ; l'e-mail reste dans le profil (SCRUM-19) */}
-          <div className="nav nav-bas">
-            <NavLink to="/parametres" onClick={fermerMenu}><Icone nom="parametres" taille={16} />Paramètres</NavLink>
+          {/* En bas : « Besoin d'aide ? », puis le compte connecté (SCRUM-221, critère 6) : avatar avec les initiales, nom
+              et rôle ; l'e-mail reste dans le profil (SCRUM-19) */}
+          <div className="nav-bas">
+            <Link className="nav-aide" to={lienBientot(PAGE_AIDE.code)} onClick={fermerMenu} data-bulle="Besoin d’aide ?">
+              <span className="nav-aide-ic" aria-hidden="true"><Icone nom={PAGE_AIDE.icone} taille={16} /></span>
+              <span className="nav-aide-textes"><b>Besoin d’aide ?</b><span>Guides et tutoriels</span></span>
+            </Link>
             {compte?.organisme && (
               <div className="nav-compte">
                 <span className="avatar" aria-hidden="true">{initialesCompte(compte)}</span>
                 <span className="nav-compte-textes">
                   {nomCompte(compte) && <span className="nav-compte-personne" title={nomCompte(compte)}>{nomCompte(compte)}</span>}
-                  <span className="nav-compte-nom" title={compte.organisme.raison_sociale}>{compte.organisme.raison_sociale}</span>
+                  <span className="nav-compte-role">{roleCompte(compte)}</span>
                 </span>
               </div>
             )}

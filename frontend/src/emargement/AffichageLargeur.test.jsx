@@ -51,6 +51,27 @@ describe('Échelle de l’interface (85 % sur ordinateur)', () => {
   })
 })
 
+// Nouveau menu latéral flottant (Prototype-menu-lateral) : décollé du bord, hauteur de l'écran avec l'échelle, réduit à
+// 68 px en icônes (ordinateur seulement) ; téléphone : menu ouvert par ☰ comme avant
+describe('Menu latéral flottant', () => {
+  it('décollé du bord (12 px), hauteur de l’écran moins 24 px avec l’échelle, coins 18 px, bordure, ombre, 316 px', () => {
+    const barre = regle(INDEX, '.sidebar')
+    for (const morceau of ['position:sticky', 'top:12px', 'width:316px', 'height:calc(calc(100vh / var(--echelle)) - 24px)',
+      'margin:12px 0 12px 12px', 'border:1px solid #E7ECF1', 'border-radius:18px',
+      'box-shadow:0 18px 40px rgba(15,23,42,.10),0 2px 6px rgba(15,23,42,.05)']) expect(barre).toContain(morceau)
+    expect(regle(INDEX, '.logo-badge')).toContain('background:linear-gradient(135deg,#0F766E,#06B6D4 60%,#6366F1)')
+    expect(regle(INDEX, '.nav a,.nav .nav-a')).toContain('height:40px')
+    expect(regle(INDEX, '.nav-ico')).toContain('width:30px;height:30px;border-radius:8px')
+  })
+
+  it('menu réduit à 68 px sur ordinateur, nom en bulle au survol ; téléphone : pas de bouton de réduction', () => {
+    const css = INDEX.replaceAll('\r\n', '\n') // fins de ligne Windows ou Linux
+    expect(css).toContain('@media (min-width:761px){\n  .sidebar.reduite{width:68px;')
+    expect(css).toContain('.sidebar.reduite [data-bulle]:hover::after{content:attr(data-bulle);')
+    expect(css).toContain('  .sidebar.ouverte{transform:none}\n  .sb-plier{display:none}')
+  })
+})
+
 describe('Pleine largeur du logiciel', () => {
   // Maquette E3 : contenu limité à 1 180 px et centré, même marge à gauche et à droite
   it('le contenu fait 1 180 px au plus, centré à côté du menu, même marge à gauche et à droite', () => {
