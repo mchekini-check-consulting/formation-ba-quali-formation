@@ -97,17 +97,17 @@
 .lp-point-btn{width:28px;height:28px;border:0;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
 .lp-point-actif{width:26px;height:8px;border-radius:999px;background:var(--lp-accent)}
 .lp-point-inactif{width:8px;height:8px;border-radius:999px;background:#CBD5E1}
-.lp-note{font-size:12px;color:#64748B}
+.lp-note{font-size:max(12px,var(--texte-min));color:#64748B}
 
 /* ---------- Tarifs ---------- */
 .lp-periode{display:flex;align-items:center;gap:4px;padding:5px;border-radius:999px;background:#FFFFFF;border:1px solid #CCFBF1;box-shadow:0 4px 14px rgba(15,23,42,.06)}
 .lp-periode button{padding:10px 22px;border-radius:999px;border:0;background:transparent;color:#334155;font-weight:700;font-size:15px;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:8px}
 .lp-periode button.lp-periode-active{background:var(--lp-accent);color:#FFFFFF}
-.lp-mois-offert{padding:2px 8px;border-radius:999px;background:#FEF3C7;color:#92400E;font-size:12px}
+.lp-mois-offert{padding:2px 8px;border-radius:999px;background:#FEF3C7;color:#92400E;font-size:max(12px,var(--texte-min))}
 .lp-formules{align-items:stretch}
 .lp-formule{position:relative;border-width:2px;border-radius:22px;padding:30px 26px;gap:18px}
 .lp-formule-recommandee{border-color:var(--lp-accent);box-shadow:0 20px 50px rgba(15,118,110,.18)}
-.lp-etiquette{position:absolute;top:-14px;left:50%;transform:translateX(-50%);padding:5px 14px;border-radius:999px;background:var(--lp-accent);color:#FFFFFF;font-size:12px;font-weight:700;white-space:nowrap}
+.lp-etiquette{position:absolute;top:-14px;left:50%;transform:translateX(-50%);padding:5px 14px;border-radius:999px;background:var(--lp-accent);color:#FFFFFF;font-size:max(12px,var(--texte-min));font-weight:700;white-space:nowrap}
 .lp-formule-entete,.lp-formule-prix-bloc{display:flex;flex-direction:column;gap:4px}
 .lp-formule-nom{font-weight:800;font-size:20px;color:#0F172A}
 .lp-formule-tranche{font-size:14px;color:#475569}

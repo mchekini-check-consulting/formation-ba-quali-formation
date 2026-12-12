@@ -36,7 +36,7 @@
 .par-carte .btn:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 /* Carte « Émargement » (RG-E34, maquette ep-sec) : trois sous-parties séparées par un fin trait */
 .par-sec{display:flex;flex-direction:column;gap:12px;padding-top:16px;border-top:1px solid var(--line)}
-.par-sec h3{margin:0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.par-sec h3{margin:0;font-size:max(12px,var(--texte-min));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
 .par-sec>.par-hint{margin:-6px 0 0}
 .par-grille{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 20px}
 .par-grille-2{grid-template-columns:repeat(2,minmax(0,1fr));max-width:760px}
