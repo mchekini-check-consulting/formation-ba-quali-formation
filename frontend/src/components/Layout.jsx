@@ -92,7 +92,7 @@ function Layout() {
   useEffect(() => {
     if (!connecte) return undefined
     let actif = true
-    lireCompteurs().then((c) => { if (actif) setCompteurs(c) }).catch(() => {})
+    lireCompteurs().then((c) => { if (actif) setCompteurs(c) }).catch(() => { /* pas de compteur */ })
     return () => { actif = false }
   }, [connecte, pathname])
 
@@ -131,8 +131,8 @@ function Layout() {
 
           {/* SCRUM-209 : menu rangé par sections ; une couleur par section */}
           <nav className="nav" aria-label="Menu principal">
-            {SECTIONS_MENU.map((section, i) => (
-              <div className="nav-section" key={section.titre || `sans-titre-${i}`} style={{ '--c': section.couleur }}>
+            {SECTIONS_MENU.map((section) => (
+              <div className="nav-section" key={section.entrees[0].code} style={{ '--c': section.couleur }}>
                 {section.titre && <p className="nav-titre"><i aria-hidden="true" />{section.titre}</p>}
                 {section.entrees.map((e) => <EntreeMenu entree={e} compteurs={compteurs} onClick={fermerMenu} key={e.code} />)}
               </div>
