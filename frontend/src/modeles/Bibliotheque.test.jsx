@@ -233,7 +233,7 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
     expect(regle('.bib-entete h2')).toContain('color:#fff')
     const pastille = regle('.bib-pastille')
     for (const morceau of ['height:28px', 'padding:0 12px', 'border-radius:999px', 'background:rgba(255,255,255,.14)',
-      'border:1px solid rgba(255,255,255,.3)', 'color:#fff', 'font-size:12.5px']) expect(pastille).toContain(morceau)
+      'border:1px solid rgba(255,255,255,.3)', 'color:#fff', 'font-size:max(12.5px,var(--texte-min))']) expect(pastille).toContain(morceau)
     expect(regle('.bib-pastilles')).toContain('flex-wrap:wrap') // passent à la ligne sur petit écran
     expect(regle('.bib-pastilles')).toContain('gap:8px')
     expect(regle('.bib-pastille-auto')).toBe('background:rgba(16,185,129,.28);border-color:rgba(167,243,208,.6)')
@@ -243,7 +243,7 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
     expect(regle('.bib-entete::before')).toContain('mask-image:linear-gradient(90deg,transparent 35%,#000 75%)')
     expect(regle('.bib-entete-surtitre')).toContain('color:#A7F3D0')
     expect(regle('.bib-entete-surtitre')).toContain('text-transform:uppercase')
-    expect(regle('.bib-entete-surtitre')).toContain('font-size:11px')
+    expect(regle('.bib-entete-surtitre')).toContain('font-size:max(11px,var(--texte-min))')
     expect(within(titre.closest('header')).queryByRole('button')).toBeNull() // pas de bouton dans le bandeau
     expect(screen.queryByRole('button', { name: '← Retour' })).toBeNull()
   })

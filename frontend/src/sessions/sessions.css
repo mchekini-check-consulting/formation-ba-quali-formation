@@ -16,7 +16,7 @@
 .sp-onglet{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border:0;border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
 .sp-onglet:hover{background:color-mix(in srgb,var(--carte) 70%,transparent);color:var(--ink)}
 .sp-onglet.actif{background:var(--carte);color:var(--ink);box-shadow:0 1px 2px rgba(15,23,42,.06),0 4px 10px rgba(15,23,42,.06)}
-.sp-onglet-nombre{font-size:11.5px;font-weight:700;color:var(--faint)}
+.sp-onglet-nombre{font-size:max(11.5px,var(--texte-min));font-weight:700;color:var(--faint)}
 .sp-onglet.actif .sp-onglet-nombre{color:var(--pri)}
 /* Couleur selon l'état (--k : point et barre ; --kt : texte), à l'heure de Paris (listeSessions.couleurAvancement) :
    en cours vert, à venir orange, passée bleu */
@@ -28,7 +28,7 @@
 :root[data-theme="dark"] [data-av="cours"]{--k:var(--pri)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) [data-av]{--kt:var(--k)}:root:not([data-theme="light"]) [data-av="cours"]{--k:var(--pri)}}
 /* Légende */
-.sp-legende{display:flex;flex-wrap:wrap;gap:16px;margin:-6px 0 0;padding:0 6px;list-style:none;font-size:12px;color:var(--muted)}
+.sp-legende{display:flex;flex-wrap:wrap;gap:16px;margin:-6px 0 0;padding:0 6px;list-style:none;font-size:max(12px,var(--texte-min));color:var(--muted)}
 .sp-legende li{display:inline-flex;align-items:center;gap:7px}
 .sp-legende li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--k)}
 /* Grille de cartes carrées (demande BA du 11/12/2026) : autant de colonnes que la largeur le permet, 220 px au moins
@@ -43,18 +43,18 @@
 /* SCRUM-166 : la session qui vient d'être créée est mise en évidence */
 .sp-carte.nouvelle{background:var(--pri-50);box-shadow:inset 0 0 0 2px var(--pri),var(--sh-card)}
 .sp-carte-haut{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.sp-dates{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px 0 3px;border-radius:999px;background:var(--line2);font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap}
+.sp-dates{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px 0 3px;border-radius:999px;background:var(--line2);font-size:max(12px,var(--texte-min));font-weight:600;color:var(--ink);white-space:nowrap}
 .sp-dates-ic{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--k);color:#FFFFFF}
-.sp-avancement{font-size:11.5px;font-weight:700;white-space:nowrap;color:var(--kt)}
+.sp-avancement{font-size:max(11.5px,var(--texte-min));font-weight:700;white-space:nowrap;color:var(--kt)}
 a.sp-formation{font-size:13px;font-weight:700;line-height:1.35;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
 a.sp-formation:focus-visible{outline:none}
 /* Toute la carte est cliquable : le lien de la formation la couvre entière */
 a.sp-formation::after{content:"";position:absolute;inset:0;border-radius:14px}
 .sp-meta{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .sp-meta div{display:flex;flex-direction:column;gap:3px;min-width:0}
-.sp-meta small{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
-.sp-meta span{font-size:12.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sp-pied{display:flex;align-items:center;gap:12px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--muted)}
+.sp-meta small{font-size:max(10.5px,var(--texte-min));font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.sp-meta span{font-size:max(12.5px,var(--texte-min));color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-pied{display:flex;align-items:center;gap:12px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line2);font-size:max(12.5px,var(--texte-min));color:var(--muted)}
 .sp-inscrits{white-space:nowrap}
 .sp-inscrits b{font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums}
 .sp-barre{flex:1;height:6px;border-radius:999px;background:var(--line2);overflow:hidden}
@@ -66,7 +66,7 @@ a.sp-formation::after{content:"";position:absolute;inset:0;border-radius:14px}
 
 /* ---- Formulaire ---- */
 /* Pop-up « Nouvelle session » (maquettes SCRUM-166, centrée) */
-.pa.ns-popup{width:min(640px,100%);height:auto;max-height:calc(100vh - 32px);border-radius:20px;overflow:hidden}
+.pa.ns-popup{width:min(640px,100%);height:auto;max-height:calc(calc(100vh / var(--echelle)) - 32px);border-radius:20px;overflow:hidden}
 .ns-popup .pa-corps{min-height:0}
 .ns-popup .pa-tete h2{font-size:18px;margin:0 0 6px}
 .ns-croix{border:0;border-radius:50%;background:var(--surface-2)}
@@ -113,7 +113,7 @@ a.sp-formation::after{content:"";position:absolute;inset:0;border-radius:14px}
 .overlay.pa-fond{justify-content:flex-end;align-items:stretch;padding:0}
 .pa{position:static;margin:0;border:0;width:min(500px,100%);height:100%;max-height:none;padding:0;background:var(--surface);color:var(--ink);display:flex;flex-direction:column;box-shadow:var(--shadow)}
 .pa-tete{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:24px 28px 18px;border-bottom:1px solid var(--line)}
-.pa-tete small{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-text)}
+.pa-tete small{display:block;font-size:max(12px,var(--texte-min));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-text)}
 .pa-tete h2{font-size:17.5px;font-weight:700;margin:2px 0}
 .pa-tete .sub{margin:0;font-size:13px}
 .pa-croix{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink-2);cursor:pointer}
@@ -144,7 +144,7 @@ a.sp-formation::after{content:"";position:absolute;inset:0;border-radius:14px}
 .sd-type{background:var(--surface)}
 .sd-doc{padding-block:8px}
 .sd-doc .t span{padding-left:14px}
-.sd-modele{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid var(--line-strong);font-size:12.5px;font-weight:600;color:var(--ink-2);background:var(--surface)}
+.sd-modele{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid var(--line-strong);font-size:max(12.5px,var(--texte-min));font-weight:600;color:var(--ink-2);background:var(--surface)}
 .sd-modele-formation{border-color:transparent;background:var(--ok-soft);color:var(--ok)}
 .sd-dest{font-size:13px;color:var(--ink-2);overflow-wrap:anywhere}
 .sd-action{text-align:right}
@@ -197,7 +197,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .fa-carte-tete{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:var(--muted,#64748B)}
 .fa-carte-ic{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:var(--pri-50,#F0FDFA);color:var(--pri,#0F766E)}
 .fa-carte b{font-size:20px;line-height:1.1;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
-.fa-carte small{font-size:12px;color:var(--muted,#64748B)}
+.fa-carte small{font-size:max(12px,var(--texte-min));color:var(--muted,#64748B)}
 .fa-barre{display:block;height:6px;margin-top:6px;border-radius:999px;background:var(--line2,#F1F5F9);overflow:hidden}
 .fa-barre span{display:block;height:100%;border-radius:999px;background:var(--pri,#0F766E)}
 .fa-infos{border-radius:14px;background:var(--carte,#FFFFFF);box-shadow:0 1px 2px rgba(15,23,42,.05),0 6px 18px rgba(15,23,42,.05);overflow:hidden}
@@ -215,7 +215,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .fa-info-entreprises{grid-column:span 2}
 .fa-info svg{flex:none;margin-top:2px;color:var(--pri,#0F766E)}
 .fa-info>span{min-width:0}
-.fa-info dt{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint,#94A3B8)}
+.fa-info dt{font-size:max(11px,var(--texte-min));font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint,#94A3B8)}
 .fa-info dd{margin:2px 0 0;font-size:13.5px;line-height:1.35;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
 .fa-info dd a{color:var(--pri,#0F766E)}
 @media (prefers-reduced-motion:reduce){.fa-chev{transition:none}}
@@ -235,13 +235,13 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .oa-ajouter{min-height:38px;padding:0 16px;font-size:13px;gap:6px}
 .oa-message{margin:12px 0 0;padding:10px 14px;border:1px solid #FCA5A5;border-radius:12px;background:#FEF2F2;color:#991B1B;font-size:13px;font-weight:600}
 .oa-table{width:100%;margin-top:12px;border-collapse:collapse}
-.oa-table th{padding:8px 12px 8px 0;border-bottom:1px solid var(--line);text-align:left;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--fs-secondaire)}
+.oa-table th{padding:8px 12px 8px 0;border-bottom:1px solid var(--line);text-align:left;font-size:max(12px,var(--texte-min));font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--fs-secondaire)}
 .oa-table td{padding:10px 12px 10px 0;vertical-align:middle;font-size:13px;line-height:20px;color:var(--ink)}
 .oa-table tbody tr+tr td{border-top:1px solid var(--line)}
 .oa-table td b{display:block;font-weight:600}
 .oa-table td span:not(.oa-avatar){display:block;font-size:13px;color:var(--fs-secondaire);overflow-wrap:anywhere}
 .oa-col-avatar{width:46px}
-.ns-avatar.oa-avatar{width:34px;height:34px;font-size:12.5px;font-weight:800}
+.ns-avatar.oa-avatar{width:34px;height:34px;font-size:max(12.5px,var(--texte-min));font-weight:800}
 .oa-col-actions{width:44px;padding-right:0 !important;text-align:right}
 /* Tableau Formateurs : liens d'émargement et « ⋯ » sur une ligne, alignés à droite (les autres tableaux gardent 44 px) */
 .oa-col-actions--liens{width:auto;white-space:nowrap;text-align:right}
@@ -284,7 +284,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .oa-panneau .ns-nom span{font-size:13px;line-height:19px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .oa-panneau .ns-personnes input{width:20px;height:20px}
 .oa-panneau .ns-vide{font-size:13px}
-.ns-avatar.oa-av{width:34px;height:34px;font-size:12.5px;font-weight:800}
+.ns-avatar.oa-av{width:34px;height:34px;font-size:max(12.5px,var(--texte-min));font-weight:800}
 .oa-av0{background:#CCFBF1;color:#115E59}.oa-av1{background:#E0F2FE;color:#0369A1}.oa-av2{background:#EDE9FE;color:#6D28D9}
 .oa-av3{background:#FFEDD5;color:#C2410C}.oa-av4{background:#FCE7F3;color:#BE185D}.oa-av5{background:#DCFCE7;color:#15803D}
 .oa-panneau .oa-absent{font-size:13px;color:#475569}
@@ -293,7 +293,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .oa-panneau .pa-pied .btn{min-height:32px;padding:0 16px;border-radius:999px;font-size:13px}
 .oa-panneau .ns-recherche .inp{font-size:13px;padding-right:32px}
 .oa-panneau .ns-nom b{font-weight:700}
-.oa-panneau .ns-nom span{font-size:12.5px}
+.oa-panneau .ns-nom span{font-size:max(12.5px,var(--texte-min))}
 .oa-panneau .ns-personnes input[type="checkbox"]{appearance:none;flex-shrink:0;width:20px;height:20px;margin:0 0 0 auto;border:1.5px solid #CBD5E1;border-radius:6px;background:var(--surface);cursor:pointer;display:grid;place-items:center}
 .oa-panneau .ns-personnes input[type="checkbox"]:checked{border-color:var(--brand);background:var(--brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/14px no-repeat}
 .oa-panneau .ns-personnes input[type="checkbox"]:focus-visible{outline:3px solid var(--brand-line);outline-offset:2px}
@@ -301,11 +301,11 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 /* SCRUM-181 : onglet Entreprises (maquettes SCRUM-181_01 et 02), même carte et même tableau que l'onglet Apprenants */
 .oe-inscrire{min-height:38px;padding:0 16px;border:1px solid #CBD5E1;border-radius:999px;font-size:13px;font-weight:600;color:var(--ink)}
 .oe-aide{margin:10px 0 0;font-size:13px;color:var(--fs-secondaire)}
-.oe-initiales{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--surface-2);color:var(--ink-2);font-size:12.5px;font-weight:800}
+.oe-initiales{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--surface-2);color:var(--ink-2);font-size:max(12.5px,var(--texte-min));font-weight:800}
 .oe-vide{padding:36px 16px 28px;text-align:center}
 .oe-vide p{margin:6px 0 0;font-size:13px;color:var(--fs-secondaire)}
 .oe-vide .oe-vide-titre{margin:0;font-size:15px;font-weight:700;color:var(--ink)}
-.oa-table td span.oe-initiales{display:grid;place-items:center;font-size:12.5px;color:var(--ink-2)}
+.oa-table td span.oe-initiales{display:grid;place-items:center;font-size:max(12.5px,var(--texte-min));color:var(--ink-2)}
 .oe-bandeau{margin-top:12px;font-size:13px}
 
 /* SCRUM-201 : onglet Planning (maquette « option C ») : calendrier du mois à gauche, cartes de jour à droite */
@@ -314,7 +314,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .op-calendrier{display:flex;flex-direction:column;gap:14px}
 .op-mois{width:100%;border-collapse:collapse;table-layout:fixed}
 .op-mois caption{text-align:left;font-size:13px;font-weight:700;color:var(--ink);padding-bottom:10px}
-.op-mois th{padding:0 0 8px;font-size:12px;font-weight:600;color:var(--fs-secondaire);text-align:center}
+.op-mois th{padding:0 0 8px;font-size:max(12px,var(--texte-min));font-weight:600;color:var(--fs-secondaire);text-align:center}
 .op-mois td{padding:2px;text-align:center}
 .op-mois td span{display:grid;place-items:center;height:34px;border-radius:9px;font-size:13px;color:var(--ink-2)}
 .op-mois td .op-c-session{background:var(--brand-soft);color:var(--brand);font-weight:700}
@@ -354,7 +354,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .sr-filtrer{min-height:32px;padding:0 12px;border-radius:10px;border-color:transparent;background:var(--carte);box-shadow:0 1px 2px rgba(15,23,42,.05);font-size:13px;gap:6px}
 .sr-filtrer:hover{background:var(--line2)}
 .sr-filtrer.ouvert{border-color:var(--brand);color:var(--brand)}
-.sr-nombre{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--brand);color:var(--brand-ink);font-size:12px;font-weight:700}
+.sr-nombre{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--brand);color:var(--brand-ink);font-size:max(12px,var(--texte-min));font-weight:700}
 .sr-recherche{position:relative;flex:1 1 180px;max-width:300px;display:flex;align-items:center;color:var(--c-attenue)}
 .sr-recherche svg{position:absolute;left:12px;pointer-events:none}
 .sr-barre .app-inp,.sr-filtres .app-inp{height:32px;border-radius:10px;font-size:13px}
@@ -372,9 +372,9 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .sr-cal-tete{display:flex;align-items:center;justify-content:space-between;font-size:13px}
 .sr-cal-nav{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;background:none;color:var(--ink-2);font-size:16px;cursor:pointer}
 .sr-cal-nav:hover{background:var(--surface-2)}
-.sr-cal-aide{margin:6px 0 10px;font-size:12.5px;color:var(--ink-3)}
+.sr-cal-aide{margin:6px 0 10px;font-size:max(12.5px,var(--texte-min));color:var(--ink-3)}
 .sr-cal-grille{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
-.sr-cal-semaine{padding-bottom:6px;font-size:12px;font-weight:600;color:var(--ink-3);text-align:center}
+.sr-cal-semaine{padding-bottom:6px;font-size:max(12px,var(--texte-min));font-weight:600;color:var(--ink-3);text-align:center}
 .sr-cal-grille button{height:34px;border:0;border-radius:9px;background:none;color:var(--ink-2);font:inherit;font-size:13px;cursor:pointer}
 .sr-cal-grille button:hover{background:var(--surface-2)}
 .sr-cal-grille button.auj{box-shadow:inset 0 0 0 1.5px var(--brand-line);font-weight:700}
@@ -406,20 +406,20 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .od-reperes li{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;padding:7px 0;font-size:13px}
 .od-reperes li+li{border-top:1px solid var(--line)}
 .od-nom{font-weight:600;color:var(--ink)}
-.od-ref{color:var(--ink-3);font-size:12px}
+.od-ref{color:var(--ink-3);font-size:max(12px,var(--texte-min))}
 @media (max-width:900px){.od-grille.avec-reperes{grid-template-columns:1fr}}
 /* ---- Panneau « Ajouter un envoi » (SCRUM-170) ---- */
 .od-bandeau{margin-top:12px;font-size:13px;padding:10px 14px}
 .pe-panneau{width:min(560px,100%)}
 .pe-etape{display:flex;flex-direction:column;gap:10px;margin:0;padding:0 0 16px;border:0;border-bottom:1px solid var(--line)}
 .pe-etape h3,.pe-etape legend{display:flex;align-items:center;gap:8px;margin:0 0 4px;padding:0;font-size:13px;font-weight:700;color:var(--ink)}
-.pe-num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--brand-soft);color:var(--brand-text);font-size:12px;font-weight:700}
+.pe-num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--brand-soft);color:var(--brand-text);font-size:max(12px,var(--texte-min));font-weight:700}
 .pe-recherche{display:flex;flex-direction:column;gap:6px}
 .pe-propositions{margin:0;padding:0;list-style:none;max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:10px}
 .pe-propositions li+li{border-top:1px solid var(--line)}
 .pe-propositions button{display:flex;width:100%;justify-content:space-between;gap:10px;padding:8px 12px;border:0;background:none;color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer}
 .pe-propositions button:hover{background:var(--surface-2)}
-.pe-type{flex-shrink:0;font-size:12px;color:var(--ink-3)}
+.pe-type{flex-shrink:0;font-size:max(12px,var(--texte-min));color:var(--ink-3)}
 .pe-choisis{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
 .pe-choisis li{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 12px;border:1px solid var(--brand-line);border-radius:10px;background:var(--brand-soft);font-size:13px;font-weight:600;color:var(--ink)}
 .pe-choisis li .pe-type{margin-left:auto;font-weight:500}
@@ -443,7 +443,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .pe-comment{flex-direction:row;flex-wrap:wrap;gap:16px;border-bottom:0}
 .pe-comment legend{width:100%;margin-bottom:10px}
 .pe-aide{margin:0;font-size:13px;color:var(--ink-3)}
-.pe-nombre{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);font-size:12px;font-weight:600}
+.pe-nombre{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);font-size:max(12px,var(--texte-min));font-weight:600}
 /* ---- Frise des envois programmés (SCRUM-177) : frise verticale, choix de la BA ---- */
 .fe-carte{margin-top:16px}
 .fe-carte h2{margin:0 0 14px;font-size:13.5px;line-height:24px;font-weight:700;color:var(--ink)}
@@ -459,14 +459,14 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .fe-envoi{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 .fe-ligne{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
 .fe-quand{font-size:13px;font-weight:600;color:var(--ink-2)}
-.fe-delai{padding:2px 8px;border-radius:999px;background:var(--brand-soft);color:var(--brand-text);font-size:12px;font-weight:700}
+.fe-delai{padding:2px 8px;border-radius:999px;background:var(--brand-soft);color:var(--brand-text);font-size:max(12px,var(--texte-min));font-weight:700}
 .fe-quoi{margin:4px 0;font-size:13px;font-weight:600;color:var(--ink)}
 .fe-detail{font-size:13px;color:var(--fs-secondaire)}
-.fe-mode{font-size:12px;font-weight:600;color:var(--ink-2)}
+.fe-mode{font-size:max(12px,var(--texte-min));font-weight:600;color:var(--ink-2)}
 /* SCRUM-173 : stylo et corbeille d'un envoi de la frise */
 .fe-actions{display:inline-flex;gap:2px;margin-left:auto}
 /* SCRUM-175 : envoi parti ou non envoyé */
-.fe-statut{margin:6px 0 0;font-size:12px;font-weight:700}
+.fe-statut{margin:6px 0 0;font-size:max(12px,var(--texte-min));font-weight:700}
 .fe-envoye{color:#115E59}
 .fe-non-envoye{color:#991B1B}
 /* SCRUM-32 : annuler une session (maquettes 32_1 à 32_5) */
@@ -488,7 +488,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .an-case span span{font-size:13px;color:var(--ink-2)}
 .an-groupes{max-height:300px;overflow:auto;padding:4px 16px 12px;border-top:1px solid var(--line)}
 .an-groupe{margin:8px 0 0;padding:0;border:0}
-.an-groupe legend{padding:6px 0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-text)}
+.an-groupe legend{padding:6px 0;font-size:max(12px,var(--texte-min));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-text)}
 .an-personne{display:flex;align-items:center;gap:12px;padding:6px 0;font-size:13px;cursor:pointer}
 .an-personne input{width:18px;height:18px;accent-color:var(--brand)}
 .an-nom{flex:1}
@@ -535,24 +535,24 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .fe-document:hover{color:var(--brand)}
 .fd-fenetre .pa-croix{flex-shrink:0}
 /* SCRUM-171 : fenêtre « Choisir dans mes modèles » */
-.cm-fenetre{width:min(560px,calc(100% - 32px));max-height:min(640px,calc(100vh - 48px));display:flex;flex-direction:column;gap:12px;text-align:left}
+.cm-fenetre{width:min(560px,calc(100% - 32px));max-height:min(640px,calc(calc(100vh / var(--echelle)) - 48px));display:flex;flex-direction:column;gap:12px;text-align:left}
 .cm-tete{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .cm-tete h2{margin:0;font-size:15px}
 .cm-filtre{width:100%}
 .cm-liste{flex:1;min-height:120px;overflow:auto;display:flex;flex-direction:column;gap:12px}
-.cm-groupe h3{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
+.cm-groupe h3{margin:0 0 6px;font-size:max(12px,var(--texte-min));font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
 .cm-groupe ul{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:10px}
 .cm-groupe li+li{border-top:1px solid var(--line)}
 .cm-groupe label{display:flex;align-items:center;gap:10px;padding:8px 12px;cursor:pointer}
 .cm-groupe input{width:18px;height:18px;accent-color:var(--brand);flex-shrink:0}
 .cm-nom{display:flex;flex-direction:column;font-size:13px;color:var(--ink)}
-.cm-nom span{font-size:12px;color:var(--ink-3)}
+.cm-nom span{font-size:max(12px,var(--texte-min));color:var(--ink-3)}
 .cm-deja label{cursor:default;opacity:.6}
 .cm-vide{margin:0;padding:24px 8px;text-align:center;font-size:13px;color:var(--ink-3)}
 .pe-suggestion:disabled{opacity:.45;cursor:not-allowed;background:var(--surface)}
 .pe-refus p{margin:0}
 .pe-refus p+p{margin-top:4px}
-.fd-fichier{width:100%;height:70vh;border:0;background:var(--surface)}
+.fd-fichier{width:100%;height:calc(70vh / var(--echelle));border:0;background:var(--surface)}
 .fd-image{display:block;max-width:100%;margin:0 auto}
 /* SCRUM-206 (critère 6) : adresse e-mail du centre à renseigner (encadré d’information de la charte) */
 .od-adresse{margin:12px 0 0;padding:10px 14px;border:1px solid #99F6E4;border-radius:12px;background:#F0FDFA;color:#115E59;font-size:13px;font-weight:600}
@@ -562,7 +562,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .fd-liens ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .fd-liens li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px}
 .fd-liens-nom{flex:1;min-width:0;display:flex;flex-direction:column}
-.fd-liens-nom small{color:#64748B;font-size:12px}
+.fd-liens-nom small{color:#64748B;font-size:max(12px,var(--texte-min))}
 .fd-liens-ok{background:var(--ok-soft);color:var(--ok)}
 .fd-liens-copier{min-height:36px;font-size:13px}
 .fd-liens-erreur{color:#991B1B;font-weight:600;font-size:13px;margin:8px 0 0}
@@ -584,7 +584,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .oq-attente{background:var(--c-pastille-orange-fond);color:var(--c-pastille-orange)}
 .fe-reponses{list-style:none;padding:0;display:grid;gap:4px}
 .fe-reponses li{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-.fe-pastille{border:0;cursor:pointer;font:inherit;font-size:12px}
+.fe-pastille{border:0;cursor:pointer;font:inherit;font-size:max(12px,var(--texte-min))}
 .oq-vide{padding:28px 16px;margin:0;text-align:center;color:var(--fs-secondaire)}
 .pe-aussi{margin:0 0 12px;padding:10px 14px;border:1px solid #FCD34D;border-radius:12px;background:#FFFBEB;color:#92400E;font-size:13px}
 
@@ -592,7 +592,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .op-demis{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px}
 .op-demis li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:13px}
 .op-periode{min-width:82px;color:var(--fs-secondaire)}
-.op-modifie{padding:1px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:600}
+.op-modifie{padding:1px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:max(12px,var(--texte-min));font-weight:600}
 .op-lieu-demi{flex-basis:100%;padding-left:92px;font-size:13px;color:var(--fs-secondaire)}
 
 /* ---- SCRUM-169 : fenêtre « Comment voulez-vous préparer les envois… » et encart « Aucun envoi » ---- */
@@ -608,7 +608,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .pe-plan-carte:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .pe-plan-carte:disabled{cursor:not-allowed;opacity:.6}
 .pe-plan-nom{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14.5px;font-weight:700}
-.pe-plan-bientot{padding:2px 10px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);font-size:12px;font-weight:600}
+.pe-plan-bientot{padding:2px 10px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);font-size:max(12px,var(--texte-min));font-weight:600}
 .pe-plan-texte{font-size:13px;line-height:1.5;color:var(--ink-3)}
 .pe-plan-note{font-size:13px;font-weight:600;color:var(--brand-text)}
 .pe-sans-envoi{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:16px;padding:36px 24px;border:1px dashed var(--brand-line);border-radius:16px;background:var(--brand-soft);text-align:center}
@@ -619,7 +619,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 /* SCRUM-202 : plan type (« Quels envois voulez-vous garder ? »), date d'envoi, choix du questionnaire, frise */
 .btn-lien{border:0;background:none;padding:0;color:var(--brand-text);font:inherit;font-weight:600;cursor:pointer}
 .btn-lien:hover{text-decoration:underline}
-.dialog.pt-fenetre{max-width:1080px;width:calc(100vw - 48px);max-height:calc(100vh - 48px);gap:14px}
+.dialog.pt-fenetre{max-width:1080px;width:calc(calc(100vw / var(--echelle)) - 48px);max-height:calc(calc(100vh / var(--echelle)) - 48px);gap:14px}
 .dialog.pt-fenetre h2{margin:0;font-size:17.5px}
 .pt-sous-titre{margin:6px 0 0;color:var(--ink-2);font-size:13px}
 .pt-barre{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px}
@@ -639,7 +639,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .pt-quand{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:0;background:none;padding:4px;border-radius:8px;cursor:pointer;color:var(--ink);font:inherit;text-align:left}
 .pt-quand:hover{background:var(--surface-2)}
 .pt-date-texte{display:inline-flex;align-items:center;gap:6px;font-size:13px}
-.pt-repere{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ink-3)}
+.pt-repere{display:inline-flex;align-items:center;gap:4px;font-size:max(12px,var(--texte-min));color:var(--ink-3)}
 .pt-repere.pt-depassee{color:var(--danger);font-weight:600}
 .pt-repere.pt-choisie{color:var(--brand-text);font-weight:600}
 .pt-type{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--brand-soft);color:var(--brand)}
@@ -647,16 +647,16 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .pt-quoi{display:flex;flex-direction:column;min-width:0;font-size:13px;color:var(--ink-2)}
 .pt-quoi b{font-size:13px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pt-quoi>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pt-bloquee,.fe-bloquee{display:inline-flex;align-items:center;gap:4px;width:fit-content;padding:1px 8px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);font-size:12px;font-weight:600}
+.pt-bloquee,.fe-bloquee{display:inline-flex;align-items:center;gap:4px;width:fit-content;padding:1px 8px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);font-size:max(12px,var(--texte-min));font-weight:600}
 .pt-zone{position:relative;display:inline-block}
 .pt-ajouter{border:1px dashed var(--brand-line);border-radius:8px;background:var(--surface);padding:6px 12px;color:var(--brand-text);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .pt-ajouter:hover{background:var(--brand-soft)}
 .pt-menu{position:absolute;z-index:5;top:calc(100% + 4px);left:0;display:flex;flex-direction:column;min-width:240px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.12)}
 .pt-menu button{border:0;background:none;padding:8px 10px;border-radius:6px;text-align:left;font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
 .pt-menu button:hover{background:var(--surface-2)}
-.pt-menu-aide{padding:6px 10px 4px;font-size:12px;color:var(--ink-3)}
+.pt-menu-aide{padding:6px 10px 4px;font-size:max(12px,var(--texte-min));color:var(--ink-3)}
 .pt-fichier{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--brand)}
-.pt-fichier-nom{display:flex;flex-direction:column;min-width:0;font-size:12px;color:var(--ink-3)}
+.pt-fichier-nom{display:flex;flex-direction:column;min-width:0;font-size:max(12px,var(--texte-min));color:var(--ink-3)}
 .pt-fichier-nom b{font-size:13px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pt-retirer{margin-left:auto;display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:50%;background:none;color:var(--ink-3);cursor:pointer}
 .pt-retirer:hover{background:var(--surface);color:var(--ink)}
@@ -671,11 +671,11 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .dialog.pt-questionnaires h2{margin:0;font-size:16px}
 .pt-q-sous-titre{margin:0;color:var(--ink-2);font-size:13px}
 .pt-q-liste{display:flex;flex-direction:column;gap:12px;max-height:360px;overflow:auto}
-.pt-q-liste h3{margin:0 0 6px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
+.pt-q-liste h3{margin:0 0 6px;font-size:max(12px,var(--texte-min));letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
 .pt-q-choix{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;cursor:pointer}
 .pt-q-choix.actif{border-color:var(--brand);background:var(--brand-soft)}
 .pt-q-choix input{accent-color:var(--brand)}
-.pt-q-choix>span{display:flex;flex-direction:column;font-size:12px;color:var(--ink-3)}
+.pt-q-choix>span{display:flex;flex-direction:column;font-size:max(12px,var(--texte-min));color:var(--ink-3)}
 .pt-q-choix b{font-size:13px;color:var(--ink)}
 .dialog.pt-alerte{max-width:500px;gap:12px}
 .dialog.pt-alerte h2{margin:0;font-size:16px}
@@ -686,7 +686,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .pt-alerte-liste li:last-child{border-bottom:0}
 .pt-alerte-liste s{color:var(--ink-3)}
 .fe-bandeau-attente{display:flex;align-items:flex-start;gap:10px;margin:0 0 14px;padding:12px 14px;border:1px solid #FED7AA;border-radius:10px;background:#FFF7ED;color:#9A3412;font-size:13px}
-.fe-conseillee{display:inline-flex;align-items:center;gap:4px;width:fit-content;margin:2px 0 0;padding:1px 8px;border-radius:999px;background:#FFF7ED;color:#9A3412;font-size:12px;font-weight:600}
+.fe-conseillee{display:inline-flex;align-items:center;gap:4px;width:fit-content;margin:2px 0 0;padding:1px 8px;border-radius:999px;background:#FFF7ED;color:#9A3412;font-size:max(12px,var(--texte-min));font-weight:600}
 .fe-attente{padding:2px 8px;border-radius:999px;background:#FFF7ED;color:#9A3412;font-size:13px;font-weight:600}
 .fe-incomplet{border-left:3px solid #FDBA74}
 .fe-quoi-attente{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -706,7 +706,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .dc-heure{color:var(--ink-2)}
 .dc-date{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
 .dc-date:hover{background:var(--surface-2)}
-.dc-pastille-choisie{display:inline-flex;align-items:center;gap:4px;width:fit-content;padding:1px 8px;border-radius:999px;background:#FEF3C7;color:#B45309;font-size:12px;font-weight:600}
+.dc-pastille-choisie{display:inline-flex;align-items:center;gap:4px;width:fit-content;padding:1px 8px;border-radius:999px;background:#FEF3C7;color:#B45309;font-size:max(12px,var(--texte-min));font-weight:600}
 .dc-bandeau{margin:0;background:#FEFCE8;border-color:#FDE68A;color:#92400E}
 .dialog.dc-alerte{max-width:560px}
 .dc-alerte-sous-titre{font-weight:700;color:var(--ink)!important}

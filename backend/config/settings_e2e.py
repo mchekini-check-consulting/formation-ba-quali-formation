@@ -15,3 +15,10 @@ PASSWORD_HASHERS = ['config.hachage_e2e.HachageRapideTests']
 DATABASES = base.DATABASES
 if DATABASES['default']['ENGINE'] == 'django.db.backends.sqlite3':
     DATABASES['default']['OPTIONS'] = {'timeout': 20, 'transaction_mode': 'IMMEDIATE'}
+
+# Serveur de développement des tests (runserver) : file d'attente des connexions portée de 10 à 64. Sous Windows, au-delà
+# de 10 connexions en attente, les suivantes sont refusées (« ECONNREFUSED » dans le relais de l'écran) quand une page
+# envoie plusieurs requêtes pendant qu'un autre parcours tourne
+from django.core.servers.basehttp import WSGIServer
+
+WSGIServer.request_queue_size = 64

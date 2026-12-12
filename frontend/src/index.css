@@ -63,6 +63,15 @@
   --sh-card:0 1px 2px rgba(0,0,0,.3),0 0 0 1px #243337; --sh-card-hover:0 18px 36px rgba(0,0,0,.5),0 0 0 1px #33464B;
   color-scheme:dark}
 
+/* ---------- Échelle de l'interface ----------
+   Sur ordinateur (plus de 760 px de large), tout le logiciel est affiché à 85 % : menu, barre du haut, pages, fenêtres
+   et menus déroulants, par un zoom de la racine (même effet que le zoom du navigateur, sans que l'utilisateur le règle).
+   Une seule valeur à changer (--echelle) plutôt que chaque taille. Les unités de fenêtre (vh, vw) sont divisées par
+   l'échelle pour remplir toujours toute la fenêtre ; les textes de moins de 13 px gardent au moins 11 px à l'écran
+   (--texte-min). Téléphone : échelle 1, rien ne change. */
+:root{--echelle:1;--texte-min:0px}
+@media (min-width:761px){:root{--echelle:.85;--texte-min:calc(11px / var(--echelle));zoom:var(--echelle)}}
+
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{min-height:100%}
 body{font-family:var(--police);background:var(--fond);color:var(--texte);font-size:13.5px;line-height:1.55;-webkit-font-smoothing:antialiased}
@@ -74,10 +83,10 @@ h1,h2,h3{text-wrap:balance}
 svg{flex-shrink:0}
 
 /* ---------- Mise en page (maquette E3 « Barre flottante ») ---------- */
-.app{display:flex;align-items:stretch;min-height:100vh}
+.app{display:flex;align-items:stretch;min-height:calc(100vh / var(--echelle))}
 
 /* ---------- Barre latérale flottante : toute la hauteur de la fenêtre, fixe au défilement, défile en interne ---------- */
-.sidebar{position:sticky;top:12px;align-self:flex-start;flex:none;width:232px;height:calc(100vh - 24px);margin:12px 0 12px 12px;padding:16px 10px 10px;background:var(--carte);border-radius:16px;box-shadow:var(--sh-side);display:flex;flex-direction:column;gap:6px;overflow-y:auto}
+.sidebar{position:sticky;top:12px;align-self:flex-start;flex:none;width:232px;height:calc(calc(100vh / var(--echelle)) - 24px);margin:12px 0 12px 12px;padding:16px 10px 10px;background:var(--carte);border-radius:16px;box-shadow:var(--sh-side);display:flex;flex-direction:column;gap:6px;overflow-y:auto}
 .logo{display:flex;align-items:center;gap:10px;padding:0 8px 12px;margin-bottom:2px;border-bottom:1px solid var(--line2);font-weight:700;font-size:13px;letter-spacing:-.01em}
 .logo-badge{width:26px;height:26px;border-radius:8px;background:var(--pri);color:#FFFFFF;display:grid;place-items:center;box-shadow:0 4px 12px rgba(15,118,110,.28)}
 .nav{display:flex;flex-direction:column;gap:2px}
@@ -142,13 +151,13 @@ svg{flex-shrink:0}
 .ligne{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--bordure);font-size:13px}
 .carte-titre + .ligne{border-top:none}
 .ligne small{display:block;color:var(--texte-3);font-size:13px}
-.tag{font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.tag{font-size:max(12.5px,var(--texte-min));font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
 .tag-orange{background:var(--alerte-doux);color:var(--alerte)}
 .tag-vert{background:var(--ok-doux);color:var(--ok)}
 .puce{width:8px;height:8px;border-radius:50%;background:var(--vert);flex-shrink:0}
 .ligne.tache{justify-content:flex-start}
 
-.demo{font-size:12.5px;color:var(--texte-3);text-align:center;margin-top:28px}
+.demo{font-size:max(12.5px,var(--texte-min));color:var(--texte-3);text-align:center;margin-top:28px}
 
 /* ---------- Chargement / erreur d'une page ---------- */
 .chargement{padding:48px 24px;text-align:center;color:var(--texte-3)}
@@ -159,7 +168,7 @@ svg{flex-shrink:0}
 @media (max-width:1000px){.sidebar{width:216px}.grille{grid-template-columns:1fr}}
 /* Téléphone (760 px et moins) : la barre n'est plus fixe ; le bouton menu l'ouvre au-dessus du contenu */
 @media (max-width:760px){
-  .sidebar{position:fixed;left:0;top:0;width:290px;height:auto;max-height:calc(100vh - 24px);margin:12px;z-index:20;transform:translateX(calc(-100% - 24px));transition:transform .2s;box-shadow:var(--ombre-forte)}
+  .sidebar{position:fixed;left:0;top:0;width:290px;height:auto;max-height:calc(calc(100vh / var(--echelle)) - 24px);margin:12px;z-index:20;transform:translateX(calc(-100% - 24px));transition:transform .2s;box-shadow:var(--ombre-forte)}
   .sidebar.ouverte{transform:none}
   .menu-btn{display:grid;place-items:center}
   .contenu{padding:12px 12px 40px}
@@ -177,23 +186,23 @@ svg{flex-shrink:0}
    plein (texte et icône blancs), entrées « Bientôt » grisées et non cliquables, avec une pastille à contour */
 .nav{gap:2px}
 .nav-section{display:flex;flex-direction:column;gap:2px}
-.nav-titre{margin:0;padding:12px 10px 4px;font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.nav-titre{margin:0;padding:12px 10px 4px;font-size:max(10.5px,var(--texte-min));font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
 .nav a,.nav .nav-a{gap:10px;height:32px;padding:0 10px;font-size:13px;font-weight:500;line-height:1.4;color:var(--ink2);white-space:nowrap}
 .nav a svg,.nav .nav-a svg{flex-shrink:0;color:var(--faint)}
 .nav a[aria-current="page"]{background:var(--pri);color:#FFFFFF;font-weight:600;box-shadow:0 2px 8px rgba(15,118,110,.25)}
 .nav a[aria-current="page"] svg{color:#FFFFFF}
 .nav .nav-bientot{color:#A5AFBF}
 .nav .nav-bientot svg{color:#CBD5E1}
-.nav-badge{margin-left:auto;display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:999px;border:1px solid var(--line);color:var(--faint);font-size:10.5px;font-weight:600;line-height:1}
+.nav-badge{margin-left:auto;display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:999px;border:1px solid var(--line);color:var(--faint);font-size:max(10.5px,var(--texte-min));font-weight:600;line-height:1}
 .nav-libelle{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .nav-badge{flex-shrink:0}
 .nav-bas{gap:4px}
 /* Compte : initiales, puis le nom et l'organisme sur deux lignes */
 .nav-compte{display:flex;align-items:center;gap:10px;padding:8px 10px;margin-top:4px;border-radius:12px;background:var(--line2);min-width:0}
-.nav-compte .avatar{width:30px;height:30px;font-size:11px;flex-shrink:0}
+.nav-compte .avatar{width:30px;height:30px;font-size:max(11px,var(--texte-min));flex-shrink:0}
 .nav-compte-textes{display:flex;flex-direction:column;min-width:0;line-height:1.35}
 .nav-compte-personne{font-size:13px;font-weight:600;color:var(--texte);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nav-compte-nom{font-size:12px;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-compte-nom{font-size:max(12px,var(--texte-min));color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Pop-ups des blocs : toutes de la même taille ; un contenu plus long défile à l'intérieur (.wiz-body) */
 .wiz{height:min(720px,100%)}
@@ -208,20 +217,20 @@ dialog{position:static;inset:auto;width:auto;height:auto;max-width:none;max-heig
 button.icone-btn{padding:0;font:inherit}
 .icone-btn[aria-expanded="true"],.bh-profil[aria-expanded="true"]{border-color:var(--vert-bordure);background:var(--vert-doux)}
 .bh-profil{display:flex;align-items:center;gap:4px;height:32px;padding:0 8px 0 4px;border:1px solid var(--line);border-radius:10px;background:var(--carte);color:var(--texte-2);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
-.bh-profil .avatar{width:26px;height:26px;font-size:10.5px}
+.bh-profil .avatar{width:26px;height:26px;font-size:max(10.5px,var(--texte-min))}
 .bh-chev{display:grid;place-items:center;transition:transform .15s}
 .bh-chev.ouvert{transform:rotate(180deg)}
 .bh-panneau{position:absolute;z-index:30;right:0;top:calc(100% + 8px);min-width:260px;padding:8px;border:1px solid var(--bordure);border-radius:14px;background:var(--carte);box-shadow:0 16px 40px rgba(15,23,42,.16)}
 .bh-notifications{width:320px}
 .bh-notifications h2{font-size:13px;font-weight:700;margin:0;padding:8px 10px 10px;border-bottom:1px solid var(--bordure)}
-.bh-pastille{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:var(--notif);color:#fff;font-size:10px;font-weight:700;line-height:14px;text-align:center;border:2px solid var(--carte)}
+.bh-pastille{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:var(--notif);color:#fff;font-size:max(10px,var(--texte-min));font-weight:700;line-height:14px;text-align:center;border:2px solid var(--carte)}
 .bh-liste{list-style:none;margin:0;padding:4px 0 0;max-height:360px;overflow:auto}
 .bh-notif{display:flex;align-items:flex-start;gap:8px;width:100%;padding:10px;border:0;border-radius:10px;background:none;text-align:left;font:inherit;font-size:13px;color:var(--texte-2);cursor:pointer}
 .bh-notif:hover{background:var(--carte-2)}
 .bh-notif.non-lue{color:var(--texte);font-weight:600}
 .bh-point{flex-shrink:0;width:8px;height:8px;margin-top:6px;border-radius:50%;background:#EA580C}
 .bh-notif-texte{display:flex;flex-direction:column;gap:2px}
-.bh-notif-texte small{font-size:12px;font-weight:400;color:var(--texte-2)}
+.bh-notif-texte small{font-size:max(12px,var(--texte-min));font-weight:400;color:var(--texte-2)}
 .bh-vide{margin:0;padding:22px 10px;text-align:center;color:var(--texte-2)}
 .bh-menu{display:flex;flex-direction:column}
 .bh-compte{margin:0 0 6px;padding:8px 10px 10px;border-bottom:1px solid var(--bordure);font-size:13px;color:var(--texte-2);overflow-wrap:anywhere}
@@ -229,7 +238,7 @@ button.icone-btn{padding:0;font:inherit}
 .bh-menu a:hover,.bh-menu button:hover{background:var(--carte-2)}
 .bh-deconnexion{color:var(--danger)!important}
 .bh-erreur{margin:6px 10px 4px;font-size:13px;color:var(--danger)}
-@media (max-width:760px){.bh-notifications{width:min(320px,calc(100vw - 32px))}}
+@media (max-width:760px){.bh-notifications{width:min(320px,calc(calc(100vw / var(--echelle)) - 32px))}}
 
 /* Page « Bientôt disponible » (SCRUM-19) */
 .bientot{padding:48px 24px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
