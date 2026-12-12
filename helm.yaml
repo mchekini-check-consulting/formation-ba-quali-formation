@@ -12,7 +12,7 @@ applications:
     # Garder une valeur par ligne, sans commentaire en fin de ligne : Kargo
     # remplace tout jusqu'à la fin de la ligne.
     tag:
-      dev: f0b8ca7
+      dev: 938faef
       qualif: f0b8ca7
       preprod: ""
       prod: ""
@@ -112,7 +112,7 @@ applications:
     # Garder une valeur par ligne, sans commentaire en fin de ligne : Kargo
     # remplace tout jusqu'à la fin de la ligne.
     tag:
-      dev: f0b8ca7
+      dev: 938faef
       qualif: f0b8ca7
       preprod: ""
       prod: ""
