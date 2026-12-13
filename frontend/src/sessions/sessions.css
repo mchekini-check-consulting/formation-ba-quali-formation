@@ -158,7 +158,8 @@ a.sp-formation::after{content:"";position:absolute;inset:0;border-radius:14px}
 #fs-panneau>:first-child{margin-top:0}
 /* Fiche session, maquette L3 (charte Bibliothèque ; tailles d'écriture identiques à la Bibliothèque, demande BA du 13/12/2026) : 18 px entre les blocs ; contenu jusqu'au bord droit, à 12 px */
 .fs-page{gap:18px;width:100%;--fs-secondaire:#64748B;--fs-pastille-active:#CCFBF1}
-.contenu:has(.fs-page){padding-right:12px}
+/* Maquette M1 : l'en-tête de la session est collé sous la barre du haut */
+.contenu:has(.fs-page) .topbar{margin-bottom:0}
 :root[data-theme="dark"] .fs-page{--fs-secondaire:var(--ink-3);--fs-pastille-active:var(--brand-soft)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .fs-page{--fs-secondaire:var(--ink-3);--fs-pastille-active:var(--brand-soft)}}
 /* Lien de retour des pages sans en-tête (chargement, session introuvable, feuilles d'émargement) */
@@ -167,9 +168,10 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 /* Petit titre (« • SESSION », « • APERÇU », « • INFORMATIONS ») : 12 px gras, capitales espacées, vert, point de 6 px */
 .fs-petit-titre{display:inline-flex;align-items:center;gap:8px;font-size:calc(12 * var(--px-texte));font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#0F766E}
 .fs-petit-titre::before{content:"";width:6px;height:6px;border-radius:50%;background:#0F766E}
-/* En-tête : fond clair en dégradé, bordure, arrondi 20 px, halo vert en haut à droite (pas de overflow:hidden : le
-   menu « ⋯ » en sort ; le halo est rogné par son propre cadre) */
-.fs-bandeau{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;padding:18px 22px;border:1px solid #E2E8F0;border-radius:20px;background:linear-gradient(180deg,#F8FAFC,#F1F5F9);color:#0F172A}
+/* En-tête « à plat » (maquette M1, remplace la carte arrondie de L3) : bande pleine largeur sous la barre du haut, fond
+   clair en dégradé, filet en bas, ni arrondi ni ombre, halo vert en haut à droite (pas de overflow:hidden : le menu « ⋯ »
+   en sort ; le halo est rogné par son propre cadre) */
+.fs-bandeau{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;margin:0 -24px;padding:20px 24px;border:0;border-bottom:1px solid #E2E8F0;border-radius:0;background:linear-gradient(180deg,#F8FAFC,#F1F5F9);color:#0F172A}
 .fs-bandeau::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(260px 260px at calc(100% - 90px) 70px,rgba(20,184,166,.10),rgba(20,184,166,0) 70%)}
 .fs-bandeau>*{position:relative;z-index:1}
 .fs-bandeau-texte{flex:1 1 420px;display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -253,7 +255,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 @media (prefers-reduced-motion:reduce){.fa-chev{transition:none}}
 @media (max-width:1200px){.fa-grille{grid-template-columns:repeat(3,minmax(0,1fr))}.fa-info{white-space:normal}.fa-info dd{overflow-wrap:anywhere}.fa-info:nth-child(4){border-left:0}.fa-info:nth-child(n+4){border-top:1px solid #E2E8F0}}
 @media (max-width:1100px){.fa-resume{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:760px){.fa-pastilles,.fa-grille{grid-template-columns:minmax(0,1fr)}.fa-info+.fa-info{border-left:0;border-top:1px solid #E2E8F0}.fs-bandeau{padding:16px}.fa-resume,.fa-infos{padding:18px 16px}.fa-calendrier-jours b{font-size:calc(18 * var(--px-texte))}}
+@media (max-width:760px){.fa-pastilles,.fa-grille{grid-template-columns:minmax(0,1fr)}.fa-info+.fa-info{border-left:0;border-top:1px solid #E2E8F0}.fs-bandeau{margin:0 -12px;padding:16px 12px}.fa-resume,.fa-infos{padding:18px 16px}.fa-calendrier-jours b{font-size:calc(18 * var(--px-texte))}}
 .fs-vide{margin-top:20px;padding:40px 24px;text-align:center}
 .fs-vide p{margin:0;font-size:calc(16 * var(--px-texte));line-height:28px;font-weight:700;color:var(--ink)}
 .fs-introuvable{margin-top:20px}
@@ -289,6 +291,48 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .oa-liste{position:absolute;z-index:20;right:0;top:calc(100% + 4px);min-width:210px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 16px 40px rgba(15,23,42,.16)}
 .oa-liste button{display:block;width:100%;padding:10px 12px;border:0;border-radius:8px;background:none;text-align:left;font:inherit;font-size:calc(14 * var(--px-texte));font-weight:500;color:#B91C1C;cursor:pointer;white-space:nowrap}
 .oa-liste button:hover{background:#FEF2F2}
+/* Onglet Apprenants, maquette M1 : posé sur le fond blanc (ni carte, ni bordure, ni ombre) ; tableau pleine largeur */
+.ap-onglet{display:flex;flex-direction:column;gap:18px;padding-top:4px}
+.ap-tete{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+.ap-titre{margin:8px 0 0;font-size:calc(22 * var(--px-texte));line-height:1.25;font-weight:700;letter-spacing:-.01em;color:#0F172A}
+.ap-cache{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ap-table{width:100%;border-collapse:separate;border-spacing:0}
+.ap-table th{padding:0 8px 10px;text-align:left;font-size:calc(12 * var(--px-texte));font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#94A3B8}
+.ap-table td{padding:14px 8px;border-top:1px solid #F1F5F9;vertical-align:middle}
+.ap-table tbody tr:hover td{background:#F8FAFC}
+.ap-qui,.ap-via{display:flex;align-items:center;gap:14px;min-width:0}
+.ap-via{gap:10px}
+.ap-textes{display:flex;flex-direction:column;min-width:0}
+.ap-textes b{font-size:calc(14.5 * var(--px-texte));font-weight:700;color:#0F172A;overflow-wrap:anywhere}
+.ap-via .ap-textes b{font-size:calc(14 * var(--px-texte))}
+.ap-textes span{font-size:calc(13 * var(--px-texte));color:#64748B;overflow-wrap:anywhere}
+/* Carré d'initiales : couleur stable tirée de l'identifiant, parmi les 6 dégradés de la charte */
+.ap-initiales{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;color:#FFFFFF;font-size:calc(13 * var(--px-texte));font-weight:800;letter-spacing:.02em}
+.ap-deg0{background:linear-gradient(135deg,#059669,#06B6D4);box-shadow:0 6px 14px rgba(5,150,105,.3)}
+.ap-deg1{background:linear-gradient(135deg,#4F46E5,#EC4899);box-shadow:0 6px 14px rgba(79,70,229,.3)}
+.ap-deg2{background:linear-gradient(135deg,#EA580C,#FACC15);box-shadow:0 6px 14px rgba(234,88,12,.3)}
+.ap-deg3{background:linear-gradient(135deg,#0F766E,#14B8A6);box-shadow:0 6px 14px rgba(15,118,110,.28)}
+.ap-deg4{background:linear-gradient(135deg,#2563EB,#60A5FA);box-shadow:0 6px 14px rgba(37,99,235,.28)}
+.ap-deg5{background:linear-gradient(135deg,#7C3AED,#C084FC);box-shadow:0 6px 14px rgba(124,58,237,.28)}
+.ap-immeuble{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:#F1F5F9;color:#475569}
+.ap-individuel{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 11px;border-radius:999px;background:#F5F3FF;color:#6D28D9;font-size:calc(12.5 * var(--px-texte));font-weight:700;white-space:nowrap}
+.ap-col-actions{width:50px;text-align:right}
+.oa-points.ap-points{border:1px solid #E2E8F0;background:#FFFFFF;color:#64748B}
+.oa-points.ap-points:hover,.oa-points.ap-points[aria-expanded="true"]{color:#0F766E;border-color:#99F6E4;background:#FFFFFF}
+.ap-col-actions .oa-liste{top:40px;border:0;box-shadow:0 0 0 1px rgba(15,23,42,.06),0 12px 28px rgba(15,23,42,.14)}
+.ap-col-actions .oa-liste button{display:flex;align-items:center;gap:10px;height:38px;padding:0 10px;font-size:calc(13.5 * var(--px-texte));font-weight:600}
+/* Téléphone : chaque ligne devient un bloc (initiales, nom et e-mail ; « Inscrit via » dessous, aligné sur le nom ; ⋯ en haut
+   à droite) ; en-têtes masqués */
+@media (max-width:760px){
+  .ap-table,.ap-table tbody,.ap-table tr,.ap-table td{display:block}
+  .ap-table thead{display:none}
+  .ap-table tr{position:relative;padding:14px 0;border-top:1px solid #F1F5F9}
+  .ap-table td{border:0;padding:4px 8px}
+  .ap-table tbody tr:hover td{background:none}
+  .ap-table td.ap-col-actions{position:absolute;right:0;top:14px;width:auto}
+  .ap-table td.ap-col-via{padding-left:62px}
+  .ap-qui{padding-right:44px}
+}
 .oa-dialogue{max-width:520px}
 .oa-dialogue-tete{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .oa-dialogue h2{margin:0;font-size:calc(17 * var(--px-texte));line-height:28px}

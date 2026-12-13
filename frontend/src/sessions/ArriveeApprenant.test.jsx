@@ -2,6 +2,13 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
+
+// Maquette M1 : plus de bouton « Ajouter des apprenants » dans la fiche ; le panneau est gardé pour resservir ailleurs.
+// Ces tests le vérifient toujours, avec l'option qui réaffiche le bouton.
+vi.mock('./OngletApprenants', async (importOriginal) => {
+  const original = await importOriginal()
+  return { ...original, OngletApprenants: (props) => <original.OngletApprenants {...props} ajoutPossible /> }
+})
 import {
   aussiEnvoye, corpsArrivee, fenetreUtile, infoConventionContrat, lignesArrivee, messageArrivee, messageRetrait,
   noteHistorique, rappelsParApprenant, resumeSelection, texteRappel, textesRetrait, titreRappels,

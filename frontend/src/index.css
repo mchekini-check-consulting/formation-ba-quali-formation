@@ -100,22 +100,19 @@ svg{flex-shrink:0}
 
 /* ---------- Barre latérale collée au bord gauche : toute la hauteur de la fenêtre, fixe au défilement, défile en interne ---------- */
 
-/* ---------- Contenu : à 12 px du menu, sans centrage, toute la largeur avec 24 px à droite (Formations-nouvelle) ;
-   22 px entre l'en-tête et la page ---------- */
-.contenu{flex:1 1 auto;min-width:0;margin:0;padding:12px 24px 48px 12px}
+/* ---------- Contenu « à plat » (maquette M1, 13/12/2026, toutes les pages) : fond blanc, directement après le menu et
+   jusqu'au bord droit ; 24 px de marge sur les côtés, 18 px sous la barre du haut ---------- */
+.contenu{flex:1 1 auto;min-width:0;margin:0;padding:0 24px 48px;background:var(--carte)}
 /* Les pages remplissent la zone de contenu */
 .contenu .wrap{max-width:none;margin:0}
-/* En-tête : carte blanche. À gauche le titre de la page et, à droite, ses boutons (déposés par la page dans
+/* Barre du haut à plat (maquette M1) : pleine largeur, ni arrondi ni ombre, filet en bas, marges 12 × 24 px. À gauche le titre de la page et, à droite, ses boutons (déposés par la page dans
    .topbar-page : composant EnTetePage) ; puis un séparateur, la cloche et le profil */
-.topbar{display:flex;align-items:center;gap:12px;min-height:52px;margin-bottom:16px;padding:8px 10px 8px 18px;background:var(--carte);border-radius:14px;box-shadow:var(--sh-panel)}
+.topbar{display:flex;align-items:center;gap:12px;min-height:52px;margin:0 -24px 18px;padding:12px 24px;background:var(--carte);border-bottom:1px solid var(--line);border-radius:0;box-shadow:none}
 .topbar-page{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px}
 .topbar-page:empty{display:none}
 .topbar-page h1{margin:0;font-size:calc(18.5 * var(--px-texte));font-weight:700;letter-spacing:-.02em;line-height:1.25}
 .topbar-sep{flex:none;width:1px;height:24px;background:var(--line);margin:0 -6px 0 4px}
 .topbar-page:empty + .topbar-sep{display:none}
-/* Harmonisation sur Sessions : une page sans titre dans la barre (pages pas encore reprises) n'a plus de barre blanche
-   vide, seulement la cloche et le profil à droite */
-.topbar:has(> .topbar-page:empty){min-height:40px;padding:0;background:none;box-shadow:none}
 .menu-btn{display:none;background:var(--carte);border:1px solid var(--bordure);border-radius:12px;padding:8px;color:var(--texte-2)}
 .topbar-droite{margin-left:auto;display:flex;align-items:center;gap:10px}
 .icone-btn{position:relative;width:32px;height:32px;border-radius:10px;background:var(--carte);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink2);cursor:pointer}
@@ -241,8 +238,8 @@ svg{flex-shrink:0}
   .sidebar.ouverte{transform:none;box-shadow:var(--ombre-forte)}
   .sb-plier{display:none}
   .menu-btn{display:grid;place-items:center}
-  .contenu{padding:12px 12px 40px}
-  .topbar{flex-wrap:wrap;padding:12px 14px;gap:10px}
+  .contenu{padding:0 12px 40px}
+  .topbar{flex-wrap:wrap;margin:0 -12px 16px;padding:12px;gap:10px}
   .topbar-page{order:3;flex-basis:100%}
   .topbar-sep{display:none}
 }

@@ -39,10 +39,14 @@ describe('État de présence (SCRUM-274)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Session introuvable')
   })
 
-  it('le bouton est dans l’onglet Apprenants de la session', async () => {
+  // Maquette M1 (choix de la BA du 13/12/2026) : rien à droite du titre de l'onglet Apprenants ; le composant est gardé
+  it('le bouton n’est plus dans l’onglet Apprenants de la session (maquette M1)', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url) => (url.endsWith('/sessions/5/apprenants/')
       ? ok({ nombre_places: 8, apprenants: [] }) : ok([]))))
     render(<OngletApprenants sessionId={5} titreSession="Excel" onModifie={() => {}} />)
-    expect(await screen.findByRole('button', { name: 'État de présence ▾' })).toBeTruthy()
+    await screen.findByRole('heading', { level: 2, name: /Apprenants/ })
+    expect(screen.queryByRole('button', { name: 'État de présence ▾' })).toBeNull()
+    // Maquette M1 : plus de bouton « Ajouter des apprenants » dans l'onglet (panneau gardé, affiché avec ajoutPossible)
+    expect(screen.queryByRole('button', { name: /Ajouter des apprenants/ })).toBeNull()
   })
 })
