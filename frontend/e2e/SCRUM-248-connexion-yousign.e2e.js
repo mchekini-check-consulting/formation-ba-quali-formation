@@ -6,7 +6,8 @@ import { creerCompteParApi } from './outils'
 test('Paramètres : carte Yousign, « Tester la connexion » avec le résultat et la date', async ({ page }) => {
   await creerCompteParApi(page.request)
   await page.goto('/sessions')
-  await page.locator('.nav-bas').getByRole('link', { name: 'Paramètres' }).click()
+  // Nouveau menu latéral : Paramètres est une entrée du menu (plus en bas, à côté du compte)
+  await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Paramètres' }).click()
   await expect(page).toHaveURL(/\/parametres$/)
   const carte = page.getByRole('region', { name: 'Signature électronique (Yousign)' })
   await expect(carte.getByText('Connecté', { exact: true })).toBeVisible()

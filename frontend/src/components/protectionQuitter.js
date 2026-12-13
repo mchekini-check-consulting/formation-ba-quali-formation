@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useBlocker } from 'react-router-dom'
 
 // SCRUM-244 (RG8, RG47) : tant que `modifie` est vrai, quitter la page (« ← Retour », fil d'Ariane, menu) est
@@ -7,8 +7,13 @@ import { useBlocker } from 'react-router-dom'
 // (ex. retour automatique après une création enregistrée).
 export function useProtectionQuitter(modifie) {
   const autorise = useRef(false)
-  const bloqueur = useBlocker(({ currentLocation, nextLocation }) => modifie && !autorise.current
-    && currentLocation.pathname !== nextLocation.pathname)
+  // État lu au moment de quitter, mis à jour dès l'affichage (useLayoutEffect) : juste après « Enregistrer », un clic
+  // sur « ← Retour » n'est plus retenu par l'ancien état « modifié » (React Router ne met sa fonction à jour qu'après)
+  const modifieActuel = useRef(modifie)
+  useLayoutEffect(() => { modifieActuel.current = modifie }, [modifie])
+  const bloquer = useCallback(({ currentLocation, nextLocation }) => modifieActuel.current && !autorise.current
+    && currentLocation.pathname !== nextLocation.pathname, [])
+  const bloqueur = useBlocker(bloquer)
   useEffect(() => {
     if (!modifie) return undefined
     const avant = (e) => { e.preventDefault(); e.returnValue = '' }
