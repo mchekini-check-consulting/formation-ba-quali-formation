@@ -90,13 +90,6 @@ export function resumePlaces(donnees) {
   return `${n} / ${donnees.nombre_places} · ${restantes} ${pluriel(restantes, 'place restante', 'places restantes')}`
 }
 
-// Colonne « Inscrit via » : l'entreprise et « Salarié · poste », sinon « Individuel » et le statut
-export function inscritVia(a) {
-  const statut = LIBELLES_STATUT[a.statut] || ''
-  if (a.entreprise) return { titre: a.entreprise, detail: [statut, a.poste].filter(Boolean).join(' · ') }
-  return { titre: 'Individuel', detail: statut }
-}
-
 // ---- Panneau « Ajouter des apprenants » (SCRUM-179, maquettes 04 à 06) ----
 // « Société Durand · Salarié · e-mail » ; « Individuel · Demandeur d’emploi · e-mail » ; « Individuel · e-mail »
 export const detailApprenant = (p) =>

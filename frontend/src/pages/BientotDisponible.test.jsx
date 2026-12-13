@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 import { routes } from '../App'
 import { life } from '../formations/catalogue'
 import { listerFormations } from '../formations/donnees'
+import { aujourdhuiParis } from '../sessions/listeSessions'
 
 const lireCss = () => readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf-8')
 const regleCss = (css, selecteur) => {
@@ -143,7 +144,7 @@ describe('Menu latéral flottant', () => {
 
   it('compteurs : nombre de formations et « x en cours » ; le nom lu reste celui de l’entrée', async () => {
     connecte = true
-    const aujourdhui = new Date().toISOString().slice(0, 10)
+    const aujourdhui = aujourdhuiParis() // même date que le menu (heure de Paris), juste aussi entre minuit et 1 h
     vi.mocked(fetch).mockImplementation(async (url) => {
       const ok = (json) => ({ ok: true, status: 200, json: async () => json })
       if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'marie.arnaud@hitech.fr', prenom: 'Marie', nom: 'Arnaud', role: 'GESTIONNAIRE', organisme: { id: 1, raison_sociale: 'HiTech Formation' } })
