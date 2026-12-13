@@ -558,6 +558,42 @@ describe('Nouvel accueil de la Bibliothèque', () => {
 })
 
 // Le carré des initiales prend le dégradé du thème de la formation (themes.js), comme sa carte sur la page Formations
+// Bibliotheque-prototype-ouvrir : le bas des tuiles des formations ne passe plus à la ligne et ne sort plus de la tuile
+describe('Bas des tuiles des formations : une seule ligne', () => {
+  it('chaque tuile affiche son nombre de documents et « Ouvrir → », qui mène à la bonne formation', async () => {
+    simulerNombres({ bibliotheque: FORMATIONS_276 })
+    const router = afficher('/bibliotheque')
+    await screen.findByRole('link', { name: /^Ouvrir le dossier Excel/ })
+    const attendus = [['Excel intermédiaire', '2 documents', '/bibliotheque/formations/1'], ['Gestion de projet agile', '1 document', '/bibliotheque/formations/2'],
+      [FORMATIONS_276[2].intitule, '4 documents', '/bibliotheque/formations/3']]
+    for (const [nom, documents, adresse] of attendus) {
+      const tuile = screen.getByRole('link', { name: `Ouvrir le dossier ${nom}, ${documents}` })
+      expect([...tuile.querySelector('.bib-ligne').children].map((e) => e.textContent)).toEqual([documents, 'Ouvrir '])
+      expect(tuile.querySelector('.bib-ouvrir svg')).toBeTruthy()
+      expect(tuile.querySelector('.bib-tuile-nom').getAttribute('title')).toBe(nom)
+      expect(tuile.getAttribute('href')).toBe(adresse) // toute la tuile, « Ouvrir → » compris, mène à la formation
+    }
+    fireEvent.click(screen.getByRole('link', { name: /^Ouvrir le dossier Excel/ }).querySelector('.bib-ouvrir'))
+    expect(router.state.location.pathname).toBe('/bibliotheque/formations/1')
+  })
+
+  it('styles : une ligne collée en bas, sans retour à la ligne ; lien souligné au survol ; vert clair en mode sombre', () => {
+    expect(regle('.bib-tuile .bib-ligne')).toBe('margin-top:auto;flex-wrap:nowrap;white-space:nowrap')
+    expect(regle('.bib-tuile-formation .bib-tuile-bas')).toBe('margin-top:auto')
+    expect(regle('.bib-ligne')).toContain('display:flex')
+    expect(regle('.bib-ligne')).toContain('justify-content:space-between')
+    expect(regle('.bib-ligne')).toContain('align-items:center')
+    expect(regle('.modeles')).toContain('--bib-gris:#64748B')
+    expect(regle('.bib-tuile .bib-ouvrir')).not.toContain('background')
+    expect(regle('.bib-tuile .bib-ouvrir')).not.toContain('border')
+    expect(regle('.bib-ouvrir')).toContain('font-weight:700')
+    expect(regle('.bib-tuile:hover .bib-ouvrir')).toContain('text-decoration:underline')
+    expect(regle('.bib-tuile-nom')).toContain('white-space:nowrap;overflow:hidden;text-overflow:ellipsis')
+    expect(CSS).toContain(':root[data-theme="dark"] .bib-tuile .bib-ouvrir{color:#5EEAD4}')
+    expect(CSS).toContain(':root:not([data-theme="light"]) .bib-tuile .bib-ouvrir{color:#5EEAD4}')
+  })
+})
+
 describe('Tuiles des formations : couleur du thème de la formation', () => {
   // Le navigateur relit les couleurs en rgb(…) : « #EA580C » devient « rgb(234, 88, 12) »
   const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
@@ -668,10 +704,9 @@ describe('Accueil de la Bibliothèque v3 : cartes et tuiles', () => {
     expect(regle('.bib-tuile-formation .bib-tuile-initiales')).toBe('box-shadow:0 4px 10px color-mix(in srgb,var(--t1) 30%,transparent)')
     expect(regle('.bib-tuile-initiales')).toContain('width:34px;height:34px;border-radius:10px')
     expect(regle('.bib-tuile-nom')).toContain('font-size:13.5px')
-    expect(regle('.bib-tuile-formation .bib-tuile-sous')).toContain('font-size:max(11.5px,var(--texte-min))')
-    expect(regle('.bib-tuile .bib-ouvrir')).toContain('font-size:max(12px,var(--texte-min))')
-    expect(regle('.bib-tuile-formation .bib-tuile-sous')).toContain('border-radius:999px;background:var(--bib-fond2)')
-    expect(regle('.bib-tuile .bib-ouvrir')).toContain('background:var(--bib-fond);border:1px solid var(--bib-bord2);border-radius:9px;color:var(--bib-titre)')
+    // Bibliotheque-prototype-ouvrir : nombre de documents en texte gris, « Ouvrir → » en lien texte vert
+    expect(regle('.bib-tuile-formation .bib-tuile-sous')).toBe('min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--bib-gris);font-size:max(12px,var(--texte-min))')
+    expect(regle('.bib-tuile .bib-ouvrir')).toBe('gap:4px;color:#0F766E;font-size:max(12.5px,var(--texte-min))')
     // « Créer un document » : bordure pointillée, « + » blanc dans un carré vert en dégradé
     expect(regle('.bib-tuile-creer')).toContain('border:1.5px dashed #C7D2DE')
     expect(regle('.bib-tuile-plus')).toContain('background:linear-gradient(135deg,#0F766E,#14B8A6);color:#fff')

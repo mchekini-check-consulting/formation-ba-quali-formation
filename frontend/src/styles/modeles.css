@@ -78,9 +78,13 @@
 .bib-tuile-formation .bib-tuile-initiales{box-shadow:0 4px 10px color-mix(in srgb,var(--t1) 30%,transparent)}
 .bib-tuile-bas{display:flex;flex-direction:column;gap:2px;width:100%;min-width:0}
 .bib-tuile-nom{font-weight:700;font-size:13.5px;color:var(--bib-titre);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.bib-tuile-formation .bib-tuile-sous{padding:1px 8px;border-radius:999px;background:var(--bib-fond2);color:var(--bib-texte);font-size:max(11.5px,var(--texte-min))}
-.bib-tuile .bib-ligne{margin-top:6px}
-.bib-tuile .bib-ouvrir{gap:4px;padding:3px 9px;background:var(--bib-fond);border:1px solid var(--bib-bord2);border-radius:9px;color:var(--bib-titre);font-size:max(12px,var(--texte-min))}
+/* Bibliotheque-prototype-ouvrir : bas de la tuile sur une seule ligne, collé en bas : nombre de documents en texte gris
+   à gauche (coupé avec « … » si la place manque), « Ouvrir → » en lien texte vert à droite, souligné au survol */
+.bib-tuile-formation .bib-tuile-bas{margin-top:auto}
+.bib-tuile .bib-ligne{margin-top:auto;flex-wrap:nowrap;white-space:nowrap}
+.bib-tuile-formation .bib-tuile-sous{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--bib-gris);font-size:max(12px,var(--texte-min))}
+.bib-tuile .bib-ouvrir{gap:4px;color:#0F766E;font-size:max(12.5px,var(--texte-min))}
+.bib-tuile:hover .bib-ouvrir{text-decoration:underline;text-underline-offset:3px}
 @media (max-width:1000px){.bib-rubriques{grid-template-columns:1fr}}
 @media (max-width:900px){.bib-pile{display:none}}
 @media (max-width:640px){.bib-entete{padding:16px}.bib-cadre{padding:16px}.bib-tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}.bib-tuile{height:auto;min-height:118px;gap:8px}}
@@ -495,8 +499,9 @@
 .doc-emtab-h{margin:0 0 6px;font-size:max(12px,var(--texte-min));font-weight:700;color:#475569}
 .doc-emtab table{margin:6px 0}
 /* Bibliotheque-nouvelle, mode sombre : fonds sombres et textes clairs (variables --bib-*), mêmes couleurs d'icônes */
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .modeles{--bib-fond:var(--surface-2);--bib-fond2:var(--surface);--bib-bord:var(--line);--bib-bord2:var(--line);--bib-titre:var(--ink);--bib-texte:var(--ink-2);--bib-gris:var(--ink-3);--bib-pastille:var(--ink-2);--bib-carte:var(--surface);--bib-ombre:none}:root:not([data-theme="light"]) .bib-pastille-auto{background:rgba(16,185,129,.14);border-color:rgba(167,243,208,.3);color:#A7F3D0}:root:not([data-theme="light"]) .bib-titre-ic{background:rgba(15,118,110,.18);border-color:rgba(20,184,166,.3);color:#5EEAD4}:root:not([data-theme="light"]) .bib-pile{opacity:.35}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .modeles{--bib-fond:var(--surface-2);--bib-fond2:var(--surface);--bib-bord:var(--line);--bib-bord2:var(--line);--bib-titre:var(--ink);--bib-texte:var(--ink-2);--bib-gris:var(--ink-3);--bib-pastille:var(--ink-2);--bib-carte:var(--surface);--bib-ombre:none}:root:not([data-theme="light"]) .bib-pastille-auto{background:rgba(16,185,129,.14);border-color:rgba(167,243,208,.3);color:#A7F3D0}:root:not([data-theme="light"]) .bib-titre-ic{background:rgba(15,118,110,.18);border-color:rgba(20,184,166,.3);color:#5EEAD4}:root:not([data-theme="light"]) .bib-pile{opacity:.35}:root:not([data-theme="light"]) .bib-tuile .bib-ouvrir{color:#5EEAD4}}
 :root[data-theme="dark"] .modeles{--bib-fond:var(--surface-2);--bib-fond2:var(--surface);--bib-bord:var(--line);--bib-bord2:var(--line);--bib-titre:var(--ink);--bib-texte:var(--ink-2);--bib-gris:var(--ink-3);--bib-pastille:var(--ink-2);--bib-carte:var(--surface);--bib-ombre:none}
 :root[data-theme="dark"] .bib-pastille-auto{background:rgba(16,185,129,.14);border-color:rgba(167,243,208,.3);color:#A7F3D0}
 :root[data-theme="dark"] .bib-titre-ic{background:rgba(15,118,110,.18);border-color:rgba(20,184,166,.3);color:#5EEAD4}
 :root[data-theme="dark"] .bib-pile{opacity:.35}
+:root[data-theme="dark"] .bib-tuile .bib-ouvrir{color:#5EEAD4}
