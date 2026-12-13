@@ -22,14 +22,16 @@ const ICONES = {
 const trait = { fill: 'none', stroke: '#fff', strokeLinecap: 'round', strokeLinejoin: 'round' }
 
 // Bandeau en dégradé : grande icône en filigrane à droite, icône et métier mis en avant à gauche
-// ; large = fiche détaillée (900 de large au lieu de 400)
+// ; large = fiche détaillée (900 de large au lieu de 400).
+// Formations-nouvelle : bandeau de la carte de 40 px, icône dans un carré de 24 px (coins 7 px), métier en 13,5 px gras,
+// sans filigrane
 export function Illustration({ formation, large = false }) {
   const id = useId()
   const k = themeDe(formation.title)
-  // Carte : bandeau bas (76), icône et métier centrés à gauche ; fiche : bandeau large (900 × 130)
-  const W = large ? 900 : 400, H = large ? 130 : 76
+  // Carte : bandeau bas (40), icône et métier centrés à gauche ; fiche : bandeau large (900 × 130)
+  const W = large ? 900 : 400, H = large ? 130 : 40
   const [debut, fin, lumiere] = ART_COL[k]
-  const x = large ? 32 : 18, t = large ? 50 : 40, y = large ? H - t - 18 : (H - t) / 2
+  const x = large ? 32 : 13, t = large ? 50 : 24, y = large ? H - t - 18 : (H - t) / 2
   return (
     <svg className="fc-art" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMinYMid slice" aria-hidden="true">
       <defs>
@@ -41,12 +43,12 @@ export function Illustration({ formation, large = false }) {
       <circle cx={W * 0.62} cy="-10" r={H * 0.85} fill={`url(#lum${id})`} />
       <circle cx="30" cy={H + 20} r={H * 0.7} fill={`url(#lum${id})`} opacity=".7" />
       <circle cx={W - 60} cy="10" r={H * 0.7} fill="#fff" opacity=".1" />
-      {/* Filigrane */}
-      <g transform={`translate(${W - H - 20} 0) rotate(-12 ${H / 2} ${H / 2}) scale(${H / 26})`} opacity=".16"><path d={ICONES[k]} {...trait} strokeWidth="1.4" /></g>
+      {/* Filigrane (fiche seulement) */}
+      {large && <g transform={`translate(${W - H - 20} 0) rotate(-12 ${H / 2} ${H / 2}) scale(${H / 26})`} opacity=".16"><path d={ICONES[k]} {...trait} strokeWidth="1.4" /></g>}
       {/* Icône et métier */}
-      <rect x={x} y={y} width={t} height={t} rx={t * 0.28} fill="#fff" fillOpacity=".2" stroke="#fff" strokeOpacity=".45" />
+      <rect x={x} y={y} width={t} height={t} rx={large ? t * 0.28 : 7} fill="#fff" fillOpacity=".2" stroke="#fff" strokeOpacity=".45" />
       <g transform={`translate(${x + (t - 24 * (t / 40)) / 2} ${y + (t - 24 * (t / 40)) / 2}) scale(${t / 40})`}><path d={ICONES[k]} {...trait} strokeWidth="2" /></g>
-      <text x={x + t + 12} y={y + t / 2 + 6} fontSize={large ? 19 : 16} fontWeight="800" fill="#fff" letterSpacing="-.2" style={{ fontFamily: 'Inter,Arial' }}>{THEME_LIBELLE[k]}</text>
+      <text x={x + t + (large ? 12 : 9)} y={y + t / 2 + (large ? 6 : 4.5)} fontSize={large ? 19 : 13.5} fontWeight={large ? 800 : 700} fill="#fff" letterSpacing="-.2" style={{ fontFamily: 'Inter,Arial' }}>{THEME_LIBELLE[k]}</text>
     </svg>
   )
 }

@@ -1,6 +1,3 @@
-/* Modèles par dossiers (SCRUM-210) : toute la largeur entre le menu et le bord droit, sans la largeur
-   maximale des autres pages (.contenu, index.css) */
-.contenu:has(> .modeles){max-width:none;margin:0}
 /* Bibliothèque (SCRUM-234, SCRUM-275, SCRUM-276), accueil.
    Bibliotheque-nouvelle (avant / après) : style clair et sobre. Couleurs neutres de l'accueil en variables (--bib-*),
    redéfinies en mode sombre (fin du fichier) ; couleurs des cartes et des formations inchangées. */
