@@ -246,7 +246,7 @@ describe('Cartes plus petites (Formations-nouvelle)', () => {
     const nom = screen.getByRole('button', { name: 'Business Analyst — les fondamentaux en contexte agile' })
     expect(nom.getAttribute('title')).toBe('Business Analyst — les fondamentaux en contexte agile')
     expect(regleCarte('.fcard .fc-t')).toBe('display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis')
-    expect(regleCarte('.fcard h3')).toContain('font-size:14.5px')
+    expect(regleCarte('.fcard h3')).toContain('font-size:calc(15.5 * var(--px-texte))')
   })
 
   it('bandeau de 40 px sans filigrane, carré de 24 px aux coins de 7 px, thème en 13,5 px gras', async () => {
@@ -268,15 +268,15 @@ describe('Cartes plus petites (Formations-nouvelle)', () => {
     expect(regleCarte('.fcard .fc-info')).toContain('padding:6px 0')
     expect(regleCarte('.fcard .fc-info')).toContain('background:var(--fc-bloc);border:1px solid var(--fc-bloc-bord);border-radius:9px')
     expect(regleCarte('.fcard')).toContain('--fc-bloc:#F8FAFC;--fc-bloc-bord:#EEF2F6;--fc-gris:#64748B')
-    expect(regleCarte('.fcard .fc-info dt')).toContain('font-size:max(10px,var(--texte-min))')
-    expect(regleCarte('.fcard .fc-info dd')).toBe('font-size:13px;font-weight:700')
+    expect(regleCarte('.fcard .fc-info dt')).toContain('font-size:calc(11 * var(--px-texte))')
+    expect(regleCarte('.fcard .fc-info dd')).toBe('font-size:calc(14 * var(--px-texte));font-weight:700')
     expect(regleCarte('.fcard .fc-info>div+div')).toBe('border-left:1px solid var(--fc-bord)')
-    expect(regleCarte('.fcard .fc-sub')).toContain('font-size:max(12px,var(--texte-min));color:var(--fc-gris)')
-    expect(regleCarte('.fcard .fc-ligne .fc-tag')).toContain('font-size:max(11.5px,var(--texte-min))')
+    expect(regleCarte('.fcard .fc-sub')).toContain('font-size:calc(13 * var(--px-texte));color:var(--fc-gris)')
+    expect(regleCarte('.fcard .fc-ligne .fc-tag')).toContain('font-size:calc(12.5 * var(--px-texte))')
     expect(regleCarte('.fcard .fc-head')).toContain('gap:6px')
-    expect(regleCarte('.fcard .fc-head .lc')).toContain('border-radius:12px;font-size:max(11.5px,var(--texte-min))')
+    expect(regleCarte('.fcard .fc-head .lc')).toContain('border-radius:12px;font-size:calc(12.5 * var(--px-texte))')
     expect(regleCarte('.fcard .fc-foot')).toContain('gap:7px')
-    expect(regleCarte('.fcard .fc-foot .btn')).toBe('min-height:32px;font-size:13px;font-weight:700;border-radius:8px')
+    expect(regleCarte('.fcard .fc-foot .btn')).toBe('min-height:32px;font-size:calc(14 * var(--px-texte));font-weight:700;border-radius:8px')
     expect(regleCarte('.fcard .dots-btn')).toBe('width:32px;height:32px;border-radius:8px')
     // mode sombre : couleurs sombres actuelles
     expect(MAQUETTE).toContain(':root[data-theme="dark"] .fcard{--fc-bord:var(--line);--fc-bloc:var(--surface-2)')
@@ -307,19 +307,19 @@ describe('Filtres en boutons (Formations-filtres-prototype)', () => {
   it('styles : boutons de 40 px, nombre dans un petit carré, actif en vert, recherche assortie, 15 px et 30 px d’espace', () => {
     const fpill = regleCarte('.fpill')
     for (const morceau of ['height:40px', 'padding:0 14px', 'border-radius:11px', 'border:1px solid var(--fp-bord)', 'background:var(--fp-fond)',
-      'color:var(--fp-texte)', 'font-size:14.5px', 'font-weight:600', 'box-shadow:0 1px 2px rgba(15,23,42,.05)']) expect(fpill).toContain(morceau)
+      'color:var(--fp-texte)', 'font-size:calc(15.5 * var(--px-texte))', 'font-weight:600', 'box-shadow:0 1px 2px rgba(15,23,42,.05)']) expect(fpill).toContain(morceau)
     const fbar = regleCarte('.fbar2')
     expect(fbar).toContain('--fp-fond:#fff;--fp-bord:#E2E8F0;--fp-bord-fort:#CBD5E1;--fp-texte:#334155;--fp-survol:#F8FAFC;--fp-n-fond:#F1F5F9;--fp-n-texte:#475569')
     expect(fbar).toContain('margin:-1px 0 14px') // 16 px d'écart de .wrap : 15 px après l'intro, 30 px avant les cartes
     expect(regleCarte('.fpills')).toContain('gap:10px')
     expect(regleCarte('.fp-dot')).toContain('width:8px;height:8px')
-    expect(regleCarte('.fp-n')).toBe('min-width:24px;height:22px;padding:0 6px;border-radius:7px;display:grid;place-items:center;background:var(--fp-n-fond);color:var(--fp-n-texte);font-size:12.5px;font-weight:700')
+    expect(regleCarte('.fp-n')).toBe('min-width:24px;height:22px;padding:0 6px;border-radius:7px;display:grid;place-items:center;background:var(--fp-n-fond);color:var(--fp-n-texte);font-size:calc(13.5 * var(--px-texte));font-weight:700')
     expect(regleCarte('.fpill.on')).toBe('background:#0F766E;border-color:#0F766E;color:#fff;box-shadow:0 4px 10px rgba(15,118,110,.22)')
     expect(regleCarte('.fpill.on .fp-n')).toBe('background:rgba(255,255,255,.22);color:#fff')
     expect(regleCarte('.fpill:not(.on):hover')).toBe('border-color:var(--fp-bord-fort);background:var(--fp-survol)')
     expect(regleCarte('.fbar2 .search')).toContain('height:40px')
     expect(regleCarte('.fbar2 .search')).toContain('border:1px solid var(--fp-bord-fort);border-radius:11px')
-    expect(regleCarte('.fbar2 .search input')).toBe('font-size:14px')
+    expect(regleCarte('.fbar2 .search input')).toBe('font-size:calc(15 * var(--px-texte))')
     // mode sombre : fonds sombres, textes clairs ; le filtre actif reste vert
     expect(MAQUETTE).toContain(':root[data-theme="dark"] .fbar2{--fp-fond:var(--surface);--fp-bord:var(--line)')
   })

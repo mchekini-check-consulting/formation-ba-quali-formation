@@ -227,12 +227,12 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
     expect(regle('.bib-entete')).toContain('border:1px solid var(--bib-bord)')
     expect(regle('.bib-entete')).toContain('border-radius:20px')
     expect(regle('.bib-entete')).not.toContain('border-left')
-    expect(regle('.bib-entete h2')).toContain('font-size:22px')
+    expect(regle('.bib-entete h2')).toContain('font-size:calc(22 * var(--px-texte))')
     expect(regle('.bib-entete h2')).toContain('font-weight:700')
     expect(regle('.modeles')).toContain('--bib-titre:#0F172A')
     const pastille = regle('.bib-pastille')
     for (const morceau of ['border-radius:999px', 'background:var(--bib-fond)', 'border:1px solid var(--bib-bord)',
-      'color:var(--bib-pastille)', 'font-size:max(12.5px,var(--texte-min))']) expect(pastille).toContain(morceau)
+      'color:var(--bib-pastille)', 'font-size:calc(13.5 * var(--px-texte))']) expect(pastille).toContain(morceau)
     expect(regle('.modeles')).toContain('--bib-pastille:#334155')
     expect(regle('.bib-pastilles')).toContain('flex-wrap:wrap') // passent à la ligne sur petit écran
     expect(regle('.bib-pastilles')).toContain('gap:8px')
@@ -245,7 +245,7 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
     expect(regle('.bib-entete-surtitre')).toContain('color:#0F766E')
     expect(regle('.bib-entete-surtitre::before')).toContain('border-radius:50%;background:#0F766E')
     expect(regle('.bib-entete-surtitre')).toContain('text-transform:uppercase')
-    expect(regle('.bib-entete-surtitre')).toContain('font-size:max(11px,var(--texte-min))')
+    expect(regle('.bib-entete-surtitre')).toContain('font-size:calc(12 * var(--px-texte))')
     expect(within(titre.closest('header')).queryByRole('button')).toBeNull() // pas de bouton dans le bandeau
     expect(screen.queryByRole('button', { name: '← Retour' })).toBeNull()
   })
@@ -539,7 +539,7 @@ describe('Nouvel accueil de la Bibliothèque', () => {
     expect(regle('.bib-rubrique-violet')).toContain('--c:#7C3AED')
     expect(regle('.bib-rubrique-haut')).not.toContain('background')
     expect(regle('.bib-rubrique-ic')).toContain('color:#fff')
-    expect(regle('.bib-rubrique b')).toContain('font-size:16px')
+    expect(regle('.bib-rubrique b')).toContain('font-size:calc(17 * var(--px-texte))')
     expect(regle('.bib-rubrique .bib-ouvrir')).toContain('color:var(--c)')
   })
 
@@ -655,8 +655,8 @@ describe('Accueil de la Bibliothèque v3 : cartes et tuiles', () => {
     expect(regle('.bib-ic-vert')).toBe('background:linear-gradient(135deg,#0F766E,#14B8A6)')
     expect(regle('.bib-ic-bleu')).toBe('background:linear-gradient(135deg,#2563EB,#60A5FA)')
     expect(regle('.bib-ic-violet')).toBe('background:linear-gradient(135deg,#7C3AED,#C084FC)')
-    expect(regle('.bib-rubrique-nombre strong')).toContain('font-size:30px;font-weight:700')
-    expect(regle('.bib-rubrique-texte')).toContain('font-size:13px')
+    expect(regle('.bib-rubrique-nombre strong')).toContain('font-size:calc(30 * var(--px-texte));font-weight:700')
+    expect(regle('.bib-rubrique-texte')).toContain('font-size:calc(14 * var(--px-texte))')
     expect(regle('.modeles')).toContain('--bib-texte:#475569')
     expect(regle('.bib-exemples span')).toContain('background:var(--bib-fond);border:1px solid var(--bib-bord2)')
     expect(regle('.modeles')).toContain('--bib-bord2:#E7ECF1')
@@ -664,8 +664,8 @@ describe('Accueil de la Bibliothèque v3 : cartes et tuiles', () => {
     // titres de section : petit carré vert de 28 px aux coins de 8 px devant le titre, titre 16 px gras
     expect(regle('.bib-titre-ic')).toContain('width:28px;height:28px;border-radius:8px')
     expect(regle('.bib-titre-ic')).toContain('background:#F0FDFA;border:1px solid #CCFBF1;color:#0F766E')
-    expect(regle('.bib-section-titre h2')).toContain('font-size:16px;font-weight:700')
-    expect(regle('.bib-cadre-tete h2')).toContain('font-size:16px;font-weight:700')
+    expect(regle('.bib-section-titre h2')).toContain('font-size:calc(17 * var(--px-texte));font-weight:700')
+    expect(regle('.bib-cadre-tete h2')).toContain('font-size:calc(17 * var(--px-texte));font-weight:700')
     expect(regle('.modeles')).toContain('--bib-gris:#64748B')
     // mode sombre : fonds sombres et textes clairs (mêmes couleurs d'icônes)
     expect(CSS).toContain(':root[data-theme="dark"] .modeles{--bib-fond:var(--surface-2)')
@@ -703,10 +703,10 @@ describe('Accueil de la Bibliothèque v3 : cartes et tuiles', () => {
     expect(regle('.bib-tuile')).toContain('border-radius:14px')
     expect(regle('.bib-tuile-formation .bib-tuile-initiales')).toBe('box-shadow:0 4px 10px color-mix(in srgb,var(--t1) 30%,transparent)')
     expect(regle('.bib-tuile-initiales')).toContain('width:34px;height:34px;border-radius:10px')
-    expect(regle('.bib-tuile-nom')).toContain('font-size:13.5px')
+    expect(regle('.bib-tuile-nom')).toContain('font-size:calc(14.5 * var(--px-texte))')
     // Bibliotheque-prototype-ouvrir : nombre de documents en texte gris, « Ouvrir → » en lien texte vert
-    expect(regle('.bib-tuile-formation .bib-tuile-sous')).toBe('min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--bib-gris);font-size:max(12px,var(--texte-min))')
-    expect(regle('.bib-tuile .bib-ouvrir')).toBe('gap:4px;color:#0F766E;font-size:max(12.5px,var(--texte-min))')
+    expect(regle('.bib-tuile-formation .bib-tuile-sous')).toBe('min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--bib-gris);font-size:calc(13 * var(--px-texte))')
+    expect(regle('.bib-tuile .bib-ouvrir')).toBe('gap:4px;color:#0F766E;font-size:calc(13.5 * var(--px-texte))')
     // « Créer un document » : bordure pointillée, « + » blanc dans un carré vert en dégradé
     expect(regle('.bib-tuile-creer')).toContain('border:1.5px dashed #C7D2DE')
     expect(regle('.bib-tuile-plus')).toContain('background:linear-gradient(135deg,#0F766E,#14B8A6);color:#fff')

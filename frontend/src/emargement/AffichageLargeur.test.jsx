@@ -49,11 +49,14 @@ describe('Échelle de l’interface (85 % sur ordinateur)', () => {
     for (const css of tousLesCss()) expect(css.replaceAll(/calc\(\d+(\.\d+)?v[hw] \/ var\(--echelle\)\)/g, '')).not.toMatch(/\d(\.\d+)?v[hw]\b/)
   })
 
-  it('aucun texte de moins de 13 px sans plancher : au moins 11 px à l’écran après réduction', () => {
+  // Demande BA du 13/12/2026 : le texte garde sa taille choisie malgré les 85 % (calc(N * var(--px-texte)) = N px à l'écran)
+  it('textes non réduits par les 85 % : toutes les tailles en calc(N * var(--px-texte)), au moins 11 px à l’écran', () => {
+    expect(INDEX).toContain(':root{--px-texte:1px}')
+    expect(INDEX).toContain('@media (min-width:761px){:root{--px-texte:calc(1px / .85)}}')
     for (const css of tousLesCss()) {
-      for (const [, taille] of css.matchAll(/font-size:(\d+(?:\.\d+)?)px/g)) expect(Number(taille)).toBeGreaterThanOrEqual(13)
+      expect(css).not.toMatch(/font-size: *(max\()?\d+(\.\d+)?px/)
+      for (const [, taille] of css.matchAll(/font-size: *calc\((\d+(?:\.\d+)?) \* var\(--px-texte\)\)/g)) expect(Number(taille)).toBeGreaterThanOrEqual(11)
     }
-    expect(11 / 0.85 * 0.85).toBeCloseTo(11) // --texte-min × échelle = 11 px à l'écran
   })
 })
 
@@ -74,7 +77,9 @@ describe('Menu latéral flottant', () => {
     const css = INDEX.replaceAll('\r\n', '\n') // fins de ligne Windows ou Linux
     expect(css).toContain('@media (min-width:761px){\n  .sidebar.reduite{width:68px;')
     expect(css).toContain('.sidebar.reduite [data-bulle]:hover::after{content:attr(data-bulle);')
-    expect(css).toContain('  .sidebar.ouverte{transform:none}\n  .sb-plier{display:none}')
+    expect(css).toContain('  .sidebar.ouverte{transform:none;box-shadow:var(--ombre-forte)}\n  .sb-plier{display:none}')
+    // Menu fermé sur téléphone : pas d'ombre, sinon elle déborde en bande grise sur le bord gauche (13/12/2026)
+    expect(css).toContain('transition:transform .2s,box-shadow .2s;box-shadow:none}')
   })
 })
 
@@ -194,7 +199,7 @@ describe('Choix de la période : boutons arrondis séparés', () => {
     const bouton = regle(EMARGEMENT, '.em-periode')
     expect(bouton).toContain('height:38px')
     expect(bouton).toContain('border-radius:999px')
-    expect(bouton).toContain('font-size:13px')
+    expect(bouton).toContain('font-size:calc(14 * var(--px-texte))')
     expect(regle(EMARGEMENT, '.em-periode-aujourdhui .em-periode-point')).toBe('background:#0F766E')
     expect(regle(EMARGEMENT, '.em-periode-avenir .em-periode-point')).toBe('background:#2563EB')
     expect(regle(EMARGEMENT, '.em-periode-point')).toContain('background:#94A3B8')
