@@ -61,7 +61,7 @@ async function ouvrirOnglet(options) {
 }
 const lignes = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
 // Maquette H1 : plus de nombre dans l'onglet ; le bandeau (noms des formateurs) est relu après un ajout
-const nombreOnglet = () => String(document.querySelectorAll('.fs-infos > span')[3].textContent.split(', ').length)
+const nombreOnglet = () => String(document.querySelectorAll('.fs-infos > li')[3].textContent.split(', ').length)
 const ouvrirMenu = (nom) => fireEvent.click(screen.getByRole('button', { name: `Actions pour ${nom}` }))
 
 describe('Onglet Formateurs de la fiche session (SCRUM-180)', () => {

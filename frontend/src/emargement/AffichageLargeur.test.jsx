@@ -45,7 +45,7 @@ describe('Échelle de l’interface (85 % sur ordinateur)', () => {
 
   it('les unités de fenêtre (vh, vw) sont toutes divisées par l’échelle : menu et fenêtres remplissent l’écran', () => {
     expect(regle(INDEX, '.app')).toContain('min-height:calc(100vh / var(--echelle))')
-    expect(regle(INDEX, '.sidebar')).toContain('height:calc(calc(100vh / var(--echelle)) - 24px)')
+    expect(regle(INDEX, '.sidebar')).toContain('height:calc(100vh / var(--echelle))')
     for (const css of tousLesCss()) expect(css.replaceAll(/calc\(\d+(\.\d+)?v[hw] \/ var\(--echelle\)\)/g, '')).not.toMatch(/\d(\.\d+)?v[hw]\b/)
   })
 
@@ -60,14 +60,15 @@ describe('Échelle de l’interface (85 % sur ordinateur)', () => {
   })
 })
 
-// Nouveau menu latéral flottant (Prototype-menu-lateral) : décollé du bord, hauteur de l'écran avec l'échelle, réduit à
-// 68 px en icônes (ordinateur seulement) ; téléphone : menu ouvert par ☰ comme avant
-describe('Menu latéral flottant', () => {
-  it('décollé du bord (12 px), hauteur de l’écran moins 24 px avec l’échelle, coins 18 px, bordure, ombre, 316 px', () => {
+// Menu latéral (Prototype-menu-lateral) collé au bord gauche depuis la maquette L3 (13/12/2026) : hauteur de l'écran avec
+// l'échelle, réduit à 68 px en icônes (ordinateur seulement) ; téléphone : menu ouvert par ☰ comme avant
+describe('Menu latéral collé au bord', () => {
+  it('collé au bord gauche, toute la hauteur de l’écran avec l’échelle, ombre à droite, 316 px ; bouton de réduction à l’intérieur', () => {
     const barre = regle(INDEX, '.sidebar')
-    for (const morceau of ['position:sticky', 'top:12px', 'width:316px', 'height:calc(calc(100vh / var(--echelle)) - 24px)',
-      'margin:12px 0 12px 12px', 'border:1px solid #E7ECF1', 'border-radius:18px',
-      'box-shadow:0 18px 40px rgba(15,23,42,.10),0 2px 6px rgba(15,23,42,.05)']) expect(barre).toContain(morceau)
+    for (const morceau of ['position:sticky', 'top:0', 'width:316px', 'height:calc(100vh / var(--echelle))', 'margin:0',
+      'border-radius:0', 'box-shadow:1px 0 0 #E2E8F0,6px 0 24px rgba(15,23,42,.07)']) expect(barre).toContain(morceau)
+    expect(regle(INDEX, '.sb-plier')).toContain('right:12px;top:24px')
+    expect(regle(INDEX, '.sidebar.reduite .sb-plier')).toContain('right:-12px') // menu réduit : bouton sur le bord
     expect(regle(INDEX, '.logo-badge')).toContain('background:linear-gradient(135deg,#0F766E,#06B6D4 60%,#6366F1)')
     expect(regle(INDEX, '.nav a,.nav .nav-a')).toContain('height:40px')
     expect(regle(INDEX, '.nav-ico')).toContain('width:30px;height:30px;border-radius:8px')
@@ -80,6 +81,8 @@ describe('Menu latéral flottant', () => {
     expect(css).toContain('  .sidebar.ouverte{transform:none;box-shadow:var(--ombre-forte)}\n  .sb-plier{display:none}')
     // Menu fermé sur téléphone : pas d'ombre, sinon elle déborde en bande grise sur le bord gauche (13/12/2026)
     expect(css).toContain('transition:transform .2s,box-shadow .2s;box-shadow:none}')
+    // Sur téléphone, le menu ouvert reste une carte arrondie
+    expect(css).toContain('margin:12px;border:1px solid #E7ECF1;border-radius:18px;z-index:20;')
   })
 })
 

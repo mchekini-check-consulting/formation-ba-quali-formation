@@ -144,7 +144,7 @@ describe('Modifier une session (SCRUM-36)', () => {
     fireEvent.click(within(panneau).getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(puts(fetchMock)).toHaveLength(0)
-    expect(screen.getByText('3 / 8 inscrits')).toBeTruthy()
+    expect(document.querySelector('.fs-info-inscrits').textContent).toBe('3 / 8 inscrits')
   })
 
   it('erreur du serveur sans champ (session devenue introuvable) -> message dans le panneau', async () => {
