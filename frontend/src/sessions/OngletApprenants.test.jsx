@@ -2,6 +2,13 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
+
+// Maquette M1 : plus de bouton « Ajouter des apprenants » dans la fiche ; le panneau est gardé pour resservir ailleurs.
+// Ces tests le vérifient toujours, avec l'option qui réaffiche le bouton.
+vi.mock('./OngletApprenants', async (importOriginal) => {
+  const original = await importOriginal()
+  return { ...original, OngletApprenants: (props) => <original.OngletApprenants {...props} ajoutPossible /> }
+})
 import { inscritVia, resumePlaces } from './regleFiche'
 
 // SCRUM-179 « Gérer les apprenants de la session » : GET /sessions/5/, GET / POST /sessions/5/apprenants/,
@@ -71,15 +78,30 @@ const nombreOnglet = () => document.querySelectorAll('.fs-infos > li')[2].textCo
 const ouvrirMenu = (nom) => fireEvent.click(screen.getByRole('button', { name: `Actions pour ${nom}` }))
 
 describe('Onglet Apprenants de la fiche session (SCRUM-179)', () => {
-  it('CA1 : les 3 inscrits avec leur entreprise (« Salarié · poste ») ou « Individuel »', async () => {
+  it('CA1 (maquette M1) : « • APPRENANTS », titre avec les places ; entreprise et « Salarié · poste », ou « Individuel »', async () => {
     await ouvrirOnglet()
+    expect(document.querySelector('.ap-tete .fs-petit-titre').textContent).toBe('Apprenants')
     expect(titre()).toBe('Apprenants · 3 / 8 · 5 places restantes')
-    expect(within(screen.getByRole('table')).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['', 'Nom', 'Inscrit via', ''])
+    expect(within(screen.getByRole('table')).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Apprenant', 'Inscrit via', 'Actions'])
     expect(texteLignes()).toEqual([
       'SLSophie Leroysophie@exemple.frAtelier LeroySalarié · Gérante',
       'CMCamille Martincamille@exemple.frSociété DurandSalarié · Cheffe de projet',
-      'TPThomas Petitthomas@exemple.frIndividuelDemandeur d’emploi',
+      'TPThomas Petitthomas@exemple.frIndividuel',
     ])
+    // Initiales sur un dégradé choisi à partir de l'identifiant (stable)
+    expect(lignes()[0].querySelector('.ap-initiales').className).toBe('ap-initiales ap-deg1')
+    const bouton = screen.getByRole('button', { name: 'Actions pour Sophie Leroy' })
+    expect([bouton.getAttribute('aria-haspopup'), bouton.getAttribute('aria-expanded')]).toEqual(['menu', 'false'])
+  })
+
+  it('maquette M1 : un seul menu ⋯ ouvert à la fois', async () => {
+    await ouvrirOnglet()
+    ouvrirMenu('Sophie Leroy')
+    const autre = screen.getByRole('button', { name: 'Actions pour Thomas Petit' })
+    fireEvent.mouseDown(autre)
+    fireEvent.click(autre)
+    expect(screen.getAllByRole('menu')).toHaveLength(1)
+    expect(autre.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('CA4 : retrait confirmé : l’apprenant disparaît de la liste', async () => {

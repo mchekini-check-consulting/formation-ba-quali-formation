@@ -87,13 +87,17 @@ describe('Menu latéral collé au bord', () => {
 })
 
 describe('Pleine largeur du logiciel', () => {
-  // Formations-nouvelle : le contenu commence à 12 px du menu, sans centrage, et prend toute la largeur (24 px à droite)
-  it('le contenu commence à 12 px du menu, sans largeur maximale ni centrage, 24 px de marge à droite', () => {
+  // Maquette M1 (13/12/2026, toutes les pages) : contenu « à plat » sur fond blanc, directement après le menu, jusqu'au bord
+  // droit, 24 px de marge sur les côtés ; barre du haut à plat (filet en bas, ni arrondi ni ombre)
+  it('contenu à plat sur fond blanc, sans largeur maximale ni centrage, 24 px sur les côtés ; barre du haut à plat', () => {
     const contenu = regle(INDEX, '.contenu')
     expect(contenu).not.toContain('max-width')
     expect(contenu).not.toContain('margin:0 auto')
     expect(contenu).toContain('margin:0')
-    expect(contenu).toContain('padding:12px 24px 48px 12px') // haut inchangé, 24 px à droite, 12 px du menu
+    expect(contenu).toContain('padding:0 24px 48px')
+    expect(contenu).toContain('background:var(--carte)')
+    const barre = regle(INDEX, '.topbar')
+    for (const morceau of ['margin:0 -24px 18px', 'padding:12px 24px', 'border-bottom:1px solid var(--line)', 'border-radius:0', 'box-shadow:none']) expect(barre).toContain(morceau)
     expect(regle(INDEX, '.contenu .wrap')).toBe('max-width:none;margin:0')
   })
 
