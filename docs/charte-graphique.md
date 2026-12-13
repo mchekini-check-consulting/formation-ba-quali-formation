@@ -29,12 +29,13 @@
 - Encadré d'erreur : fond #FEF2F2, bordure #FCA5A5, texte #991B1B.
 - Panneau latéral à droite pour les créations, fond assombri derrière.
 
-## Échelle de texte (demande BA du 11/12/2026)
-Texte courant 13,5 px ; titres de page 20 px ; titres de carte 14,5 à 16 px ; boutons et champs 13 px.
+## Échelle de texte (demande BA du 11/12/2026, agrandie d’un cran le 13/12/2026)
+Tailles vues à l’écran : texte courant 14,5 px ; titres de page 20 px ; titres de carte 15,5 à 17 px ; boutons et champs 14 px (tout texte sous 18 px : +1 px par rapport au 11/12).
 Les pages publiques (accueil, connexion, questionnaires des apprenants) gardent une base de 16 px.
 Sur ordinateur, tout le logiciel est affiché à 85 % (`--echelle` dans `frontend/src/index.css`) ; à partir de 1 600 px de
 large, l'échelle grandit avec l'écran (0,9 à 2) pour garder environ 1 700 px de largeur utile (demande BA du 13/12/2026).
 
+Le texte n'est pas réduit par les 85 % : toute taille s'écrit `calc(N * var(--px-texte))` pour N px à l'écran.
 ## Coque de l'application (maquette E3 « Barre flottante »)
 Jetons dans `frontend/src/index.css` : `--pri` #0F766E, `--pri-h` #115E59, `--pri-50` #F0FDFA, `--pri-100` #CCFBF1,
 `--ink2` #334155, `--muted` #64748B, `--faint` #94A3B8, `--line2` #F1F5F9, `--bg` #EEF2F6, `--notif` #DC2626 (pastille de
