@@ -9,7 +9,7 @@ vi.mock('./OngletApprenants', async (importOriginal) => {
   const original = await importOriginal()
   return { ...original, OngletApprenants: (props) => <original.OngletApprenants {...props} ajoutPossible /> }
 })
-import { inscritVia, resumePlaces } from './regleFiche'
+import { resumePlaces } from './regleFiche'
 
 // SCRUM-179 « Gérer les apprenants de la session » : GET /sessions/5/, GET / POST /sessions/5/apprenants/,
 // DELETE /sessions/5/apprenants/<id>/ et GET /apprenants/ simulés, compte connecté
@@ -78,15 +78,15 @@ const nombreOnglet = () => document.querySelectorAll('.fs-infos > li')[2].textCo
 const ouvrirMenu = (nom) => fireEvent.click(screen.getByRole('button', { name: `Actions pour ${nom}` }))
 
 describe('Onglet Apprenants de la fiche session (SCRUM-179)', () => {
-  it('CA1 (maquette M1) : « • APPRENANTS », titre avec les places ; entreprise et « Salarié · poste », ou « Individuel »', async () => {
+  it('CA1 (maquette M1, sans « Inscrit via » depuis le 13/12/2026) : « • APPRENANTS », titre avec les places ; initiales, nom, e-mail', async () => {
     await ouvrirOnglet()
     expect(document.querySelector('.ap-tete .fs-petit-titre').textContent).toBe('Apprenants')
     expect(titre()).toBe('Apprenants · 3 / 8 · 5 places restantes')
-    expect(within(screen.getByRole('table')).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Apprenant', 'Inscrit via', 'Actions'])
+    expect(within(screen.getByRole('table')).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Apprenant', 'Actions'])
     expect(texteLignes()).toEqual([
-      'SLSophie Leroysophie@exemple.frAtelier LeroySalarié · Gérante',
-      'CMCamille Martincamille@exemple.frSociété DurandSalarié · Cheffe de projet',
-      'TPThomas Petitthomas@exemple.frIndividuel',
+      'SLSophie Leroysophie@exemple.fr',
+      'CMCamille Martincamille@exemple.fr',
+      'TPThomas Petitthomas@exemple.fr',
     ])
     // Initiales sur un dégradé choisi à partir de l'identifiant (stable)
     expect(lignes()[0].querySelector('.ap-initiales').className).toBe('ap-initiales ap-deg1')
@@ -288,10 +288,8 @@ describe('Panneau « Ajouter des apprenants » (SCRUM-179, maquettes 04 à 06)',
 })
 
 describe('Textes de l’onglet Apprenants', () => {
-  it('places restantes, session sans nombre de places, « Inscrit via » sans statut', () => {
+  it('places restantes, session sans nombre de places', () => {
     expect(resumePlaces({ nombre_places: null, apprenants: [SOPHIE] })).toBe('1 inscrit')
     expect(resumePlaces({ nombre_places: 2, apprenants: [SOPHIE, THOMAS] })).toBe('2 / 2 · 0 place restante')
-    expect(inscritVia(inscrit(9, 'Eva', 'Blanc'))).toEqual({ titre: 'Individuel', detail: '' })
-    expect(inscritVia(inscrit(9, 'Eva', 'Blanc', { entreprise: 'Ancienne SARL' }))).toEqual({ titre: 'Ancienne SARL', detail: '' })
   })
 })

@@ -6,7 +6,7 @@ import PanneauApprenant from '../apprenants/PanneauApprenant'
 import { FenetreApprenantAjoute } from './FenetreApprenantAjoute'
 import { FenetreDestinataires } from './FenetreDestinataires'
 import { fenetreUtile, messageRetrait, noteHistorique, textesRetrait } from './regleArrivee'
-import { detailApprenant, filtrerApprenants, inscritVia, placesRestantes, resumePlaces } from './regleFiche'
+import { detailApprenant, filtrerApprenants, placesRestantes, resumePlaces } from './regleFiche'
 import {
   ajouterApprenantsSession, apercuRetrait, apprenantsSession, envoisSession, initiales, listerApprenants, retirerApprenantSession,
 } from './serviceApi'
@@ -205,7 +205,7 @@ export function PanneauAjout({ titreSession, donnees, onFermer, onAjouter }) {
 }
 
 // SCRUM-179 (maquettes SCRUM-179_01 à 04), présentation de la maquette M1 : onglet Apprenants de la fiche session, posé
-// sur le fond blanc. Liste des inscrits (« Inscrit via » : entreprise ou « Individuel »), retrait confirmé (jamais le
+// sur le fond blanc. Liste des inscrits (sans colonne « Inscrit via », demande BA du 13/12/2026), retrait confirmé (jamais le
 // dernier apprenant). M1 (décision produit) : plus d'ajout depuis l'onglet. Le panneau « Ajouter des apprenants » et ses
 // appels sont gardés pour resservir ailleurs : `ajoutPossible` réaffiche le bouton (faux dans la fiche).
 // `onModifie` : appelé après un ajout ou un retrait, pour mettre à jour l'en-tête et le nombre de l'onglet.
@@ -306,12 +306,10 @@ export function OngletApprenants({ sessionId, titreSession, onModifie, lectureSe
       {message && <p className="oa-message" role="alert">{message}</p>}
       <table className="ap-table">
         <thead>
-          <tr><th scope="col">Apprenant</th><th scope="col">Inscrit via</th><th scope="col"><span className="ap-cache">Actions</span></th></tr>
+          <tr><th scope="col">Apprenant</th><th scope="col"><span className="ap-cache">Actions</span></th></tr>
         </thead>
         <tbody>
-          {donnees.apprenants.map((a) => {
-            const via = inscritVia(a)
-            return (
+          {donnees.apprenants.map((a) => (
               <tr key={a.id}>
                 <td>
                   <div className="ap-qui">
@@ -319,22 +317,11 @@ export function OngletApprenants({ sessionId, titreSession, onModifie, lectureSe
                     <span className="ap-textes"><b>{nomComplet(a)}</b><span>{a.email}</span></span>
                   </div>
                 </td>
-                <td className="ap-col-via">
-                  {a.entreprise
-                    ? (
-                      <div className="ap-via">
-                        <span className="ap-immeuble" aria-hidden="true"><Icone nom="batiment" taille={15} /></span>
-                        <span className="ap-textes"><b>{via.titre}</b>{via.detail && <span>{via.detail}</span>}</span>
-                      </div>
-                    )
-                    : <span className="ap-individuel"><Icone nom="personne" taille={13} epaisseur={2.4} />Individuel</span>}
-                </td>
                 <td className="ap-col-actions">
                   {!lectureSeule && <MenuLigne apprenant={a} onRetirer={demanderRetrait} classe="ap-points" corbeille />}
                 </td>
               </tr>
-            )
-          })}
+          ))}
         </tbody>
       </table>
       {succes?.note && <p className="ar-historique">{succes.note}</p>}
