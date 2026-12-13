@@ -532,7 +532,9 @@ class SessionService:
     def _jours_session(session, demi_journees):
         """Maquette L3 (calendrier de l'Aperçu) : jours de la session, dans l'ordre et sans doublon ; ceux du planning
         (demi-journées) s'il est saisi, sinon les jours ouvrés du premier au dernier jour (RG-E02)."""
-        from quali_formation.emargement import jours_de_formation  # import ici : emargement importe ce module
+        from quali_formation.emargement import (
+            jours_de_formation,  # import ici : emargement importe ce module
+        )
         return sorted({d['date'] for d in demi_journees}) or jours_de_formation(session)
 
     @staticmethod
