@@ -4,7 +4,14 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
-import { detailFormateur, intervient } from './regleFiche'
+import { detailFormateur, intervient, periodeIntervention } from './regleFiche'
+
+// Maquette O6 : plus de bouton « Ajouter des formateurs » dans la fiche ; le panneau est gardé pour resservir ailleurs.
+// Ces tests le vérifient toujours, avec l'option qui réaffiche le bouton.
+vi.mock('./OngletFormateurs', async (importOriginal) => {
+  const original = await importOriginal()
+  return { ...original, OngletFormateurs: (props) => <original.OngletFormateurs {...props} ajoutPossible /> }
+})
 
 // SCRUM-180 « Gérer les formateurs de la session » : GET /sessions/5/, GET / POST /sessions/5/formateurs/,
 // DELETE /sessions/5/formateurs/<id>/ et GET /formateurs/ simulés, compte connecté
@@ -59,23 +66,27 @@ async function ouvrirOnglet(options) {
   await screen.findByRole('heading', { level: 2, name: /Formateurs/ })
   return fetchMock
 }
-const lignes = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
+const lignes = () => within(screen.getByRole('list', { name: 'Formateurs de la session' })).getAllByRole('listitem')
 // Maquette H1 : plus de nombre dans l'onglet ; le bandeau (noms des formateurs) est relu après un ajout
 const nombreOnglet = () => String(document.querySelectorAll('.fs-infos > li')[3].textContent.split(', ').length)
 const ouvrirMenu = (nom) => fireEvent.click(screen.getByRole('button', { name: `Actions pour ${nom}` }))
 
 describe('Onglet Formateurs de la fiche session (SCRUM-180)', () => {
-  it('CA1 : session de 3 jours et 1 formateur : « 3 jours » et les dates', async () => {
+  it('CA1 (maquette O6) : « • FORMATEURS », « Formateurs · 1 » ; liste sans en-têtes ; « 3 jours · du … au … »', async () => {
     await ouvrirOnglet()
+    expect(document.querySelector('.ap-tete .fs-petit-titre').textContent).toBe('Formateurs')
     expect(screen.getByRole('heading', { level: 2, name: /Formateurs/ }).textContent).toBe('Formateurs · 1')
-    expect(within(screen.getByRole('table')).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['', 'Nom', 'Intervient', ''])
-    // SCRUM-264 : « Renvoyer le lien » et « Copier le lien » d'émargement sur la ligne
-    expect(lignes().map((r) => r.textContent)).toEqual(['NHNadia Haddadnadia@exemple.fr3 joursdu 03/12 au 05/12/2026Renvoyer le lienCopier le lien'])
+    expect(screen.queryByRole('table')).toBeNull()
+    // SCRUM-264 : « Renvoyer le lien » et « Copier le lien » d'émargement sur la ligne (gardés, choix de la BA)
+    expect(lignes().map((r) => r.textContent)).toEqual(['NHNadia Haddadnadia@exemple.frIntervient : 3 jours · du 03/12/2026 au 05/12/2026Renvoyer le lienCopier le lien'])
+    expect(lignes()[0].querySelector('.ap-initiales').className).toMatch(/ap-deg\d/)
+    const bouton = screen.getByRole('button', { name: 'Actions pour Nadia Haddad' })
+    expect(bouton.getAttribute('aria-haspopup')).toBe('menu')
   })
 
   it('session d’un jour : « 1 jour » et « le 03/12/2026 »', async () => {
     await ouvrirOnglet({ unJour: true })
-    expect(lignes()[0].textContent).toContain('1 jourle 03/12/2026')
+    expect(lignes()[0].textContent).toContain('1 jour · le 03/12/2026')
   })
 
   it('CA2 : ajout d’un formateur : il apparaît et le nombre de l’onglet est mis à jour', async () => {
@@ -273,10 +284,8 @@ describe('Onglet Formateurs : boutons alignés', () => {
 
   it('dans l’ordre : Renvoyer le lien, Copier le lien, le trait, « ⋯ » ; icônes ; noms lus', async () => {
     await ouvrirOnglet()
-    const cellule = lignes()[0].lastElementChild
-    expect(cellule.className).toBe('oa-col-actions oa-col-actions--liens')
-    const rangee = cellule.firstElementChild
-    expect(rangee.className).toBe('oa-actions-liens')
+    const rangee = lignes()[0].lastElementChild
+    expect(rangee.className).toBe('oa-actions-liens of-actions')
     expect([...rangee.children].map((e) => e.className)).toEqual(['em-lien-formateur', 'oa-separateur', 'oa-menu'])
     const [renvoyer, copier] = within(rangee).getAllByRole('button').slice(0, 2)
     expect([renvoyer.getAttribute('aria-label'), copier.getAttribute('aria-label')]).toEqual(['Renvoyer le lien par e-mail', 'Copier le lien'])
@@ -300,5 +309,24 @@ describe('Onglet Formateurs : boutons alignés', () => {
     for (const morceau of ['height:34px', 'border-radius:8px', 'font-size:calc(14 * var(--px-texte))', 'font-weight:600']) expect(bouton).toContain(morceau)
     expect(regle(emargement, '.em-lien-btn svg')).toContain('color:#0F766E')
     expect(emargement).toMatch(/@media \(max-width:900px\)\{\s*\.em-lien-btn\{width:34px;padding:0;justify-content:center\}\s*\.em-lien-texte\{position:absolute/)
+  })
+})
+
+describe('Pastille « Intervient » (maquette O6)', () => {
+  it('« 5 jours · du 07/12/2026 au 11/12/2026 », « 1 jour · le 07/12/2026 », « — » si une donnée manque', () => {
+    expect(periodeIntervention({ date_debut: '2026-12-07', date_fin: '2026-12-11', nombre_jours: 5 })).toBe('5 jours · du 07/12/2026 au 11/12/2026')
+    expect(periodeIntervention({ date_debut: '2026-12-07', date_fin: '2026-12-07', nombre_jours: 1 })).toBe('1 jour · le 07/12/2026')
+    expect(periodeIntervention({ date_debut: '2026-12-07', date_fin: null, nombre_jours: 1 })).toBe('—')
+  })
+})
+
+describe('Onglet Formateurs dans la fiche (maquette O6)', () => {
+  it('plus de bouton « Ajouter des formateurs » (le panneau reste dans le code)', async () => {
+    simulerBackend()
+    const { OngletFormateurs } = await vi.importActual('./OngletFormateurs')
+    const session = { id: 5, formation_intitule: 'Excel avancé', date_debut: '2026-12-03', date_fin: '2026-12-05', nombre_jours: 3 }
+    render(<OngletFormateurs session={session} onModifie={() => {}} />)
+    await screen.findByRole('heading', { level: 2, name: 'Formateurs · 1' })
+    expect(screen.queryByRole('button', { name: /Ajouter des formateurs/ })).toBeNull()
   })
 })

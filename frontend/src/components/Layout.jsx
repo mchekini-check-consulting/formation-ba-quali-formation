@@ -132,7 +132,7 @@ function Layout() {
           {/* SCRUM-209 : menu rangé par sections ; une couleur par section */}
           <nav className="nav" aria-label="Menu principal">
             {SECTIONS_MENU.map((section) => (
-              <div className="nav-section" key={section.entrees[0].code} style={{ '--c': section.couleur }}>
+              <div className="nav-section" key={section.entrees[0].code} style={{ '--c': section.couleur, '--c-fond': section.fond, '--c-encre': section.encre, '--c-pastille': section.pastille }}>
                 {section.titre && <p className="nav-titre"><i aria-hidden="true" />{section.titre}</p>}
                 {section.entrees.map((e) => <EntreeMenu entree={e} compteurs={compteurs} onClick={fermerMenu} key={e.code} />)}
               </div>

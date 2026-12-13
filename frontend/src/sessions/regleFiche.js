@@ -115,6 +115,14 @@ const jourMoisFr = (iso) => dateFr(iso).slice(0, 5)
 
 // Colonne « Intervient », d'après les dates de la session : « 3 jours » et « du 03/12 au 05/12/2026 » ;
 // une session d'un jour : « 1 jour » et « le 10/12/2026 »
+// Maquette O6 : pastille « Intervient » de l'onglet Formateurs, dates complètes : « 5 jours · du 07/12/2026 au 11/12/2026 »,
+// « 1 jour · le 07/12/2026 » ; « — » si une donnée manque
+export function periodeIntervention({ date_debut: debut, date_fin: fin, nombre_jours: n }) {
+  if (!debut || !fin || !n) return '—'
+  const duree = `${n} ${n > 1 ? 'jours' : 'jour'}`
+  return debut === fin ? `${duree} · le ${dateFr(debut)}` : `${duree} · du ${dateFr(debut)} au ${dateFr(fin)}`
+}
+
 export function intervient({ date_debut: debut, date_fin: fin, nombre_jours: n }) {
   return {
     duree: `${n} ${n > 1 ? 'jours' : 'jour'}`,

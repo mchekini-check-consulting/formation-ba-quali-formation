@@ -47,7 +47,7 @@ describe('Menu latéral (SCRUM-209)', () => {
       'E-learningBientôt', 'Paramètres',
     ])
     expect([...menu().querySelectorAll('.nav-section')].map((e) => e.style.getPropertyValue('--c')))
-      .toEqual(['#0F766E', '#0D9488', '#7C3AED', '#2563EB', '#059669', '#64748B'])
+      .toEqual(['#0F766E', '#0F766E', '#7C3AED', '#2563EB', '#059669', '#64748B']) // Formations : vert de la maquette O6
     const ia = within(menu()).getByText('Agent IA').closest('.nav-bientot')
     expect(ia.className).toBe('nav-a nav-bientot nav-ia')
     expect(ia.querySelector('.nav-ico svg')).toBeTruthy()
