@@ -39,6 +39,8 @@ class FicheSessionTests(TestCase):
         fiche = reponse.json()
         # SCRUM-267 : demi-journées du Planning (vérifiées dans test_horaires_feuille_emargement)
         self.assertEqual(len(fiche.pop('demi_journees')), 4)  # jeudi 3 et vendredi 4 (samedi 5 : pas de feuille)
+        # Maquette L3 : jours du calendrier de l'Aperçu, ceux du planning (le samedi n'en fait pas partie)
+        self.assertEqual(fiche.pop('jours'), ['2026-12-03', '2026-12-04'])
         self.assertEqual(fiche, {
             'id': self.session.pk, 'formation_id': self.formation.pk, 'formation_intitule': 'Excel avancé',
             'date_debut': '2026-12-03', 'date_fin': '2026-12-05', 'heure_debut': None, 'heure_fin': None,
@@ -94,3 +96,18 @@ class FicheSessionTests(TestCase):
     def test_non_connecte_401(self):
         self.client.logout()
         self.assertEqual(self.lire().status_code, 401)
+
+
+class JoursSessionTests(TestCase):
+    """Maquette L3 : jours du calendrier de l'Aperçu (planning s'il existe, sinon jours ouvrés)."""
+
+    def test_jours_du_planning_dans_l_ordre_sans_doublon(self):
+        from quali_formation.services import SessionService
+        demi_journees = [{'date': date(2026, 12, 8)}, {'date': date(2026, 12, 7)}, {'date': date(2026, 12, 8)}]
+        self.assertEqual(SessionService._jours_session(None, demi_journees), [date(2026, 12, 7), date(2026, 12, 8)])
+
+    def test_sans_planning_jours_ouvres_entre_debut_et_fin(self):
+        from quali_formation.services import SessionService
+        session = Session(date_debut=date(2026, 12, 4), date_fin=date(2026, 12, 8))  # vendredi au mardi
+        self.assertEqual(SessionService._jours_session(session, []),
+                         [date(2026, 12, 4), date(2026, 12, 7), date(2026, 12, 8)])

@@ -19,7 +19,7 @@ import { OngletFormateurs } from './OngletFormateurs'
 import { OngletPlanning } from './OngletPlanning'
 import { PanneauModifierSession } from './PanneauModifierSession'
 import { estAnnulee, messageAnnulation } from './regleAnnulation'
-import { ligneBandeau, ONGLETS_FICHE } from './regleFiche'
+import { ONGLETS_FICHE, pastillesEnTete } from './regleFiche'
 import { dateFr, envoisSession, ficheSession } from './serviceApi'
 import './sessions.css'
 
@@ -109,12 +109,25 @@ function Fiche({ id }) {
   const annulee = estAnnulee(session)
   return (
     <div className="wrap fs-page">
-      {/* Maquette H1 : bandeau vert (retour aux sessions, titre, ligne d'informations, actions) */}
+      {/* Maquette L3 : en-tête clair (« ‹ Sessions » et petit titre « • SESSION », intitulé, pastilles d'information,
+          actions à droite) */}
       <header className="fs-bandeau">
-        <Link className="fs-bandeau-retour" to="/sessions" aria-label="Retour aux sessions"><Icone nom="gauche" taille={16} epaisseur={2.4} /></Link>
         <div className="fs-bandeau-texte">
+          <div className="fs-bandeau-haut">
+            <Link className="fs-bandeau-retour" to="/sessions"><Icone nom="gauche" taille={13} epaisseur={2.4} />Sessions</Link>
+            <span className="fs-petit-titre">Session</span>
+          </div>
           <h1>{session.formation_intitule}{annulee && <span className="pill fs-badge-annulee">Annulée</span>}</h1>
-          <p className="fs-infos">{ligneBandeau(session).map((texte, i) => <span key={i}>{texte}</span>)}</p>
+          <ul className="fs-infos" aria-label="Informations de la session">
+            {pastillesEnTete(session).map((p) => (
+              <li key={p.cle} className={`fs-info fs-info-${p.cle}`}>
+                {p.nombre === undefined
+                  ? <span className="fs-info-ic" aria-hidden="true"><Icone nom={p.icone} taille={11} epaisseur={2.6} /></span>
+                  : <><span className="fs-info-n">{p.nombre}</span>{' '}</>}
+                {p.texte}
+              </li>
+            ))}
+          </ul>
         </div>
         {/* SCRUM-32 : session annulée en lecture seule : ni « Modifier la session », ni menu « ⋯ » */}
         {!annulee && (

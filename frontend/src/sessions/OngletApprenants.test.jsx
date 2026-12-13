@@ -67,7 +67,7 @@ const lignes = () => within(screen.getByRole('table')).getAllByRole('row').slice
 const texteLignes = () => lignes().map((r) => r.textContent)
 const titre = () => screen.getByRole('heading', { level: 2, name: /Apprenants/ }).textContent
 // Maquette H1 : plus de nombre dans l'onglet ; le bandeau (« 3 / 8 inscrits ») est relu après un ajout ou un retrait
-const nombreOnglet = () => document.querySelectorAll('.fs-infos > span')[2].textContent.split(' ')[0]
+const nombreOnglet = () => document.querySelectorAll('.fs-infos > li')[2].textContent.split(' ')[0]
 const ouvrirMenu = (nom) => fireEvent.click(screen.getByRole('button', { name: `Actions pour ${nom}` }))
 
 describe('Onglet Apprenants de la fiche session (SCRUM-179)', () => {
@@ -193,7 +193,7 @@ describe('Panneau « Ajouter des apprenants » (SCRUM-179, maquettes 04 à 06)',
     expect(lignes()).toHaveLength(5)
     expect(titre()).toBe('Apprenants · 5 / 8 · 3 places restantes')
     await waitFor(() => expect(nombreOnglet()).toBe('5'))
-    expect(screen.getByText('5 / 8 inscrits')).toBeTruthy()
+    expect(document.querySelector('.fs-info-inscrits').textContent).toBe('5 / 8 inscrits')
   })
 
   it('dépassement des places restantes : message et bouton désactivé, sans appel', async () => {
@@ -252,7 +252,7 @@ describe('Panneau « Ajouter des apprenants » (SCRUM-179, maquettes 04 à 06)',
     await waitFor(() => expect(lignes()).toHaveLength(4))
     expect(screen.getByText('Zoé Roux')).toBeTruthy()
     await waitFor(() => expect(nombreOnglet()).toBe('4'))
-    expect(screen.getByText('4 / 8 inscrits')).toBeTruthy()
+    expect(document.querySelector('.fs-info-inscrits').textContent).toBe('4 / 8 inscrits')
   })
 
   it('inscription refusée après la création : l’apprenant reste créé et un message l’indique', async () => {
