@@ -73,12 +73,21 @@ describe('Menu latéral flottant', () => {
 })
 
 describe('Pleine largeur du logiciel', () => {
-  // Maquette E3 : contenu limité à 1 180 px et centré, même marge à gauche et à droite
-  it('le contenu fait 1 180 px au plus, centré à côté du menu, même marge à gauche et à droite', () => {
+  // Formations-nouvelle : le contenu commence à 12 px du menu, sans centrage, et prend toute la largeur (24 px à droite)
+  it('le contenu commence à 12 px du menu, sans largeur maximale ni centrage, 24 px de marge à droite', () => {
     const contenu = regle(INDEX, '.contenu')
-    expect(contenu).toContain('max-width:calc(1180px + 48px)')
-    expect(contenu).toContain('margin:0 auto')
-    expect(contenu).toContain('padding:12px 24px 48px')
+    expect(contenu).not.toContain('max-width')
+    expect(contenu).not.toContain('margin:0 auto')
+    expect(contenu).toContain('margin:0')
+    expect(contenu).toContain('padding:12px 24px 48px 12px') // haut inchangé, 24 px à droite, 12 px du menu
+    expect(regle(INDEX, '.contenu .wrap')).toBe('max-width:none;margin:0')
+  })
+
+  it('aucune page ne garde sa propre largeur maximale centrée (Bibliothèque, fiche session)', () => {
+    expect(lire('src/styles/modeles.css')).not.toContain('.contenu:has(> .modeles)')
+    const fichePage = regle(lire('src/sessions/sessions.css'), '.fs-page')
+    expect(fichePage).not.toContain('max-width')
+    expect(fichePage).not.toContain('margin:0 auto')
   })
 
   it('le formulaire de la formation garde une largeur de lecture, aligné à gauche', () => {

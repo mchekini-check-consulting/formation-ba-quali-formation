@@ -156,7 +156,7 @@ a.sp-formation::after{content:"";position:absolute;inset:0;border-radius:14px}
    Contenu limité à 1 120 px, centré, 16 px entre les blocs. */
 /* Les blocs de la fiche sont espacés de 16 px : la marge haute propre au contenu de chaque onglet n'est plus utile */
 #fs-panneau>:first-child{margin-top:0}
-.fs-page{gap:16px;max-width:1120px;width:100%;margin:0 auto;--fs-secondaire:#64748B;--fs-pastille-active:#CCFBF1}
+.fs-page{gap:16px;width:100%;--fs-secondaire:#64748B;--fs-pastille-active:#CCFBF1}
 :root[data-theme="dark"] .fs-page{--fs-secondaire:var(--ink-3);--fs-pastille-active:var(--brand-soft)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .fs-page{--fs-secondaire:var(--ink-3);--fs-pastille-active:var(--brand-soft)}}
 /* Lien de retour des pages sans bandeau (chargement, session introuvable, feuilles d'émargement) */

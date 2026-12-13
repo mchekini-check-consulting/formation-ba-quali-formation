@@ -87,8 +87,9 @@ svg{flex-shrink:0}
 
 /* ---------- Barre latérale flottante : toute la hauteur de la fenêtre, fixe au défilement, défile en interne ---------- */
 
-/* ---------- Contenu : 1 180 px au plus, centré ; 22 px entre l'en-tête et la page ---------- */
-.contenu{flex:1 1 auto;min-width:0;max-width:calc(1180px + 48px);margin:0 auto;padding:12px 24px 48px}
+/* ---------- Contenu : à 12 px du menu, sans centrage, toute la largeur avec 24 px à droite (Formations-nouvelle) ;
+   22 px entre l'en-tête et la page ---------- */
+.contenu{flex:1 1 auto;min-width:0;margin:0;padding:12px 24px 48px 12px}
 /* Les pages remplissent la zone de contenu */
 .contenu .wrap{max-width:none;margin:0}
 /* En-tête : carte blanche. À gauche le titre de la page et, à droite, ses boutons (déposés par la page dans
