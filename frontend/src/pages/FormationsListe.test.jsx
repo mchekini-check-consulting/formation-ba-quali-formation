@@ -283,6 +283,54 @@ describe('Cartes plus petites (Formations-nouvelle)', () => {
   })
 })
 
+// Formations-filtres-prototype : filtres en « boutons », recherche de la même hauteur, plus d'espace avant les cartes
+describe('Filtres en boutons (Formations-filtres-prototype)', () => {
+  it('chaque filtre affiche son nom et son nombre ; le filtre actif est marqué ; les filtres et la recherche marchent', async () => {
+    const { container } = await afficherListe()
+    const boutons = within(screen.getByRole('toolbar', { name: 'Filtrer par statut' })).getAllByRole('button')
+    // nom, nombre dans son petit carré, point de couleur devant (sauf « Toutes »)
+    expect(boutons.map((b) => b.textContent.replace(/\d+$/, ''))).toEqual(['Toutes', 'Brouillons', 'Incomplètes', 'Validées', 'Archivées'])
+    expect(boutons.map((b) => b.querySelector('.fp-n').textContent).slice(0, 2)).toEqual(['9', '2'])
+    expect(boutons[3].querySelector('.fp-n').textContent).toBe('5')
+    expect(boutons.map((b) => Boolean(b.querySelector('.fp-dot')))).toEqual([false, true, true, true, true])
+    expect(boutons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false'])
+    expect(boutons[0].className).toBe('fpill on')
+    fireEvent.click(filtre('Validées'))
+    expect(filtre('Validées').className).toBe('fpill on')
+    expect(filtre('Validées').getAttribute('aria-pressed')).toBe('true')
+    expect(filtre('Toutes').getAttribute('aria-pressed')).toBe('false')
+    expect(titres(container)).toHaveLength(5)
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Rechercher une formation' }), { target: { value: 'excel' } })
+    expect(titres(container)).toEqual(['Excel avancé'])
+  })
+
+  it('styles : boutons de 40 px, nombre dans un petit carré, actif en vert, recherche assortie, 15 px et 30 px d’espace', () => {
+    const fpill = regleCarte('.fpill')
+    for (const morceau of ['height:40px', 'padding:0 14px', 'border-radius:11px', 'border:1px solid var(--fp-bord)', 'background:var(--fp-fond)',
+      'color:var(--fp-texte)', 'font-size:14.5px', 'font-weight:600', 'box-shadow:0 1px 2px rgba(15,23,42,.05)']) expect(fpill).toContain(morceau)
+    const fbar = regleCarte('.fbar2')
+    expect(fbar).toContain('--fp-fond:#fff;--fp-bord:#E2E8F0;--fp-bord-fort:#CBD5E1;--fp-texte:#334155;--fp-survol:#F8FAFC;--fp-n-fond:#F1F5F9;--fp-n-texte:#475569')
+    expect(fbar).toContain('margin:-1px 0 14px') // 16 px d'écart de .wrap : 15 px après l'intro, 30 px avant les cartes
+    expect(regleCarte('.fpills')).toContain('gap:10px')
+    expect(regleCarte('.fp-dot')).toContain('width:8px;height:8px')
+    expect(regleCarte('.fp-n')).toBe('min-width:24px;height:22px;padding:0 6px;border-radius:7px;display:grid;place-items:center;background:var(--fp-n-fond);color:var(--fp-n-texte);font-size:12.5px;font-weight:700')
+    expect(regleCarte('.fpill.on')).toBe('background:#0F766E;border-color:#0F766E;color:#fff;box-shadow:0 4px 10px rgba(15,118,110,.22)')
+    expect(regleCarte('.fpill.on .fp-n')).toBe('background:rgba(255,255,255,.22);color:#fff')
+    expect(regleCarte('.fpill:not(.on):hover')).toBe('border-color:var(--fp-bord-fort);background:var(--fp-survol)')
+    expect(regleCarte('.fbar2 .search')).toContain('height:40px')
+    expect(regleCarte('.fbar2 .search')).toContain('border:1px solid var(--fp-bord-fort);border-radius:11px')
+    expect(regleCarte('.fbar2 .search input')).toBe('font-size:14px')
+    // mode sombre : fonds sombres, textes clairs ; le filtre actif reste vert
+    expect(MAQUETTE).toContain(':root[data-theme="dark"] .fbar2{--fp-fond:var(--surface);--fp-bord:var(--line)')
+  })
+
+  it('la loupe est à gauche de la recherche', async () => {
+    await afficherListe()
+    const recherche = screen.getByRole('searchbox', { name: 'Rechercher une formation' }).closest('label')
+    expect(recherche.firstElementChild.tagName.toLowerCase()).toBe('svg')
+  })
+})
+
 describe('Liste : erreur de chargement', () => {
   it('personne n’est connecté : le message et le lien « Se connecter »', async () => {
     const espion = vi.spyOn(service, 'listerFormations').mockRejectedValue(new service.ErreurMetier('NON_CONNECTE', "Vous n'êtes pas connecté."))
