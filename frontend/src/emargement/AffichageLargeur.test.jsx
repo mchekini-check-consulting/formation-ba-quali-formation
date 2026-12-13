@@ -28,11 +28,11 @@ function afficher(f) {
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('Pleine largeur du logiciel', () => {
-  // Maquette E3 : contenu limité à 1 180 px et centré, même marge à gauche et à droite
-  it('le contenu fait 1 180 px au plus, centré à côté du menu, même marge à gauche et à droite', () => {
+  // Demande BA du 13/12/2026 : plus aucun vide sur les côtés, le contenu prend toute la largeur à côté du menu
+  it('le contenu prend toute la largeur à côté du menu, sans largeur maximale', () => {
     const contenu = regle(INDEX, '.contenu')
-    expect(contenu).toContain('max-width:calc(1180px + 48px)')
-    expect(contenu).toContain('margin:0 auto')
+    expect(contenu).not.toContain('max-width')
+    expect(contenu).toContain('margin:0;')
     expect(contenu).toContain('padding:12px 24px 48px')
   })
 
@@ -134,7 +134,7 @@ describe('Choix de la période : boutons arrondis séparés', () => {
     const bouton = regle(EMARGEMENT, '.em-periode')
     expect(bouton).toContain('height:38px')
     expect(bouton).toContain('border-radius:999px')
-    expect(bouton).toContain('font-size:13px')
+    expect(bouton).toContain('font-size:14px')
     expect(regle(EMARGEMENT, '.em-periode-aujourdhui .em-periode-point')).toBe('background:#0F766E')
     expect(regle(EMARGEMENT, '.em-periode-avenir .em-periode-point')).toBe('background:#2563EB')
     expect(regle(EMARGEMENT, '.em-periode-point')).toContain('background:#94A3B8')
