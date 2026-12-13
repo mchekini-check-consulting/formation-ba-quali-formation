@@ -139,8 +139,9 @@ test('la carte « Signature électronique » est assez large et ses boutons ne s
     })
     expect(mesures).toEqual({ deborde: false, dedans: true })
   }
-  // Panneau de droite de 340 px (bordures comprises)
-  expect((await carte.boundingBox()).width).toBeGreaterThanOrEqual(338)
+  // Panneau de droite de 340 px (bordures comprises), mesuré dans la page : à l'écran, l'échelle de 85 % (index.css) le
+  // réduit à environ 289 px
+  expect(await carte.evaluate((c) => c.offsetWidth)).toBeGreaterThanOrEqual(338)
   await bascule(page).click()
   await visibleEnEntier(carte.getByRole('button', { name: 'Ajouter la signature en bas du document' }))
   if (process.env.CAPTURE_SCRUM249) await carte.screenshot({ path: process.env.CAPTURE_SCRUM249 })

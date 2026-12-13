@@ -27,13 +27,73 @@ function afficher(f) {
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
+// Échelle de l'interface : sur ordinateur, tout le logiciel est affiché à 85 % (zoom de la racine), sans que
+// l'utilisateur change son zoom ; téléphone inchangé ; fenêtre toujours remplie ; aucun texte sous 11 px à l'écran
+describe('Échelle de l’interface (85 % sur ordinateur)', () => {
+  const tousLesCss = () => Object.values(import.meta.glob('../**/*.css', { query: '?raw', import: 'default', eager: true }))
+
+  it('une seule valeur : --echelle à 85 % et zoom de la racine au-dessus de 760 px ; 1 sur téléphone', () => {
+    expect(INDEX).toContain(':root{--echelle:1;--texte-min:0px}')
+    expect(INDEX).toContain('@media (min-width:761px){:root{--echelle:.85;--texte-min:calc(11px / var(--echelle));zoom:var(--echelle)}}')
+  })
+
+  it('grands écrans (demande BA du 13/12/2026) : l’échelle grandit avec la largeur, environ 1 700 px de largeur utile', () => {
+    const paliers = [...INDEX.matchAll(/@media \(min-width:(\d+)px\)\{:root\{--echelle:([\d.]+)\}\}/g)].map(([, l, e]) => [Number(l), Number(e)])
+    expect(paliers).toEqual([[1600, 0.9], [1760, 1], [1920, 1.1], [2240, 1.3], [2560, 1.5], [2880, 1.7], [3400, 2]])
+    for (const [largeur, echelle] of paliers) expect(largeur / echelle).toBeGreaterThan(1650)
+  })
+
+  it('les unités de fenêtre (vh, vw) sont toutes divisées par l’échelle : menu et fenêtres remplissent l’écran', () => {
+    expect(regle(INDEX, '.app')).toContain('min-height:calc(100vh / var(--echelle))')
+    expect(regle(INDEX, '.sidebar')).toContain('height:calc(calc(100vh / var(--echelle)) - 24px)')
+    for (const css of tousLesCss()) expect(css.replaceAll(/calc\(\d+(\.\d+)?v[hw] \/ var\(--echelle\)\)/g, '')).not.toMatch(/\d(\.\d+)?v[hw]\b/)
+  })
+
+  it('aucun texte de moins de 13 px sans plancher : au moins 11 px à l’écran après réduction', () => {
+    for (const css of tousLesCss()) {
+      for (const [, taille] of css.matchAll(/font-size:(\d+(?:\.\d+)?)px/g)) expect(Number(taille)).toBeGreaterThanOrEqual(13)
+    }
+    expect(11 / 0.85 * 0.85).toBeCloseTo(11) // --texte-min × échelle = 11 px à l'écran
+  })
+})
+
+// Nouveau menu latéral flottant (Prototype-menu-lateral) : décollé du bord, hauteur de l'écran avec l'échelle, réduit à
+// 68 px en icônes (ordinateur seulement) ; téléphone : menu ouvert par ☰ comme avant
+describe('Menu latéral flottant', () => {
+  it('décollé du bord (12 px), hauteur de l’écran moins 24 px avec l’échelle, coins 18 px, bordure, ombre, 316 px', () => {
+    const barre = regle(INDEX, '.sidebar')
+    for (const morceau of ['position:sticky', 'top:12px', 'width:316px', 'height:calc(calc(100vh / var(--echelle)) - 24px)',
+      'margin:12px 0 12px 12px', 'border:1px solid #E7ECF1', 'border-radius:18px',
+      'box-shadow:0 18px 40px rgba(15,23,42,.10),0 2px 6px rgba(15,23,42,.05)']) expect(barre).toContain(morceau)
+    expect(regle(INDEX, '.logo-badge')).toContain('background:linear-gradient(135deg,#0F766E,#06B6D4 60%,#6366F1)')
+    expect(regle(INDEX, '.nav a,.nav .nav-a')).toContain('height:40px')
+    expect(regle(INDEX, '.nav-ico')).toContain('width:30px;height:30px;border-radius:8px')
+  })
+
+  it('menu réduit à 68 px sur ordinateur, nom en bulle au survol ; téléphone : pas de bouton de réduction', () => {
+    const css = INDEX.replaceAll('\r\n', '\n') // fins de ligne Windows ou Linux
+    expect(css).toContain('@media (min-width:761px){\n  .sidebar.reduite{width:68px;')
+    expect(css).toContain('.sidebar.reduite [data-bulle]:hover::after{content:attr(data-bulle);')
+    expect(css).toContain('  .sidebar.ouverte{transform:none}\n  .sb-plier{display:none}')
+  })
+})
+
 describe('Pleine largeur du logiciel', () => {
-  // Demande BA du 13/12/2026 : plus aucun vide sur les côtés, le contenu prend toute la largeur à côté du menu
-  it('le contenu prend toute la largeur à côté du menu, sans largeur maximale', () => {
+  // Formations-nouvelle : le contenu commence à 12 px du menu, sans centrage, et prend toute la largeur (24 px à droite)
+  it('le contenu commence à 12 px du menu, sans largeur maximale ni centrage, 24 px de marge à droite', () => {
     const contenu = regle(INDEX, '.contenu')
     expect(contenu).not.toContain('max-width')
-    expect(contenu).toContain('margin:0;')
-    expect(contenu).toContain('padding:12px 24px 48px')
+    expect(contenu).not.toContain('margin:0 auto')
+    expect(contenu).toContain('margin:0')
+    expect(contenu).toContain('padding:12px 24px 48px 12px') // haut inchangé, 24 px à droite, 12 px du menu
+    expect(regle(INDEX, '.contenu .wrap')).toBe('max-width:none;margin:0')
+  })
+
+  it('aucune page ne garde sa propre largeur maximale centrée (Bibliothèque, fiche session)', () => {
+    expect(lire('src/styles/modeles.css')).not.toContain('.contenu:has(> .modeles)')
+    const fichePage = regle(lire('src/sessions/sessions.css'), '.fs-page')
+    expect(fichePage).not.toContain('max-width')
+    expect(fichePage).not.toContain('margin:0 auto')
   })
 
   it('le formulaire de la formation garde une largeur de lecture, aligné à gauche', () => {
@@ -134,7 +194,7 @@ describe('Choix de la période : boutons arrondis séparés', () => {
     const bouton = regle(EMARGEMENT, '.em-periode')
     expect(bouton).toContain('height:38px')
     expect(bouton).toContain('border-radius:999px')
-    expect(bouton).toContain('font-size:14px')
+    expect(bouton).toContain('font-size:13px')
     expect(regle(EMARGEMENT, '.em-periode-aujourdhui .em-periode-point')).toBe('background:#0F766E')
     expect(regle(EMARGEMENT, '.em-periode-avenir .em-periode-point')).toBe('background:#2563EB')
     expect(regle(EMARGEMENT, '.em-periode-point')).toContain('background:#94A3B8')

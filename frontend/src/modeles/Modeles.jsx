@@ -100,27 +100,30 @@ const chargerNombres = () => Promise.allSettled([listerModeles(), listerFormulai
 const chargerBibliotheque = () => listerBibliotheque()
 const chargerListe = () => listerModeles()
 
+// Bibliotheque-nouvelle : petit carré vert devant les titres de section (décoratif)
+const TitreIcone = ({ nom }) => <span className="bib-titre-ic" aria-hidden="true"><Icone nom={nom} taille={15} /></span>
+
 // « Ouvrir → » en bas des cartes (SCRUM-276) ; la flèche avance au survol
 const Ouvrir = ({ texte = 'Ouvrir' }) => (
   <span className="bib-ouvrir" aria-hidden="true">{texte} <Icone nom="arrow" taille={15} /></span>
 )
 
 // Bibliotheque-v3 : pastilles du bandeau, avec les vrais nombres en gras (formations : celles qui ont au moins un
-// document) ; sans le nombre tant qu'il n'est pas connu
+// document) ; sans le nombre tant qu'il n'est pas connu.
+// Bibliotheque-nouvelle : le nombre dans un petit rond de couleur (documents types vert, questionnaires bleu, formations violet)
 function PastillesBandeau({ nombres, formations }) {
   const [documents, questionnaires] = nombres ?? []
   const avecDocuments = formations ? formations.filter((f) => f.nombre_documents !== 0).length : null
   const pastilles = [
-    { icone: 'doc', nombre: documents, mots: ['document type', 'documents types'] },
-    { icone: 'questionnaire', nombre: questionnaires, mots: ['questionnaire', 'questionnaires'] },
-    { icone: 'diplome', nombre: avecDocuments, mots: ['formation', 'formations'] },
+    { couleur: 'vert', nombre: documents, mots: ['document type', 'documents types'] },
+    { couleur: 'bleu', nombre: questionnaires, mots: ['questionnaire', 'questionnaires'] },
+    { couleur: 'violet', nombre: avecDocuments, mots: ['formation', 'formations'] },
   ]
   return (
     <ul className="bib-pastilles">
-      {pastilles.map(({ icone, nombre, mots }) => (
-        <li key={icone} className="bib-pastille">
-          <Icone nom={icone} taille={14} />
-          {typeof nombre === 'number' ? <><b>{nombre}</b> {nombre > 1 ? mots[1] : mots[0]}</> : mots[1]}
+      {pastilles.map(({ couleur, nombre, mots }) => (
+        <li key={couleur} className="bib-pastille">
+          {typeof nombre === 'number' ? <><b className={`bib-n-${couleur}`}>{nombre}</b> {nombre > 1 ? mots[1] : mots[0]}</> : mots[1]}
         </li>
       ))}
       <li className="bib-pastille bib-pastille-auto"><Icone nom="check" taille={14} />Remplis automatiquement à chaque session</li>
@@ -130,18 +133,17 @@ function PastillesBandeau({ nombres, formations }) {
 
 // Accueil-Bibliotheque-nouveau : carte d'une rubrique dans sa couleur : bandeau du haut (icône, nombre en pastille),
 // nom, phrase, exemples et lien du bas ; toute la carte ouvre la rubrique
-// Bibliotheque-v3 : bandeau en dégradé clair avec un rond blanc et la grande icône en filigrane (décoratifs), nombre
-// en gras dans la pastille
+// Bibliotheque-nouvelle : carte blanche ; en haut, l'icône dans un carré en dégradé de la couleur de la carte et, à
+// droite, le nombre en grand avec son mot en dessous ; lien du bas sous une ligne pointillée
 function CarteRubrique({ rubrique: r, nombre, charge }) {
   const texte = typeof nombre === 'number' ? texteNombre(nombre, r.mot) : null
   return (
     <Link className={`bib-rubrique bib-rubrique-${r.couleur}`} to={r.lien} aria-label={texte ? `${r.libelle}, ${texte}` : r.libelle}>
       <span className="bib-rubrique-haut" aria-hidden="true">
-        <span className="bib-rubrique-filigrane"><Icone nom={r.icone} taille={130} /></span>
-        <span className={`bib-rubrique-ic bib-ic-${r.couleur}`}><Icone nom={r.icone} taille={30} /></span>
+        <span className={`bib-rubrique-ic bib-ic-${r.couleur}`}><Icone nom={r.icone} taille={24} /></span>
         {(texte || !charge) && (
           <span className="bib-rubrique-nombre">
-            {charge ? <><strong>{nombre}</strong> {texte.replace(/^\d+ /, '')}</> : '…'}
+            {charge ? <><strong>{nombre}</strong> <span>{texte.replace(/^\d+ /, '')}</span></> : '…'}
           </span>
         )}
       </span>
@@ -158,7 +160,8 @@ function CarteRubrique({ rubrique: r, nombre, charge }) {
 // Tuile d'une formation (RG30) ; SCRUM-276 : initiales dans un carré, nom (coupé avec « … »), nombre de documents de
 // son dossier et « Ouvrir → » ; le lecteur d'écran annonce le nom et le nombre. Le carré prend le dégradé du thème de
 // la formation (themes.js), comme le bandeau de sa carte sur la page Formations, initiales en blanc
-// Bibliotheque-v3 : liseré en haut et halo derrière le carré, de la couleur de la formation (variables --t1, --t2)
+// Bibliotheque-v3 : liseré en haut et halo derrière le carré, de la couleur de la formation (variables --t1, --t2) ;
+// Bibliotheque-nouvelle : plus de liseré ni de halo, petit halo du carré seulement, « Ouvrir → » en petit bouton
 function TuileFormation({ formation }) {
   const [debut, fin] = ART_COL[themeDe(formation.intitule)]
   const nombre = formation.nombre_documents
@@ -193,7 +196,7 @@ function FormationsBibliotheque({ formations }) {
       <div className="bib-cadre-tete">
         <div>
           <h2 id="bib-formations-titre">
-            Formations <span className="bib-compte" aria-label={`${affichees.length} formation${affichees.length > 1 ? 's' : ''}`}>{affichees.length}</span>
+            <TitreIcone nom="diplome" />Formations <span className="bib-compte" aria-label={`${affichees.length} formation${affichees.length > 1 ? 's' : ''}`}>{affichees.length}</span>
           </h2>
           <p>Les documents propres à chaque formation.</p>
         </div>
@@ -246,7 +249,7 @@ export function Bibliotheque() {
         </div>
       </header>
       <section className="bib-communs" aria-labelledby="bib-communs-titre">
-        <div className="bib-section-titre"><h2 id="bib-communs-titre">Modèles communs</h2><small>utilisés par toutes vos formations</small></div>
+        <div className="bib-section-titre"><h2 id="bib-communs-titre"><TitreIcone nom="dossier" />Modèles communs</h2><small>utilisés par toutes vos formations</small></div>
         <nav className="bib-rubriques" aria-label="Rubriques de la Bibliothèque">
           {RUBRIQUES.map((r, i) => <CarteRubrique key={r.lien} rubrique={r} nombre={nombres?.[i]} charge={Boolean(nombres)} />)}
         </nav>

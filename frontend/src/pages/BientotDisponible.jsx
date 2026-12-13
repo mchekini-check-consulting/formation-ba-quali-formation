@@ -1,12 +1,12 @@
 import { Link, useParams } from 'react-router-dom'
 import { EnTetePage } from '../components/EnTetePage'
 import Icone from '../components/Icone'
-import { FONCTIONNALITES, PAGES_PROFIL } from './fonctionnalites'
+import { FONCTIONNALITES, PAGE_AIDE, PAGES_PROFIL } from './fonctionnalites'
 
 // Page « Bientôt disponible » (SCRUM-19) : fonctionnalité du menu ou du profil pas encore développée
 function BientotDisponible() {
   const { code } = useParams()
-  const page = [...FONCTIONNALITES, ...PAGES_PROFIL].find((f) => f.code === code)
+  const page = [...FONCTIONNALITES, ...PAGES_PROFIL, PAGE_AIDE].find((f) => f.code === code)
   return (
     <div className="wrap">
       <EnTetePage titre={page ? page.titre : 'Bientôt disponible'} />

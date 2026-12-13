@@ -297,7 +297,7 @@ describe('Onglet Formateurs : boutons alignés', () => {
     expect(regle(sessions, '.oa-separateur')).toContain('width:1px;height:20px')
     expect(regle(emargement, '.em-lien-formateur')).toBe('display:inline-flex;gap:8px')
     const bouton = regle(emargement, '.em-lien-btn')
-    for (const morceau of ['height:34px', 'border-radius:8px', 'font-size:14px', 'font-weight:600']) expect(bouton).toContain(morceau)
+    for (const morceau of ['height:34px', 'border-radius:8px', 'font-size:13px', 'font-weight:600']) expect(bouton).toContain(morceau)
     expect(regle(emargement, '.em-lien-btn svg')).toContain('color:#0F766E')
     expect(emargement).toMatch(/@media \(max-width:900px\)\{\s*\.em-lien-btn\{width:34px;padding:0;justify-content:center\}\s*\.em-lien-texte\{position:absolute/)
   })

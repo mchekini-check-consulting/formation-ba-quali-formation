@@ -63,21 +63,27 @@
   --sh-card:0 1px 2px rgba(0,0,0,.3),0 0 0 1px #243337; --sh-card-hover:0 18px 36px rgba(0,0,0,.5),0 0 0 1px #33464B;
   color-scheme:dark}
 
-/* Grands écrans : les tailles sont en px, l'application est donc agrandie d'un bloc (zoom) pour garder
-   à peu près la même largeur utile (~1 460 px) qu'un écran d'ordinateur portable. Le zoom agrandit aussi
-   les unités de fenêtre (vh, vw) : utiliser calc(N * var(--vh)) / calc(N * var(--vw)), qui le compensent. */
-:root{--zoom:1;--vh:calc(1vh / var(--zoom));--vw:calc(1vw / var(--zoom))}
-@media (min-width:1680px){:root{--zoom:1.15}}
-@media (min-width:1920px){:root{--zoom:1.3}}
-@media (min-width:2240px){:root{--zoom:1.5}}
-@media (min-width:2560px){:root{--zoom:1.75}}
-@media (min-width:2880px){:root{--zoom:2}}
-@media (min-width:3600px){:root{--zoom:2.5}}
-html{zoom:var(--zoom)}
+/* ---------- Échelle de l'interface ----------
+   Sur ordinateur (plus de 760 px de large), tout le logiciel est affiché à 85 % : menu, barre du haut, pages, fenêtres
+   et menus déroulants, par un zoom de la racine (même effet que le zoom du navigateur, sans que l'utilisateur le règle).
+   Une seule valeur à changer (--echelle) plutôt que chaque taille. Les unités de fenêtre (vh, vw) sont divisées par
+   l'échelle pour remplir toujours toute la fenêtre ; les textes de moins de 13 px gardent au moins 11 px à l'écran
+   (--texte-min). Téléphone : échelle 1, rien ne change. */
+:root{--echelle:1;--texte-min:0px}
+@media (min-width:761px){:root{--echelle:.85;--texte-min:calc(11px / var(--echelle));zoom:var(--echelle)}}
+/* Grands écrans (demande BA du 13/12/2026 : application minuscule sur un grand écran) : l'échelle grandit avec la
+   largeur de l'écran pour garder environ 1 700 px de largeur utile, comme sur un ordinateur portable à 85 % */
+@media (min-width:1600px){:root{--echelle:.9}}
+@media (min-width:1760px){:root{--echelle:1}}
+@media (min-width:1920px){:root{--echelle:1.1}}
+@media (min-width:2240px){:root{--echelle:1.3}}
+@media (min-width:2560px){:root{--echelle:1.5}}
+@media (min-width:2880px){:root{--echelle:1.7}}
+@media (min-width:3400px){:root{--echelle:2}}
 
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{min-height:100%}
-body{font-family:var(--police);background:var(--fond);color:var(--texte);font-size:14.5px;line-height:1.55;-webkit-font-smoothing:antialiased}
+body{font-family:var(--police);background:var(--fond);color:var(--texte);font-size:13.5px;line-height:1.55;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -86,30 +92,26 @@ h1,h2,h3{text-wrap:balance}
 svg{flex-shrink:0}
 
 /* ---------- Mise en page (maquette E3 « Barre flottante ») ---------- */
-.app{display:flex;align-items:stretch;min-height:calc(100 * var(--vh))}
-/* ---------- Barre latérale collée au bord gauche (demande BA du 13/12/2026, plus flottante) : toute la hauteur de la fenêtre, fixe au défilement, défile en interne ---------- */
-/* ---------- Barre latérale flottante : toute la hauteur de la fenêtre, fixe au défilement, défile en interne ---------- */
-.sidebar{position:sticky;top:0;align-self:flex-start;flex:none;width:232px;height:calc(100 * var(--vh));margin:0;padding:16px 10px 10px;background:var(--carte);border-right:1px solid var(--bordure);display:flex;flex-direction:column;gap:6px;overflow-y:auto}
-.logo{display:flex;align-items:center;gap:10px;padding:0 8px 12px;margin-bottom:2px;border-bottom:1px solid var(--line2);font-weight:700;font-size:14px;letter-spacing:-.01em}
-.logo-badge{width:26px;height:26px;border-radius:8px;background:var(--pri);color:#FFFFFF;display:grid;place-items:center;box-shadow:0 4px 12px rgba(15,118,110,.28)}
-.nav{display:flex;flex-direction:column;gap:2px}
-.nav a,.nav .nav-a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;font-weight:500;font-size:14px;color:var(--texte-2);transition:background .15s}
-.nav a:hover{background:var(--line2);color:var(--texte)}
-.nav .nav-a{cursor:default}
-.nav-bas{margin-top:auto;padding-top:12px}
+.app{display:flex;align-items:stretch;min-height:calc(100vh / var(--echelle))}
 
-/* ---------- Contenu : 1 180 px au plus, centré ; 22 px entre l'en-tête et la page ---------- */
-.contenu{flex:1 1 auto;min-width:0;margin:0;padding:12px 24px 48px}
+/* ---------- Barre latérale flottante : toute la hauteur de la fenêtre, fixe au défilement, défile en interne ---------- */
+
+/* ---------- Contenu : à 12 px du menu, sans centrage, toute la largeur avec 24 px à droite (Formations-nouvelle) ;
+   22 px entre l'en-tête et la page ---------- */
+.contenu{flex:1 1 auto;min-width:0;margin:0;padding:12px 24px 48px 12px}
 /* Les pages remplissent la zone de contenu */
 .contenu .wrap{max-width:none;margin:0}
-/* En-tête collé en haut de la fenêtre (demande BA du 13/12/2026, plus de carte flottante) : bande blanche de toute la largeur,
-   trait gris dessous. À gauche le titre de la page et ses boutons (.topbar-page : composant EnTetePage), puis la cloche et le profil */
-.topbar{display:flex;align-items:center;gap:12px;min-height:56px;margin:-12px -24px 16px;padding:8px 24px;background:var(--carte);border-bottom:1px solid var(--bordure)}
+/* En-tête : carte blanche. À gauche le titre de la page et, à droite, ses boutons (déposés par la page dans
+   .topbar-page : composant EnTetePage) ; puis un séparateur, la cloche et le profil */
+.topbar{display:flex;align-items:center;gap:12px;min-height:52px;margin-bottom:16px;padding:8px 10px 8px 18px;background:var(--carte);border-radius:14px;box-shadow:var(--sh-panel)}
 .topbar-page{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px}
 .topbar-page:empty{display:none}
-.topbar-page h1{margin:0;font-size:18.5px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
+.topbar-page h1{margin:0;font-size:17.5px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
 .topbar-sep{flex:none;width:1px;height:24px;background:var(--line);margin:0 -6px 0 4px}
 .topbar-page:empty + .topbar-sep{display:none}
+/* Harmonisation sur Sessions : une page sans titre dans la barre (pages pas encore reprises) n'a plus de barre blanche
+   vide, seulement la cloche et le profil à droite */
+.topbar:has(> .topbar-page:empty){min-height:40px;padding:0;background:none;box-shadow:none}
 .menu-btn{display:none;background:var(--carte);border:1px solid var(--bordure);border-radius:12px;padding:8px;color:var(--texte-2)}
 .topbar-droite{margin-left:auto;display:flex;align-items:center;gap:10px}
 .icone-btn{position:relative;width:32px;height:32px;border-radius:10px;background:var(--carte);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink2);cursor:pointer}
@@ -118,26 +120,26 @@ svg{flex-shrink:0}
 
 .entete{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:28px}
 .entete h1{font-size:20px;font-weight:700;letter-spacing:-.02em}
-.entete p{color:var(--texte-3);margin-top:2px;font-size:14px}
+.entete p{color:var(--texte-3);margin-top:2px;font-size:13px}
 
 /* Boutons : .btn, .btn-primary, .btn-line… viennent de styles/maquette.css */
 
 /* ---------- KPI ---------- */
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:32px}
 .kpi{background:var(--carte);border:1px solid var(--bordure);border-radius:var(--rayon-l);padding:20px;box-shadow:var(--ombre)}
-.kpi-label{color:var(--texte-3);font-size:14px;font-weight:600}
+.kpi-label{color:var(--texte-3);font-size:13px;font-weight:600}
 .kpi-valeur{font-size:22px;font-weight:700;margin-top:6px;letter-spacing:-.02em}
 .kpi.mise-en-avant{background:var(--vert);border-color:var(--vert);color:var(--sur-vert)}
 .kpi.mise-en-avant .kpi-label{color:var(--sur-vert);opacity:.85}
 
 /* ---------- Modules ---------- */
-.section-titre{font-size:15.5px;font-weight:700;margin-bottom:14px}
+.section-titre{font-size:14.5px;font-weight:700;margin-bottom:14px}
 .modules{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:32px}
 .module{display:flex;align-items:center;gap:14px;background:var(--carte);border:1px solid var(--bordure);border-radius:var(--rayon);padding:14px 16px;transition:border-color .15s,box-shadow .15s}
 .module:hover{border-color:var(--vert-bordure);box-shadow:0 4px 12px rgba(15,118,110,.08)}
 .module-icone{width:40px;height:40px;border-radius:12px;background:var(--vert-doux);color:var(--vert-texte);display:grid;place-items:center}
-.module h3{font-size:14px;font-weight:700}
-.module small{display:block;color:var(--texte-3);font-size:14px}
+.module h3{font-size:13px;font-weight:700}
+.module small{display:block;color:var(--texte-3);font-size:13px}
 .module .fleche{margin-left:auto;color:var(--bordure-forte)}
 .module:hover .fleche{color:var(--vert)}
 
@@ -145,64 +147,105 @@ svg{flex-shrink:0}
 .grille{display:grid;grid-template-columns:1.5fr 1fr;gap:16px}
 .carte{background:var(--carte);border:1px solid var(--bordure);border-radius:var(--rayon);padding:20px;box-shadow:var(--ombre);min-width:0}
 .carte-titre{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
-.carte-titre h2{font-size:14.5px;font-weight:700}
-.lien{color:var(--vert-texte);font-weight:600;font-size:14px}
+.carte-titre h2{font-size:13.5px;font-weight:700}
+.lien{color:var(--vert-texte);font-weight:600;font-size:13px}
 .lien:hover{text-decoration:underline}
-.ligne{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--bordure);font-size:14px}
+.ligne{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--bordure);font-size:13px}
 .carte-titre + .ligne{border-top:none}
-.ligne small{display:block;color:var(--texte-3);font-size:14px}
-.tag{font-size:13.5px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.ligne small{display:block;color:var(--texte-3);font-size:13px}
+.tag{font-size:max(12.5px,var(--texte-min));font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
 .tag-orange{background:var(--alerte-doux);color:var(--alerte)}
 .tag-vert{background:var(--ok-doux);color:var(--ok)}
 .puce{width:8px;height:8px;border-radius:50%;background:var(--vert);flex-shrink:0}
 .ligne.tache{justify-content:flex-start}
 
-.demo{font-size:13.5px;color:var(--texte-3);text-align:center;margin-top:28px}
+.demo{font-size:max(12.5px,var(--texte-min));color:var(--texte-3);text-align:center;margin-top:28px}
 
 /* ---------- Chargement / erreur d'une page ---------- */
 .chargement{padding:48px 24px;text-align:center;color:var(--texte-3)}
 .chargement a{color:var(--vert-texte);font-weight:600;text-decoration:underline}
 
+/* ---------- Menu latéral flottant (Prototype-menu-lateral) ----------
+   Décollé du bord, toute la hauteur de la fenêtre (avec l'échelle), fixe au défilement ; léger halo vert et violet en
+   haut. Une couleur par section (--c, posée par Layout) : petit carré devant le titre, carré de l'icône des entrées.
+   Entrée active sans couleur : fond gris clair, texte en gras. Bouton rond sur le bord : menu réduit en icônes (68 px). */
+.sidebar{position:sticky;top:12px;align-self:flex-start;flex:none;width:316px;height:calc(calc(100vh / var(--echelle)) - 24px);margin:12px 0 12px 12px;padding:14px 12px 10px;background:linear-gradient(180deg,#FFFFFF 0%,#FBFCFE 100%);border:1px solid #E7ECF1;border-radius:18px;box-shadow:0 18px 40px rgba(15,23,42,.10),0 2px 6px rgba(15,23,42,.05);display:flex;flex-direction:column;gap:6px;transition:width .2s}
+.sidebar::before{content:"";position:absolute;left:0;right:0;top:0;height:170px;border-radius:18px 18px 0 0;background:radial-gradient(260px 140px at 0% 0%,rgba(20,184,166,.14),transparent 70%),radial-gradient(240px 140px at 100% 0%,rgba(124,58,237,.10),transparent 70%);pointer-events:none}
+.sidebar>:not(.sb-plier){position:relative}
+.sb-plier{position:absolute;right:-12px;top:22px;z-index:6;width:24px;height:24px;padding:0;border-radius:50%;border:1px solid #E2E8F0;background:#fff;display:grid;place-items:center;color:#64748B;box-shadow:0 2px 6px rgba(15,23,42,.08);cursor:pointer}
+.sb-plier:hover{color:#0F172A}
+.sb-plier svg{transition:transform .2s}
+.sidebar.reduite .sb-plier svg{transform:rotate(180deg)}
+.logo{display:flex;align-items:center;gap:10px;padding:4px 6px 12px;font-weight:700;font-size:15px;letter-spacing:-.01em;color:#0F172A}
+.logo-badge{width:36px;height:36px;flex:none;border-radius:9px;background:linear-gradient(135deg,#0F766E,#06B6D4 60%,#6366F1);color:#FFFFFF;display:grid;place-items:center;box-shadow:0 4px 10px rgba(15,118,110,.25)}
+.nav{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.nav-section{display:flex;flex-direction:column;gap:2px}
+.nav-section+.nav-section{margin-top:10px}
+.nav-titre{display:flex;align-items:center;gap:7px;margin:0;padding:4px 10px;font-size:max(11px,var(--texte-min));font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#94A3B8}
+.nav-titre i{flex:none;width:6px;height:6px;border-radius:2px;background:var(--c)}
+.nav a,.nav .nav-a{position:relative;display:flex;align-items:center;gap:10px;height:40px;padding:0 8px;border-radius:10px;font-size:14px;font-weight:500;line-height:1.3;color:#334155;white-space:nowrap;transition:background .15s}
+.nav a:hover{background:#F4F6F9;color:#0F172A}
+.nav-ico{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 12%,#fff)}
+.nav a[aria-current="page"]{background:#F1F5F9;color:#0F172A;font-weight:700}
+.nav .nav-bientot{cursor:default;color:#A5AFBF}
+.nav .nav-bientot .nav-ico{background:#F1F5F9;color:#CBD5E1}
+.nav-libelle{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.nav-badge{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:999px;background:#F5F3FF;color:#7C3AED;font-size:max(10.5px,var(--texte-min));font-weight:700;line-height:1}
+/* Agent IA : icône « étincelles » blanche sur un dégradé, texte en dégradé violet */
+.nav .nav-ia .nav-ico{background:linear-gradient(135deg,#7C3AED,#EC4899 60%,#F59E0B);color:#FFFFFF}
+.nav .nav-ia .nav-libelle{background:linear-gradient(90deg,#7C3AED,#DB2777);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:600}
+/* Compteurs : nombre de formations (couleur de la section), sessions en cours (orange) */
+.nav-compteur{margin-left:auto;flex-shrink:0;padding:1px 7px;border-radius:999px;font-size:max(11px,var(--texte-min));font-weight:700;background:color-mix(in srgb,var(--c) 12%,#fff);color:color-mix(in srgb,var(--c) 80%,#000)}
+.nav-compteur-encours{background:#FEF3E2;color:#B45309}
+/* Bas du menu : « Besoin d'aide ? », puis le compte (avatar en dégradé avec un point vert, nom et rôle) */
+.nav-bas{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid #EEF2F6}
+.nav-aide{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:linear-gradient(135deg,#F5F3FF,#ECFEFF);border:1px solid #EDE9FE;color:#0F172A}
+.nav-aide-ic{flex:none;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,#7C3AED,#EC4899);color:#FFFFFF}
+.nav-aide-textes{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+.nav-aide-textes b{font-size:13px}
+.nav-aide-textes span{font-size:max(12px,var(--texte-min));color:#64748B}
+.nav-compte{display:flex;align-items:center;gap:10px;padding:6px;min-width:0}
+.nav-compte .avatar{position:relative;flex-shrink:0;width:34px;height:34px;color:#FFFFFF;background:linear-gradient(135deg,#0F766E,#7C3AED);box-shadow:none;font-size:max(11.5px,var(--texte-min));font-weight:800}
+.nav-compte .avatar::after{content:"";position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:#22C55E;border:2px solid #FFFFFF}
+.nav-compte-textes{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+.nav-compte-personne{font-size:13px;font-weight:700;color:#0F172A;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-compte-role{font-size:max(12px,var(--texte-min));color:#64748B}
+/* Menu réduit (ordinateur seulement) : logo, carrés d'icônes et avatar ; le nom de l'entrée reste lu par le lecteur
+   d'écran et apparaît dans une bulle au survol */
+@media (min-width:761px){
+  .sidebar.reduite{width:68px;padding:14px 8px 10px}
+  .sidebar.reduite .logo{justify-content:center;padding:4px 0 12px}
+  .sidebar.reduite .logo-nom,.sidebar.reduite .nav-titre,.sidebar.reduite .nav-badge,.sidebar.reduite .nav-compteur,.sidebar.reduite .nav-aide,.sidebar.reduite .nav-compte-textes{display:none}
+  .sidebar.reduite .nav-libelle{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .sidebar.reduite .nav{overflow:visible}
+  .sidebar.reduite .nav a,.sidebar.reduite .nav .nav-a{justify-content:center;padding:0}
+  .sidebar.reduite .nav-section+.nav-section{margin-top:6px}
+  .sidebar.reduite .nav-compte{justify-content:center;padding:6px 0}
+  .sidebar.reduite [data-bulle]:hover::after{content:attr(data-bulle);position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);z-index:9;padding:5px 9px;border-radius:7px;background:#0F172A;color:#FFFFFF;font-size:max(12px,var(--texte-min));font-weight:600;white-space:nowrap;pointer-events:none}
+}
+@media (prefers-reduced-motion:reduce){.sidebar,.sb-plier svg{transition:none}}
+
 /* ---------- Responsive ---------- */
 @media (max-width:1200px){.kpis{grid-template-columns:repeat(2,1fr)}.modules{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:1000px){.sidebar{width:216px}.grille{grid-template-columns:1fr}}
+@media (max-width:1000px){.sidebar{width:260px}.grille{grid-template-columns:1fr}}
 /* Téléphone (760 px et moins) : la barre n'est plus fixe ; le bouton menu l'ouvre au-dessus du contenu */
 @media (max-width:760px){
-  .sidebar{position:fixed;left:0;top:0;width:290px;height:calc(100 * var(--vh));margin:0;z-index:20;transform:translateX(-100%);transition:transform .2s}
-  .sidebar.ouverte{transform:none;box-shadow:var(--ombre-forte)}
+  .sidebar{position:fixed;left:0;top:0;width:290px;height:auto;max-height:calc(calc(100vh / var(--echelle)) - 24px);margin:12px;z-index:20;transform:translateX(calc(-100% - 24px));transition:transform .2s;box-shadow:var(--ombre-forte)}
+  .sidebar.ouverte{transform:none}
+  .sb-plier{display:none}
   .menu-btn{display:grid;place-items:center}
   .contenu{padding:12px 12px 40px}
-  .topbar{flex-wrap:wrap;margin:-12px -12px 16px;padding:12px;gap:10px}
+  .topbar{flex-wrap:wrap;padding:12px 14px;gap:10px}
   .topbar-page{order:3;flex-basis:100%}
   .topbar-sep{display:none}
 }
 @media (max-width:480px){.kpis,.modules{grid-template-columns:1fr}}
 
+
 /* Liens « Démo : charger des exemples · vider » (repris de la maquette) */
 .demo-note{text-align:center}
-.reset{font-size:14px;color:var(--texte-3);background:none;border:0;text-decoration:underline;padding:0}
+.reset{font-size:13px;color:var(--texte-3);background:none;border:0;text-decoration:underline;padding:0}
 
-/* Menu par sections (SCRUM-209), présentation de la maquette E3 : titres de section gris clair, entrée en cours en vert
-   plein (texte et icône blancs), entrées « Bientôt » grisées et non cliquables, avec une pastille à contour */
-.nav{gap:2px}
-.nav-section{display:flex;flex-direction:column;gap:2px}
-.nav-titre{margin:0;padding:12px 10px 4px;font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
-.nav a,.nav .nav-a{gap:10px;height:32px;padding:0 10px;font-size:14px;font-weight:500;line-height:1.4;color:var(--ink2);white-space:nowrap}
-.nav a svg,.nav .nav-a svg{flex-shrink:0;color:var(--faint)}
-.nav a[aria-current="page"]{background:var(--pri);color:#FFFFFF;font-weight:600;box-shadow:0 2px 8px rgba(15,118,110,.25)}
-.nav a[aria-current="page"] svg{color:#FFFFFF}
-.nav .nav-bientot{color:#A5AFBF}
-.nav .nav-bientot svg{color:#CBD5E1}
-.nav-badge{margin-left:auto;display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:999px;border:1px solid var(--line);color:var(--faint);font-size:11.5px;font-weight:600;line-height:1}
-.nav-libelle{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.nav-badge{flex-shrink:0}
-.nav-bas{gap:4px}
-/* Compte : initiales, puis le nom et l'organisme sur deux lignes */
-.nav-compte{display:flex;align-items:center;gap:10px;padding:8px 10px;margin-top:4px;border-radius:12px;background:var(--line2);min-width:0}
-.nav-compte .avatar{width:30px;height:30px;font-size:12px;flex-shrink:0}
-.nav-compte-textes{display:flex;flex-direction:column;min-width:0;line-height:1.35}
-.nav-compte-personne{font-size:14px;font-weight:600;color:var(--texte);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nav-compte-nom{font-size:13px;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Pop-ups des blocs : toutes de la même taille ; un contenu plus long défile à l'intérieur (.wiz-body) */
 .wiz{height:min(720px,100%)}
@@ -216,32 +259,32 @@ dialog{position:static;inset:auto;width:auto;height:auto;max-width:none;max-heig
 .bh-zone{position:relative}
 button.icone-btn{padding:0;font:inherit}
 .icone-btn[aria-expanded="true"],.bh-profil[aria-expanded="true"]{border-color:var(--vert-bordure);background:var(--vert-doux)}
-.bh-profil{display:flex;align-items:center;gap:4px;height:32px;padding:0 8px 0 4px;border:1px solid var(--line);border-radius:10px;background:var(--carte);color:var(--texte-2);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
-.bh-profil .avatar{width:26px;height:26px;font-size:11.5px}
+.bh-profil{display:flex;align-items:center;gap:4px;height:32px;padding:0 8px 0 4px;border:1px solid var(--line);border-radius:10px;background:var(--carte);color:var(--texte-2);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.bh-profil .avatar{width:26px;height:26px;font-size:max(10.5px,var(--texte-min))}
 .bh-chev{display:grid;place-items:center;transition:transform .15s}
 .bh-chev.ouvert{transform:rotate(180deg)}
 .bh-panneau{position:absolute;z-index:30;right:0;top:calc(100% + 8px);min-width:260px;padding:8px;border:1px solid var(--bordure);border-radius:14px;background:var(--carte);box-shadow:0 16px 40px rgba(15,23,42,.16)}
 .bh-notifications{width:320px}
-.bh-notifications h2{font-size:14px;font-weight:700;margin:0;padding:8px 10px 10px;border-bottom:1px solid var(--bordure)}
-.bh-pastille{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:var(--notif);color:#fff;font-size:11px;font-weight:700;line-height:14px;text-align:center;border:2px solid var(--carte)}
+.bh-notifications h2{font-size:13px;font-weight:700;margin:0;padding:8px 10px 10px;border-bottom:1px solid var(--bordure)}
+.bh-pastille{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:var(--notif);color:#fff;font-size:max(10px,var(--texte-min));font-weight:700;line-height:14px;text-align:center;border:2px solid var(--carte)}
 .bh-liste{list-style:none;margin:0;padding:4px 0 0;max-height:360px;overflow:auto}
-.bh-notif{display:flex;align-items:flex-start;gap:8px;width:100%;padding:10px;border:0;border-radius:10px;background:none;text-align:left;font:inherit;font-size:14px;color:var(--texte-2);cursor:pointer}
+.bh-notif{display:flex;align-items:flex-start;gap:8px;width:100%;padding:10px;border:0;border-radius:10px;background:none;text-align:left;font:inherit;font-size:13px;color:var(--texte-2);cursor:pointer}
 .bh-notif:hover{background:var(--carte-2)}
 .bh-notif.non-lue{color:var(--texte);font-weight:600}
 .bh-point{flex-shrink:0;width:8px;height:8px;margin-top:6px;border-radius:50%;background:#EA580C}
 .bh-notif-texte{display:flex;flex-direction:column;gap:2px}
-.bh-notif-texte small{font-size:13px;font-weight:400;color:var(--texte-2)}
+.bh-notif-texte small{font-size:max(12px,var(--texte-min));font-weight:400;color:var(--texte-2)}
 .bh-vide{margin:0;padding:22px 10px;text-align:center;color:var(--texte-2)}
 .bh-menu{display:flex;flex-direction:column}
-.bh-compte{margin:0 0 6px;padding:8px 10px 10px;border-bottom:1px solid var(--bordure);font-size:14px;color:var(--texte-2);overflow-wrap:anywhere}
-.bh-menu a,.bh-menu button{display:block;width:100%;padding:10px;border:0;border-radius:10px;background:none;text-align:left;font:inherit;font-size:14px;color:var(--texte);cursor:pointer;text-decoration:none}
+.bh-compte{margin:0 0 6px;padding:8px 10px 10px;border-bottom:1px solid var(--bordure);font-size:13px;color:var(--texte-2);overflow-wrap:anywhere}
+.bh-menu a,.bh-menu button{display:block;width:100%;padding:10px;border:0;border-radius:10px;background:none;text-align:left;font:inherit;font-size:13px;color:var(--texte);cursor:pointer;text-decoration:none}
 .bh-menu a:hover,.bh-menu button:hover{background:var(--carte-2)}
 .bh-deconnexion{color:var(--danger)!important}
-.bh-erreur{margin:6px 10px 4px;font-size:14px;color:var(--danger)}
-@media (max-width:760px){.bh-notifications{width:min(320px,calc(calc(100 * var(--vw)) - 32px))}}
+.bh-erreur{margin:6px 10px 4px;font-size:13px;color:var(--danger)}
+@media (max-width:760px){.bh-notifications{width:min(320px,calc(calc(100vw / var(--echelle)) - 32px))}}
 
 /* Page « Bientôt disponible » (SCRUM-19) */
 .bientot{padding:48px 24px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
-.bientot h2{font-size:17px;font-weight:700;margin:0}
+.bientot h2{font-size:16px;font-weight:700;margin:0}
 .bientot .sub{max-width:460px;margin:0}
 .bientot-ic{display:grid;place-items:center;width:60px;height:60px;border-radius:16px;background:var(--vert-doux);color:var(--vert-texte)}

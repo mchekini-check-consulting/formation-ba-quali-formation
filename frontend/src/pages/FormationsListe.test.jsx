@@ -1,8 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { routes } from '../App'
+import { life } from '../formations/catalogue'
 import * as service from '../formations/service'
+import { artAccent, THEME_LIBELLE, themeDe } from '../formations/themes'
 
 beforeEach(() => service.chargerExemples())
 afterEach(cleanup)
@@ -205,6 +209,125 @@ describe('Archiver, restaurer, supprimer (SCRUM-23)', () => {
     fireEvent.click(filtre('Archivées'))
     menu('Prise de parole en public', 'Supprimer')
     expect(await screen.findByLabelText(/Pour confirmer la suppression/)).toBeTruthy()
+  })
+})
+
+// Formations-nouvelle : cartes plus petites (≈ 290 × 255 px), 4 cartes ou plus par ligne ; mêmes informations,
+// mêmes couleurs de thème, mêmes liens et boutons
+const MAQUETTE = readFileSync(resolve(process.cwd(), 'src/styles/maquette.css'), 'utf-8').replaceAll('\r\n', '\n')
+const regleCarte = (selecteur) => {
+  const debut = [`\n${selecteur}{`, `}${selecteur}{`].map((m) => MAQUETTE.lastIndexOf(m)).find((i) => i >= 0)
+  if (debut === undefined) return ''
+  const ouverture = MAQUETTE.indexOf('{', debut + 1)
+  return MAQUETTE.slice(ouverture + 1, MAQUETTE.indexOf('}', ouverture))
+}
+
+describe('Cartes plus petites (Formations-nouvelle)', () => {
+  it('chaque carte garde son nom, son thème et sa couleur, sa durée, son prix, ses sessions, ses étiquettes et ses boutons', async () => {
+    const formations = await service.listerFormations()
+    await afficherListe()
+    for (const f of formations.filter((x) => life(x) !== 'archivee')) {
+      const c = carte(f.title)
+      expect(c.style.getPropertyValue('--fc')).toBe(artAccent(f))
+      expect(c.querySelector('.fc-art text').textContent).toBe(THEME_LIBELLE[themeDe(f.title)])
+      expect(Array.from(c.querySelectorAll('dt')).map((x) => x.textContent)).toEqual(['Durée', 'Prix', 'Sessions'])
+      expect(c.querySelectorAll('.fc-info dd')).toHaveLength(3)
+      expect(within(c).getByRole('button', { name: /sessions? pour / })).toBeTruthy()
+      expect(c.querySelector('.fc-head .lc')).toBeTruthy()
+      expect(within(c).getByRole('button', { name: /^(Voir la formation|Compléter la formation)$/ })).toBeTruthy()
+      expect(within(c).getByRole('button', { name: `Plus d’actions pour ${f.title}` })).toBeTruthy()
+    }
+    const excel = carte('Excel avancé')
+    expect(within(excel).getByText('Mise à jour le', { exact: false }).closest('.fc-ligne').lastElementChild.className).toBe('fc-tag')
+  })
+
+  it('nom sur une ligne, coupé avec « … », le nom complet au survol', async () => {
+    await afficherListe()
+    const nom = screen.getByRole('button', { name: 'Business Analyst — les fondamentaux en contexte agile' })
+    expect(nom.getAttribute('title')).toBe('Business Analyst — les fondamentaux en contexte agile')
+    expect(regleCarte('.fcard .fc-t')).toBe('display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis')
+    expect(regleCarte('.fcard h3')).toContain('font-size:14.5px')
+  })
+
+  it('bandeau de 40 px sans filigrane, carré de 24 px aux coins de 7 px, thème en 13,5 px gras', async () => {
+    await afficherListe()
+    const art = carte('Excel avancé').querySelector('.fc-art')
+    expect(art.getAttribute('viewBox')).toBe('0 0 400 40')
+    expect(art.querySelectorAll('g')).toHaveLength(1) // seulement l'icône : plus de filigrane
+    const carre = art.querySelectorAll('rect')[1]
+    expect([carre.getAttribute('width'), carre.getAttribute('rx')]).toEqual(['24', '7'])
+    expect([art.querySelector('text').getAttribute('font-size'), art.querySelector('text').getAttribute('font-weight')]).toEqual(['13.5', '700'])
+    expect(regleCarte('.fcard .fc-top')).toContain('height:40px')
+  })
+
+  it('styles : grille 270 px, carte blanche bordée, bloc Durée / Prix / Sessions, étiquettes et boutons plus petits', () => {
+    expect(regleCarte('.fgrid')).toBe('grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px')
+    expect(regleCarte('.fcard')).toContain('--fc-bord:#E2E8F0')
+    expect(regleCarte('.fcard')).toContain('padding:0 13px 12px')
+    expect(regleCarte('.fcard[style*="--fc"]')).toContain('border:1px solid var(--fc-bord)')
+    expect(regleCarte('.fcard .fc-info')).toContain('padding:6px 0')
+    expect(regleCarte('.fcard .fc-info')).toContain('background:var(--fc-bloc);border:1px solid var(--fc-bloc-bord);border-radius:9px')
+    expect(regleCarte('.fcard')).toContain('--fc-bloc:#F8FAFC;--fc-bloc-bord:#EEF2F6;--fc-gris:#64748B')
+    expect(regleCarte('.fcard .fc-info dt')).toContain('font-size:max(10px,var(--texte-min))')
+    expect(regleCarte('.fcard .fc-info dd')).toBe('font-size:13px;font-weight:700')
+    expect(regleCarte('.fcard .fc-info>div+div')).toBe('border-left:1px solid var(--fc-bord)')
+    expect(regleCarte('.fcard .fc-sub')).toContain('font-size:max(12px,var(--texte-min));color:var(--fc-gris)')
+    expect(regleCarte('.fcard .fc-ligne .fc-tag')).toContain('font-size:max(11.5px,var(--texte-min))')
+    expect(regleCarte('.fcard .fc-head')).toContain('gap:6px')
+    expect(regleCarte('.fcard .fc-head .lc')).toContain('border-radius:12px;font-size:max(11.5px,var(--texte-min))')
+    expect(regleCarte('.fcard .fc-foot')).toContain('gap:7px')
+    expect(regleCarte('.fcard .fc-foot .btn')).toBe('min-height:32px;font-size:13px;font-weight:700;border-radius:8px')
+    expect(regleCarte('.fcard .dots-btn')).toBe('width:32px;height:32px;border-radius:8px')
+    // mode sombre : couleurs sombres actuelles
+    expect(MAQUETTE).toContain(':root[data-theme="dark"] .fcard{--fc-bord:var(--line);--fc-bloc:var(--surface-2)')
+  })
+})
+
+// Formations-filtres-prototype : filtres en « boutons », recherche de la même hauteur, plus d'espace avant les cartes
+describe('Filtres en boutons (Formations-filtres-prototype)', () => {
+  it('chaque filtre affiche son nom et son nombre ; le filtre actif est marqué ; les filtres et la recherche marchent', async () => {
+    const { container } = await afficherListe()
+    const boutons = within(screen.getByRole('toolbar', { name: 'Filtrer par statut' })).getAllByRole('button')
+    // nom, nombre dans son petit carré, point de couleur devant (sauf « Toutes »)
+    expect(boutons.map((b) => b.textContent.replace(/\d+$/, ''))).toEqual(['Toutes', 'Brouillons', 'Incomplètes', 'Validées', 'Archivées'])
+    expect(boutons.map((b) => b.querySelector('.fp-n').textContent).slice(0, 2)).toEqual(['9', '2'])
+    expect(boutons[3].querySelector('.fp-n').textContent).toBe('5')
+    expect(boutons.map((b) => Boolean(b.querySelector('.fp-dot')))).toEqual([false, true, true, true, true])
+    expect(boutons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false'])
+    expect(boutons[0].className).toBe('fpill on')
+    fireEvent.click(filtre('Validées'))
+    expect(filtre('Validées').className).toBe('fpill on')
+    expect(filtre('Validées').getAttribute('aria-pressed')).toBe('true')
+    expect(filtre('Toutes').getAttribute('aria-pressed')).toBe('false')
+    expect(titres(container)).toHaveLength(5)
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Rechercher une formation' }), { target: { value: 'excel' } })
+    expect(titres(container)).toEqual(['Excel avancé'])
+  })
+
+  it('styles : boutons de 40 px, nombre dans un petit carré, actif en vert, recherche assortie, 15 px et 30 px d’espace', () => {
+    const fpill = regleCarte('.fpill')
+    for (const morceau of ['height:40px', 'padding:0 14px', 'border-radius:11px', 'border:1px solid var(--fp-bord)', 'background:var(--fp-fond)',
+      'color:var(--fp-texte)', 'font-size:14.5px', 'font-weight:600', 'box-shadow:0 1px 2px rgba(15,23,42,.05)']) expect(fpill).toContain(morceau)
+    const fbar = regleCarte('.fbar2')
+    expect(fbar).toContain('--fp-fond:#fff;--fp-bord:#E2E8F0;--fp-bord-fort:#CBD5E1;--fp-texte:#334155;--fp-survol:#F8FAFC;--fp-n-fond:#F1F5F9;--fp-n-texte:#475569')
+    expect(fbar).toContain('margin:-1px 0 14px') // 16 px d'écart de .wrap : 15 px après l'intro, 30 px avant les cartes
+    expect(regleCarte('.fpills')).toContain('gap:10px')
+    expect(regleCarte('.fp-dot')).toContain('width:8px;height:8px')
+    expect(regleCarte('.fp-n')).toBe('min-width:24px;height:22px;padding:0 6px;border-radius:7px;display:grid;place-items:center;background:var(--fp-n-fond);color:var(--fp-n-texte);font-size:12.5px;font-weight:700')
+    expect(regleCarte('.fpill.on')).toBe('background:#0F766E;border-color:#0F766E;color:#fff;box-shadow:0 4px 10px rgba(15,118,110,.22)')
+    expect(regleCarte('.fpill.on .fp-n')).toBe('background:rgba(255,255,255,.22);color:#fff')
+    expect(regleCarte('.fpill:not(.on):hover')).toBe('border-color:var(--fp-bord-fort);background:var(--fp-survol)')
+    expect(regleCarte('.fbar2 .search')).toContain('height:40px')
+    expect(regleCarte('.fbar2 .search')).toContain('border:1px solid var(--fp-bord-fort);border-radius:11px')
+    expect(regleCarte('.fbar2 .search input')).toBe('font-size:14px')
+    // mode sombre : fonds sombres, textes clairs ; le filtre actif reste vert
+    expect(MAQUETTE).toContain(':root[data-theme="dark"] .fbar2{--fp-fond:var(--surface);--fp-bord:var(--line)')
+  })
+
+  it('la loupe est à gauche de la recherche', async () => {
+    await afficherListe()
+    const recherche = screen.getByRole('searchbox', { name: 'Rechercher une formation' }).closest('label')
+    expect(recherche.firstElementChild.tagName.toLowerCase()).toBe('svg')
   })
 })
 

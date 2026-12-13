@@ -136,8 +136,8 @@ describe('Formulaire « Première connexion »', () => {
       prenom: 'Marie', nom: 'Arnaud', ville_signature: 'Paris' })
     expect(Object.keys(JSON.parse(options.body)).sort()).toEqual(['adresse', 'nom', 'numero_declaration_activite', 'prenom',
       'raison_sociale', 'region_nda', 'siret', 'ville_signature'])
-    // CA7 : bas du menu, initiales et raison sociale
-    expect(await screen.findByText('HiTech Formation')).toBeTruthy()
+    // CA7 : bas du menu, initiales, nom et rôle (nouveau menu : plus la raison sociale)
+    expect((await screen.findByText('Gestionnaire')).className).toBe('nav-compte-role')
     expect(document.querySelector('.nav-compte .avatar').textContent).toBe('MA')
   })
 

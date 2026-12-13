@@ -1,34 +1,34 @@
 /* SCRUM-204 : page publique de réponse à un questionnaire (charte graphique : carte blanche, bordure #E2E8F0,
    arrondi 16 px ; champs 44 px, arrondi 12 px, bordure #CBD5E1 ; bouton principal #0F766E) */
-.rq-page{min-height:calc(100 * var(--vh));font-size:17px;background:var(--bg);padding:32px 16px;display:flex;justify-content:center}
+.rq-page{min-height:calc(100vh / var(--echelle));font-size:16px;background:var(--bg);padding:32px 16px;display:flex;justify-content:center}
 .rq-carte{width:100%;max-width:760px;background:var(--surface);border:1px solid #E2E8F0;border-radius:16px;padding:28px 32px;
   align-self:flex-start}
 .rq-entete{border-bottom:2px solid var(--brand);padding-bottom:14px;margin-bottom:18px}
-.rq-organisme{margin:0;color:var(--brand);font-weight:700;font-size:15px}
+.rq-organisme{margin:0;color:var(--brand);font-weight:700;font-size:14px}
 .rq-entete h1{margin:6px 0 4px;font-size:24px;font-weight:700;color:var(--ink)}
-.rq-formation{margin:0;color:#64748B;font-size:15px}
-.rq-intro{color:var(--ink-2);font-size:16px;line-height:1.5;margin:0 0 18px}
-.rq-partie h2{font-size:17px;font-weight:700;color:var(--ink);margin:22px 0 10px}
+.rq-formation{margin:0;color:#64748B;font-size:14px}
+.rq-intro{color:var(--ink-2);font-size:15px;line-height:1.5;margin:0 0 18px}
+.rq-partie h2{font-size:16px;font-weight:700;color:var(--ink);margin:22px 0 10px}
 .rq-question{border:1px solid #E2E8F0;border-radius:12px;padding:14px 16px;margin:0 0 12px;min-width:0}
-.rq-question legend{font-size:16px;font-weight:600;color:var(--ink);padding:0 4px}
+.rq-question legend{font-size:15px;font-weight:600;color:var(--ink);padding:0 4px}
 .rq-manque{border-color:#FCA5A5;background:#FEF2F2}
 .rq-etoile{color:#B91C1C}
-.rq-err{margin:8px 0 0;color:#991B1B;font-size:14px;font-weight:600}
+.rq-err{margin:8px 0 0;color:#991B1B;font-size:13px;font-weight:600}
 .rq-options{display:flex;flex-direction:column;gap:8px;margin-top:8px}
-.rq-option{display:flex;align-items:center;gap:10px;font-size:16px;cursor:pointer}
+.rq-option{display:flex;align-items:center;gap:10px;font-size:15px;cursor:pointer}
 .rq-option input,.rq-note input,.rq-grille input{width:18px;height:18px;accent-color:var(--brand);margin:0}
 .rq-echelle{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px}
-.rq-note{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:14px;cursor:pointer}
-.rq-bout{font-size:13px;color:#64748B}
+.rq-note{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;cursor:pointer}
+.rq-bout{font-size:max(12px,var(--texte-min));color:#64748B}
 .rq-texte{width:100%;box-sizing:border-box;margin-top:8px;min-height:44px;border:1px solid #CBD5E1;border-radius:12px;
-  padding:10px 14px;font:inherit;font-size:16px;background:var(--surface);color:var(--ink)}
+  padding:10px 14px;font:inherit;font-size:15px;background:var(--surface);color:var(--ink)}
 .rq-court{max-width:360px}
-.rq-grille{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
+.rq-grille{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
 .rq-grille th,.rq-grille td{border-bottom:1px solid #E2E8F0;padding:8px 6px;text-align:center}
 .rq-grille tbody th{text-align:left;font-weight:500}
 .rq-alerte{background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;border-radius:12px;padding:10px 14px;font-weight:600}
 .rq-actions{display:flex;justify-content:flex-end;margin-top:18px}
-.rq-message{font-size:17px;color:var(--ink-2);margin:12px 0}
+.rq-message{font-size:16px;color:var(--ink-2);margin:12px 0}
 .rq-merci{background:#F0FDFA;border:1px solid #99F6E4;color:#115E59;border-radius:12px;padding:14px 16px;font-weight:600}
 .rq-erreur{background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;border-radius:12px;padding:14px 16px;font-weight:600}
 /* SCRUM-172 : questionnaire répondu, en lecture seule dans la fiche session */
@@ -42,22 +42,22 @@
 /* SCRUM-277 : quiz : « Remettre dans l'ordre », résultat (pastilles de la charte) et correction */
 .rq-ordre{list-style:decimal inside;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
 .rq-ordre-element{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid #CBD5E1;
-  border-radius:12px;padding:6px 8px 6px 14px;font-size:16px}
+  border-radius:12px;padding:6px 8px 6px 14px;font-size:15px}
 .rq-ordre-element>span:first-child{flex:1}
 .rq-ordre-boutons{display:flex;gap:6px}
 .rq-fleche{width:36px;padding:0}
 .rq-resultat{margin-top:12px}
-.rq-score{display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-size:17px;color:var(--ink);margin:0 0 12px}
+.rq-score{display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-size:16px;color:var(--ink);margin:0 0 12px}
 .rq-score strong{font-size:20px}
-.rq-palier{border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600;background:#F1F5F9;color:#334155}
+.rq-palier{border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600;background:#F1F5F9;color:#334155}
 .rq-palier-acquis{background:#F0FDFA;color:#115E59}
 .rq-palier-en-cours{background:#FFF7ED;color:#9A3412}
 .rq-palier-non-acquis{background:#FEF2F2;color:#991B1B}
 .rq-correction h2{font-size:18px;font-weight:700;color:var(--ink);margin:22px 0 10px}
-.rq-corr-titre{display:flex;justify-content:space-between;gap:12px;margin:0;font-size:16px;font-weight:600;color:var(--ink)}
-.rq-corr-points{flex:none;font-size:14px;color:#64748B}
-.rq-corr-options{margin:8px 0 0;padding-left:20px;font-size:16px;color:var(--ink-2)}
+.rq-corr-titre{display:flex;justify-content:space-between;gap:12px;margin:0;font-size:15px;font-weight:600;color:var(--ink)}
+.rq-corr-points{flex:none;font-size:13px;color:#64748B}
+.rq-corr-options{margin:8px 0 0;padding-left:20px;font-size:15px;color:var(--ink-2)}
 .rq-corr-options li{margin:4px 0}
-.rq-corr-ligne{margin:8px 0 0;font-size:16px;color:var(--ink-2)}
+.rq-corr-ligne{margin:8px 0 0;font-size:15px;color:var(--ink-2)}
 .rq-corr-bonne{color:#115E59;font-weight:600}
-.rq-corr-marque{font-size:14px;color:#64748B;font-weight:500}
+.rq-corr-marque{font-size:13px;color:#64748B;font-weight:500}
