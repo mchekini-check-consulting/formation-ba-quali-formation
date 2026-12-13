@@ -71,6 +71,15 @@
    (--texte-min). Téléphone : échelle 1, rien ne change. */
 :root{--echelle:1;--texte-min:0px}
 @media (min-width:761px){:root{--echelle:.85;--texte-min:calc(11px / var(--echelle));zoom:var(--echelle)}}
+/* Grands écrans (demande BA du 13/12/2026 : application minuscule sur un grand écran) : l'échelle grandit avec la
+   largeur de l'écran pour garder environ 1 700 px de largeur utile, comme sur un ordinateur portable à 85 % */
+@media (min-width:1600px){:root{--echelle:.9}}
+@media (min-width:1760px){:root{--echelle:1}}
+@media (min-width:1920px){:root{--echelle:1.1}}
+@media (min-width:2240px){:root{--echelle:1.3}}
+@media (min-width:2560px){:root{--echelle:1.5}}
+@media (min-width:2880px){:root{--echelle:1.7}}
+@media (min-width:3400px){:root{--echelle:2}}
 
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{min-height:100%}

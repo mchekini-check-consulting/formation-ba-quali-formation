@@ -32,6 +32,8 @@
 ## Échelle de texte (demande BA du 11/12/2026)
 Texte courant 13,5 px ; titres de page 20 px ; titres de carte 14,5 à 16 px ; boutons et champs 13 px.
 Les pages publiques (accueil, connexion, questionnaires des apprenants) gardent une base de 16 px.
+Sur ordinateur, tout le logiciel est affiché à 85 % (`--echelle` dans `frontend/src/index.css`) ; à partir de 1 600 px de
+large, l'échelle grandit avec l'écran (0,9 à 2) pour garder environ 1 700 px de largeur utile (demande BA du 13/12/2026).
 
 ## Coque de l'application (maquette E3 « Barre flottante »)
 Jetons dans `frontend/src/index.css` : `--pri` #0F766E, `--pri-h` #115E59, `--pri-50` #F0FDFA, `--pri-100` #CCFBF1,

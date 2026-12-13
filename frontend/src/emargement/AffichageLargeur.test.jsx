@@ -37,6 +37,12 @@ describe('Échelle de l’interface (85 % sur ordinateur)', () => {
     expect(INDEX).toContain('@media (min-width:761px){:root{--echelle:.85;--texte-min:calc(11px / var(--echelle));zoom:var(--echelle)}}')
   })
 
+  it('grands écrans (demande BA du 13/12/2026) : l’échelle grandit avec la largeur, environ 1 700 px de largeur utile', () => {
+    const paliers = [...INDEX.matchAll(/@media \(min-width:(\d+)px\)\{:root\{--echelle:([\d.]+)\}\}/g)].map(([, l, e]) => [Number(l), Number(e)])
+    expect(paliers).toEqual([[1600, 0.9], [1760, 1], [1920, 1.1], [2240, 1.3], [2560, 1.5], [2880, 1.7], [3400, 2]])
+    for (const [largeur, echelle] of paliers) expect(largeur / echelle).toBeGreaterThan(1650)
+  })
+
   it('les unités de fenêtre (vh, vw) sont toutes divisées par l’échelle : menu et fenêtres remplissent l’écran', () => {
     expect(regle(INDEX, '.app')).toContain('min-height:calc(100vh / var(--echelle))')
     expect(regle(INDEX, '.sidebar')).toContain('height:calc(calc(100vh / var(--echelle)) - 24px)')
