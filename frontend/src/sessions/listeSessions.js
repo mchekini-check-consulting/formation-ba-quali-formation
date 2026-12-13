@@ -103,3 +103,26 @@ export const formateurs = (session) =>
 export const inscrits = ({ nombre_apprenants: n, nombre_places: places }) => (places ? `${n} / ${places}` : String(n))
 export const remplissage = ({ nombre_apprenants: n, nombre_places: places }) =>
   (places ? Math.min(100, Math.round((n / places) * 100)) : 0)
+
+// ---- Carte de session, maquette P2 (13/12/2026) ----
+// Petit calendrier : mois du début en capitales (« DÉC. », « JANV. ») et jour du début sur deux chiffres (« 08 »)
+export const calendrierCarte = ({ date_debut: d }) => ({
+  mois: MOIS[Number(d.slice(5, 7)) - 1].toLocaleUpperCase('fr-FR'),
+  jour: d.slice(8, 10),
+})
+
+// Dégradé de la bande du calendrier (0 à 5, sessions.css .sp-cal-deg<n>), stable pour une même formation
+export function degradeFormation(session) {
+  if (Number.isInteger(session.formation)) return session.formation % 6
+  const texte = session.formation_intitule || ''
+  let somme = 0
+  for (const c of texte) somme += c.codePointAt(0)
+  return somme % 6
+}
+
+// Pastille de statut : En cours, À venir, Passée (couleurs de la légende), ou Annulée (SCRUM-32)
+const STATUTS = { cours: 'En cours', avenir: 'À venir', passee: 'Passée', annulee: 'Annulée' }
+export const statutCarte = (session, aujourdhui) => STATUTS[couleurAvancement(session, aujourdhui)]
+
+// Session complète : autant d'inscrits que de places, ou plus (barre orange et « Complet »)
+export const complete = ({ nombre_apprenants: n, nombre_places: places }) => Boolean(places) && n >= places
