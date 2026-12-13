@@ -6,7 +6,7 @@ import { ConfirmerRetrait, MenuLigne } from './OngletApprenants'
 import PanneauFormateur from '../formateurs/PanneauFormateur'
 import { LienFormateur } from '../emargement/LienFormateur'
 import { messageFichiersNonEnregistres } from '../formateurs/formateurs'
-import { detailFormateur, filtrerFormateurs, intervient } from './regleFiche'
+import { detailFormateur, filtrerFormateurs, intervient, periodeIntervention } from './regleFiche'
 import {
   ajouterFormateursSession, formateursSession, initiales, listerFormateurs, retirerFormateurSession,
 } from './serviceApi'
@@ -19,7 +19,7 @@ const nomComplet = (f) => `${f.prenom} ${f.nom}`
 // pendant la recherche, sans limite. « + Créer un formateur » ouvre à la place la fenêtre « Nouveau formateur » de la
 // SCRUM-119 (mêmes champs, documents, règles et messages), présentée « Créer un formateur » : après l'enregistrement,
 // le formateur est ajouté à la session ; « ‹ Retour à la liste » garde les cases cochées.
-function PanneauAjout({ titreSession, sousTitre, affectes, onFermer, onAjouter }) {
+export function PanneauAjout({ titreSession, sousTitre, affectes, onFermer, onAjouter }) {
   const [personnes, setPersonnes] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
   const [recherche, setRecherche] = useState('')
@@ -142,7 +142,10 @@ function PanneauAjout({ titreSession, sousTitre, affectes, onFermer, onAjouter }
 // SCRUM-180 (pas de maquette jointe : style de l'onglet Apprenants, SCRUM-179, choix de la BA) : onglet Formateurs de la
 // fiche session. Une ligne par formateur (« Intervient » : durée et dates de la session), ajout sans limite, retrait
 // confirmé (jamais le dernier formateur). `session` : la fiche (dates, nombre de jours) ; `onModifie` : relit la fiche.
-export function OngletFormateurs({ session, onModifie, lectureSeule = false }) {
+// Maquette O6 : posé sur le fond blanc, un formateur sous l'autre, sans en-têtes de colonnes. Décision produit : plus
+// d'ajout ni de création depuis l'onglet ; le panneau « Ajouter des formateurs » et ses appels sont gardés pour resservir
+// ailleurs (`ajoutPossible` réaffiche le bouton, faux dans la fiche). Liens d'émargement gardés (choix de la BA, 13/12/2026).
+export function OngletFormateurs({ session, onModifie, lectureSeule = false, ajoutPossible = false }) {
   const [formateurs, setFormateurs] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
   const [message, setMessage] = useState(null)
@@ -189,43 +192,42 @@ export function OngletFormateurs({ session, onModifie, lectureSeule = false }) {
       </div>
     )
   }
-  const { duree, dates } = intervient(session)
+  const { dates } = intervient(session)
+  const periode = periodeIntervention(session)
   return (
-    <section className="card oa-carte" aria-labelledby="of-titre">
-      <div className="oa-tete">
-        <h2 id="of-titre">Formateurs <span className="oa-places">· {formateurs.length}</span></h2>
-        {!lectureSeule && (
+    <section className="ap-onglet" aria-labelledby="of-titre">
+      <div className="ap-tete">
+        <div>
+          <span className="fs-petit-titre">Formateurs</span>
+          <h2 id="of-titre" className="ap-titre">Formateurs · {formateurs.length}</h2>
+        </div>
+        {ajoutPossible && !lectureSeule && (
           <button type="button" className="btn btn-primary oa-ajouter" onClick={() => { setMessage(null); setPanneau(true) }}>
             <Icone nom="plus" taille={16} epaisseur={2.4} />Ajouter des formateurs
           </button>
         )}
       </div>
       {message && <p className="oa-message" role="alert">{message}</p>}
-      <table className="oa-table">
-        <thead>
-          <tr><th scope="col" aria-label="Initiales" /><th scope="col">Nom</th><th scope="col">Intervient</th><th scope="col" aria-label="Actions" /></tr>
-        </thead>
-        <tbody>
-          {formateurs.map((f) => (
-            <tr key={f.id}>
-              <td className="oa-col-avatar"><span className={`ns-avatar ns-av${f.id % 5} oa-avatar`} aria-hidden="true">{initiales(f)}</span></td>
-              <td><b>{nomComplet(f)}</b><span>{f.email}</span></td>
-              <td><b>{duree}</b><span>{dates}</span></td>
-              <td className="oa-col-actions oa-col-actions--liens">
-                {/* « Renvoyer le lien », « Copier le lien », un petit trait, puis « ⋯ », sur une ligne, à droite */}
-                {/* SCRUM-32 : session annulée : ni lien d'émargement, ni retrait */}
-                {!lectureSeule && (
-                  <div className="oa-actions-liens">
-                    <LienFormateur sessionId={session.id} formateur={f} onMessage={setMessage} />
-                    <span className="oa-separateur" aria-hidden="true" />
-                    <MenuLigne apprenant={f} onRetirer={demanderRetrait} />
-                  </div>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ul className="of-liste" aria-label="Formateurs de la session">
+        {formateurs.map((f) => (
+          <li key={f.id} className="of-ligne">
+            <span className={`ap-initiales of-initiales ap-deg${f.id % 6}`} aria-hidden="true">{initiales(f)}</span>
+            <div className="of-centre">
+              <span className="ap-textes"><b className="of-nom">{nomComplet(f).trim() || '—'}</b><span>{f.email || '—'}</span></span>
+              <span className="of-intervient"><Icone nom="cal" taille={13} epaisseur={2.4} /><span className="ap-cache">Intervient : </span>{periode}</span>
+            </div>
+            {/* « Renvoyer le lien », « Copier le lien » (émargement, gardés), un petit trait, puis « ⋯ » */}
+            {/* SCRUM-32 : session annulée : ni lien d'émargement, ni retrait */}
+            {!lectureSeule && (
+              <div className="oa-actions-liens of-actions">
+                <LienFormateur sessionId={session.id} formateur={f} onMessage={setMessage} />
+                <span className="oa-separateur" aria-hidden="true" />
+                <MenuLigne apprenant={f} onRetirer={demanderRetrait} classe="ap-points" corbeille />
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
       {aRetirer && <ConfirmerRetrait apprenant={aRetirer} envoi={envoi} onAnnuler={() => setARetirer(null)} onOk={retirer} />}
       {panneau && (
         <PanneauAjout titreSession={session.formation_intitule} sousTitre={`${session.formation_intitule} · ${dates}`} affectes={formateurs} onFermer={() => setPanneau(false)}

@@ -69,9 +69,13 @@ describe('Menu latéral collé au bord', () => {
       'border-radius:0', 'box-shadow:1px 0 0 #E2E8F0,6px 0 24px rgba(15,23,42,.07)']) expect(barre).toContain(morceau)
     expect(regle(INDEX, '.sb-plier')).toContain('right:12px;top:24px')
     expect(regle(INDEX, '.sidebar.reduite .sb-plier')).toContain('right:-12px') // menu réduit : bouton sur le bord
-    expect(regle(INDEX, '.logo-badge')).toContain('background:linear-gradient(135deg,#0F766E,#06B6D4 60%,#6366F1)')
+    // Couleurs de la maquette O6 (13/12/2026) : logo, fond blanc avec halo violet, points ronds, carrés d'icônes teintés
+    expect(regle(INDEX, '.logo-badge')).toContain('background:linear-gradient(135deg,#14B8A6,#3B82F6)')
+    expect(barre).toContain('background:radial-gradient(240px 140px at 100% 0%,rgba(192,132,252,.14),rgba(255,255,255,0) 70%),#FFFFFF')
+    expect(regle(INDEX, '.nav-titre i')).toContain('border-radius:50%')
+    expect(regle(INDEX, '.nav-ico')).toContain('color:var(--c-encre,var(--c));background:var(--c-fond,')
     expect(regle(INDEX, '.nav a,.nav .nav-a')).toContain('height:40px')
-    expect(regle(INDEX, '.nav-ico')).toContain('width:30px;height:30px;border-radius:8px')
+    expect(regle(INDEX, '.nav-ico')).toContain('width:30px;height:30px;border-radius:9px')
   })
 
   it('menu réduit à 68 px sur ordinateur, nom en bulle au survol ; téléphone : pas de bouton de réduction', () => {

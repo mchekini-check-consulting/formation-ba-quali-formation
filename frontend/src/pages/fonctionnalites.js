@@ -2,10 +2,13 @@
 // (Prototype-menu-lateral) : `couleur` de la section (carré devant le titre, carré de l'icône des entrées).
 // `lien` : page disponible ; `bientot` : entrée grisée « Bientôt », non cliquable (CA2) ; `ia` : présentation « Agent IA » ;
 // `compteur` : nombre affiché à droite (formations, sessions en cours).
+// Maquettes L3 / M1 / O6 (13/12/2026) : `fond` et `encre` du carré d'icône, `pastille` du compteur (teintes de la maquette).
 export const SECTIONS_MENU = [
   {
     titre: null,
     couleur: '#0F766E',
+    fond: '#F0FDFA',
+    encre: '#0F766E',
     entrees: [
       { code: 'tableau-de-bord', icone: 'tableau', titre: 'Tableau de bord', lien: '/tableau-de-bord' },
       { code: 'agent-ia', icone: 'etincelles', titre: 'Agent IA', bientot: true, ia: true },
@@ -13,7 +16,10 @@ export const SECTIONS_MENU = [
   },
   {
     titre: 'Formations',
-    couleur: '#0D9488',
+    couleur: '#0F766E',
+    fond: '#F0FDFA',
+    encre: '#0F766E',
+    pastille: '#CCFBF1',
     entrees: [
       { code: 'formations', icone: 'formations', titre: 'Formations', lien: '/formations', compteur: 'formations' },
       { code: 'sessions', icone: 'sessions', titre: 'Sessions', lien: '/sessions', compteur: 'sessions' },
@@ -22,11 +28,15 @@ export const SECTIONS_MENU = [
   {
     titre: 'Contacts',
     couleur: '#7C3AED',
+    fond: '#F5F3FF',
+    encre: '#6D28D9',
     entrees: [{ code: 'parties-prenantes', icone: 'apprenants', titre: 'Parties prenantes', lien: '/parties-prenantes' }],
   },
   {
     titre: 'Documents',
     couleur: '#2563EB',
+    fond: '#EFF6FF',
+    encre: '#1D4ED8',
     entrees: [{ code: 'modeles', icone: 'documents', titre: 'Bibliothèque', lien: '/bibliotheque' }], // SCRUM-210, renommé SCRUM-234
   },
   {
@@ -37,6 +47,8 @@ export const SECTIONS_MENU = [
   {
     titre: null,
     couleur: '#64748B',
+    fond: '#F1F5F9',
+    encre: '#475569',
     entrees: [
       { code: 'e-learning', icone: 'elearning', titre: 'E-learning', bientot: true },
       { code: 'parametres', icone: 'parametres', titre: 'Paramètres', lien: '/parametres' },

@@ -180,7 +180,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .fs-bandeau-retour:hover{color:#0F766E}
 .fs-bandeau h1{margin:0;font-size:calc(22 * var(--px-texte));line-height:1.25;font-weight:700;letter-spacing:-.01em;color:#0F172A;overflow-wrap:anywhere}
 .fs-infos{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
-.fs-info{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px 0 5px;border:1px solid #E2E8F0;border-radius:999px;background:#F8FAFC;font-size:calc(13.5 * var(--px-texte));color:#334155;white-space:nowrap}
+.fs-info{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px 0 5px;border:1px solid #E2E8F0;border-radius:999px;background:#FFFFFF;font-size:calc(13.5 * var(--px-texte));color:#334155;white-space:nowrap}
 .fs-info-ic{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%}
 .fs-info-dates .fs-info-ic{background:#CCFBF1;color:#0F766E}
 .fs-info-lieu .fs-info-ic{background:#DBEAFE;color:#1D4ED8}
@@ -319,8 +319,25 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .ap-col-actions{width:50px;text-align:right}
 .oa-points.ap-points{border:1px solid #E2E8F0;background:#FFFFFF;color:#64748B}
 .oa-points.ap-points:hover,.oa-points.ap-points[aria-expanded="true"]{color:#0F766E;border-color:#99F6E4;background:#FFFFFF}
-.ap-col-actions .oa-liste{top:40px;border:0;box-shadow:0 0 0 1px rgba(15,23,42,.06),0 12px 28px rgba(15,23,42,.14)}
-.ap-col-actions .oa-liste button{display:flex;align-items:center;gap:10px;height:38px;padding:0 10px;font-size:calc(13.5 * var(--px-texte));font-weight:600}
+.ap-col-actions .oa-liste,.of-actions .oa-liste{top:40px;border:0;box-shadow:0 0 0 1px rgba(15,23,42,.06),0 12px 28px rgba(15,23,42,.14)}
+.ap-col-actions .oa-liste button,.of-actions .oa-liste button{display:flex;align-items:center;gap:10px;height:38px;padding:0 10px;font-size:calc(13.5 * var(--px-texte));font-weight:600}
+/* Onglet Formateurs, maquette O6 : un formateur sous l'autre, sans en-têtes ; filet au-dessus de la liste et sous chaque ligne.
+   Lignes resserrées (demande BA du 13/12/2026) : marges 10 px, initiales 40 px, 3 px entre nom, e-mail et pastille */
+.of-liste{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;border-top:1px solid #F1F5F9}
+.of-ligne{display:flex;align-items:center;gap:14px;padding:10px 8px;border-bottom:1px solid #F1F5F9}
+.of-ligne:hover{background:#F8FAFC}
+.ap-initiales.of-initiales{width:40px;height:40px;border-radius:12px;font-size:calc(13 * var(--px-texte))}
+.of-centre{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.ap-textes b.of-nom{font-size:calc(15.5 * var(--px-texte))}
+.of-intervient{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:999px;background:#F5F3FF;color:#6D28D9;font-size:calc(12.5 * var(--px-texte));font-weight:700;white-space:nowrap}
+.of-intervient svg{flex:none}
+.of-actions{flex:none}
+@media (max-width:760px){
+  .of-ligne{align-items:flex-start;flex-wrap:wrap}
+  .of-centre{flex-basis:calc(100% - 56px)}
+  .of-intervient{height:auto;min-height:26px;padding:4px 10px;white-space:normal}
+  .of-actions{width:100%;justify-content:flex-end}
+}
 /* Téléphone : chaque ligne devient un bloc (initiales, nom et e-mail ; « Inscrit via » dessous, aligné sur le nom ; ⋯ en haut
    à droite) ; en-têtes masqués */
 @media (max-width:760px){
