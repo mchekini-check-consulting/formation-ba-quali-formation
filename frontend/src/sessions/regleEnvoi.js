@@ -160,7 +160,7 @@ export function partiesFrise(envois, session) {
   const periode = debut === fin ? `le ${jourMois(debut)}` : `du ${jourMois(debut)} au ${jourMois(fin)}`
   return [
     { cle: 'avant', titre: 'Avant la formation', envois: tries.filter((e) => e.date < debut) },
-    { cle: 'pendant', titre: `Pendant la formation · ${periode}`, envois: tries.filter((e) => e.date >= debut && e.date <= fin) },
+    { cle: 'pendant', titre: `Pendant la formation · ${periode}`, periode, envois: tries.filter((e) => e.date >= debut && e.date <= fin) },
     { cle: 'apres', titre: 'Après la formation', envois: tries.filter((e) => e.date > fin) },
   ]
 }
@@ -371,7 +371,7 @@ export const groupesDestinataires = (destinataires) => CATEGORIES
   .filter((g) => g.nombre > 0)
   .map(({ valeur, nombre, nom }) => ({ valeur, libelle: `${nom} (${nombre})` }))
 
-const heureFr = (heure) => heure.replace(':', ' h ')
+export const heureFr = (heure) => heure.replace(':', ' h ')
 // « Programmé le 02/12 à 09 h 00 » ; « Envoyé le 02/12/2026 à 09 h 00 » ; « Échec : <raison de l'envoi> »
 export function etatDestinataire(destinataire, envoi) {
   if (destinataire.etat === 'ENVOYE' && destinataire.envoye) {
@@ -386,3 +386,27 @@ export function etatDestinataire(destinataire, envoi) {
 // Questionnaire : « Répondu le 05/12/2026 à 17 h 42 » ou « En attente »
 export const etatQuestionnaire = ({ repondu }) =>
   (repondu ? `Répondu le ${dateFr(repondu.date)} à ${heureFr(repondu.heure)}` : 'En attente')
+
+// ---- Maquette XE6 : tableau des envois de l'onglet Documents ----
+// Identifiant de la ligne d'un envoi (« Voir l'envoi » du bandeau y fait défiler la page)
+export const idLigneEnvoi = (envoi) => `envoi-${envoi.id}`
+
+// Colonne « Mode » : « Me le rappeler » s'affiche « Manuellement » (libellé seulement, la règle ne change pas)
+export const libelleModeTableau = (mode) => (mode === 'RAPPEL' ? 'Manuellement' : libelleMode(mode))
+
+// Pastille grise de la colonne « État » : { texte, action (point orange : l'envoi demande une action), info (date et heure
+// réelles de départ, montrées seulement au survol du ⓘ), echecs (ouvre les destinataires) }. `incomplet` : document à
+// ajouter (plan type) ; `bloque` : aucun destinataire de sa catégorie ; `aEnvoyerMaintenant` : « Me le rappeler » arrivé.
+export function pastilleEnvoi(envoi, { incomplet = false, bloque = false, aEnvoyerMaintenant = false } = {}) {
+  const { statut, depart, echecs = 0 } = envoi
+  if (statut === 'ANNULE') return { texte: 'Annulé', action: false }
+  if (statut === 'ENVOYE' && depart) {
+    if (echecs > 0) return { texte: `Envoyé · ${libelleEchecs(echecs)}`, action: true, echecs }
+    return { texte: 'Envoyé', action: false, info: `Envoyé le ${dateFr(depart.date)} à ${heureFr(depart.heure)}` }
+  }
+  if (incomplet) return { texte: envoi.attente === 'QUESTIONNAIRE' ? 'Questionnaire à choisir' : 'Document à ajouter', action: true }
+  if (bloque) return { texte: 'Bloqué', action: true }
+  if (statut === 'NON_ENVOYE') return { texte: 'Non envoyé', action: true }
+  if (aEnvoyerMaintenant) return { texte: 'À envoyer', action: true }
+  return { texte: 'Prévu', action: false }
+}

@@ -63,7 +63,7 @@ async function ouvrirFrise() {
 }
 async function ouvrirEchecs() {
   const frise = await ouvrirFrise()
-  fireEvent.click(within(frise).getByRole('button', { name: 'Envoyé le 02/12 à 09 h 00 · 1 échec' }))
+  fireEvent.click(within(frise).getByRole('button', { name: 'Envoyé · 1 échec' }))
   return screen.findByRole('dialog', { name: 'Destinataires' })
 }
 const noms = (f) => within(f).getAllByText(/^(Sophie Leroy|Paul Durand|Thomas Petit)$/, { selector: 'b' }).map((b) => b.textContent)
@@ -105,7 +105,7 @@ describe('Échec d’envoi (SCRUM-208)', () => {
     await waitFor(() => expect(within(f).queryByRole('button', { name: 'Renvoyer' })).toBeNull())
     fireEvent.click(within(f).getByRole('button', { name: 'Fermer' }))
     const frise = screen.getByRole('region', { name: /Envois programmés/ })
-    expect(within(frise).getByText('Envoyé le 02/12 à 09 h 00')).toBeTruthy()
+    expect(within(frise).getByRole('button', { name: 'Envoyé le 02/12/2026 à 09 h 00' })).toBeTruthy()
     expect(within(frise).queryByText(/échec/)).toBeNull()
   })
 
@@ -115,7 +115,7 @@ describe('Échec d’envoi (SCRUM-208)', () => {
     expect(await within(f).findByText('Renvoyé : 1 échec restant.')).toBeTruthy()
     expect(etat.renvois).toBe(1)
     fireEvent.click(within(f).getByRole('button', { name: 'Fermer' }))
-    expect(screen.getByRole('button', { name: 'Envoyé le 02/12 à 09 h 00 · 1 échec' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Envoyé · 1 échec' })).toBeTruthy()
   })
 
   it('refus : adresse invalide, renvoi impossible ; « Annuler » referme le champ', async () => {

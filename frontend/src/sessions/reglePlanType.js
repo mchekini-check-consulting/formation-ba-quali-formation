@@ -74,8 +74,6 @@ export function conseilleeDepassee(envoi) {
   return `Date conseillée dépassée · conseillée le ${jourMois(envoi.date_conseillee)}`
 }
 
-// Onglet Documents : tout sauf les envois qui attendent un questionnaire (onglet Questionnaires)
-export const envoisDocuments = (envois) => envois.filter((e) => !(enAttente(e) && e.attente === 'QUESTIONNAIRE'))
 
 // Bandeau « 4 envois attendent leur document. » / « … leur questionnaire. »
 export function bandeauAttente(envois, attente) {
@@ -84,6 +82,19 @@ export function bandeauAttente(envois, attente) {
   const quoi = attente === 'QUESTIONNAIRE' ? 'questionnaire' : 'document'
   return { titre: `${n} ${n > 1 ? 'envois attendent leur' : 'envoi attend son'} ${quoi}.`,
     texte: `${n > 1 ? 'Ils ne partiront' : 'Il ne partira'} pas tant que le fichier n’est pas ajouté.` }
+}
+
+// Maquette XE6 : bandeau discret « 1 envoi attend son document · il ne partira pas tant que le document n'est pas ajouté »,
+// avec le premier envoi concerné (« Voir l'envoi » fait défiler jusqu'à sa ligne)
+export function bandeauDocuments(envois) {
+  const concernes = envois.filter((e) => enAttente(e) && e.attente === 'DOCUMENT' && !['ENVOYE', 'ANNULE'].includes(e.statut))
+  if (concernes.length === 0) return null
+  const n = concernes.length
+  return {
+    titre: `${n} ${n > 1 ? 'envois attendent leur' : 'envoi attend son'} document`,
+    texte: `· ${n > 1 ? 'ils ne partiront' : 'il ne partira'} pas tant que le document n’est pas ajouté`,
+    premier: concernes[0],
+  }
 }
 
 // Destinataires d'un envoi bloqué (aucun) : « Entreprises (0) »

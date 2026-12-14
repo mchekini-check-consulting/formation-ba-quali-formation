@@ -32,9 +32,10 @@ describe('Onglet Documents de la fiche session (SCRUM-178)', () => {
     const panneau = await ouvrirOngletDocuments()
     const appels = fetch.mock.calls.length
     expect(within(panneau).getByText('Aucun envoi n’est prévu pour cette session')).toBeTruthy()
-    // Pas de titre « Documents » ; « + Ajouter un document » tout à droite, « Voir les repères Qualiopi » à sa gauche ;
-    // SCRUM-169 : encart « Choisir le plan d'envoi » de la session sans envoi
-    expect(within(panneau).queryByRole('heading', { level: 2 })).toBeNull()
+    // XE7 : titre « Envois programmés » sans nombre ; « + Ajouter un document » tout à droite, « Voir les repères Qualiopi » à
+    // sa gauche ; SCRUM-169 : encart « Choisir le plan d'envoi » de la session sans envoi
+    expect(within(panneau).getByRole('heading', { level: 2 }).textContent).toBe('Envois programmés')
+    expect(within(panneau).getByText('Aucun document envoyé ni programmé pour cette session.')).toBeTruthy()
     expect(within(panneau).getAllByRole('button').map((b) => b.textContent))
       .toEqual(['Voir les repères Qualiopi', '+ Ajouter un document', 'Choisir le plan d’envoi'])
     expect(boutonReperes('Voir les repères Qualiopi').getAttribute('aria-expanded')).toBe('false')

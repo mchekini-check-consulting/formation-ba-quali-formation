@@ -90,7 +90,7 @@ describe('Fenêtre « Destinataires » (SCRUM-174)', () => {
   it('critères 1 et 2 : « Apprenants (3) » -> les 3 noms, leur type, date, heure et adresse ; rien d’un autre groupe', async () => {
     await ouvrir()
     expect(within(screen.getByRole('region', { name: /Envois programmés/ })).getByText(/Entreprises \(1\)/).closest('span').parentElement.textContent)
-      .toBe('Entreprises (1) · Apprenants (3) · Formateurs (1)')
+      .toBe('Entreprises (1), Apprenants (3), Formateurs (1)')
     const f = await fenetre('Apprenants (3)')
     expect(within(f).getByText('Apprenants · Convocation + reglement.pdf + Satisfaction · 02/12/2026 à 09:00')).toBeTruthy()
     expect(within(f).getAllByText(/^(Sophie Leroy|Paul Durand|Thomas Petit|Nadia Haddad|Atelier Leroy)$/, { selector: 'b' })

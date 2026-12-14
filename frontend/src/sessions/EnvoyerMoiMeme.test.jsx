@@ -57,7 +57,7 @@ async function ouvrirOnglet(envois, reponseEnvoi) {
 }
 const parti = (envoi) => ok({ ...envoi, statut: 'ENVOYE', depart: { date: '2026-11-28', heure: '10:15' } })
 const envois = () => fetch.mock.calls.filter(([u, o]) => u.endsWith('/envoyer') && o?.method === 'POST')
-const ligne = async (date) => (await screen.findByText(new RegExp(`^${date}`), { selector: '.fe-quand' })).closest('li')
+const ligne = async (date) => (await screen.findByText(new RegExp(`^${date}`), { selector: '.te-jour' })).closest('li')
 
 describe('Envoyer moi-même un envoi programmé (SCRUM-176)', () => {
   beforeEach(() => { aujourdhui('2026-11-28T10:15:00+01:00') }) // avant la date des deux envois
@@ -74,7 +74,7 @@ describe('Envoyer moi-même un envoi programmé (SCRUM-176)', () => {
     aujourdhui('2026-12-07T10:00:00+01:00')
     await ouvrirOnglet([RAPPEL, AUTO], () => ok({}))
     const rappel = await ligne('07/12/2026')
-    expect(within(rappel).getByText('À envoyer').className).toBe('fe-a-envoyer')
+    expect(within(rappel).getByText('À envoyer').className).toBe('te-etat te-action') // XE6 : pastille grise, point orange
     expect(within(await ligne('02/12/2026')).queryByText('À envoyer')).toBeNull() // « Automatique » : pas de pastille
     expect(envois()).toHaveLength(0)
   })
@@ -95,7 +95,7 @@ describe('Envoyer moi-même un envoi programmé (SCRUM-176)', () => {
     fireEvent.click(within(await ligne('02/12/2026')).getByRole('button', { name: /^Envoyer l’envoi/ }))
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Envoyer maintenant à 1 destinataire ?' }))
       .getByRole('button', { name: 'Envoyer' }))
-    expect(await screen.findByText('Envoyé le 28/11 à 10 h 15')).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Envoyé le 28/11/2026 à 10 h 15' })).toBeTruthy() // ⓘ de la pastille « Envoyé »
     expect(envois()[0][0]).toMatch(/\/sessions\/5\/envois\/2\/envoyer$/)
     expect(screen.getByRole('status').textContent).toContain('"Convocation" envoyé à 1 destinataire.')
     const envoye = await ligne('02/12/2026')
@@ -116,7 +116,9 @@ describe('Envoyer moi-même un envoi programmé (SCRUM-176)', () => {
     fireEvent.click(within(await ligne('02/12/2026')).getByRole('button', { name: /^Envoyer l’envoi/ }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Envoyer' }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain(`Non envoyé : ${motif}`))
-    expect(within(await ligne('02/12/2026')).getByText(`Non envoyé : ${motif}`, { selector: '.fe-statut' })).toBeTruthy()
+    const echoue = await ligne('02/12/2026')
+    expect(within(echoue).getByText('Non envoyé', { selector: '.te-etat' })).toBeTruthy()
+    expect(within(echoue).getByText(motif)).toBeTruthy()
   })
 
   it('refus du serveur (déjà parti entre-temps) : son message s’affiche', async () => {

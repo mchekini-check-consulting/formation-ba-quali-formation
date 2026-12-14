@@ -128,13 +128,13 @@ describe('Annuler une session (SCRUM-32)', () => {
     // Documents : bandeau, titre « Envois », ni ajout ni action ; envois annulés barrés ; e-mail d'annulation
     expect((await screen.findByRole('note')).textContent)
       .toBe('Session annulée le 08/12/2026. La fiche est en lecture seule. Aucun envoi ne partira.')
-    expect(await screen.findByText('Envois')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: /^Envois · \d envois?$/ })).toBeTruthy()
     expect(screen.queryByRole('button', { name: '+ Ajouter un document' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Modifier l’envoi/ })).toBeNull()
     expect(screen.queryByText(/attend son document/)).toBeNull()
     expect(screen.getAllByText('Annulé')).toHaveLength(2)
-    expect(screen.getByText('Convocation').closest('.fe-quoi').className).toContain('fe-barre')
-    expect(screen.getByText('Programme de la formation').closest('.fe-quoi').className).not.toContain('fe-barre')
+    expect(screen.getByText('Convocation').closest('.te-noms').className).toContain('te-barre')
+    expect(screen.getByText('Programme de la formation').closest('.te-noms').className).not.toContain('te-barre')
     expect(screen.getByText('Annulation de la session')).toBeTruthy()
   })
 
@@ -201,7 +201,7 @@ describe('Annuler une session (SCRUM-32)', () => {
     // KO qualif session 33 : « Programmé le 17/12 à 09 h 00 » affiché sur un envoi annulé
     await ouvrirFiche({ fiche: ANNULEE })
     fireEvent.click(screen.getByRole('tab', { name: /Documents/ }))
-    const carte = (await screen.findByText('Convention de formation', { selector: '.fe-barre .fe-document' })).closest('li')
+    const carte = (await screen.findByText('Convention de formation', { selector: '.te-barre .te-document' })).closest('li')
     fireEvent.click(within(carte).getByRole('button', { name: /Apprenants/ }))
     const fenetre = await screen.findByRole('dialog')
     expect(await within(fenetre).findByText('Lucie Bernard')).toBeTruthy()
