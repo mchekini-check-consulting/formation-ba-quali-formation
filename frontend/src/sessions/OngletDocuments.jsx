@@ -28,6 +28,37 @@ import { dateFr, envoisSession, envoyerEnvoi, etatAdresseCentre, supprimerEnvoi 
 // SCRUM-169 : session sans aucun envoi -> encart « Choisir le plan d'envoi » (onChoisirPlan) ; ajoutOuvert : panneau
 // « Ajouter un envoi » ouvert dès l'affichage (« Partir de zéro »).
 // SCRUM-32 : session annulée : bandeau « Session annulée le … », ni ajout, ni encart, ni rappel, frise en lecture seule.
+// Bandeaux discrets (XE6) : envois qui attendent leur document (SCRUM-202, « Voir l'envoi » fait défiler jusqu'à sa ligne)
+// et documents à envoyer soi-même à une personne ajoutée en cours de route (SCRUM-199) ; chaque lien ouvre l'envoi
+function BandeauxDiscrets({ bandeau, rappels, onOuvrir }) {
+  if (!bandeau && rappels.length === 0) return null
+  const voir = () => document.getElementById(idLigneEnvoi(bandeau.premier))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  return (
+    <div className="od-bandeaux">
+      {bandeau && (
+        <output className="od-ligne-bandeau">
+          <span className="od-point" aria-hidden="true" /><b>{bandeau.titre}</b><span>{bandeau.texte}</span>
+          <button type="button" className="od-lien" onClick={voir}>Voir l’envoi</button>
+        </output>
+      )}
+      {rappels.map((g) => (
+        <p key={g.cle} className="od-ligne-bandeau">
+          <span className="od-point" aria-hidden="true" /><b>À envoyer vous-même</b>
+          <span>
+            · {g.nom} n’a pas reçu{' '}
+            {g.lignes.map((l, i) => (
+              <span key={l.destinataire}>
+                {i > 0 && ', '}
+                <button type="button" className="od-lien od-lien-texte" onClick={() => onOuvrir(l.envoi)}>{libelleElements(l.envoi.elements)}</button>
+              </span>
+            ))}
+          </span>
+        </p>
+      ))}
+    </div>
+  )
+}
+
 export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false }) {
   const lectureSeule = estAnnulee(session)
   const [reperes, setReperes] = useState(false)
@@ -128,35 +159,7 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
         </div>
         {/* Bandeaux discrets (XE6) : envois qui attendent leur document (SCRUM-202) et documents à envoyer soi-même à une
             personne ajoutée en cours de route (SCRUM-199) ; chaque lien ouvre l'envoi comme avant */}
-        {(bandeau || rappels.length > 0) && (
-          <div className="od-bandeaux">
-            {bandeau && (
-              <output className="od-ligne-bandeau">
-                <span className="od-point" aria-hidden="true" /><b>{bandeau.titre}</b><span>{bandeau.texte}</span>
-                <button type="button" className="od-lien"
-                        onClick={() => document.getElementById(idLigneEnvoi(bandeau.premier))?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
-                  Voir l’envoi
-                </button>
-              </output>
-            )}
-            {rappels.map((g) => (
-              <p key={g.cle} className="od-ligne-bandeau">
-                <span className="od-point" aria-hidden="true" /><b>À envoyer vous-même</b>
-                <span>
-                  · {g.nom} n’a pas reçu{' '}
-                  {g.lignes.map((l, i) => (
-                    <span key={l.destinataire}>
-                      {i > 0 && ', '}
-                      <button type="button" className="od-lien od-lien-texte" onClick={() => setDestinataires({ envoi: l.envoi, categorie: null })}>
-                        {libelleElements(l.envoi.elements)}
-                      </button>
-                    </span>
-                  ))}
-                </span>
-              </p>
-            ))}
-          </div>
-        )}
+        <BandeauxDiscrets bandeau={bandeau} rappels={rappels} onOuvrir={(envoi) => setDestinataires({ envoi, categorie: null })} />
         {lectureSeule && <BandeauSessionAnnulee session={session} />}
         {adresseCentre && !lectureSeule && <p className="od-adresse">{adresseCentre}</p>}
         {confirmation && (
