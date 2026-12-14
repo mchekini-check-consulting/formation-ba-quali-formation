@@ -420,14 +420,31 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .oa-panneau .ns-personnes input[type="checkbox"]:checked{border-color:var(--brand);background:var(--brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/14px no-repeat}
 .oa-panneau .ns-personnes input[type="checkbox"]:focus-visible{outline:3px solid var(--brand-line);outline-offset:2px}
 
-/* SCRUM-181 : onglet Entreprises (maquettes SCRUM-181_01 et 02), même carte et même tableau que l'onglet Apprenants */
+/* SCRUM-181 : onglet Entreprises, maquette Q2 : posé sur le fond blanc, une entreprise sous l'autre, sans en-têtes.
+   Ligne en 2 colonnes (entreprise ; salariés inscrits), filet #F1F5F9 au-dessus de la liste et sous chaque ligne */
 .oe-inscrire{min-height:38px;padding:0 16px;border:1px solid #CBD5E1;border-radius:999px;font-size:calc(14 * var(--px-texte));font-weight:600;color:var(--ink)}
-.oe-aide{margin:10px 0 0;font-size:calc(14 * var(--px-texte));color:var(--fs-secondaire)}
-.oe-initiales{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--surface-2);color:var(--ink-2);font-size:calc(13.5 * var(--px-texte));font-weight:800}
-.oe-vide{padding:36px 16px 28px;text-align:center}
-.oe-vide p{margin:6px 0 0;font-size:calc(14 * var(--px-texte));color:var(--fs-secondaire)}
-.oe-vide .oe-vide-titre{margin:0;font-size:calc(16 * var(--px-texte));font-weight:700;color:var(--ink)}
-.oa-table td span.oe-initiales{display:grid;place-items:center;font-size:calc(13.5 * var(--px-texte));color:var(--ink-2)}
+.oe-liste{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;border-top:1px solid #F1F5F9}
+.oe-ligne{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:24px;padding:20px 8px;border-bottom:1px solid #F1F5F9}
+.oe-ligne:hover{background:#F8FAFC}
+.oe-qui{display:flex;align-items:center;gap:14px;min-width:0}
+.ap-initiales.oe-initiales{width:52px;height:52px;border-radius:16px;font-size:calc(16 * var(--px-texte))}
+.oe-textes{display:flex;flex-direction:column;gap:6px;min-width:0}
+.oe-nom{font-size:calc(16 * var(--px-texte));font-weight:700;color:#0F172A;overflow-wrap:anywhere}
+.oe-interlocuteur{display:flex;align-items:center;gap:6px;font-size:calc(13 * var(--px-texte));color:#64748B}
+.oe-interlocuteur svg{flex:none}
+.oe-salaries{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}
+.oe-nombre{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;background:#EFF6FF;color:#1D4ED8;font-size:calc(12.5 * var(--px-texte));font-weight:700;white-space:nowrap}
+.oe-pastilles{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.oe-salarie{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px 0 4px;border:1px solid #E2E8F0;border-radius:999px;background:#F8FAFC;font-size:calc(13 * var(--px-texte));font-weight:600;color:#0F172A;white-space:nowrap}
+.ap-initiales.oe-mini{width:26px;height:26px;border-radius:8px;font-size:calc(11 * var(--px-texte));box-shadow:none}
+/* Aucune entreprise : message centré sous le titre, icône d'immeuble grise */
+.oe-vide{display:flex;flex-direction:column;align-items:center;gap:4px;padding:28px 16px;text-align:center}
+.oe-vide-ic{color:#94A3B8}
+.oe-vide p{margin:0;font-size:calc(14 * var(--px-texte));color:#475569}
+.oe-vide .oe-vide-titre{font-weight:700}
+/* Sous 900 px : une colonne, les salariés alignés sur la raison sociale ; sous 760 px : au bord gauche */
+@media (max-width:900px){.oe-ligne{grid-template-columns:minmax(0,1fr);gap:12px}.oe-salaries{padding-left:66px}}
+@media (max-width:760px){.oe-salaries{padding-left:0}}
 .oe-bandeau{margin-top:12px;font-size:calc(14 * var(--px-texte))}
 
 /* SCRUM-201 : onglet Planning (maquette « option C ») : calendrier du mois à gauche, cartes de jour à droite */

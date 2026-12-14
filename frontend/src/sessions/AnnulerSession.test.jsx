@@ -221,7 +221,7 @@ describe('Annuler une session (SCRUM-32)', () => {
     expect(screen.queryByRole('button', { name: /Ajouter des formateurs/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Actions pour/ })).toBeNull()
     fireEvent.click(screen.getByRole('tab', { name: /Entreprises/ }))
-    await screen.findByRole('heading', { name: /Entreprises clientes/ })
+    await screen.findByRole('region', { name: /^Entreprises clientes/ })
     expect(screen.queryByRole('button', { name: /Nouvelle entreprise cliente/ })).toBeNull()
     fireEvent.click(screen.getByRole('tab', { name: 'Émargement' }))
     await screen.findByText('2 apprenants attendus')
