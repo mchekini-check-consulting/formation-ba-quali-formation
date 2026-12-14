@@ -221,21 +221,21 @@ export const REPERES_QUALIOPI = [
   { nom: 'Satisfaction à froid', reference: 'indicateur 30', codes: ['SATISFACTION_FROID'], mots: ['satisfaction a froid'] },
 ]
 
-const simplifie = (texte) => (texte || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const simplifie = (texte) => (texte || '').normalize('NFD').replaceAll(/[\u0300-\u036f]/g, '').toLowerCase()
 
 // Noms des repères présents dans les envois de la session (envois annulés exclus) : code du plan type, référence d'un
 // élément (« CONVOCATION », « origine-SATISFACTION_CHAUD ») ou nom de l'envoi ou d'un document
 export function reperesPresents(envois) {
   const codes = new Set()
   const noms = []
-  envois.filter((e) => e.statut !== 'ANNULE').forEach((e) => {
+  for (const e of envois.filter((x) => x.statut !== 'ANNULE')) {
     if (e.code_plan) codes.add(e.code_plan)
     noms.push(simplifie(e.nom_plan))
-    e.elements.forEach((el) => {
+    for (const el of e.elements) {
       codes.add(String(el.reference).replace(/^origine-/, ''))
       noms.push(simplifie(el.nom))
-    })
-  })
+    }
+  }
   return new Set(REPERES_QUALIOPI
     .filter((r) => r.codes.some((c) => codes.has(c)) || r.mots.some((m) => noms.some((n) => n.includes(m))))
     .map((r) => r.nom))

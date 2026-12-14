@@ -980,3 +980,4 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .od-coche{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:1.5px solid #CBD5E1;border-radius:50%;color:#FFFFFF}
 .od-present .od-coche{border-color:#0F766E;background:#0F766E}
 .od-present .od-nom{color:#0F766E}
+.te-boutons{display:inline-flex;align-items:center;gap:2px}

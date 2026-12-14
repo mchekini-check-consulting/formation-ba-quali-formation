@@ -290,7 +290,7 @@ describe('Envois du plan type dans la frise (SCRUM-202)', () => {
 
   it('CA5 : « Document à ajouter », bandeau, pas d’« Envoyer » ; envoi bloqué : son motif ; questionnaire à choisir dans les deux onglets', async () => {
     ouvrirFiche({ envois: ENVOIS, onglet: 'documents' })
-    const bandeau = (await screen.findByText('2 envois attendent leur document')).closest('[role="status"]')
+    const bandeau = (await screen.findByText('2 envois attendent leur document')).closest('output')
     expect(bandeau.textContent).toContain('· ils ne partiront pas tant que le document n’est pas ajouté')
     expect(within(bandeau).getByRole('button', { name: 'Voir l’envoi' })).toBeTruthy()
     expect(within(carte('Convocation')).getByText('Document à ajouter')).toBeTruthy()

@@ -131,13 +131,13 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
         {(bandeau || rappels.length > 0) && (
           <div className="od-bandeaux">
             {bandeau && (
-              <p className="od-ligne-bandeau" role="status">
+              <output className="od-ligne-bandeau">
                 <span className="od-point" aria-hidden="true" /><b>{bandeau.titre}</b><span>{bandeau.texte}</span>
                 <button type="button" className="od-lien"
                         onClick={() => document.getElementById(idLigneEnvoi(bandeau.premier))?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
                   Voir l’envoi
                 </button>
-              </p>
+              </output>
             )}
             {rappels.map((g) => (
               <p key={g.cle} className="od-ligne-bandeau">

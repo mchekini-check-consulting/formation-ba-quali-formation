@@ -39,21 +39,27 @@ export function CarteEnvoi({ className, depot, nom, onFichier, id, children }) {
 }
 
 // « Envoyer », stylo et corbeille d'un envoi pas encore parti (`envoyable` : ni « Document à ajouter » ni bloqué)
-function ActionsEnvoi({ envoi, envoyable, onEnvoyer, onModifier, onSupprimer }) {
+// `variante` : « frise » (onglet Questionnaires) ou « tableau » (onglet Documents, maquette XE6 : icône d'envoi, vert canard)
+const STYLES_ACTIONS = {
+  frise: { boite: 'fe-actions', envoyer: 'fe-envoyer', icone: 'fe-icone', supprimer: 'fe-supprimer', taille: 15, suffixe: '' },
+  tableau: { boite: 'te-boutons', envoyer: 'te-envoyer', icone: 'te-icone', supprimer: 'te-supprimer', taille: 16, suffixe: ' l’envoi' },
+}
+export function ActionsEnvoi({ envoi, envoyable, onEnvoyer, onModifier, onSupprimer, variante = 'frise' }) {
   const quand = `${dateFr(envoi.date)} à ${envoi.heure}`
+  const s = STYLES_ACTIONS[variante]
   return (
-    <span className="fe-actions">
+    <span className={s.boite}>
       {envoyable && (
-        <button type="button" className="fe-envoyer" aria-label={`Envoyer l’envoi du ${quand}`} onClick={() => onEnvoyer(envoi)}>
-          Envoyer
+        <button type="button" className={s.envoyer} aria-label={`Envoyer l’envoi du ${quand}`} onClick={() => onEnvoyer(envoi)}>
+          {variante === 'tableau' && <Icone nom="envoi" taille={15} />}Envoyer
         </button>
       )}
-      <button type="button" className="fe-icone" aria-label={`Modifier l’envoi du ${quand}`} title="Modifier" onClick={() => onModifier(envoi)}>
-        <Icone nom="pen" taille={15} />
+      <button type="button" className={s.icone} aria-label={`Modifier l’envoi du ${quand}`} title={`Modifier${s.suffixe}`} onClick={() => onModifier(envoi)}>
+        <Icone nom="pen" taille={s.taille} />
       </button>
-      <button type="button" className="fe-icone fe-supprimer" aria-label={`Supprimer l’envoi du ${quand}`} title="Supprimer"
+      <button type="button" className={`${s.icone} ${s.supprimer}`} aria-label={`Supprimer l’envoi du ${quand}`} title={`Supprimer${s.suffixe}`}
               onClick={() => onSupprimer(envoi)}>
-        <Icone nom="trash" taille={15} />
+        <Icone nom="trash" taille={s.taille} />
       </button>
     </span>
   )

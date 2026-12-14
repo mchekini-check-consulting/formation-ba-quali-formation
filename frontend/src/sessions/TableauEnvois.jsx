@@ -1,7 +1,7 @@
 import Icone from '../components/Icone'
 import { BoutonFichier } from './ChoixFichier'
 import { useAjoutElement } from './ajoutElement'
-import { CarteEnvoi } from './FriseEnvois'
+import { ActionsEnvoi, CarteEnvoi } from './FriseEnvois'
 import { importerUnFichier } from './fichierEnvoi'
 import {
   aEnvoyer, groupesDestinataires, heureFr, idLigneEnvoi, libelleModeTableau, maintenantParis, nombreEnvois, partiesFrise, pastilleEnvoi,
@@ -10,27 +10,21 @@ import { aussiEnvoye } from './regleArrivee'
 import { categoriesVides, conseilleeDepassee, enAttente, estBloque } from './reglePlanType'
 import { dateFr } from './serviceApi'
 
-// « Envoyer » (envoi programmé), stylo et corbeille d'un envoi pas encore parti ; « Document à ajouter » et « Bloqué » :
-// pas d'« Envoyer » (SCRUM-202). Mêmes fenêtres qu'avant (SCRUM-173, 176).
-function ActionsLigne({ envoi, envoyable, onEnvoyer, onModifier, onSupprimer }) {
-  const quand = `${dateFr(envoi.date)} à ${envoi.heure}`
-  return (
-    <>
-      {envoyable && (
-        <button type="button" className="te-envoyer" aria-label={`Envoyer l’envoi du ${quand}`} onClick={() => onEnvoyer(envoi)}>
-          <Icone nom="envoi" taille={15} />Envoyer
-        </button>
-      )}
-      <button type="button" className="te-icone" aria-label={`Modifier l’envoi du ${quand}`} title="Modifier l’envoi" onClick={() => onModifier(envoi)}>
-        <Icone nom="pen" taille={16} />
-      </button>
-      <button type="button" className="te-icone te-supprimer" aria-label={`Supprimer l’envoi du ${quand}`} title="Supprimer l’envoi"
-              onClick={() => onSupprimer(envoi)}>
-        <Icone nom="trash" taille={16} />
-      </button>
-    </>
-  )
+// État d'une ligne : envoi parti ou annulé (ni ajout ni action), « Document à ajouter », bloqué, pastille et petits
+// textes gris sous les destinataires (motif de blocage ou d'échec, date conseillée dépassée, « Aussi envoyé à … »)
+function etatLigne(e, maintenant, lectureSeule) {
+  const fini = ['ANNULE', 'ENVOYE'].includes(e.statut)
+  const incomplet = enAttente(e) && !fini
+  const bloque = estBloque(e) && !fini
+  const aEnvoyerMaintenant = !lectureSeule && aEnvoyer(e, maintenant)
+  const notes = [bloque && e.motif_blocage, e.statut === 'NON_ENVOYE' && e.motif_non_envoi, conseilleeDepassee(e), ...aussiEnvoye(e)]
+  return {
+    fini, incomplet, bloque,
+    pastille: pastilleEnvoi(e, { incomplet, bloque, aEnvoyerMaintenant }),
+    notes: notes.filter(Boolean),
+  }
 }
+
 
 // Colonne « Documents » : noms cliquables reliés par « + » (SCRUM-207) ; « Document à ajouter » : nom de l'envoi et
 // « + Ajouter le document » (SCRUM-202) ; envoi sans élément : son nom ; envoi annulé (SCRUM-32) : nom barré
@@ -77,6 +71,70 @@ function Pastille({ envoi, pastille, onDestinataires }) {
 }
 
 // Maquette XE6 : envois de l'onglet Documents en tableau épuré (DOCUMENTS · DESTINATAIRES · MODE · DATE · ÉTAT), en trois
+
+// Colonne « Destinataires » : groupes cliquables (SCRUM-174) ; envoi bloqué sans destinataire : « Particuliers (0) »
+function Destinataires({ envoi, bloque, notes, onDestinataires }) {
+  return (
+    <div className="te-dest">
+      <span>
+        {bloque && envoi.destinataires.length === 0 && <span className="te-gris">{categoriesVides(envoi)}</span>}
+        {groupesDestinataires(envoi.destinataires).map((g, i) => (
+          <span key={g.valeur}>
+            {i > 0 && <span className="te-virgule">, </span>}
+            <button type="button" className="te-groupe" onClick={() => onDestinataires(envoi, g.valeur)}>{g.libelle}</button>
+          </span>
+        ))}
+      </span>
+      {notes.map((texte) => <span key={texte} className="te-note">{texte}</span>)}
+    </div>
+  )
+}
+
+// Une ligne du tableau. SCRUM-202 : « Document à ajouter » : un fichier glissé sur la ligne est ajouté (\`choisi\`).
+function LigneEnvoi({ envoi: e, cle, session, maintenant, lectureSeule, choisi, actions }) {
+  const { fini, incomplet, bloque, pastille, notes } = etatLigne(e, maintenant, lectureSeule)
+  const ajouter = (element) => choisi(e, element)
+  return (
+    <CarteEnvoi id={idLigneEnvoi(e)} className={`te-ligne${bloque ? ' te-attenuee' : ''}`} depot={incomplet && e.attente === 'DOCUMENT'}
+                nom={e.nom_plan}
+                onFichier={(fichier) => importerUnFichier(session, fichier).then(ajouter, (err) => actions.onMessage(err.message))}>
+      <div className="te-docs">
+        <span className={`te-vignette te-vignette-${cle}`} aria-hidden="true"><Icone nom="doc" taille={16} /></span>
+        <Documents envoi={e} incomplet={incomplet} session={session} onOuvrir={actions.onOuvrir} onMessage={actions.onMessage} onChoisi={ajouter} />
+      </div>
+      <Destinataires envoi={e} bloque={bloque} notes={notes} onDestinataires={actions.onDestinataires} />
+      <div className="te-mode">{libelleModeTableau(e.mode)}</div>
+      <div className="te-date"><span className="te-jour">{dateFr(e.date)}</span> <span className="te-heure">à {heureFr(e.heure)}</span></div>
+      <div className="te-statut"><Pastille envoi={e} pastille={pastille} onDestinataires={actions.onDestinataires} /></div>
+      <div className="te-actions">
+        {!fini && !lectureSeule && <ActionsEnvoi envoi={e} envoyable={!incomplet && !bloque} variante="tableau" {...actions} />}
+      </div>
+    </CarteEnvoi>
+  )
+}
+
+// Une partie (avant, pendant, après la formation), avec son nombre d'envois ; vide : « Aucun envoi prévu. »
+function PartieEnvois({ partie, ...ligne }) {
+  const id = `te-${partie.cle}`
+  return (
+    <section className="te-partie" aria-labelledby={id}>
+      <div className="te-partie-tete">
+        <h3 id={id} className="te-titre">
+          <span className={`te-titre-${partie.cle}`}>{partie.titre.split(' · ')[0]}</span>
+          {partie.periode && <>{' '}<span className="te-periode">· {partie.periode}</span></>}
+        </h3>
+        <span className="te-compte">{nombreEnvois(partie.envois.length)}</span>
+      </div>
+      {partie.envois.length === 0 ? <p className="te-aucun">Aucun envoi prévu.</p> : (
+        <ul className="te-lignes" aria-labelledby={id}>
+          {partie.envois.map((e) => <LigneEnvoi key={e.id} envoi={e} cle={partie.cle} {...ligne} />)}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+// Maquette XE6 : envois de l'onglet Documents en tableau épuré (DOCUMENTS · DESTINATAIRES · MODE · DATE · ÉTAT), en trois
 // parties toujours affichées (avant, pendant, après la formation), triées par date (SCRUM-177). Pas de délai (décision
 // produit). Les clics ouvrent les mêmes fenêtres que la frise (SCRUM-170 à 176, 202, 207, 208). `lectureSeule`
 // (SCRUM-32, session annulée) : aucune action.
@@ -84,72 +142,15 @@ export function TableauEnvois({ envois, session, onModifier, onSupprimer, onOuvr
   onRemplacer = () => {}, onMessage = () => {}, lectureSeule = false }) {
   const maintenant = maintenantParis()
   const { choisi, fenetreDate } = useAjoutElement(session, maintenant, onRemplacer, onMessage)
+  const actions = { onModifier, onSupprimer, onOuvrir, onEnvoyer, onDestinataires, onMessage }
   return (
     <section className="te-tableau" aria-labelledby="od-titre">
       <div className="te-colonnes" aria-hidden="true">
         <span>Documents</span><span>Destinataires</span><span>Mode</span><span>Date</span><span>État</span><span />
       </div>
       {partiesFrise(envois, session).map((partie) => (
-        <section key={partie.cle} className="te-partie" aria-labelledby={`te-${partie.cle}`}>
-          <div className="te-partie-tete">
-            <h3 id={`te-${partie.cle}`} className="te-titre">
-              <span className={`te-titre-${partie.cle}`}>{partie.titre.split(' · ')[0]}</span>
-              {partie.periode && <>{' '}<span className="te-periode">· {partie.periode}</span></>}
-            </h3>
-            <span className="te-compte">{nombreEnvois(partie.envois.length)}</span>
-          </div>
-          {partie.envois.length === 0
-            ? <p className="te-aucun">Aucun envoi prévu.</p>
-            : (
-              <ul className="te-lignes" aria-labelledby={`te-${partie.cle}`}>
-                {partie.envois.map((e) => {
-                  const annule = e.statut === 'ANNULE'
-                  const parti = e.statut === 'ENVOYE'
-                  const incomplet = enAttente(e) && !annule && !parti
-                  const bloque = estBloque(e) && !annule && !parti
-                  const pastille = pastilleEnvoi(e, { incomplet, bloque, aEnvoyerMaintenant: !lectureSeule && aEnvoyer(e, maintenant) })
-                  const notes = [
-                    bloque && e.motif_blocage,
-                    e.statut === 'NON_ENVOYE' && e.motif_non_envoi,
-                    conseilleeDepassee(e),
-                    ...aussiEnvoye(e),
-                  ].filter(Boolean)
-                  return (
-                    <CarteEnvoi key={e.id} id={idLigneEnvoi(e)} className={`te-ligne${bloque ? ' te-attenuee' : ''}`}
-                                depot={incomplet && e.attente === 'DOCUMENT'} nom={e.nom_plan}
-                                onFichier={(fichier) => importerUnFichier(session, fichier).then((element) => choisi(e, element), (err) => onMessage(err.message))}>
-                      <div className="te-docs">
-                        <span className={`te-vignette te-vignette-${partie.cle}`} aria-hidden="true"><Icone nom="doc" taille={16} /></span>
-                        <Documents envoi={e} incomplet={incomplet} session={session} onOuvrir={onOuvrir} onMessage={onMessage}
-                                   onChoisi={(element) => choisi(e, element)} />
-                      </div>
-                      <div className="te-dest">
-                        <span>
-                          {bloque && e.destinataires.length === 0 && <span className="te-gris">{categoriesVides(e)}</span>}
-                          {groupesDestinataires(e.destinataires).map((g, i) => (
-                            <span key={g.valeur}>
-                              {i > 0 && <span className="te-virgule">, </span>}
-                              <button type="button" className="te-groupe" onClick={() => onDestinataires(e, g.valeur)}>{g.libelle}</button>
-                            </span>
-                          ))}
-                        </span>
-                        {notes.map((texte) => <span key={texte} className="te-note">{texte}</span>)}
-                      </div>
-                      <div className="te-mode">{libelleModeTableau(e.mode)}</div>
-                      <div className="te-date"><span className="te-jour">{dateFr(e.date)}</span> <span className="te-heure">à {heureFr(e.heure)}</span></div>
-                      <div className="te-statut"><Pastille envoi={e} pastille={pastille} onDestinataires={onDestinataires} /></div>
-                      <div className="te-actions">
-                        {!parti && !annule && !lectureSeule && (
-                          <ActionsLigne envoi={e} envoyable={!incomplet && !bloque} onEnvoyer={onEnvoyer} onModifier={onModifier}
-                                        onSupprimer={onSupprimer} />
-                        )}
-                      </div>
-                    </CarteEnvoi>
-                  )
-                })}
-              </ul>
-            )}
-        </section>
+        <PartieEnvois key={partie.cle} partie={partie} session={session} maintenant={maintenant} lectureSeule={lectureSeule}
+                      choisi={choisi} actions={actions} />
       ))}
       {fenetreDate}
     </section>
