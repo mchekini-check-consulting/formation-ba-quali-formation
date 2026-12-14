@@ -42,13 +42,15 @@ export function FenetrePlanEnvoi({ session, onPartirDuPlanType, onPartirDeZero, 
 }
 
 // SCRUM-169 (maquette docs/maquettes/SCRUM-169/session-sans-envoi-onglet-documents.png) : encart des onglets Documents et
-// Questionnaires d'une session sans aucun envoi ; le bouton rouvre la fenêtre de choix.
-export function EncartSansEnvoi({ onChoisirPlan }) {
+// Questionnaires d'une session sans aucun envoi ; le bouton rouvre la fenêtre de choix. Maquette XE7 (onglet Documents) :
+// `texte` et `variante` (classe de style : encart en pointillés gris, icône en dégradé vert canard).
+const TEXTE_SANS_ENVOI = 'Choisissez un plan d’envoi : partez du plan type de la formation, ou construisez le vôtre envoi par envoi.'
+export function EncartSansEnvoi({ onChoisirPlan, texte = TEXTE_SANS_ENVOI, variante = '' }) {
   return (
-    <div className="pe-sans-envoi">
-      <span className="pe-sans-envoi-icone"><Icone nom="envoi" taille={24} /></span>
+    <div className={`pe-sans-envoi ${variante}`.trim()}>
+      <span className="pe-sans-envoi-icone"><Icone nom="envoi" taille={variante ? 30 : 24} /></span>
       <h3>Aucun envoi n’est prévu pour cette session</h3>
-      <p>Choisissez un plan d’envoi : partez du plan type de la formation, ou construisez le vôtre envoi par envoi.</p>
+      <p>{texte}</p>
       <button type="button" className="btn btn-primary" onClick={onChoisirPlan}>Choisir le plan d’envoi</button>
     </div>
   )

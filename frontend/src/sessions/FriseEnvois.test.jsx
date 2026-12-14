@@ -3,7 +3,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
 
-// SCRUM-177 « Afficher les envois programmés d'une session » : GET /sessions/<id>/envois/ simulé (le backend ne renvoie
+// SCRUM-177 « Afficher les envois programmés d'une session » (tableau de la maquette XE6 : sans délai, mode « Me le
+// rappeler » affiché « Manuellement », état dans une pastille) : GET /sessions/<id>/envois/ simulé (le backend ne renvoie
 // que les envois du centre connecté : CA6, vérifié côté backend par test_envois.py)
 const EXCEL = {
   id: 5, formation_intitule: 'Excel avancé', date_debut: '2026-12-03', date_fin: '2026-12-05', modalite: 'PRESENTIEL',
@@ -51,7 +52,7 @@ async function ouvrirOnglet(envois) {
   return screen.getByRole('tabpanel')
 }
 const carte = () => screen.getByRole('region', { name: /Envois programmés/ })
-const partie = (titre) => within(carte()).getByRole('heading', { name: titre }).closest('li')
+const partie = (titre) => within(carte()).getByRole('heading', { name: titre }).closest('section')
 const lignes = (titre) => within(partie(titre)).queryAllByRole('listitem')
 
 describe('Envois programmés de la session (SCRUM-177)', () => {
@@ -68,18 +69,18 @@ describe('Envois programmés de la session (SCRUM-177)', () => {
     expect(within(carte()).getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
       .toEqual(['Avant la formation', 'Pendant la formation · du 03/12 au 05/12', 'Après la formation'])
     expect(lignes('Avant la formation').map((l) => l.textContent))
-      .toEqual(['02/12/2026 · 09:00J-1EnvoyerConvocation + Règlement intérieurApprenants (3) · Formateurs (1)Automatique'])
+      .toEqual(['Convocation + Règlement intérieurApprenants (3), Formateurs (1)Automatique02/12/2026 à 09 h 00PrévuEnvoyer'])
     expect(lignes('Pendant la formation · du 03/12 au 05/12').map((l) => l.textContent))
-      .toEqual(['03/12/2026 · 08:301er jourEnvoyerTest de positionnementApprenants (3)Me le rappeler'])
+      .toEqual(['Test de positionnementApprenants (3)Manuellement03/12/2026 à 08 h 30PrévuEnvoyer'])
     expect(lignes('Après la formation').map((l) => l.textContent))
-      .toEqual(['07/12/2026 · 10:00J+2EnvoyerSatisfaction à chaudApprenants (3)Me le rappeler'])
+      .toEqual(['Satisfaction à chaudApprenants (3)Manuellement07/12/2026 à 10 h 00PrévuEnvoyer'])
   })
 
   it('CA4 : envoi avec plusieurs documents -> une seule ligne « Convocation + Règlement intérieur »', async () => {
     await ouvrirOnglet([VEILLE])
     await screen.findByRole('heading', { name: 'Envois programmés · 1 envoi' })
     expect(lignes('Avant la formation')).toHaveLength(1)
-    expect(partie('Avant la formation').querySelector('.fe-quoi').textContent).toBe('Convocation + Règlement intérieur')
+    expect(partie('Avant la formation').querySelector('.te-noms').textContent).toBe('Convocation + Règlement intérieur')
   })
 
   it('CA5 : partie sans envoi affichée avec « Aucun envoi prévu. » ; les deux boutons restent en place', async () => {
@@ -108,7 +109,7 @@ describe('Envois programmés de la session (SCRUM-177)', () => {
     expect(await screen.findByRole('heading', { name: 'Envois programmés · 2 envois' })).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ajouter un envoi' })).toBeNull())
     expect(lignes('Pendant la formation · du 03/12 au 05/12').map((l) => l.textContent))
-      .toEqual(['05/12/2026 · 09:00Dernier jourEnvoyerConvocationApprenants (1)Automatique'])
+      .toEqual(['ConvocationApprenants (1)Automatique05/12/2026 à 09 h 00PrévuEnvoyer'])
     // Sans recharger : la liste n'est pas relue
     expect(fetch.mock.calls.filter(([u, o]) => u.endsWith('/envois/') && !o?.method)).toHaveLength(lectures)
   })
@@ -130,25 +131,31 @@ describe('Envois programmés de la session (SCRUM-177)', () => {
 describe('Envoi parti ou non envoyé (SCRUM-175)', () => {
   const carteChargee = () => screen.findByRole('region', { name: /Envois programmés/ })
 
-  it('critère 1 : envoi parti -> « Envoyé le 02/12 à 09 h 00 », sans stylo ni corbeille', async () => {
-    await ouvrirOnglet([{ ...VEILLE, statut: 'ENVOYE', depart: { date: '2026-12-02', heure: '09:00' } }])
-    const ligne = (await within(await carteChargee()).findByText('Envoyé le 02/12 à 09 h 00')).closest('li')
+  it('critère 1 : envoi parti -> « Envoyé » et la date réelle de départ dans l’infobulle du ⓘ (XE6), sans stylo ni corbeille', async () => {
+    await ouvrirOnglet([{ ...VEILLE, statut: 'ENVOYE', depart: { date: '2026-12-02', heure: '09:10' } }])
+    const info = await within(await carteChargee()).findByRole('button', { name: 'Envoyé le 02/12/2026 à 09 h 10' })
+    const ligne = info.closest('li')
+    expect(ligne.querySelector('.te-etat').textContent).toBe('EnvoyéEnvoyé le 02/12/2026 à 09 h 10')
+    expect(within(ligne).getByRole('tooltip').textContent).toBe('Envoyé le 02/12/2026 à 09 h 10')
+    expect(within(ligne).queryByRole('button', { name: /^Envoyer/ })).toBeNull()
     expect(within(ligne).queryByRole('button', { name: /Modifier l’envoi/ })).toBeNull()
     expect(within(ligne).queryByRole('button', { name: /Supprimer l’envoi/ })).toBeNull()
   })
 
-  it('décision BA : « Non envoyé : <raison> », stylo et corbeille gardés pour reprogrammer', async () => {
+  it('décision BA : « Non envoyé » et sa raison, stylo et corbeille gardés pour reprogrammer', async () => {
     await ouvrirOnglet([{ ...VEILLE, statut: 'NON_ENVOYE', depart: { date: '2026-12-02', heure: '09:00' },
       motif_non_envoi: 'Adresse e-mail du centre non renseignée dans Paramètres.' }])
     const ligne = (await within(await carteChargee())
-      .findByText('Non envoyé : Adresse e-mail du centre non renseignée dans Paramètres.')).closest('li')
+      .findByText('Adresse e-mail du centre non renseignée dans Paramètres.')).closest('li')
+    expect(ligne.querySelector('.te-etat').textContent).toBe('Non envoyé')
     expect(within(ligne).getByRole('button', { name: /Modifier l’envoi/ })).toBeTruthy()
     expect(within(ligne).getByRole('button', { name: /Supprimer l’envoi/ })).toBeTruthy()
   })
 
-  it('envoi programmé : pas d’état affiché', async () => {
+  it('envoi programmé : pastille « Prévu », sans date de départ', async () => {
     await ouvrirOnglet([{ ...VEILLE, statut: 'PROGRAMME', depart: null }])
     await within(await carteChargee()).findByRole('button', { name: /Modifier l’envoi/ })
     expect(within(carte()).queryByText(/Envoyé le|Non envoyé/)).toBeNull()
+    expect(within(carte()).getByText('Prévu')).toBeTruthy()
   })
 })

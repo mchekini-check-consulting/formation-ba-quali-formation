@@ -286,17 +286,21 @@ describe('Envois du plan type dans la frise (SCRUM-202)', () => {
     envoi(2, 'DEVIS', 'Devis', 'DOCUMENT', '2026-12-01', { motif_blocage: 'Aucune entreprise dans la session', categories_plan: 'ENTREPRISE', destinataires: [], mode: 'RAPPEL' }),
     envoi(3, 'SATISFACTION_CHAUD', 'Satisfaction à chaud', 'QUESTIONNAIRE', '2027-01-20'),
   ]
-  const carte = (nom) => screen.getByText(nom, { selector: 'b' }).closest('li')
+  const carte = (nom) => screen.getByText(nom, { selector: 'b, .te-nom' }).closest('li')
 
-  it('CA5 : « Document à ajouter », bandeau, pas d’« Envoyer » ; envoi bloqué : « Bloquée · … » ; questionnaire dans son onglet', async () => {
+  it('CA5 : « Document à ajouter », bandeau, pas d’« Envoyer » ; envoi bloqué : son motif ; questionnaire à choisir dans les deux onglets', async () => {
     ouvrirFiche({ envois: ENVOIS, onglet: 'documents' })
-    expect((await screen.findByText('2 envois attendent leur document.')).closest('[role="status"]').textContent)
-      .toContain('Ils ne partiront pas tant que le fichier n’est pas ajouté.')
+    const bandeau = (await screen.findByText('2 envois attendent leur document')).closest('[role="status"]')
+    expect(bandeau.textContent).toContain('· ils ne partiront pas tant que le document n’est pas ajouté')
+    expect(within(bandeau).getByRole('button', { name: 'Voir l’envoi' })).toBeTruthy()
     expect(within(carte('Convocation')).getByText('Document à ajouter')).toBeTruthy()
     expect(within(carte('Convocation')).queryByRole('button', { name: /^Envoyer/ })).toBeNull()
-    expect(within(carte('Devis')).getByText(/Bloquée · aucune entreprise dans la session/)).toBeTruthy()
+    expect(within(carte('Devis')).getByText('Aucune entreprise dans la session')).toBeTruthy()
+    expect(carte('Devis').className).toContain('te-attenuee')
     expect(within(carte('Devis')).getByText('Entreprises (0)')).toBeTruthy()
-    expect(screen.queryByText('Satisfaction à chaud')).toBeNull()
+    // Maquette XE6 : l'envoi qui attend son questionnaire est aussi dans l'onglet Documents, sans compter dans le bandeau
+    expect(within(carte('Satisfaction à chaud')).getByText('Questionnaire à choisir')).toBeTruthy()
+    expect(within(carte('Satisfaction à chaud')).queryByRole('button', { name: /^Envoyer/ })).toBeNull()
     fireEvent.click(screen.getByRole('tab', { name: 'Questionnaires' }))
     expect(await screen.findByText('1 envoi attend son questionnaire.')).toBeTruthy()
     expect(within(carte('Satisfaction à chaud')).getByText('Questionnaire à choisir')).toBeTruthy()
@@ -313,7 +317,7 @@ describe('Envois du plan type dans la frise (SCRUM-202)', () => {
       envoi(5, 'DEVIS', 'Devis', 'DOCUMENT', '2026-12-11', { ...conseille, reporte_lendemain: false }),
     ], onglet: 'documents' })
     const mention = await screen.findByText('Date conseillée dépassée · conseillée le 05/12')
-    expect(mention.closest('li').textContent).toContain('07/12/2026 · 09:00')
+    expect(mention.closest('li').textContent).toContain('07/12/2026 à 09 h 00')
     expect(screen.getAllByText(/Date conseillée dépassée/)).toHaveLength(1) // pas sur le Devis
   })
 
@@ -329,13 +333,13 @@ describe('Envois du plan type dans la frise (SCRUM-202)', () => {
   it('CA6 : « + Ajouter le document » sur la carte : le fichier est ajouté et l’envoi redevient normal', async () => {
     const complet = { ...ENVOIS[0], elements: [{ type: 'DOCUMENT', reference: 'CONVOCATION', nom: 'Convocation' }] }
     ouvrirFiche({ envois: ENVOIS, onglet: 'documents', element: () => ok(complet) })
-    await screen.findByText('2 envois attendent leur document.')
+    await screen.findByText('2 envois attendent leur document')
     fireEvent.click(within(carte('Convocation')).getByRole('button', { name: 'Ajouter le document : Convocation' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Choisir dans mes modèles' }))
     const modeles = await screen.findByRole('dialog', { name: 'Choisir dans mes modèles' })
     fireEvent.click(within(modeles).getByRole('checkbox', { name: /Convocation/ }))
     fireEvent.click(within(modeles).getByRole('button', { name: 'Choisir' }))
-    expect(await screen.findByText('1 envoi attend son document.')).toBeTruthy()
+    expect(await screen.findByText('1 envoi attend son document')).toBeTruthy()
     expect(JSON.parse(appelsPost('/envois/1/element')[0][1].body)).toEqual({ type: 'DOCUMENT', reference: 'CONVOCATION' })
     expect(screen.getByRole('button', { name: 'Envoyer l’envoi du 11/01/2027 à 09:00' })).toBeTruthy()
   })
@@ -343,7 +347,7 @@ describe('Envois du plan type dans la frise (SCRUM-202)', () => {
   it('date passée à l’ajout : « Date d’envoi » préremplie demain 09:00 ; Annuler n’ajoute rien ; Valider envoie la date', async () => {
     const devis = { ...ENVOIS[1], date: '2026-12-08', elements: [{ type: 'FICHIER', reference: '41', nom: 'devis-signe.pdf' }] }
     ouvrirFiche({ envois: ENVOIS, onglet: 'documents', element: () => ok(devis) })
-    await screen.findByText('2 envois attendent leur document.')
+    await screen.findByText('2 envois attendent leur document')
     const importer = () => {
       fireEvent.click(within(carte('Devis')).getByRole('button', { name: 'Ajouter le document : Devis' }))
       fireEvent.click(screen.getByRole('menuitem', { name: 'Importer un fichier' }))
@@ -368,7 +372,7 @@ describe('Envois du plan type dans la frise (SCRUM-202)', () => {
   it('glisser-déposer un fichier sur la carte d’un envoi « Document à ajouter » ; date passée : « Date d’envoi » ; autres cartes : refusé', async () => {
     const convocation = { ...ENVOIS[0], elements: [{ type: 'FICHIER', reference: '41', nom: 'devis-signe.pdf' }] }
     ouvrirFiche({ envois: ENVOIS, onglet: 'documents', element: (url) => ok(url.includes('/envois/1/') ? convocation : { ...ENVOIS[1], elements: convocation.elements }) })
-    await screen.findByText('2 envois attendent leur document.')
+    await screen.findByText('2 envois attendent leur document')
     const pdf = new File(['%PDF'], 'devis-signe.pdf', { type: 'application/pdf' })
     const glisse = () => ({ dataTransfer: { types: ['Files'], files: [pdf], dropEffect: '' } })
     const carteConvocation = screen.getByRole('listitem', { name: 'Envoi « Convocation »' })
@@ -377,7 +381,7 @@ describe('Envois du plan type dans la frise (SCRUM-202)', () => {
     expect(survol.dataTransfer.dropEffect).toBe('copy')
     expect(carteConvocation.className).toContain('pt-survol')
     fireEvent.drop(carteConvocation, glisse())
-    expect(await screen.findByText('1 envoi attend son document.')).toBeTruthy()
+    expect(await screen.findByText('1 envoi attend son document')).toBeTruthy()
     expect(JSON.parse(appelsPost('/envois/1/element')[0][1].body)).toEqual({ type: 'FICHIER', reference: '41' })
     // Fichier refusé : message, rien n'est envoyé
     fireEvent.drop(screen.getByRole('listitem', { name: 'Envoi « Devis »' }), { dataTransfer: { types: ['Files'], files: [new File(['x'], 'outil.exe')] } })

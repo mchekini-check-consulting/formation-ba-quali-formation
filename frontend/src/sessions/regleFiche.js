@@ -204,19 +204,42 @@ export function intervenantsDuJour(session) {
 
 // ---- Onglet Documents (SCRUM-178) ----
 // Repères Qualiopi, dans l'ordre de l'US : nom du repère et sa référence (affichée en gris plus clair)
+// Demande de la BA (14/12/2026) : `codes` (plan type, modèle de document, questionnaire d'origine) et `mots` (nom du
+// document, sans accents ni majuscules) servent à cocher le repère dès qu'un envoi de la session le contient
 export const REPERES_QUALIOPI = [
-  { nom: 'Analyse du besoin', reference: 'indicateur 4' },
-  { nom: 'Devis', reference: 'financeur' },
-  { nom: 'Programme', reference: 'Code du travail' },
-  { nom: 'Convention ou contrat', reference: 'Code du travail' },
-  { nom: 'Règlement intérieur', reference: 'Code du travail' },
-  { nom: 'Convocation', reference: 'indicateur 9' },
-  { nom: 'Test de positionnement', reference: 'indicateur 8' },
-  { nom: 'Évaluation des acquis', reference: 'indicateur 11' },
-  { nom: 'Satisfaction à chaud', reference: 'indicateur 30' },
-  { nom: 'Attestation de fin de formation', reference: 'Code du travail' },
-  { nom: 'Satisfaction à froid', reference: 'indicateur 30' },
+  { nom: 'Analyse du besoin', reference: 'indicateur 4', codes: ['ANALYSE_BESOIN'], mots: ['analyse du besoin'] },
+  { nom: 'Devis', reference: 'financeur', codes: ['DEVIS'], mots: ['devis'] },
+  { nom: 'Programme', reference: 'Code du travail', codes: ['PROGRAMME'], mots: ['programme'] },
+  { nom: 'Convention ou contrat', reference: 'Code du travail', codes: ['CONVENTION', 'CONTRAT'],
+    mots: ['convention de formation', 'contrat de formation'] },
+  { nom: 'Règlement intérieur', reference: 'Code du travail', codes: ['REGLEMENT'], mots: ['reglement interieur'] },
+  { nom: 'Convocation', reference: 'indicateur 9', codes: ['CONVOCATION'], mots: ['convocation'] },
+  { nom: 'Test de positionnement', reference: 'indicateur 8', codes: ['POSITIONNEMENT'], mots: ['positionnement'] },
+  { nom: 'Évaluation des acquis', reference: 'indicateur 11', codes: ['EVALUATION'], mots: ['evaluation des acquis'] },
+  { nom: 'Satisfaction à chaud', reference: 'indicateur 30', codes: ['SATISFACTION_CHAUD'], mots: ['satisfaction a chaud'] },
+  { nom: 'Attestation de fin de formation', reference: 'Code du travail', codes: ['ATTESTATION'], mots: ['attestation de fin'] },
+  { nom: 'Satisfaction à froid', reference: 'indicateur 30', codes: ['SATISFACTION_FROID'], mots: ['satisfaction a froid'] },
 ]
+
+const simplifie = (texte) => (texte || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+// Noms des repères présents dans les envois de la session (envois annulés exclus) : code du plan type, référence d'un
+// élément (« CONVOCATION », « origine-SATISFACTION_CHAUD ») ou nom de l'envoi ou d'un document
+export function reperesPresents(envois) {
+  const codes = new Set()
+  const noms = []
+  envois.filter((e) => e.statut !== 'ANNULE').forEach((e) => {
+    if (e.code_plan) codes.add(e.code_plan)
+    noms.push(simplifie(e.nom_plan))
+    e.elements.forEach((el) => {
+      codes.add(String(el.reference).replace(/^origine-/, ''))
+      noms.push(simplifie(el.nom))
+    })
+  })
+  return new Set(REPERES_QUALIOPI
+    .filter((r) => r.codes.some((c) => codes.has(c)) || r.mots.some((m) => noms.some((n) => n.includes(m))))
+    .map((r) => r.nom))
+}
 
 // ---- Aperçu (maquette L3) : calendrier décoratif ----
 const JOURS_COURTS = ['DIM', 'LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM']

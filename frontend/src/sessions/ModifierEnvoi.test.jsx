@@ -55,7 +55,7 @@ async function ouvrirOnglet() {
   await screen.findByRole('heading', { name: 'Envois programmés · 2 envois' })
 }
 const carte = () => screen.getByRole('region', { name: /Envois programmés/ })
-const lignes = (titre) => within(within(carte()).getByRole('heading', { name: titre }).closest('li')).queryAllByRole('listitem')
+const lignes = (titre) => within(within(carte()).getByRole('heading', { name: titre }).closest('section')).queryAllByRole('listitem')
 const appels = (methode) => fetch.mock.calls.filter(([, o]) => o?.method === methode)
 
 async function ouvrirModification() {
@@ -114,7 +114,7 @@ describe('Modifier ou supprimer un envoi programmé (SCRUM-173)', () => {
     fireEvent.click(within(panneau).getByRole('button', { name: 'Annuler' }))
     expect(screen.queryByRole('dialog', { name: 'Modifier l’envoi' })).toBeNull()
     expect(appels('PUT')).toHaveLength(0)
-    expect(lignes('Avant la formation')[0].querySelector('.fe-quoi').textContent).toBe('Convocation + Satisfaction à chaud')
+    expect(lignes('Avant la formation')[0].querySelector('.te-noms').textContent).toBe('Convocation + Satisfaction à chaud')
   })
 
   it('en modification, le message d’étape incomplète dit « enregistrer »', async () => {

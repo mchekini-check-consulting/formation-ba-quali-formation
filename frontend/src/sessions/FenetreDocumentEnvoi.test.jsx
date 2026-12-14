@@ -68,7 +68,7 @@ describe('Visualiser un document d’un envoi programmé (SCRUM-207)', () => {
 
   it('CA2 : envoi avec plusieurs documents, clic sur le second -> c’est le second qui s’ouvre (questionnaire en lecture)', async () => {
     await ouvrirOnglet()
-    expect(document.querySelector('.fe-quoi').textContent).toBe('Convocation + Satisfaction à chaud + Programme de la formation')
+    expect(document.querySelector('.te-noms').textContent).toBe('Convocation + Satisfaction à chaud + Programme de la formation')
     fireEvent.click(screen.getByRole('button', { name: 'Satisfaction à chaud' }))
     const f = await fenetre('Satisfaction à chaud')
     expect(await within(f).findByText(/Êtes-vous satisfait/)).toBeTruthy()
@@ -78,23 +78,23 @@ describe('Visualiser un document d’un envoi programmé (SCRUM-207)', () => {
 
   it('CA3 : clic sur la croix -> fenêtre fermée, frise inchangée', async () => {
     await ouvrirOnglet()
-    const frise = document.querySelector('.fe-frise').textContent
+    const frise = document.querySelector('.te-tableau').textContent
     fireEvent.click(screen.getByRole('button', { name: 'Convocation' }))
     const f = await fenetre('Convocation')
     fireEvent.click(within(f).getByRole('button', { name: 'Fermer' }))
     expect(screen.queryByRole('dialog', { name: 'Convocation' })).toBeNull()
-    expect(document.querySelector('.fe-frise').textContent).toBe(frise)
+    expect(document.querySelector('.te-tableau').textContent).toBe(frise)
     expect(screen.getByRole('heading', { name: 'Envois programmés · 1 envoi' })).toBeTruthy()
   })
 
   it('Échap ferme la fenêtre de lecture, comme la croix ; frise inchangée', async () => {
     await ouvrirOnglet()
-    const frise = document.querySelector('.fe-frise').textContent
+    const frise = document.querySelector('.te-tableau').textContent
     fireEvent.click(screen.getByRole('button', { name: 'Convocation' }))
     await within(await fenetre('Convocation')).findByText(/vous êtes convoqué/)
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: 'Convocation' })).toBeNull()
-    expect(document.querySelector('.fe-frise').textContent).toBe(frise)
+    expect(document.querySelector('.te-tableau').textContent).toBe(frise)
   })
 
   it('document importé depuis Word -> téléchargé en Word au lieu d’être affiché', async () => {

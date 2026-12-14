@@ -534,6 +534,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 /* ---- Onglet Documents (SCRUM-178) : documents à gauche, repères Qualiopi en colonne à droite ---- */
 .od-grille{display:grid;grid-template-columns:1fr;gap:20px;margin-top:20px;align-items:start}
 .od-grille.avec-reperes{grid-template-columns:minmax(0,1fr) 280px}
+@media (max-width:900px){.od-grille.avec-reperes{grid-template-columns:1fr}}
 .od-carte,.od-reperes{padding:14px 18px}
 .od-reperes h2{margin:0;font-size:calc(14 * var(--px-texte));line-height:22px;font-weight:700;color:var(--ink)}
 .od-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}
@@ -546,7 +547,6 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .od-reperes li+li{border-top:1px solid var(--line)}
 .od-nom{font-weight:600;color:var(--ink)}
 .od-ref{color:var(--ink-3);font-size:calc(13 * var(--px-texte))}
-@media (max-width:900px){.od-grille.avec-reperes{grid-template-columns:1fr}}
 /* ---- Panneau « Ajouter un envoi » (SCRUM-170) ---- */
 .od-bandeau{margin-top:12px;font-size:calc(14 * var(--px-texte));padding:10px 14px}
 .pe-panneau{width:min(560px,100%)}
@@ -870,3 +870,113 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .ar-historique{margin:12px 0 0;font-size:calc(14 * var(--px-texte));color:var(--ink-2)}
 .fe-aussi{color:var(--brand-text)}
 .dialog.ar-fenetre{max-width:960px}
+
+/* ---- Maquettes XE6 et XE7 : onglet Documents à plat, envois en tableau épuré (style Bibliothèque) ---- */
+.od-onglet{display:flex;flex-direction:column;gap:18px;min-width:0;padding-top:4px}
+.od-tete{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:flex-end;gap:16px}
+.od-onglet .od-actions{gap:10px}
+.od-onglet .od-bouton{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border:1px solid #E2E8F0;border-radius:12px;background:#FFFFFF;color:#0F172A;font-weight:700}
+.od-onglet .od-principal{border:0;background:linear-gradient(135deg,#0F766E,#14B8A6);color:#FFFFFF;box-shadow:0 8px 18px rgba(15,118,110,.28)}
+.od-onglet .od-principal:hover:not(:disabled){background:linear-gradient(135deg,#115E59,#0F766E)}
+.od-onglet .od-bandeau,.od-onglet .od-adresse{margin-top:0}
+.od-bandeaux{display:flex;flex-direction:column;gap:2px;margin-top:-8px}
+.od-ligne-bandeau{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;margin:0;padding:4px 2px;font-size:calc(12.5 * var(--px-texte));color:#64748B}
+.od-ligne-bandeau b{font-weight:600;color:#334155}
+.od-point{flex:none;align-self:center;width:6px;height:6px;margin-right:2px;border-radius:50%;background:#F97316}
+.od-lien{margin-left:8px;padding:0;border:0;background:none;color:#0F766E;font:inherit;font-weight:600;cursor:pointer}
+.od-lien:hover{text-decoration:underline;text-underline-offset:3px}
+.od-lien-texte{margin-left:0;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+/* XE7 : session sans aucun envoi */
+.pe-sans-envoi.od-sans-envoi{margin-top:0;padding:56px 24px;border:1.5px dashed #CBD5E1;border-radius:18px;background:linear-gradient(#F8FAFC,#FFFFFF)}
+.od-sans-envoi .pe-sans-envoi-icone{width:64px;height:64px;border-radius:20px;background:linear-gradient(135deg,#0F766E,#14B8A6);color:#FFFFFF;box-shadow:0 10px 24px rgba(15,118,110,.28)}
+.od-sans-envoi h3{font-size:calc(18 * var(--px-texte));color:#0F172A}
+.od-sans-envoi p{color:#475569}
+.od-sans-envoi .btn-primary{min-height:42px;padding:0 18px;border-radius:12px;background:linear-gradient(135deg,#0F766E,#14B8A6);color:#FFFFFF;font-weight:700;box-shadow:0 8px 18px rgba(15,118,110,.28)}
+/* Tableau */
+.te-tableau{display:flex;flex-direction:column;gap:22px;min-width:0}
+.te-colonnes,.te-ligne{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 120px 170px 150px 170px;align-items:center;gap:16px;padding:12px 10px}
+.te-colonnes{margin-bottom:-14px;padding-top:0;padding-bottom:6px;font-size:calc(12 * var(--px-texte));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#64748B}
+.te-partie-tete{display:flex;align-items:baseline;gap:10px;padding:0 10px 8px}
+.te-titre{margin:0;font-size:calc(13.5 * var(--px-texte));font-weight:700}
+.te-titre-avant,.te-titre-pendant,.te-titre-apres{letter-spacing:.1em;text-transform:uppercase}
+.te-titre-avant{color:#1D4ED8}.te-titre-pendant{color:#0F766E}.te-titre-apres{color:#6D28D9}
+.te-periode{font-size:calc(13 * var(--px-texte));font-weight:400;color:#475569}
+.te-compte{margin-left:auto;font-size:calc(12.5 * var(--px-texte));color:#64748B}
+.te-aucun{margin:0;padding:14px 10px;border-top:1px solid #F1F5F9;border-bottom:1px solid #F1F5F9;font-size:calc(13.5 * var(--px-texte));color:#64748B}
+.te-lignes{margin:0;padding:0;list-style:none;border-bottom:1px solid #F1F5F9}
+.te-ligne{border-top:1px solid #F1F5F9}
+.te-ligne:hover{background:#F8FAFC}
+.te-ligne.pt-survol{background:#F0FDFA;outline:2px dashed #14B8A6;outline-offset:-2px}
+.te-docs{display:flex;align-items:center;gap:12px;min-width:0}
+.te-vignette{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:10px;color:#FFFFFF}
+.te-vignette-avant{background:linear-gradient(135deg,#2563EB,#60A5FA);box-shadow:0 4px 10px rgba(37,99,235,.28)}
+.te-vignette-pendant{background:linear-gradient(135deg,#0F766E,#14B8A6);box-shadow:0 4px 10px rgba(15,118,110,.28)}
+.te-vignette-apres{background:linear-gradient(135deg,#7C3AED,#C084FC);box-shadow:0 4px 10px rgba(124,58,237,.28)}
+.te-noms{min-width:0;overflow-wrap:anywhere}
+.te-nom{display:block;font-size:calc(14.5 * var(--px-texte));font-weight:400;color:#0F172A}
+.te-document{padding:0;border:0;background:none;color:#0F172A;font:inherit;font-size:calc(14.5 * var(--px-texte));font-weight:400;text-align:left;cursor:pointer}
+.te-document:hover{color:#0F766E;text-decoration:underline;text-underline-offset:3px}
+.te-plus{color:#94A3B8;font-weight:700}
+.te-barre .te-nom,.te-barre .te-document{text-decoration:line-through;color:#64748B}
+.te-ajouter .pt-ajouter{display:inline-flex;margin-top:4px;padding:0;border:0;border-radius:0;background:none;color:#0F766E;font-size:calc(12.5 * var(--px-texte));font-weight:700}
+.te-ajouter .pt-ajouter:hover{background:none;text-decoration:underline;text-underline-offset:3px}
+.te-dest{display:flex;flex-direction:column;min-width:0}
+.te-groupe{padding:0;border:0;background:none;color:#475569;font:inherit;font-size:calc(13.5 * var(--px-texte));text-decoration:underline;text-decoration-color:#CBD5E1;text-underline-offset:3px;cursor:pointer}
+.te-groupe:hover{color:#0F766E;text-decoration-color:#0F766E}
+.te-virgule{color:#94A3B8}
+.te-gris,.te-mode{font-size:calc(13.5 * var(--px-texte));color:#475569}
+.te-note{margin-top:2px;font-size:calc(12.5 * var(--px-texte));color:#64748B}
+.te-jour{font-size:calc(13.5 * var(--px-texte));font-weight:600;color:#0F172A;white-space:nowrap}
+.te-heure{font-size:calc(12.5 * var(--px-texte));color:#64748B;white-space:nowrap}
+.te-attenuee .te-nom,.te-attenuee .te-document,.te-attenuee .te-jour{color:#64748B}
+.te-etat{position:relative;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px;border:0;border-radius:999px;background:#F1F5F9;color:#64748B;font:inherit;font-size:calc(12.5 * var(--px-texte));font-weight:600;white-space:nowrap}
+.te-action::before{content:"";width:6px;height:6px;margin-right:2px;border-radius:50%;background:#F97316}
+.te-etat-info{padding-right:4px}
+.te-etat-lien{cursor:pointer;text-decoration:underline;text-decoration-color:#CBD5E1;text-underline-offset:3px}
+.te-etat-lien:hover{background:#E2E8F0;color:#334155}
+.te-info{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:none;color:#94A3B8;cursor:help}
+.te-info:hover,.te-info:focus-visible{color:#0F766E}
+.te-bulle{display:none;position:absolute;top:50%;left:calc(100% + 8px);transform:translateY(-50%);z-index:5;padding:4px 8px;border:1px solid #E2E8F0;border-radius:6px;background:#FFFFFF;color:#475569;font-size:calc(11.5 * var(--px-texte));font-weight:500;white-space:nowrap;box-shadow:0 4px 10px rgba(15,23,42,.08)}
+.te-info:hover + .te-bulle,.te-info:focus-visible + .te-bulle{display:block}
+.te-actions{display:flex;align-items:center;justify-content:flex-end;gap:2px}
+.te-envoyer{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:0;border-radius:8px;background:none;color:#0F766E;font:inherit;font-size:calc(13 * var(--px-texte));font-weight:700;cursor:pointer}
+.te-envoyer:hover{background:#F0FDFA}
+.te-icone{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:8px;background:none;color:#64748B;cursor:pointer}
+.te-icone:hover{color:#0F172A;background:#F1F5F9}
+.te-supprimer:hover{color:#B91C1C;background:#FEF2F2}
+@media (max-width:1100px){
+  .te-colonnes{display:none}
+  .te-ligne{grid-template-columns:1fr auto;grid-template-areas:"doc st" "dest dest" "mode date" "act act";row-gap:6px}
+  .te-docs{grid-area:doc}.te-dest{grid-area:dest}.te-mode{grid-area:mode}.te-date{grid-area:date;text-align:right}
+  .te-statut{grid-area:st;justify-self:end}.te-actions{grid-area:act}
+  .te-bulle{top:auto;bottom:calc(100% + 6px);left:auto;right:0;transform:none}
+}
+@media (max-width:600px){
+  .od-onglet .od-actions{width:100%;flex-wrap:wrap}
+  .od-onglet .od-bouton{flex:1 1 auto;justify-content:center}
+}
+
+/* Fiche session (demande de la BA, 14/12/2026) : la cloche et la bulle du profil entrent dans le haut à droite de l'en-tête
+   de la session (plus de bande blanche au-dessus : l'en-tête remonte), en plus grand ; « Modifier la session » et les
+   boutons voisins descendent en bas à droite de l'en-tête. Sur téléphone (≤ 760 px) : barre du haut inchangée. */
+@media (min-width:761px){
+  .contenu:has(.fs-page){position:relative}
+  .contenu:has(.fs-page) .topbar{position:absolute;top:14px;right:24px;z-index:5;min-height:0;margin:0;padding:0;border:0;background:none}
+  .contenu:has(.fs-page) .topbar .icone-btn{width:42px;height:42px;border-radius:12px}
+  .contenu:has(.fs-page) .topbar .icone-btn svg{width:22px;height:22px}
+  .contenu:has(.fs-page) .topbar .bh-profil{height:42px;padding:0 10px 0 4px;border-radius:12px}
+  .contenu:has(.fs-page) .topbar .bh-profil .avatar{width:34px;height:34px;font-size:calc(13 * var(--px-texte))}
+  .fs-bandeau{align-items:flex-end;min-height:124px;padding-top:18px;padding-bottom:18px}
+  .fs-bandeau-texte{align-self:center}
+  .fs-tete-actions{margin-top:56px}
+}
+@media (min-width:761px) and (max-width:1100px){.fs-bandeau-texte{padding-right:150px}.fs-tete-actions{margin-top:0}}
+
+/* Repères Qualiopi (demande de la BA, 14/12/2026) : repère présent dans les envois : coche verte */
+.od-reperes li{flex-wrap:nowrap;align-items:flex-start;gap:8px}
+.od-textes{min-width:0}
+
+.od-reperes li .od-coche{margin-top:2px}
+.od-coche{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:1.5px solid #CBD5E1;border-radius:50%;color:#FFFFFF}
+.od-present .od-coche{border-color:#0F766E;background:#0F766E}
+.od-present .od-nom{color:#0F766E}

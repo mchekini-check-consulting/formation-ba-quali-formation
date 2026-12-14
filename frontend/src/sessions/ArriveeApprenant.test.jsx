@@ -223,10 +223,11 @@ describe('Apprenant ajouté en cours de route (SCRUM-199)', () => {
       a_envoyer: [{ id: 300, categorie: 'APPRENANT', personne: 3, nom: 'Marc Petit' }],
     }
     const fetchMock = await ouvrirOnglet('Documents', { envois: [parti] })
-    await screen.findByText('Marc Petit n’a pas reçu 1 document envoyé à ses camarades')
+    const rappel = (await screen.findByText('À envoyer vous-même')).closest('p') // XE6 : bandeau discret
+    expect(rappel.textContent).toBe('À envoyer vous-même· Marc Petit n’a pas reçu Programme')
     expect(screen.getByText('Aussi envoyé à Lucie Bernard le 01/12')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'C’est fait' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir l’envoi' }))
+    fireEvent.click(within(rappel).getByRole('button', { name: 'Programme' }))
     const fenetre = await screen.findByRole('dialog', { name: 'Destinataires' })
     expect(await within(fenetre).findByText('À envoyer vous-même')).toBeTruthy()
     fireEvent.click(within(fenetre).getByRole('button', { name: 'Envoyer à Marc Petit' }))
