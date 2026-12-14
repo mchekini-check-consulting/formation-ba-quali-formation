@@ -7,39 +7,49 @@ import { BarreRechercheSessions, EffacerFiltres } from '../sessions/RechercheSes
 import { CRITERES_VIDES, filtreActif, periodeInvalide } from '../sessions/regleRecherche'
 import { rechercherSessions } from '../sessions/serviceApi'
 import {
-  aujourdhuiParis, avancement, classeAvancement, couleurAvancement, datesCourtes, formateurs, lieu, LEGENDE_AVANCEMENT,
-  nombresOnglets, ONGLETS, remplissage, sessionsOnglet,
+  aujourdhuiParis, avancement, calendrierCarte, classeAvancement, complete, couleurAvancement, datesCourtes, degradeFormation,
+  formateurs, lieu, LEGENDE_AVANCEMENT, nombresOnglets, ONGLETS, remplissage, sessionsOnglet, statutCarte,
 } from '../sessions/listeSessions'
 import '../sessions/sessions.css'
 
 const DELAI_RECHERCHE = 250 // ms (SCRUM-196) : la liste se met à jour quand on arrête de taper
 
-// Carte d'une session (maquette E3, contenu SCRUM-167) : dates et avancement, formation, lieu, formateur(s), inscrits et
-// barre de remplissage, colorés selon l'avancement. Toute la carte ouvre la fiche de la session (SCRUM-168) : le lien
-// de la formation la couvre entière (sessions.css) et reste seul dans l'ordre du clavier ; un clic ailleurs sur la
-// carte l'ouvre aussi.
+// Carte d'une session (maquette P2, contenu SCRUM-167) : petit calendrier (mois et jour du début, bande colorée selon la
+// formation), dates et avancement, pastille de statut (couleurs de la légende), formation, lieu, formateur(s), inscrits et
+// barre de remplissage (orange et « Complet » quand la session est pleine). Toute la carte ouvre la fiche de la session
+// (SCRUM-168) : le lien de la formation la couvre entière (sessions.css) et reste seul dans l'ordre du clavier ; un clic
+// ailleurs sur la carte l'ouvre aussi.
 function CarteSession({ session: s, aujourdhui, nouvelle }) {
   const navigate = useNavigate()
   const places = s.nombre_places
+  const cal = calendrierCarte(s)
+  const plein = complete(s)
+  const distanciel = s.modalite === 'DISTANCIEL'
   return (
     <article className={`sp-carte${nouvelle ? ' nouvelle' : ''}`} data-av={couleurAvancement(s, aujourdhui)}
              onClick={(e) => { if (!e.target.closest('a')) void navigate(`/sessions/${s.id}`) }}>
-      <div className="sp-carte-haut">
-        <span className="sp-dates">
-          <span className="sp-dates-ic" aria-hidden="true"><Icone nom="sessions" taille={12} epaisseur={2.6} /></span>
-          {datesCourtes(s)}
+      <div className="sp-date">
+        <span className="sp-cal" aria-hidden="true">
+          <small className={`sp-cal-deg${degradeFormation(s)}`}>{cal.mois}</small><b>{cal.jour}</b>
         </span>
-        <span className={classeAvancement(s, aujourdhui)}>{avancement(s, aujourdhui)}</span>
+        <span className="sp-date-textes">
+          <span className="sp-dates">{datesCourtes(s)}</span>
+          <span className={classeAvancement(s, aujourdhui)}>{avancement(s, aujourdhui)}</span>
+        </span>
       </div>
-      <Link className="sp-formation" to={`/sessions/${s.id}`}>{s.formation_intitule}</Link>
+      <span className="sp-statut">{statutCarte(s, aujourdhui)}</span>
+      <h3 className="sp-titre"><Link className="sp-formation" to={`/sessions/${s.id}`}>{s.formation_intitule}</Link></h3>
       <div className="sp-meta">
-        <div><small>Lieu</small><span title={lieu(s)}>{lieu(s)}</span></div>
-        <div><small>Formateur</small><span title={formateurs(s)}>{formateurs(s)}</span></div>
+        <span title={lieu(s)}><Icone nom={distanciel ? 'moyens' : 'organisation'} taille={15} /><span>{lieu(s)}</span></span>
+        <span title={formateurs(s)}><Icone nom="personne" taille={15} /><span>{formateurs(s)}</span></span>
       </div>
       <div className="sp-pied">
-        <span className="sp-inscrits"><b>{s.nombre_apprenants}</b>{places ? ` / ${places}` : ''} inscrits</span>
+        <span className="sp-inscrits">
+          <span><b>{s.nombre_apprenants}</b>{places ? ` / ${places}` : ''} inscrits</span>
+          {plein && <span className="sp-complet">Complet</span>}
+        </span>
         {places > 0 && (
-          <span className="sp-barre" role="img" aria-label={`${s.nombre_apprenants} inscrits sur ${places} places`}>
+          <span className={`sp-barre${plein ? ' pleine' : ''}`} role="img" aria-label={`${s.nombre_apprenants} inscrits sur ${places} places`}>
             <span style={{ width: `${remplissage(s)}%` }} />
           </span>
         )}
@@ -48,10 +58,10 @@ function CarteSession({ session: s, aujourdhui, nouvelle }) {
   )
 }
 
-// Page Sessions et planning (SCRUM-25, liste par onglets : SCRUM-167, cartes : maquette E3) : sessions du centre par
-// onglet (Toutes, En cours, À venir, Passées, avec leur nombre) et « + Nouvelle session », au bout de la ligne des
-// onglets et des filtres ; l'en-tête ne garde que le titre (demande BA du 11/12/2026 : plus de bouton « Parties
-// prenantes », la page reste dans le menu de gauche). Après une création, le formulaire revient ici avec
+// Page Sessions et planning (SCRUM-25, liste par onglets : SCRUM-167, présentation : maquette P2) : bandeau de titre à
+// plat, puis recherche, « Filtrer » et « + Nouvelle session » sur une ligne, les onglets (Toutes, En cours, À venir,
+// Passées, avec leur nombre), la légende des couleurs (gardée, choix BA du 13/12/2026) et la grille de cartes. Pas de
+// bouton « Parties prenantes » (demande BA du 11/12/2026 : la page reste dans le menu de gauche). Après une création, le formulaire revient ici avec
 // le message de confirmation (state.message) et la session créée mise en évidence (state.sessionId).
 function SessionsPlanning() {
   const navigate = useNavigate()
@@ -81,7 +91,7 @@ function SessionsPlanning() {
   const nombres = sessions ? nombresOnglets(sessions, aujourdhui) : null
   const cartes = sessions ? sessionsOnglet(sessions, onglet, aujourdhui) : []
 
-  // Onglets en pilules (SCRUM-167), sur la même ligne que la recherche et « Filtrer » (SCRUM-196)
+  // Onglets en boutons (SCRUM-167, maquette P2), sous la recherche et « Filtrer » (SCRUM-196)
   const onglets = sessions && (
     <div className="sp-onglets" role="tablist" aria-label="Sessions">
       {ONGLETS.map(({ cle, titre }) => (
@@ -95,7 +105,8 @@ function SessionsPlanning() {
 
   return (
     <div className="wrap sp-page">
-      {/* Titre seul dans la carte d'en-tête de la coque (maquette E3), avec la cloche et l'avatar */}
+      {/* Maquette P2 : titre « Sessions » dans la barre du haut ; pas de bandeau de titre (demande BA du 14/12/2026 : plus de
+          « • FORMATIONS », de second titre ni de sous-titre, le reste de la page remonte) */}
       <EnTetePage titre="Sessions" />
       {message && (
         <div className="sp-bandeau" role="status">
@@ -107,11 +118,12 @@ function SessionsPlanning() {
       {sessions === null && (erreur ? <ErreurChargement erreur={erreur} /> : <p className="chargement">Chargement des sessions…</p>)}
       {sessions && (
         <>
-          <BarreRechercheSessions criteres={criteres} onChanger={setCriteres} avant={onglets} apres={(
+          <BarreRechercheSessions criteres={criteres} onChanger={setCriteres} apres={(
             <button type="button" className="btn btn-primary sp-nouvelle" onClick={() => navigate('/sessions/nouvelle')}>
               <Icone nom="plus" taille={14} epaisseur={2.6} />Nouvelle session
             </button>
           )} />
+          {onglets}
           {erreur && <ErreurChargement erreur={erreur} />}
           <ul className="sp-legende" aria-label="Légende de l’avancement">
             {LEGENDE_AVANCEMENT.map(({ cle, titre }) => <li key={cle} data-av={cle}>{titre}</li>)}
