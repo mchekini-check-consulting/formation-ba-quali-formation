@@ -261,7 +261,7 @@ describe('Cartes plus petites (Formations-nouvelle)', () => {
   })
 
   it('styles : grille 270 px, carte blanche bordée, bloc Durée / Prix / Sessions, étiquettes et boutons plus petits', () => {
-    expect(regleCarte('.fgrid')).toBe('grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px')
+    expect(regleCarte('.fgrid')).toBe('grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px')
     expect(regleCarte('.fcard')).toContain('--fc-bord:#E2E8F0')
     expect(regleCarte('.fcard')).toContain('padding:0 13px 12px')
     expect(regleCarte('.fcard[style*="--fc"]')).toContain('border:1px solid var(--fc-bord)')
@@ -272,11 +272,11 @@ describe('Cartes plus petites (Formations-nouvelle)', () => {
     expect(regleCarte('.fcard .fc-info dd')).toBe('font-size:calc(14 * var(--px-texte));font-weight:700')
     expect(regleCarte('.fcard .fc-info>div+div')).toBe('border-left:1px solid var(--fc-bord)')
     expect(regleCarte('.fcard .fc-sub')).toContain('font-size:calc(13 * var(--px-texte));color:var(--fc-gris)')
-    expect(regleCarte('.fcard .fc-ligne .fc-tag')).toContain('font-size:calc(12.5 * var(--px-texte))')
+    expect(regleCarte('.fcard .fc-ligne .fc-tag')).toContain('font-size:calc(13 * var(--px-texte))')
     expect(regleCarte('.fcard .fc-head')).toContain('gap:6px')
-    expect(regleCarte('.fcard .fc-head .lc')).toContain('border-radius:12px;font-size:calc(12.5 * var(--px-texte))')
+    expect(regleCarte('.fcard .fc-head .lc')).toContain('border-radius:12px;font-size:calc(13 * var(--px-texte))')
     expect(regleCarte('.fcard .fc-foot')).toContain('gap:7px')
-    expect(regleCarte('.fcard .fc-foot .btn')).toBe('min-height:32px;font-size:calc(14 * var(--px-texte));font-weight:700;border-radius:8px')
+    expect(regleCarte('.fcard .fc-foot .btn')).toBe('min-height:32px;font-size:calc(13.5 * var(--px-texte));font-weight:700;border-radius:8px')
     expect(regleCarte('.fcard .dots-btn')).toBe('width:32px;height:32px;border-radius:8px')
     // mode sombre : couleurs sombres actuelles
     expect(MAQUETTE).toContain(':root[data-theme="dark"] .fcard{--fc-bord:var(--line);--fc-bloc:var(--surface-2)')
@@ -338,5 +338,23 @@ describe('Liste : erreur de chargement', () => {
     render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/formations'] })} />)
     expect((await screen.findByRole('alert')).textContent).toBe("Vous n'êtes pas connecté. Se connecter")
     expect(screen.getByRole('link', { name: 'Se connecter' }).getAttribute('href')).toBe('/se-connecter')
+  })
+})
+
+// Formations-taille-texte : taille intermédiaire (N px à l'écran), 4 cartes par ligne sur un portable
+describe('Cartes : taille du texte intermédiaire', () => {
+  const taille = (n) => `font-size:calc(${n} * var(--px-texte))`
+  it('libellés 11, petits textes 13, boutons 13,5, valeurs 14, nom et thème 15,5', () => {
+    expect(regleCarte('.fcard .fc-info dt')).toContain(taille(11))
+    expect(regleCarte('.fcard .fc-sub')).toContain(taille(13))
+    expect(regleCarte('.fcard .fc-ligne .fc-tag')).toContain(taille(13))
+    expect(regleCarte('.fcard .fc-head .lc')).toContain(taille(13))
+    expect(regleCarte('.fcard .fc-prog')).toBe(taille(13))
+    expect(regleCarte('.fcard .fc-foot .btn')).toContain(taille(13.5))
+    expect(regleCarte('.fcard .fc-prog button')).toBe(taille(13.5))
+    expect(regleCarte('.fcard .fc-info dd')).toContain(taille(14))
+    expect(regleCarte('.fcard h3')).toContain(taille(15.5))
+    expect(regleCarte('.fcard .fc-top text')).toBe(taille(15.5))
+    expect(regleCarte('.fgrid')).toContain('minmax(300px,1fr)')
   })
 })
