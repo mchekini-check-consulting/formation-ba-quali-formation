@@ -146,6 +146,8 @@ export const texteInterlocuteur = (i) =>
   (i ? [`${i.prenom} ${i.nom}`.trim(), i.fonction].filter(Boolean).join(' · ') : '')
 // « 1 salarié », « 2 salariés »
 export const nombreSalaries = (n) => `${n} ${n > 1 ? 'salariés' : 'salarié'}`
+// Maquette Q2 : « 1 salarié inscrit », « 2 salariés inscrits »
+export const salariesInscrits = (n) => `${nombreSalaries(n)} ${n > 1 ? 'inscrits' : 'inscrit'}`
 
 // ---- Onglet Planning (SCRUM-201, maquette « option C » : calendrier et cartes de jour) ----
 const NOMS_JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
