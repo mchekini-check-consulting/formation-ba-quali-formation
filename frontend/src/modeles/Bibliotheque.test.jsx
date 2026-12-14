@@ -227,12 +227,12 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
     expect(regle('.bib-entete')).toContain('border:1px solid var(--bib-bord)')
     expect(regle('.bib-entete')).toContain('border-radius:20px')
     expect(regle('.bib-entete')).not.toContain('border-left')
-    expect(regle('.bib-entete h2')).toContain('font-size:calc(22 * var(--px-texte))')
+    expect(regle('.bib-entete h2')).toContain('font-size:calc(20 * var(--px-texte))')
     expect(regle('.bib-entete h2')).toContain('font-weight:700')
     expect(regle('.modeles')).toContain('--bib-titre:#0F172A')
     const pastille = regle('.bib-pastille')
     for (const morceau of ['border-radius:999px', 'background:var(--bib-fond)', 'border:1px solid var(--bib-bord)',
-      'color:var(--bib-pastille)', 'font-size:calc(13.5 * var(--px-texte))']) expect(pastille).toContain(morceau)
+      'color:var(--bib-pastille)', 'font-size:calc(13 * var(--px-texte))']) expect(pastille).toContain(morceau)
     expect(regle('.modeles')).toContain('--bib-pastille:#334155')
     expect(regle('.bib-pastilles')).toContain('flex-wrap:wrap') // passent à la ligne sur petit écran
     expect(regle('.bib-pastilles')).toContain('gap:8px')
@@ -245,7 +245,7 @@ describe('Accueil de la Bibliothèque (SCRUM-275)', () => {
     expect(regle('.bib-entete-surtitre')).toContain('color:#0F766E')
     expect(regle('.bib-entete-surtitre::before')).toContain('border-radius:50%;background:#0F766E')
     expect(regle('.bib-entete-surtitre')).toContain('text-transform:uppercase')
-    expect(regle('.bib-entete-surtitre')).toContain('font-size:calc(12 * var(--px-texte))')
+    expect(regle('.bib-entete-surtitre')).toContain('font-size:calc(11 * var(--px-texte))')
     expect(within(titre.closest('header')).queryByRole('button')).toBeNull() // pas de bouton dans le bandeau
     expect(screen.queryByRole('button', { name: '← Retour' })).toBeNull()
   })
@@ -382,7 +382,7 @@ describe('Cadres « Modèles communs » et « Formations » (SCRUM-276)', () => 
     expect(within(cadre('Modèles communs')).getAllByRole('link')).toHaveLength(3)
     expect(documents.querySelector('.bib-ouvrir').textContent).toBe('Voir les documents ')
     expect(documents.querySelector('.bib-ouvrir svg')).toBeTruthy()
-    expect(regle('.bib-rubrique-ic')).toContain('width:50px')
+    expect(regle('.bib-rubrique-ic')).toContain('width:44px')
     expect(regle('.bib-ic-vert')).toContain('#0F766E')
     expect(regle('.bib-ouvrir')).toContain('color:#0F766E')
     fireEvent.click(documents.querySelector('.bib-ouvrir'))
@@ -539,7 +539,7 @@ describe('Nouvel accueil de la Bibliothèque', () => {
     expect(regle('.bib-rubrique-violet')).toContain('--c:#7C3AED')
     expect(regle('.bib-rubrique-haut')).not.toContain('background')
     expect(regle('.bib-rubrique-ic')).toContain('color:#fff')
-    expect(regle('.bib-rubrique b')).toContain('font-size:calc(17 * var(--px-texte))')
+    expect(regle('.bib-rubrique b')).toContain('font-size:calc(15.5 * var(--px-texte))')
     expect(regle('.bib-rubrique .bib-ouvrir')).toContain('color:var(--c)')
   })
 
@@ -650,13 +650,13 @@ describe('Accueil de la Bibliothèque v3 : cartes et tuiles', () => {
     expect(regle('.bib-rubrique')).toContain('background:var(--bib-carte);border:1px solid var(--bib-bord);border-radius:18px')
     expect(regle('.bib-rubrique')).toContain('box-shadow:var(--bib-ombre)')
     expect(regle('.modeles')).toContain('--bib-carte:#fff')
-    expect(regle('.bib-rubrique-ic')).toContain('width:50px;height:50px;border-radius:14px')
+    expect(regle('.bib-rubrique-ic')).toContain('width:44px;height:44px;border-radius:12px')
     expect(regle('.bib-rubrique-ic')).toContain('box-shadow:0 8px 18px var(--c-ombre)')
     expect(regle('.bib-ic-vert')).toBe('background:linear-gradient(135deg,#0F766E,#14B8A6)')
     expect(regle('.bib-ic-bleu')).toBe('background:linear-gradient(135deg,#2563EB,#60A5FA)')
     expect(regle('.bib-ic-violet')).toBe('background:linear-gradient(135deg,#7C3AED,#C084FC)')
-    expect(regle('.bib-rubrique-nombre strong')).toContain('font-size:calc(30 * var(--px-texte));font-weight:700')
-    expect(regle('.bib-rubrique-texte')).toContain('font-size:calc(14 * var(--px-texte))')
+    expect(regle('.bib-rubrique-nombre strong')).toContain('font-size:calc(26 * var(--px-texte));font-weight:700')
+    expect(regle('.bib-rubrique-texte')).toContain('font-size:calc(13 * var(--px-texte))')
     expect(regle('.modeles')).toContain('--bib-texte:#475569')
     expect(regle('.bib-exemples span')).toContain('background:var(--bib-fond);border:1px solid var(--bib-bord2)')
     expect(regle('.modeles')).toContain('--bib-bord2:#E7ECF1')
@@ -664,8 +664,8 @@ describe('Accueil de la Bibliothèque v3 : cartes et tuiles', () => {
     // titres de section : petit carré vert de 28 px aux coins de 8 px devant le titre, titre 16 px gras
     expect(regle('.bib-titre-ic')).toContain('width:28px;height:28px;border-radius:8px')
     expect(regle('.bib-titre-ic')).toContain('background:#F0FDFA;border:1px solid #CCFBF1;color:#0F766E')
-    expect(regle('.bib-section-titre h2')).toContain('font-size:calc(17 * var(--px-texte));font-weight:700')
-    expect(regle('.bib-cadre-tete h2')).toContain('font-size:calc(17 * var(--px-texte));font-weight:700')
+    expect(regle('.bib-section-titre h2')).toContain('font-size:calc(16 * var(--px-texte));font-weight:700')
+    expect(regle('.bib-cadre-tete h2')).toContain('font-size:calc(16 * var(--px-texte));font-weight:700')
     expect(regle('.modeles')).toContain('--bib-gris:#64748B')
     // mode sombre : fonds sombres et textes clairs (mêmes couleurs d'icônes)
     expect(CSS).toContain(':root[data-theme="dark"] .modeles{--bib-fond:var(--surface-2)')
@@ -710,5 +710,35 @@ describe('Accueil de la Bibliothèque v3 : cartes et tuiles', () => {
     // « Créer un document » : bordure pointillée, « + » blanc dans un carré vert en dégradé
     expect(regle('.bib-tuile-creer')).toContain('border:1.5px dashed #C7D2DE')
     expect(regle('.bib-tuile-plus')).toContain('background:linear-gradient(135deg,#0F766E,#14B8A6);color:#fff')
+  })
+})
+
+// Bibliotheque-taille-texte : taille intermédiaire (N px à l'écran) et accueil sur un seul écran de portable
+describe('Accueil : taille du texte intermédiaire et page sur un écran', () => {
+  const taille = (n) => `font-size:calc(${n} * var(--px-texte))`
+  it('tailles à l’écran : 11 / 13 / 13,5 / 15,5 / 16 / 20 / 26 / 12', () => {
+    expect(regle('.bib-entete-surtitre')).toContain(taille(11))
+    for (const sel of ['.bib-pastille', '.bib-rubrique-texte', '.bib-exemples span', '.bib-section-titre small', '.bib-cadre-tete p', '.bib-compte', '.bib-tuile-sous']) {
+      expect(regle(sel)).toContain(taille(13))
+    }
+    expect(regle('.bib-ouvrir')).toContain(taille(13.5))
+    expect(regle('.bib-rubrique .bib-ouvrir')).toContain(taille(13.5))
+    expect(regle('.bib-tuile .bib-ouvrir')).toContain(taille(13.5))
+    expect(regle('.bib-rubrique b')).toContain(taille(15.5))
+    expect(regle('.bib-section-titre h2')).toContain(taille(16))
+    expect(regle('.bib-cadre-tete h2')).toContain(taille(16))
+    expect(regle('.bib-entete h2')).toContain(taille(20))
+    expect(regle('.bib-rubrique-nombre strong')).toContain(taille(26))
+    expect(regle('.bib-rubrique-nombre')).toContain(taille(12))
+  })
+
+  it('mise en page resserrée : bandeau 20px 24px sur une ligne de pastilles, cartes 18px, icône 44 px, 2 lignes, 20 px entre les blocs', () => {
+    expect(regle('.bib-entete')).toContain('padding:20px 24px')
+    expect(regle('.bib-entete>div:first-child')).toBe('min-width:0')
+    expect(regle('.bib-rubrique')).toContain('gap:12px;padding:18px')
+    expect(regle('.bib-rubrique-ic')).toContain('width:44px;height:44px')
+    expect(regle('.bib-rubrique-texte')).toContain('-webkit-line-clamp:2;line-clamp:2;overflow:hidden')
+    expect(regle('.bib-communs')).toBe('margin-top:20px')
+    expect(regle('.bib-cadre')).toContain('margin-top:20px')
   })
 })

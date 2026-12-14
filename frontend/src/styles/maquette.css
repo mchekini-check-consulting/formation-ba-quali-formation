@@ -484,7 +484,7 @@ button.db-card{cursor:pointer;transition:box-shadow .2s,transform .2s}button.db-
 /* Formations-nouvelle : cartes plus petites (≈ 290 × 255 px), 4 cartes ou plus par ligne sur un écran large.
    Mêmes informations, mêmes couleurs de thème, mêmes liens et boutons ; couleurs neutres en variables (--fc-*),
    redéfinies en mode sombre */
-.fgrid{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.fgrid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
 .fcard{--fc-bord:#E2E8F0;--fc-bloc:#F8FAFC;--fc-bloc-bord:#EEF2F6;--fc-gris:#64748B;padding:0 13px 12px;gap:7px;border:1px solid var(--fc-bord);box-shadow:0 1px 2px rgba(15,23,42,.04),0 6px 18px rgba(15,23,42,.05)}
 .fcard[style*="--fc"]{border:1px solid var(--fc-bord);box-shadow:0 1px 2px rgba(15,23,42,.04),0 6px 18px rgba(15,23,42,.05)}
 .fcard .fc-top{height:40px;margin:0 -13px 4px;padding:0;border-radius:13px 13px 0 0}
@@ -492,7 +492,7 @@ button.db-card{cursor:pointer;transition:box-shadow .2s,transform .2s}button.db-
 .fcard .fc-t{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fcard .fc-ligne{gap:4px;min-width:0}
 .fcard .fc-sub{margin:0;min-width:0;font-size:calc(13 * var(--px-texte));color:var(--fc-gris);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fcard .fc-ligne .fc-tag{height:22px;padding:0 6px;gap:3px;font-size:calc(12.5 * var(--px-texte))}
+.fcard .fc-ligne .fc-tag{height:22px;padding:0 6px;gap:3px;font-size:calc(13 * var(--px-texte))}
 .fcard .fc-ligne .fc-tag svg{width:11px;height:11px}
 .fcard .fc-info{margin:0;padding:6px 0;grid-template-columns:minmax(0,.85fr) minmax(0,1.1fr) minmax(0,1.05fr);background:var(--fc-bloc);border:1px solid var(--fc-bloc-bord);border-radius:9px}
 .fcard .fc-info>div{padding:0 8px}
@@ -500,10 +500,14 @@ button.db-card{cursor:pointer;transition:box-shadow .2s,transform .2s}button.db-
 .fcard .fc-info dt{display:block;letter-spacing:.02em;font-size:calc(11 * var(--px-texte));color:var(--fc-gris);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fcard .fc-info dd{font-size:calc(14 * var(--px-texte));font-weight:700}
 .fcard .fc-head{gap:6px;margin-top:0}
-.fcard .fc-head .lc{min-height:0;padding:2px 6px 2px 5px;gap:3px;border-width:1px;border-radius:12px;font-size:calc(12.5 * var(--px-texte))}
+.fcard .fc-head .lc{min-height:0;padding:2px 6px 2px 5px;gap:3px;border-width:1px;border-radius:12px;font-size:calc(13 * var(--px-texte))}
 .fcard .fc-head .lc svg{width:11px;height:11px}
 .fcard .fc-foot{margin:auto 0 0;padding:0;gap:7px;border-top:0}
-.fcard .fc-foot .btn{min-height:32px;font-size:calc(14 * var(--px-texte));font-weight:700;border-radius:8px}
+.fcard .fc-foot .btn{min-height:32px;font-size:calc(13.5 * var(--px-texte));font-weight:700;border-radius:8px}
+/* Thème de la formation dans le bandeau de la carte (texte du dessin) : comme le nom de la formation */
+.fcard .fc-top text{font-size:calc(15.5 * var(--px-texte))}
+.fcard .fc-prog{font-size:calc(13 * var(--px-texte))}
+.fcard .fc-prog button{font-size:calc(13.5 * var(--px-texte))}
 .fcard .fc-foot .btn-soft[data-view]{border-width:1.5px}
 .fcard .dots-btn{width:32px;height:32px;border-radius:8px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .fcard{--fc-bord:var(--line);--fc-bloc:var(--surface-2);--fc-bloc-bord:var(--line);--fc-gris:var(--ink-3)}}
