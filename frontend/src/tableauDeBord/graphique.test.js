@@ -40,13 +40,12 @@ describe('Calculs d’affichage', () => {
 })
 
 describe('Données d’exemple (un seul fichier, remplacé par SCRUM-281 et SCRUM-282)', () => {
-  it('4 périodes, « Ce mois-ci » par défaut, 3 valeurs par période pour les 3 cartes', () => {
+  it('4 périodes, « Ce mois-ci » par défaut ; seul le chiffre d’affaires reste en exemple (SCRUM-281 : taux du serveur)', () => {
     expect(PERIODES.map((p) => p.libelle)).toEqual(['Ce mois-ci', 'Mois dernier', '3 derniers mois', 'Cette année'])
+    expect(PERIODES.map((p) => p.code)).toEqual(['mois', 'dernier', 'trois', 'annee']) // codes de l'API
     expect(PERIODES.find((p) => p.code === PERIODE_PAR_DEFAUT).libelle).toBe('Ce mois-ci')
-    for (const p of PERIODES) {
-      expect(p.valeurs).toHaveLength(CARTES.length)
-      expect(p.precedentes).toHaveLength(CARTES.length)
-    }
+    for (const p of PERIODES) expect(Object.keys(p)).toEqual(['code', 'libelle', 'chiffreAffaires'])
+    expect(CARTES.map((c) => c.cle)).toEqual(['chiffreAffaires', 'remplissage', 'presence'])
   })
 
   it('graphiques sur 6 mois ; Qualiopi cohérent ; total des actions = 9', () => {

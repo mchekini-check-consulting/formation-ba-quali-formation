@@ -94,6 +94,7 @@ from quali_formation.services import (
     variable_service,
 )
 from quali_formation.signatures import signature_service
+from quali_formation.tableau_de_bord import PERIODE_PAR_DEFAUT, tableau_de_bord_service
 from quali_formation.verification_email import verifier as verifier_email
 from quali_formation.word_export import DOCX_MIME
 from quali_formation.yousign import client_yousign
@@ -547,6 +548,19 @@ def notification_lue(request, utilisateur, pk):
     except ErreurMetier as e:
         return _erreur(e)
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def indicateurs_tableau_de_bord(request, utilisateur):
+    """SCRUM-281 : GET /tableau-de-bord/indicateurs?periode=mois|dernier|trois|annee (ce mois-ci par défaut) ->
+    {periode, du, au, provisoire, remplissage: {valeur, precedente, provisoire, aucune_donnee}, presence: {…}} : taux
+    des sessions du centre du compte ; 400 PERIODE_INVALIDE, 401."""
+    try:
+        return Response(tableau_de_bord_service.indicateurs(
+            utilisateur, request.query_params.get('periode') or PERIODE_PAR_DEFAUT))
+    except ErreurMetier as e:
+        return _erreur(e)
 
 
 @api_view(["PUT"])

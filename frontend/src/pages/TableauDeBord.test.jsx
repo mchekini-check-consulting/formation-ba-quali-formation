@@ -4,20 +4,40 @@ import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TableauDeBord from './TableauDeBord'
 
-// SCRUM-280 : tableau de bord (Prototype-tableau-de-bord), affichage seulement, données d'exemple
-// GET /auth/moi : compte connecté (prénom) ou personne (401)
+// SCRUM-280 : tableau de bord (Prototype-tableau-de-bord) ; SCRUM-281 : taux de remplissage et de présence du serveur
+// Serveur simulé : GET /auth/moi (compte connecté ou 401) ; GET /tableau-de-bord/indicateurs?periode=… (taux de la
+// période, ou erreur, ou réponse qui n'arrive pas)
+const taux = (valeur, precedente, provisoire = true) => ({ valeur, precedente, provisoire, aucune_donnee: valeur === null })
+const INDICATEURS = {
+  mois: { remplissage: taux(80, 72), presence: taux(88, 91) },
+  dernier: { remplissage: taux(72, 68, false), presence: taux(91, 91, false) },
+  trois: { remplissage: taux(75, null), presence: taux(null, null) },
+  annee: { remplissage: taux(null, 70), presence: taux(90, null) },
+}
 let compte = null
+let serveur = 'ok'
 beforeEach(() => {
   compte = { id: 1, email: 'nassiba@organisme.fr', prenom: 'nassiba', nom: 'Brahimi', organisme: { id: 1 } }
-  vi.stubGlobal('fetch', vi.fn(async () => (compte
-    ? { ok: true, status: 200, json: async () => compte }
-    : { ok: false, status: 401, json: async () => ({ code: 'NON_CONNECTE' }) })))
+  serveur = 'ok'
+  vi.stubGlobal('fetch', vi.fn(async (url) => {
+    if (url.includes('/tableau-de-bord/indicateurs')) {
+      if (serveur === 'attente') return new Promise(() => {})
+      if (serveur === 'erreur') return { ok: false, status: 500, json: async () => ({}) }
+      const periode = new URL(url, 'http://ecran.test').searchParams.get('periode')
+      return { ok: true, status: 200, json: async () => ({ periode, ...INDICATEURS[periode] }) }
+    }
+    return compte
+      ? { ok: true, status: 200, json: async () => compte }
+      : { ok: false, status: 401, json: async () => ({ code: 'NON_CONNECTE' }) }
+  }))
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 const afficher = () => render(<TableauDeBord />)
 const cartes = () => within(screen.getByRole('region', { name: 'Chiffres clés' })).getAllByRole('article')
 const texte = (e) => e.textContent.replace(/\s/g, ' ')
+const textes = () => cartes().map(texte)
+const appelsIndicateurs = () => fetch.mock.calls.map(([url]) => url).filter((url) => url.includes('/tableau-de-bord/indicateurs'))
 const CSS = readFileSync(resolve(process.cwd(), 'src/tableauDeBord/tableauDeBord.css'), 'utf-8')
 const regle = (selecteur) => {
   const debut = CSS.indexOf(`\n${selecteur}{`)
@@ -39,16 +59,20 @@ describe('En-tête', () => {
 })
 
 describe('Les 3 cartes et le sélecteur de période', () => {
-  it('3 cartes : chiffre d’affaires estimé, taux de remplissage, taux de présence, avec leur évolution (Ce mois-ci)', () => {
+  it('3 cartes : chiffre d’affaires (exemple) ; remplissage et présence du serveur, avec leur évolution en points (Ce mois-ci)', async () => {
     afficher()
-    const [ca, remplissage, presence] = cartes()
-    expect(texte(ca)).toBe('+21 %18 450€Chiffre d’affaires estimé')
-    expect(texte(remplissage)).toBe('+4 pts76%Taux de remplissage')
-    expect(texte(presence)).toBe('+3 pts94%Taux de présence')
+    await vi.waitFor(() => expect(textes()[1]).toContain('80'))
+    expect(textes()).toEqual([
+      '+21 %18 450€Chiffre d’affaires estimé',
+      '+8 pts80%Taux de remplissageprovisoire',
+      '−3 pts88%Taux de présenceprovisoire',
+    ])
     for (const carte of cartes()) {
       expect(carte.querySelector('.tdb-carte-ic svg')).not.toBeNull()
       expect(carte.querySelector('.tdb-evolution svg')).not.toBeNull()
+      expect(carte.getAttribute('aria-busy')).toBe('false')
     }
+    expect(appelsIndicateurs()).toEqual([expect.stringMatching(/\/tableau-de-bord\/indicateurs\?periode=mois$/)])
   })
 
   it('« Ce mois-ci » est choisi par défaut, parmi les 4 périodes', () => {
@@ -58,16 +82,101 @@ describe('Les 3 cartes et le sélecteur de période', () => {
     expect(periodes.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false'])
   })
 
-  it('changer de période change les valeurs des 3 cartes, et seulement elles', () => {
+  it('changer de période relit les taux sur le serveur et change les 3 cartes, et seulement elles', async () => {
     afficher()
+    await vi.waitFor(() => expect(textes()[1]).toContain('80'))
     const graphiqueAvant = screen.getByRole('img', { name: 'Évolution du chiffre d’affaires estimé' }).textContent
-    fireEvent.click(screen.getByRole('button', { name: 'Cette année' }))
-    expect(screen.getByRole('button', { name: 'Cette année' }).getAttribute('aria-pressed')).toBe('true')
-    expect(cartes().map(texte)).toEqual(['+21 %182 400€Chiffre d’affaires estimé', '+3 pts73%Taux de remplissage', '+3 pts90%Taux de présence'])
-    expect(screen.getByRole('img', { name: 'Évolution du chiffre d’affaires estimé' }).textContent).toBe(graphiqueAvant)
     fireEvent.click(screen.getByRole('button', { name: 'Mois dernier' }))
-    expect(cartes().map(texte)).toEqual(['−10 %15 200€Chiffre d’affaires estimé', '+4 pts72%Taux de remplissage', '+2 pts91%Taux de présence'])
-    expect(cartes()[0].querySelector('.tdb-evolution').textContent).toBe('−10 %')
+    expect(screen.getByRole('button', { name: 'Mois dernier' }).getAttribute('aria-pressed')).toBe('true')
+    await vi.waitFor(() => expect(textes()[1]).toContain('72'))
+    // Mois dernier : terminé, donc pas « provisoire » (RG09) ; évolution nulle : « +0 pts »
+    expect(textes()).toEqual(['−10 %15 200€Chiffre d’affaires estimé', '+4 pts72%Taux de remplissage', '+0 pts91%Taux de présence'])
+    expect(screen.getByRole('img', { name: 'Évolution du chiffre d’affaires estimé' }).textContent).toBe(graphiqueAvant)
+    expect(appelsIndicateurs().at(-1)).toMatch(/periode=dernier$/)
+  })
+})
+
+describe('Cartes de taux : nouveaux états (SCRUM-281)', () => {
+  it('RG08 : aucune donnée sur la période : « — » et « Aucune session sur la période », sans évolution ni « provisoire »', async () => {
+    afficher()
+    fireEvent.click(screen.getByRole('button', { name: '3 derniers mois' }))
+    await vi.waitFor(() => expect(textes()[2]).toContain('—'))
+    const presence = cartes()[2]
+    expect(texte(presence)).toBe('—Taux de présenceAucune session sur la période')
+    expect(presence.querySelector('.tdb-evolution')).toBeNull()
+    expect(presence.querySelector('.tdb-provisoire')).toBeNull()
+    expect(presence.getAttribute('aria-label')).toBe('Taux de présence : Aucune session sur la période')
+  })
+
+  it('RG07 : période précédente sans donnée : pastille « Nouveau » à la place de l’évolution', async () => {
+    afficher()
+    fireEvent.click(screen.getByRole('button', { name: '3 derniers mois' }))
+    await vi.waitFor(() => expect(textes()[1]).toContain('75'))
+    const remplissage = cartes()[1]
+    expect(texte(remplissage)).toBe('Nouveau75%Taux de remplissageprovisoire')
+    expect(remplissage.querySelector('.tdb-evolution.tdb-nouveau svg')).not.toBeNull()
+    expect(remplissage.getAttribute('aria-label')).toBe('Taux de remplissage : 75 %, Nouveau, provisoire')
+    // Cette année : remplissage sans donnée (l'an dernier avait 70 %), présence « Nouveau »
+    fireEvent.click(screen.getByRole('button', { name: 'Cette année' }))
+    await vi.waitFor(() => expect(textes()[2]).toContain('90'))
+    expect(textes().slice(1)).toEqual(['—Taux de remplissageAucune session sur la période', 'Nouveau90%Taux de présenceprovisoire'])
+  })
+
+  it('RG09 : « provisoire » sous le taux tant que la période n’est pas terminée', async () => {
+    afficher()
+    await vi.waitFor(() => expect(textes()[1]).toContain('80'))
+    expect(cartes()[1].querySelector('.tdb-provisoire').textContent).toBe('provisoire')
+    expect(cartes()[0].querySelector('.tdb-provisoire')).toBeNull() // chiffre d'affaires d'exemple
+    fireEvent.click(screen.getByRole('button', { name: 'Mois dernier' }))
+    await vi.waitFor(() => expect(textes()[1]).toContain('72'))
+    expect(document.querySelector('.tdb-provisoire')).toBeNull()
+  })
+
+  it('pendant le chargement : attente discrète dans les cartes de taux, le reste de la page s’affiche', () => {
+    serveur = 'attente'
+    afficher()
+    const [ca, remplissage, presence] = cartes()
+    for (const carte of [remplissage, presence]) {
+      expect(carte.getAttribute('aria-busy')).toBe('true')
+      expect(carte.querySelector('.tdb-attente')).not.toBeNull()
+      expect(carte.classList.contains('en-attente')).toBe(true)
+    }
+    expect(remplissage.getAttribute('aria-label')).toBe('Taux de remplissage : chargement')
+    expect(ca.getAttribute('aria-busy')).toBe('false')
+    expect(texte(ca)).toBe('+21 %18 450€Chiffre d’affaires estimé')
+    expect(screen.getByRole('region', { name: 'Actions à traiter' })).toBeTruthy()
+  })
+
+  it('changement de période : les taux précédents restent affichés, grisés, jusqu’à la réponse', async () => {
+    afficher()
+    await vi.waitFor(() => expect(textes()[1]).toContain('80'))
+    serveur = 'attente'
+    fireEvent.click(screen.getByRole('button', { name: 'Mois dernier' }))
+    const remplissage = cartes()[1]
+    expect(remplissage.classList.contains('en-attente')).toBe(true)
+    expect(remplissage.getAttribute('aria-busy')).toBe('true')
+    expect(texte(remplissage)).toContain('80')
+    expect(regle('.tdb-carte.en-attente .tdb-nombre,.tdb-carte.en-attente .tdb-evolution')).toContain('opacity:.45')
+  })
+
+  it('en cas d’erreur : message simple dans les cartes de taux, sans casser le reste de la page', async () => {
+    serveur = 'erreur'
+    afficher()
+    await vi.waitFor(() => expect(textes()[1]).toContain('—'))
+    expect(textes().slice(1)).toEqual(['—Taux de remplissageTaux indisponible pour le moment', '—Taux de présenceTaux indisponible pour le moment'])
+    expect(cartes()[1].querySelector('.tdb-note.erreur')).not.toBeNull()
+    expect(texte(cartes()[0])).toBe('+21 %18 450€Chiffre d’affaires estimé')
+    expect(screen.getByRole('region', { name: 'Conformité Qualiopi' })).toBeTruthy()
+    // La période suivante est relue : de nouveau disponible
+    serveur = 'ok'
+    fireEvent.click(screen.getByRole('button', { name: 'Mois dernier' }))
+    await vi.waitFor(() => expect(textes()[1]).toContain('72'))
+  })
+
+  it('les nouveaux textes restent dans la carte (retour à la ligne plutôt que débordement)', () => {
+    expect(regle('.tdb-provisoire,.tdb-note')).toContain('min-width:0')
+    expect(regle('.tdb-provisoire,.tdb-note')).toContain('overflow-wrap:anywhere')
+    expect(regle('.tdb-provisoire,.tdb-note')).toContain('font-size:calc(12 * var(--px-texte))')
   })
 })
 

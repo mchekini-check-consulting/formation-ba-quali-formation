@@ -3,11 +3,14 @@ import { EnTetePage } from '../components/EnTetePage'
 import { compteConnecte } from '../compte/serviceCompte'
 import { ACTIONS, CARTES, GRAPHIQUES, PERIODE_PAR_DEFAUT, PERIODES, QUALIOPI } from '../tableauDeBord/donneesExemple'
 import { courbeLissee, evolution, kiloEuros, nombre, positions } from '../tableauDeBord/graphique'
+import { lireIndicateurs } from '../tableauDeBord/serviceTableauDeBord'
 import '../tableauDeBord/tableauDeBord.css'
 
 // SCRUM-280 : tableau de bord selon Prototype-tableau-de-bord (affichage seulement, données d'exemple de
 // tableauDeBord/donneesExemple.js). À gauche : 3 cartes et le graphique des 6 derniers mois ; à droite : Conformité
 // Qualiopi et Actions à traiter. Le titre « Bonjour <prénom> » et le choix de la période vont dans la barre du haut.
+// SCRUM-281 : taux de remplissage et de présence lus sur le serveur pour la période choisie (RG07 « Nouveau », RG08
+// « Aucune session sur la période », RG09 « provisoire ») ; le chiffre d'affaires reste en exemple.
 
 // Icônes du prototype (traits de 24 × 24)
 const ICONES = {
@@ -24,6 +27,8 @@ const ICONES = {
   hausse: ['M7 17 17 7M8 7h9v9'],
   baisse: ['M7 7l10 10M17 7v10H7'],
   fleche: ['M5 12h14M13 6l6 6-6 6'],
+  etincelles: ['M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z', 'M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z'],
+  horloge: ['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0', 'M12 7v5l3 2'],
 }
 function Pictogramme({ nom, taille = 17, epaisseur = 2 }) {
   return (
@@ -40,21 +45,50 @@ const prenomAffiche = (compte) => {
   return prenom ? prenom.charAt(0).toUpperCase() + prenom.slice(1) : ''
 }
 
-// Une des 3 cartes : icône pleine, évolution (toujours dans la carte), chiffre, titre
-function Carte({ carte, valeur, precedente }) {
-  const ev = evolution(valeur, precedente, carte.evolution)
+// Messages des cartes de taux (SCRUM-281)
+const AUCUNE_SESSION = 'Aucune session sur la période'
+const TAUX_INDISPONIBLE = 'Taux indisponible pour le moment'
+
+// Une des 3 cartes : icône pleine, évolution (toujours dans la carte), chiffre, titre. `taux` : {valeur, precedente,
+// provisoire, aucune_donnee} ; `etat` : 'ok', 'chargement' (attente discrète) ou 'erreur'
+function Carte({ carte, taux, etat = 'ok' }) {
+  const enAttente = etat === 'chargement' && !taux
+  const indisponible = !enAttente && (etat === 'erreur' || !taux)
+  const vide = !enAttente && !indisponible && taux.aucune_donnee
+  const chiffre = !enAttente && !indisponible && !vide
+  // RG07 : pas de valeur sur la période précédente : « Nouveau » à la place de l'évolution
+  const nouveau = chiffre && taux.precedente === null
+  const ev = chiffre && !nouveau ? evolution(taux.valeur, taux.precedente, carte.evolution) : null
+  const provisoire = chiffre && taux.provisoire
+  let note = ''
+  if (indisponible) note = TAUX_INDISPONIBLE
+  else if (vide) note = AUCUNE_SESSION
+  let libelle = `${carte.titre} : ${note}`
+  if (enAttente) libelle = `${carte.titre} : chargement`
+  else if (chiffre) {
+    libelle = [`${carte.titre} : ${nombre(taux.valeur)} ${carte.unite}`, ev?.texte, nouveau && 'Nouveau', provisoire && 'provisoire']
+      .filter(Boolean).join(', ')
+  }
   return (
-    <article className="tdb-carte" style={{ '--k': carte.couleur }} tabIndex={0}
-      aria-label={`${carte.titre} : ${nombre(valeur)} ${carte.unite}, ${ev.texte}`}>
+    <article className={`tdb-carte${etat === 'chargement' ? ' en-attente' : ''}`} style={{ '--k': carte.couleur }} tabIndex={0}
+      aria-label={libelle} aria-busy={etat === 'chargement'}>
       <div className="tdb-carte-haut">
         <span className="tdb-carte-ic"><Pictogramme nom={carte.icone} taille={22} /></span>
-        <span className="tdb-evolution"><Pictogramme nom={ev.hausse ? 'hausse' : 'baisse'} taille={12} epaisseur={2.5} />{ev.texte}</span>
+        {ev && <span className="tdb-evolution"><Pictogramme nom={ev.hausse ? 'hausse' : 'baisse'} taille={12} epaisseur={2.5} />{ev.texte}</span>}
+        {nouveau && <span className="tdb-evolution tdb-nouveau"><Pictogramme nom="etincelles" taille={12} />Nouveau</span>}
       </div>
-      <div className="tdb-nombre">{nombre(valeur)}<small>{carte.unite}</small></div>
+      {enAttente && <div className="tdb-nombre tdb-attente" aria-hidden="true"><span /></div>}
+      {chiffre && <div className="tdb-nombre">{nombre(taux.valeur)}<small>{carte.unite}</small></div>}
+      {(vide || indisponible) && <div className="tdb-nombre tdb-sans-valeur">—</div>}
       <div className="tdb-carte-titre">{carte.titre}</div>
+      {provisoire && <div className="tdb-provisoire"><Pictogramme nom="horloge" taille={12} />provisoire</div>}
+      {note && <div className={`tdb-note${indisponible ? ' erreur' : ''}`}>{note}</div>}
     </article>
   )
 }
+
+// Chiffre d'affaires d'exemple de la période, au format des taux du serveur
+const tauxExemple = ([valeur, precedente]) => ({ valeur, precedente, provisoire: false, aucune_donnee: false })
 
 // Taille du cadre du graphique (dessin à sa taille réelle : textes lisibles, pas de vide) ; 820 × 450 sans mesure
 function useTailleCadre() {
@@ -154,6 +188,9 @@ function TableauDeBord() {
   const [prenom, setPrenom] = useState('')
   const [periode, setPeriode] = useState(PERIODE_PAR_DEFAUT)
   const [mesure, setMesure] = useState('ca')
+  // SCRUM-281 : taux du serveur, relus à l'ouverture et à chaque changement de période ; tant que la réponse de la
+  // période choisie n'est pas arrivée : attente (les taux précédents restent affichés, grisés)
+  const [indicateurs, setIndicateurs] = useState({ periode: null, etat: 'chargement', donnees: null })
 
   useEffect(() => {
     let actif = true
@@ -161,6 +198,15 @@ function TableauDeBord() {
     return () => { actif = false }
   }, [])
 
+  useEffect(() => {
+    let actif = true
+    lireIndicateurs(periode)
+      .then((donnees) => { if (actif) setIndicateurs({ periode, etat: 'ok', donnees }) })
+      .catch(() => { if (actif) setIndicateurs({ periode, etat: 'erreur', donnees: null }) })
+    return () => { actif = false }
+  }, [periode])
+
+  const etatTaux = indicateurs.periode === periode ? indicateurs.etat : 'chargement'
   const p = PERIODES.find((x) => x.code === periode)
   const graphique = GRAPHIQUES[mesure]
   const totalActions = ACTIONS.reduce((total, a) => total + a.nombre, 0)
@@ -180,7 +226,9 @@ function TableauDeBord() {
       <div className="tdb-grille">
         <div className="tdb-gauche">
           <section className="tdb-cartes" aria-label="Chiffres clés">
-            {CARTES.map((c, i) => <Carte key={c.titre} carte={c} valeur={p.valeurs[i]} precedente={p.precedentes[i]} />)}
+            {CARTES.map((c) => (c.cle === 'chiffreAffaires'
+              ? <Carte key={c.cle} carte={c} taux={tauxExemple(p.chiffreAffaires)} />
+              : <Carte key={c.cle} carte={c} taux={indicateurs.donnees?.[c.cle]} etat={etatTaux} />))}
           </section>
 
           <section className="tdb-bloc tdb-graphique" aria-labelledby="tdb-graphique-titre">
