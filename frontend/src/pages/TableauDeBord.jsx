@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { EnTetePage } from '../components/EnTetePage'
+import { useToast } from '../components/toastContext'
 import { compteConnecte } from '../compte/serviceCompte'
 import { ACTIONS, CARTES, GRAPHIQUES, PERIODE_PAR_DEFAUT, PERIODES, QUALIOPI } from '../tableauDeBord/donneesExemple'
 import { courbeLissee, evolution, kiloEuros, nombre, positions } from '../tableauDeBord/graphique'
@@ -157,11 +159,11 @@ function Courbe({ graphique, largeur, hauteur }) {
   )
 }
 
-// Cercle « 75 % conforme »
+// Cercle « 75 % conforme » (80 px : le tableau de bord tient sur un écran)
 function Anneau({ pourcentage }) {
   const id = `tdb-anneau-${useId().replace(/:/g, '')}`
-  const taille = 96
-  const trait = 10
+  const taille = 80
+  const trait = 7
   const rayon = (taille - trait) / 2
   const tour = 2 * Math.PI * rayon
   return (
@@ -203,6 +205,13 @@ function TableauDeBord() {
   // SCRUM-281 : taux du serveur, relus à l'ouverture et à chaque changement de période ; tant que la réponse de la
   // période choisie n'est pas arrivée : attente (les taux précédents restent affichés, grisés)
   const [indicateurs, setIndicateurs] = useState({ periode: null, etat: 'chargement', donnees: null })
+  // SCRUM-280 (corrections) : page d'arrivée après la connexion, la création du compte et la première connexion. Le
+  // message d'arrivée (« Vous êtes connecté… », « Bienvenue… ») s'affiche en bas de l'écran : il ne décale pas la page
+  const messageArrivee = useLocation().state?.message
+  const toast = useToast()
+  useEffect(() => {
+    if (messageArrivee) toast(messageArrivee)
+  }, [messageArrivee, toast])
 
   useEffect(() => {
     let actif = true
@@ -281,7 +290,7 @@ function TableauDeBord() {
               bouton: 'Compléter', icone: 'document', couleur: '#C2410C', fond: '#FFF7ED' }} />
           </ul>
 
-          <section aria-labelledby="tdb-actions-titre">
+          <section className="tdb-actions" aria-labelledby="tdb-actions-titre">
             <div className="tdb-actions-tete">
               <span className="tdb-actions-ic"><Pictogramme nom="info" /></span>
               <div><h2 id="tdb-actions-titre">Actions à traiter</h2><small>Tâches qui demandent votre intervention</small></div>

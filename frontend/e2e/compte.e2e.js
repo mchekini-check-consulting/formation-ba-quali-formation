@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 import { creerCompteParApi, emailUnique, motDePasse, siretUnique } from './outils'
 
 test.describe('Créer un compte', () => {
-  test('le responsable crée son compte, renseigne son centre puis arrive sur Sessions (SCRUM-221)', async ({ page }) => {
+  test('le responsable crée son compte, renseigne son centre puis arrive sur le Tableau de bord (SCRUM-221, SCRUM-280)', async ({ page }) => {
     const mdp = motDePasse()
     await page.goto('/creer-un-compte')
     await page.getByLabel('Adresse e-mail').fill(emailUnique('nouveau'))
@@ -24,8 +24,9 @@ test.describe('Créer un compte', () => {
     await page.getByLabel(/^Nom/).fill('Arnaud')
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
 
-    await expect(page).toHaveURL(/\/sessions$/)
+    await expect(page).toHaveURL(/\/tableau-de-bord$/)
     await expect(page.getByText('Bienvenue sur Quali-formation !')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bonjour Marie')
   })
 
   test('un e-mail déjà utilisé est refusé', async ({ page, request }) => {
@@ -53,8 +54,16 @@ test.describe('Se connecter', () => {
     await popup.getByRole('textbox', { name: 'Mot de passe' }).fill(mdp)
     await popup.getByRole('button', { name: 'Se connecter' }).click()
 
-    await expect(page).toHaveURL(/\/sessions$/)
+    // SCRUM-280 (corrections) : arrivée sur le Tableau de bord, avec le message de connexion ; « Tableau de bord » en
+    // surbrillance dans le menu ; le lien « Sessions » fonctionne toujours
+    await expect(page).toHaveURL(/\/tableau-de-bord$/)
     await expect(page.getByText('Vous êtes connecté. Bienvenue sur Quali-formation !')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Bonjour/)
+    const menu = page.getByRole('navigation', { name: 'Menu principal' })
+    await expect(menu.getByRole('link', { name: 'Tableau de bord' })).toHaveAttribute('aria-current', 'page')
+    await menu.getByRole('link', { name: /^Sessions/ }).click()
+    await expect(page).toHaveURL(/\/sessions$/)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sessions')
   })
 
   test('un mauvais mot de passe affiche un message sans dire quel champ est faux', async ({ page, request }) => {
