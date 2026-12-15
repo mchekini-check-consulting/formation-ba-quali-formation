@@ -258,6 +258,11 @@ describe('Paramètres › Émargement (SCRUM-263, RG-E34)', () => {
     expect(within(carte).getByLabelText('Après-midi : fin').value).toBe('17:00')
     const interrupteur = within(carte).getByRole('switch', { name: /Prévenir l’entreprise des absences de ses salariés/ })
     expect(interrupteur.type).toBe('checkbox')
+    // Libellé (SonarQube : un libellé de formulaire doit avoir un texte) : le texte est directement dans le bloc du libellé
+    const texte = interrupteur.closest('label').lastElementChild
+    expect(texte.firstChild.nodeType).toBe(Node.TEXT_NODE)
+    expect(texte.firstChild.textContent.trim()).toBe('Prévenir l’entreprise des absences de ses salariés')
+    expect(texte.querySelector('b')).toBeNull()
     expect(interrupteur.checked).toBe(false)
     expect(within(carte).queryByText(/Prévenir l’apprenant de son absence/)).toBeNull() // SCRUM-272 en attente
   })
@@ -317,6 +322,9 @@ describe('Paramètres › Émargement (SCRUM-263, RG-E34)', () => {
     expect(interrupteur.checked).toBe(true)
     const css = readFileSync(resolve(process.cwd(), 'src/parametres/carteYousign.css'), 'utf-8')
     expect(css).toContain('.par-interrupteur input:focus-visible+.par-switch{outline:3px solid var(--brand)')
+    // Le libellé reste en gras, l'aide en normal
+    expect(css).toContain('.par-interrupteur>span:last-child{display:flex;flex-direction:column;gap:2px;font-weight:700}')
+    expect(css).toContain('.par-interrupteur .par-hint{font-weight:400}')
     expect(css).toContain('.par-carte .btn:focus-visible{outline:3px solid var(--brand)')
     expect(css).toContain('.par-champ .par-select,.par-heure{height:32px')
     expect(css).toContain('@media (max-width:760px){.par-grille,.par-grille-2{grid-template-columns:1fr}}')
