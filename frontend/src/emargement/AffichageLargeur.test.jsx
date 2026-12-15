@@ -63,10 +63,10 @@ describe('Échelle de l’interface (85 % sur ordinateur)', () => {
 // Menu latéral (Prototype-menu-lateral) collé au bord gauche depuis la maquette L3 (13/12/2026) : hauteur de l'écran avec
 // l'échelle, réduit à 68 px en icônes (ordinateur seulement) ; téléphone : menu ouvert par ☰ comme avant
 describe('Menu latéral collé au bord', () => {
-  it('collé au bord gauche, toute la hauteur de l’écran avec l’échelle, ombre à droite, 316 px ; bouton de réduction à l’intérieur', () => {
+  it('collé au bord gauche, toute la hauteur de l’écran avec l’échelle, fine ligne à droite sans ombre, 316 px ; bouton de réduction à l’intérieur', () => {
     const barre = regle(INDEX, '.sidebar')
     for (const morceau of ['position:sticky', 'top:0', 'width:316px', 'height:calc(100vh / var(--echelle))', 'margin:0',
-      'border-radius:0', 'box-shadow:1px 0 0 #E2E8F0,6px 0 24px rgba(15,23,42,.07)']) expect(barre).toContain(morceau)
+      'border-radius:0', 'box-shadow:1px 0 0 #E2E8F0;']) expect(barre).toContain(morceau)
     expect(regle(INDEX, '.sb-plier')).toContain('right:12px;top:24px')
     expect(regle(INDEX, '.sidebar.reduite .sb-plier')).toContain('right:-12px') // menu réduit : bouton sur le bord
     // Couleurs de la maquette O6 (13/12/2026) : logo, fond blanc avec halo violet, points ronds, carrés d'icônes teintés
@@ -92,17 +92,31 @@ describe('Menu latéral collé au bord', () => {
 
 describe('Pleine largeur du logiciel', () => {
   // Maquette M1 (13/12/2026, toutes les pages) : contenu « à plat » sur fond blanc, directement après le menu, jusqu'au bord
-  // droit, 24 px de marge sur les côtés ; barre du haut à plat (filet en bas, ni arrondi ni ombre)
-  it('contenu à plat sur fond blanc, sans largeur maximale ni centrage, 24 px sur les côtés ; barre du haut à plat', () => {
+  // droit ; barre du haut à plat (filet en bas, ni arrondi ni ombre). Espace blanc de 40 px après le menu, 32 px à droite (15/12/2026)
+  it('contenu à plat sur fond blanc, sans largeur maximale ni centrage, 40 px à gauche et 32 px à droite ; barre du haut à plat', () => {
     const contenu = regle(INDEX, '.contenu')
     expect(contenu).not.toContain('max-width')
     expect(contenu).not.toContain('margin:0 auto')
     expect(contenu).toContain('margin:0')
-    expect(contenu).toContain('padding:0 24px 48px')
+    expect(contenu).toContain('padding:0 32px 48px 40px')
     expect(contenu).toContain('background:var(--carte)')
     const barre = regle(INDEX, '.topbar')
-    for (const morceau of ['margin:0 -24px 18px', 'padding:12px 24px', 'border-bottom:1px solid var(--line)', 'border-radius:0', 'box-shadow:none']) expect(barre).toContain(morceau)
+    for (const morceau of ['margin:0 -32px 18px -40px', 'padding:12px 32px 12px 40px', 'border-bottom:1px solid var(--line)', 'border-radius:0', 'box-shadow:none']) expect(barre).toContain(morceau)
     expect(regle(INDEX, '.contenu .wrap')).toBe('max-width:none;margin:0')
+  })
+
+  it('espace blanc de 40 px partout : menu sans ombre, en-tête en bande de la fiche session après l’espace, cloche à 32 px du bord', () => {
+    expect(regle(INDEX, '.sidebar')).not.toContain('rgba(15,23,42,.07)')
+    expect(regle(INDEX, '.contenu')).toContain('background:var(--carte)')
+    const sessions = lire('src/sessions/sessions.css')
+    const bandeau = regle(sessions, '.fs-bandeau')
+    expect(bandeau).toContain('margin:0 -32px 0 0')
+    expect(bandeau).toContain('padding:20px 32px 20px 0')
+    expect(sessions).toContain('.contenu:has(.fs-page) .topbar{position:absolute;top:14px;right:32px;')
+    // Téléphone inchangé
+    expect(INDEX).toContain('  .contenu{padding:0 12px 40px}')
+    expect(INDEX).toContain('  .sidebar.ouverte{transform:none;box-shadow:var(--ombre-forte)}')
+    expect(sessions).toContain('.fs-bandeau{margin:0 -12px;padding:16px 12px}')
   })
 
   it('aucune page ne garde sa propre largeur maximale centrée (Bibliothèque, fiche session)', () => {

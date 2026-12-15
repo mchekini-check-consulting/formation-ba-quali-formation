@@ -203,8 +203,9 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .fs-petit-titre::before{content:"";width:6px;height:6px;border-radius:50%;background:#0F766E}
 /* En-tête « à plat » (maquette M1, remplace la carte arrondie de L3) : bande pleine largeur sous la barre du haut, fond
    clair en dégradé, filet en bas, ni arrondi ni ombre, halo vert en haut à droite (pas de overflow:hidden : le menu « ⋯ »
-   en sort ; le halo est rogné par son propre cadre) */
-.fs-bandeau{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;margin:0 -24px;padding:20px 24px;border:0;border-bottom:1px solid #E2E8F0;border-radius:0;background:linear-gradient(180deg,#F8FAFC,#F1F5F9);color:#0F172A}
+   en sort ; le halo est rogné par son propre cadre). Elle commence après l'espace blanc de 40 px laissé par le menu (texte aligné sur le contenu) et va
+   jusqu'au bord droit (15/12/2026) */
+.fs-bandeau{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;margin:0 -32px 0 0;padding:20px 32px 20px 0;border:0;border-bottom:1px solid #E2E8F0;border-radius:0;background:linear-gradient(180deg,#F8FAFC,#F1F5F9);color:#0F172A}
 .fs-bandeau::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(260px 260px at calc(100% - 90px) 70px,rgba(20,184,166,.10),rgba(20,184,166,0) 70%)}
 .fs-bandeau>*{position:relative;z-index:1}
 .fs-bandeau-texte{flex:1 1 420px;display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -961,7 +962,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
    boutons voisins descendent en bas à droite de l'en-tête. Sur téléphone (≤ 760 px) : barre du haut inchangée. */
 @media (min-width:761px){
   .contenu:has(.fs-page){position:relative}
-  .contenu:has(.fs-page) .topbar{position:absolute;top:14px;right:24px;z-index:5;min-height:0;margin:0;padding:0;border:0;background:none}
+  .contenu:has(.fs-page) .topbar{position:absolute;top:14px;right:32px;z-index:5;min-height:0;margin:0;padding:0;border:0;background:none}
   .contenu:has(.fs-page) .topbar .icone-btn{width:42px;height:42px;border-radius:12px}
   .contenu:has(.fs-page) .topbar .icone-btn svg{width:22px;height:22px}
   .contenu:has(.fs-page) .topbar .bh-profil{height:42px;padding:0 10px 0 4px;border-radius:12px}

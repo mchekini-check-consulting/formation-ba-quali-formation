@@ -101,13 +101,14 @@ svg{flex-shrink:0}
 /* ---------- Barre latérale collée au bord gauche : toute la hauteur de la fenêtre, fixe au défilement, défile en interne ---------- */
 
 /* ---------- Contenu « à plat » (maquette M1, 13/12/2026, toutes les pages) : fond blanc, directement après le menu et
-   jusqu'au bord droit ; 24 px de marge sur les côtés, 18 px sous la barre du haut ---------- */
-.contenu{flex:1 1 auto;min-width:0;margin:0;padding:0 24px 48px;background:var(--carte)}
+   jusqu'au bord droit ; 18 px sous la barre du haut. Espace blanc de 40 px entre le menu et le contenu, 32 px à droite
+   (demande de la BA, 15/12/2026, toutes les pages) ---------- */
+.contenu{flex:1 1 auto;min-width:0;margin:0;padding:0 32px 48px 40px;background:var(--carte)}
 /* Les pages remplissent la zone de contenu */
 .contenu .wrap{max-width:none;margin:0}
-/* Barre du haut à plat (maquette M1) : pleine largeur, ni arrondi ni ombre, filet en bas, marges 12 × 24 px. À gauche le titre de la page et, à droite, ses boutons (déposés par la page dans
+/* Barre du haut à plat (maquette M1) : pleine largeur, ni arrondi ni ombre, filet en bas, alignée sur le contenu (40 px à gauche, 32 px à droite). À gauche le titre de la page et, à droite, ses boutons (déposés par la page dans
    .topbar-page : composant EnTetePage) ; puis un séparateur, la cloche et le profil */
-.topbar{display:flex;align-items:center;gap:12px;min-height:52px;margin:0 -24px 18px;padding:12px 24px;background:var(--carte);border-bottom:1px solid var(--line);border-radius:0;box-shadow:none}
+.topbar{display:flex;align-items:center;gap:12px;min-height:52px;margin:0 -32px 18px -40px;padding:12px 32px 12px 40px;background:var(--carte);border-bottom:1px solid var(--line);border-radius:0;box-shadow:none}
 .topbar-page{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px}
 .topbar-page:empty{display:none}
 .topbar-page h1{margin:0;font-size:calc(18.5 * var(--px-texte));font-weight:700;letter-spacing:-.02em;line-height:1.25}
@@ -167,10 +168,10 @@ svg{flex-shrink:0}
 .chargement a{color:var(--vert-texte);font-weight:600;text-decoration:underline}
 
 /* ---------- Menu latéral (Prototype-menu-lateral ; collé au bord gauche depuis la maquette L3, 13/12/2026) ----------
-   Collé au bord gauche (ombre portée à droite, bouton de réduction à l'intérieur), toute la hauteur de la fenêtre (avec l'échelle), fixe au défilement ; léger halo vert et violet en
+   Collé au bord gauche (fine ligne de séparation à droite, sans ombre : l'espace avant le contenu reste blanc, 15/12/2026 ; bouton de réduction à l'intérieur), toute la hauteur de la fenêtre (avec l'échelle), fixe au défilement ; léger halo vert et violet en
    haut. Une couleur par section (--c, posée par Layout) : petit carré devant le titre, carré de l'icône des entrées.
    Entrée active sans couleur : fond gris clair, texte en gras. Bouton rond sur le bord : menu réduit en icônes (68 px). */
-.sidebar{position:sticky;top:0;align-self:flex-start;flex:none;width:316px;height:calc(100vh / var(--echelle));margin:0;padding:14px 12px 10px;background:radial-gradient(240px 140px at 100% 0%,rgba(192,132,252,.14),rgba(255,255,255,0) 70%),#FFFFFF;border:0;border-radius:0;box-shadow:1px 0 0 #E2E8F0,6px 0 24px rgba(15,23,42,.07);z-index:2;display:flex;flex-direction:column;gap:6px;transition:width .2s}
+.sidebar{position:sticky;top:0;align-self:flex-start;flex:none;width:316px;height:calc(100vh / var(--echelle));margin:0;padding:14px 12px 10px;background:radial-gradient(240px 140px at 100% 0%,rgba(192,132,252,.14),rgba(255,255,255,0) 70%),#FFFFFF;border:0;border-radius:0;box-shadow:1px 0 0 #E2E8F0;z-index:2;display:flex;flex-direction:column;gap:6px;transition:width .2s}
 .sidebar::before{content:none}
 .sidebar>:not(.sb-plier){position:relative}
 .sb-plier{position:absolute;right:12px;top:24px;z-index:6;width:24px;height:24px;padding:0;border-radius:50%;border:1px solid #E2E8F0;background:#fff;display:grid;place-items:center;color:#64748B;box-shadow:none;cursor:pointer}
