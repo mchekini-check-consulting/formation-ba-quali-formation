@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
 import { EnTetePage } from '../components/EnTetePage'
 import Icone from '../components/Icone'
@@ -22,7 +22,9 @@ function FormationsListe() {
   const navigate = useNavigate()
   const toast = useToast()
   const [formations, setFormations] = useState(null)
-  const [filtre, setFiltre] = useState('all')
+  // SCRUM-283 : filtre de départ passé par la navigation (« Compléter » du tableau de bord : formations incomplètes)
+  const filtreDemande = useLocation().state?.filtre
+  const [filtre, setFiltre] = useState(FILTRES.some(([k]) => k === filtreDemande) ? filtreDemande : 'all')
   const [recherche, setRecherche] = useState('')
   const [menu, setMenu] = useState(null)        // id de la carte dont le menu « ··· » est ouvert
   const [dialogue, setDialogue] = useState(null) // { type, formation }

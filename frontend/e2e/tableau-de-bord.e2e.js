@@ -65,7 +65,13 @@ test('tableau de bord : période, graphique, Qualiopi et actions ; rien ne débo
   await expect(page.getByRole('heading', { name: 'Évolution du nombre de sessions' })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Évolution du nombre de sessions' })).toContainText('prévu 9')
 
-  await expect(page.getByRole('region', { name: 'Conformité Qualiopi' })).toContainText('75 %')
+  // SCRUM-283 : nouveau compte, une formation en brouillon : aucune preuve, 0 %, « À renforcer », pas de formation incomplète
+  const qualiopi = page.getByRole('region', { name: 'Conformité Qualiopi' })
+  await expect(qualiopi.locator('.tdb-anneau-texte')).toHaveText('0 %conforme')
+  await expect(qualiopi.locator('.tdb-etiquette')).toHaveText('À renforcer')
+  await expect(qualiopi).toContainText('0indicateurs validés sur 32')
+  await expect(qualiopi).toContainText('32indicateurs à compléter')
+  await expect(page.locator('.tdb-incompletes')).toHaveCount(0)
   // SCRUM-282 : la session commence aujourd'hui avec 1 inscrit sur 10 places : « 1 Session peu remplie » (RG45)
   await expect(actions.getByRole('listitem')).toHaveText(['1Session peu remplieMoins de la moitié des places prisesVoir'])
   await expect(actions.locator('.tdb-total')).toHaveText('1')
@@ -76,7 +82,7 @@ test('tableau de bord : période, graphique, Qualiopi et actions ; rien ne débo
   await expect(cartes.nth(1)).toBeFocused()
   expect(await cartes.nth(1).evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('solid')
   const voir = page.getByRole('button', { name: 'Voir : Session peu remplie' })
-  await page.getByRole('button', { name: 'Compléter : Formations incomplètes' }).focus()
+  await page.getByRole('button', { name: 'Nombre de sessions' }).focus()
   await page.keyboard.press('Tab')
   await expect(voir).toBeFocused()
   expect(await voir.evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('solid')

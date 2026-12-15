@@ -66,6 +66,12 @@
 .tdb-qualiopi-ic{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:#0E4A5C;color:#FFFFFF;box-shadow:0 6px 14px rgba(15,118,110,.3)}
 .tdb-etiquette{margin-left:auto;padding:4px 10px;border-radius:20px;background:#DCEEF2;color:#0E4A5C;font-size:calc(11.5 * var(--px-texte));font-weight:600;white-space:nowrap}
 .tdb-qualiopi-milieu{display:flex;align-items:center;gap:20px;margin-top:10px}
+/* SCRUM-283 : étiquette « À renforcer » en orange (RG34) ; attente et erreur du calcul dans le bloc */
+.tdb-etiquette.renforcer{background:#FFEDD5;color:#C2410C}
+/* Sans ligne « Formations incomplètes » (RG35) : même espace et même filet avant « Actions à traiter » */
+.tdb-qualiopi + .tdb-actions{margin-top:14px;border-top:1px solid #EEF2F6}
+.tdb-qualiopi-etat{margin:10px 0 4px;font-size:calc(13 * var(--px-texte));color:#94A3B8}
+.tdb-qualiopi-etat.erreur{color:#B42318}
 .tdb-anneau{position:relative;flex:none;display:grid;place-items:center}
 /* Anneau de 80 px vus à l'écran (comme les textes) : « 75 % » et « conforme » restent à l'intérieur */
 .tdb-anneau svg{width:calc(80 * var(--px-texte));height:calc(80 * var(--px-texte))}

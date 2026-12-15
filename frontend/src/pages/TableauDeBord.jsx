@@ -3,8 +3,9 @@ import { useLocation } from 'react-router-dom'
 import { EnTetePage } from '../components/EnTetePage'
 import { useToast } from '../components/toastContext'
 import { compteConnecte } from '../compte/serviceCompte'
-import { BlocActions, LigneAction } from '../tableauDeBord/BlocActions'
-import { CARTES, GRAPHIQUES, PERIODE_PAR_DEFAUT, PERIODES, QUALIOPI } from '../tableauDeBord/donneesExemple'
+import { BlocActions } from '../tableauDeBord/BlocActions'
+import { BlocQualiopi } from '../tableauDeBord/BlocQualiopi'
+import { CARTES, GRAPHIQUES, PERIODE_PAR_DEFAUT, PERIODES } from '../tableauDeBord/donneesExemple'
 import { courbeLissee, evolution, kiloEuros, nombre, positions } from '../tableauDeBord/graphique'
 import { Pictogramme } from '../tableauDeBord/Pictogramme'
 import { lireIndicateurs } from '../tableauDeBord/serviceTableauDeBord'
@@ -16,6 +17,7 @@ import '../tableauDeBord/tableauDeBord.css'
 // SCRUM-281 : taux de remplissage et de présence lus sur le serveur pour la période choisie (RG07 « Nouveau », RG08
 // « Aucune session sur la période », RG09 « provisoire ») ; le chiffre d'affaires reste en exemple.
 // SCRUM-282 : « Actions à traiter » calculées par le serveur (tableauDeBord/BlocActions.jsx), sans période.
+// SCRUM-283 : « Conformité Qualiopi » calculée par le serveur (tableauDeBord/BlocQualiopi.jsx), sans période.
 
 // « nassiba » → « Nassiba »
 const prenomAffiche = (compte) => {
@@ -135,31 +137,6 @@ function Courbe({ graphique, largeur, hauteur }) {
   )
 }
 
-// Cercle « 75 % conforme » (80 px : le tableau de bord tient sur un écran)
-function Anneau({ pourcentage }) {
-  const id = `tdb-anneau-${useId().replace(/:/g, '')}`
-  const taille = 80
-  const trait = 7
-  const rayon = (taille - trait) / 2
-  const tour = 2 * Math.PI * rayon
-  return (
-    <div className="tdb-anneau">
-      <svg width={taille} height={taille} viewBox={`0 0 ${taille} ${taille}`} aria-hidden="true" focusable="false">
-        <defs>
-          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#5B9BAE" />
-            <stop offset="1" stopColor="#0E4A5C" />
-          </linearGradient>
-        </defs>
-        <circle cx={taille / 2} cy={taille / 2} r={rayon} fill="none" stroke="#E3EEF2" strokeWidth={trait} />
-        <circle cx={taille / 2} cy={taille / 2} r={rayon} fill="none" stroke={`url(#${id})`} strokeWidth={trait} strokeLinecap="round"
-          strokeDasharray={`${(tour * pourcentage) / 100} ${tour}`} transform={`rotate(-90 ${taille / 2} ${taille / 2})`} />
-      </svg>
-      <div className="tdb-anneau-texte"><b>{pourcentage} %</b><span>conforme</span></div>
-    </div>
-  )
-}
-
 function TableauDeBord() {
   const [prenom, setPrenom] = useState('')
   const [periode, setPeriode] = useState(PERIODE_PAR_DEFAUT)
@@ -232,25 +209,7 @@ function TableauDeBord() {
         </div>
 
         <div className="tdb-bloc tdb-droite">
-          <section className="tdb-qualiopi" aria-labelledby="tdb-qualiopi-titre">
-            <div className="tdb-qualiopi-tete">
-              <span className="tdb-qualiopi-ic"><Pictogramme nom="medaille" /></span>
-              <div><h2 id="tdb-qualiopi-titre">Conformité Qualiopi</h2><small>Préparation à l’audit</small></div>
-              <span className="tdb-etiquette">{QUALIOPI.etat}</span>
-            </div>
-            <div className="tdb-qualiopi-milieu">
-              <Anneau pourcentage={QUALIOPI.pourcentage} />
-              <div className="tdb-qualiopi-chiffres">
-                <div><b>{QUALIOPI.valides}</b><span>indicateurs validés sur {QUALIOPI.total}</span></div>
-                <div><b className="orange">{QUALIOPI.aCompleter}</b><span>indicateurs à compléter</span></div>
-              </div>
-            </div>
-          </section>
-          <ul className="tdb-liste tdb-incompletes">
-            <LigneAction action={{ nombre: QUALIOPI.formationsIncompletes, titre: 'Formations incomplètes', detail: 'Preuves manquantes',
-              bouton: 'Compléter', icone: 'document', couleur: '#C2410C', fond: '#FFF7ED' }} />
-          </ul>
-
+          <BlocQualiopi />
           <BlocActions />
         </div>
       </div>

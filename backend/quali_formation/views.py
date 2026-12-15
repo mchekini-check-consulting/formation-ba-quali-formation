@@ -96,6 +96,7 @@ from quali_formation.services import (
 from quali_formation.signatures import signature_service
 from quali_formation.tableau_de_bord import PERIODE_PAR_DEFAUT, tableau_de_bord_service
 from quali_formation.tableau_de_bord_actions import actions_a_traiter_service
+from quali_formation.tableau_de_bord_qualiopi import conformite_qualiopi_service
 from quali_formation.verification_email import verifier as verifier_email
 from quali_formation.word_export import DOCX_MIME
 from quali_formation.yousign import client_yousign
@@ -570,6 +571,15 @@ def actions_tableau_de_bord(request, utilisateur):
     """SCRUM-282 : GET /tableau-de-bord/actions -> {total, categories: [{code, nombre, elements: [{session, nom, detail,
     onglet, lien}]}]} : actions à traiter aujourd'hui dans les sessions du centre du compte (sans période) ; 401."""
     return Response(actions_a_traiter_service.actions(utilisateur))
+
+
+@api_view(["GET"])
+@_connexion_requise
+def qualiopi_tableau_de_bord(request, utilisateur):
+    """SCRUM-283 : GET /tableau-de-bord/qualiopi -> {valides, a_completer, total, taux, etiquette, formations_incompletes,
+    indicateurs: [{numero, critere, libelle, valide, preuve}]} : conformité Qualiopi du centre du compte (sans période) ;
+    401."""
+    return Response(conformite_qualiopi_service.conformite(utilisateur))
 
 
 @api_view(["PUT"])
