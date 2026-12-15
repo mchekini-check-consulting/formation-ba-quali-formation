@@ -45,44 +45,56 @@ const prenomAffiche = (compte) => {
   return prenom ? prenom.charAt(0).toUpperCase() + prenom.slice(1) : ''
 }
 
-// Messages des cartes de taux (SCRUM-281)
-const AUCUNE_SESSION = 'Aucune session sur la période'
-const TAUX_INDISPONIBLE = 'Taux indisponible pour le moment'
+// Messages des cartes de taux (SCRUM-281), selon ce que la carte affiche
+const NOTES = { indisponible: 'Taux indisponible pour le moment', vide: 'Aucune session sur la période' }
+
+// Ce que montre une carte : 'attente' (premier chargement), 'indisponible' (erreur), 'vide' (RG08) ou 'chiffre'
+function affichage(taux, etat) {
+  if (etat === 'chargement' && !taux) return 'attente'
+  if (etat === 'erreur' || !taux) return 'indisponible'
+  return taux.aucune_donnee ? 'vide' : 'chiffre'
+}
+
+// Texte lu par le lecteur d'écran (la carte reçoit le focus au clavier)
+function libelleCarte(carte, taux, mode, ev) {
+  if (mode === 'attente') return `${carte.titre} : chargement`
+  if (mode !== 'chiffre') return `${carte.titre} : ${NOTES[mode]}`
+  const morceaux = [`${carte.titre} : ${nombre(taux.valeur)} ${carte.unite}`, ev ? ev.texte : 'Nouveau']
+  if (taux.provisoire) morceaux.push('provisoire')
+  return morceaux.join(', ')
+}
+
+// Évolution en haut à droite ; RG07 : sans valeur sur la période précédente, « Nouveau » à sa place
+function Pastille({ ev }) {
+  if (!ev) return <span className="tdb-evolution tdb-nouveau"><Pictogramme nom="etincelles" taille={12} />Nouveau</span>
+  return <span className="tdb-evolution"><Pictogramme nom={ev.hausse ? 'hausse' : 'baisse'} taille={12} epaisseur={2.5} />{ev.texte}</span>
+}
+
+// Le chiffre ; en attente : barre pâle ; sans valeur : « — »
+function Valeur({ mode, taux, unite }) {
+  if (mode === 'attente') return <div className="tdb-nombre tdb-attente" aria-hidden="true"><span /></div>
+  if (mode === 'chiffre') return <div className="tdb-nombre">{nombre(taux.valeur)}<small>{unite}</small></div>
+  return <div className="tdb-nombre tdb-sans-valeur">—</div>
+}
 
 // Une des 3 cartes : icône pleine, évolution (toujours dans la carte), chiffre, titre. `taux` : {valeur, precedente,
 // provisoire, aucune_donnee} ; `etat` : 'ok', 'chargement' (attente discrète) ou 'erreur'
 function Carte({ carte, taux, etat = 'ok' }) {
-  const enAttente = etat === 'chargement' && !taux
-  const indisponible = !enAttente && (etat === 'erreur' || !taux)
-  const vide = !enAttente && !indisponible && taux.aucune_donnee
-  const chiffre = !enAttente && !indisponible && !vide
-  // RG07 : pas de valeur sur la période précédente : « Nouveau » à la place de l'évolution
-  const nouveau = chiffre && taux.precedente === null
-  const ev = chiffre && !nouveau ? evolution(taux.valeur, taux.precedente, carte.evolution) : null
-  const provisoire = chiffre && taux.provisoire
-  let note = ''
-  if (indisponible) note = TAUX_INDISPONIBLE
-  else if (vide) note = AUCUNE_SESSION
-  let libelle = `${carte.titre} : ${note}`
-  if (enAttente) libelle = `${carte.titre} : chargement`
-  else if (chiffre) {
-    libelle = [`${carte.titre} : ${nombre(taux.valeur)} ${carte.unite}`, ev?.texte, nouveau && 'Nouveau', provisoire && 'provisoire']
-      .filter(Boolean).join(', ')
-  }
+  const mode = affichage(taux, etat)
+  const chiffre = mode === 'chiffre'
+  const ev = chiffre && taux.precedente !== null ? evolution(taux.valeur, taux.precedente, carte.evolution) : null
+  const note = NOTES[mode]
   return (
     <article className={`tdb-carte${etat === 'chargement' ? ' en-attente' : ''}`} style={{ '--k': carte.couleur }} tabIndex={0}
-      aria-label={libelle} aria-busy={etat === 'chargement'}>
+      aria-label={libelleCarte(carte, taux, mode, ev)} aria-busy={etat === 'chargement'}>
       <div className="tdb-carte-haut">
         <span className="tdb-carte-ic"><Pictogramme nom={carte.icone} taille={22} /></span>
-        {ev && <span className="tdb-evolution"><Pictogramme nom={ev.hausse ? 'hausse' : 'baisse'} taille={12} epaisseur={2.5} />{ev.texte}</span>}
-        {nouveau && <span className="tdb-evolution tdb-nouveau"><Pictogramme nom="etincelles" taille={12} />Nouveau</span>}
+        {chiffre && <Pastille ev={ev} />}
       </div>
-      {enAttente && <div className="tdb-nombre tdb-attente" aria-hidden="true"><span /></div>}
-      {chiffre && <div className="tdb-nombre">{nombre(taux.valeur)}<small>{carte.unite}</small></div>}
-      {(vide || indisponible) && <div className="tdb-nombre tdb-sans-valeur">—</div>}
+      <Valeur mode={mode} taux={taux} unite={carte.unite} />
       <div className="tdb-carte-titre">{carte.titre}</div>
-      {provisoire && <div className="tdb-provisoire"><Pictogramme nom="horloge" taille={12} />provisoire</div>}
-      {note && <div className={`tdb-note${indisponible ? ' erreur' : ''}`}>{note}</div>}
+      {chiffre && taux.provisoire && <div className="tdb-provisoire"><Pictogramme nom="horloge" taille={12} />provisoire</div>}
+      {note && <div className={`tdb-note${mode === 'indisponible' ? ' erreur' : ''}`}>{note}</div>}
     </article>
   )
 }
