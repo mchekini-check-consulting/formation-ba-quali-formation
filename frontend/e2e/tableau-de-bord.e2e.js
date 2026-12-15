@@ -84,3 +84,36 @@ test('tableau de bord : période, graphique, Qualiopi et actions ; rien ne débo
     expect(await debordements(page), `${largeur} px`).toEqual({ dehors: [], defilement: false })
   }
 })
+
+// SCRUM-280 (corrections) : au-dessus de 1180 px, le tableau de bord tient sur un seul écran : la page ne défile pas,
+// rien n'est coupé (seule la liste des actions peut défiler dans son bloc) ; le graphique suit la taille de la fenêtre
+const surUnEcran = (page) => page.evaluate(() => {
+  const d = document.documentElement
+  const coupes = [...document.querySelectorAll('.tdb-grille *')]
+    .filter((e) => !e.closest('.tdb-actions .tdb-liste'))
+    .filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && (r.bottom > innerHeight + 0.5 || r.right > innerWidth + 0.5) })
+  const dessin = document.querySelector('.tdb-graphique-dessin').getBoundingClientRect()
+  const etiquettes = [...document.querySelectorAll('.tdb-courbe .tdb-mois')].map((t) => t.getBoundingClientRect().height)
+  return { defilementVertical: d.scrollHeight > d.clientHeight, defilementHorizontal: d.scrollWidth > d.clientWidth,
+    coupes: coupes.length, hauteurGraphique: Math.round(dessin.height), etiquettes: Math.min(...etiquettes) }
+})
+
+test('le tableau de bord tient sur un seul écran en 1366 × 768 et en 1920 × 1080', async ({ page }) => {
+  await creerCompteParApi(page.request)
+  const hauteurs = []
+  for (const [largeur, hauteur] of [[1366, 768], [1920, 1080]]) {
+    await page.setViewportSize({ width: largeur, height: hauteur })
+    await page.goto('/tableau-de-bord')
+    await expect(page.getByRole('region', { name: 'Actions à traiter' }).getByRole('listitem')).toHaveCount(5)
+    await expect(page.getByRole('region', { name: 'Chiffres clés' }).getByRole('article').nth(1)).toHaveAttribute('aria-busy', 'false')
+    await page.waitForTimeout(300) // le graphique se redessine à la taille de son cadre
+    const mesure = await surUnEcran(page)
+    expect(mesure, `${largeur} × ${hauteur}`).toMatchObject({ defilementVertical: false, defilementHorizontal: false, coupes: 0 })
+    expect(mesure.etiquettes, 'mois du graphique lisibles').toBeGreaterThanOrEqual(11)
+    // Tout est visible : la dernière action et le bas du graphique
+    await expect(page.getByRole('button', { name: 'Clôturer : Émargement à clôturer' })).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.tdb-courbe .tdb-mois').last()).toBeInViewport({ ratio: 1 })
+    hauteurs.push(mesure.hauteurGraphique)
+  }
+  expect(hauteurs[1]).toBeGreaterThan(hauteurs[0]) // le graphique s'agrandit avec la fenêtre
+})

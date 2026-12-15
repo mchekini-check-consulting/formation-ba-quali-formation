@@ -106,10 +106,10 @@ function PremiereConnexion() {
     setEnvoi(true)
     try {
       await enregistrerCentre(valeurs)
-      // Critère 6 : le centre est créé, l'utilisateur en est le gestionnaire ; Sessions et planning s'affiche
+      // Critère 6 : le centre est créé, l'utilisateur en est le gestionnaire ; la page d'accueil (Tableau de bord) s'affiche
       await navigate(PAGE_APRES_CENTRE, { replace: true, state: { message: MSG_BIENVENUE } })
     } catch (err) {
-      // Centre déjà enregistré pour ce compte (ex. depuis un autre onglet) : pas de formulaire, Sessions et planning
+      // Centre déjà enregistré pour ce compte (ex. depuis un autre onglet) : pas de formulaire, la page d'accueil
       if (err.code === CENTRE_DEJA_ENREGISTRE) return navigate(PAGE_APRES_CENTRE, { replace: true })
       refuser(err.erreurs || {}, err.general || null)
     }

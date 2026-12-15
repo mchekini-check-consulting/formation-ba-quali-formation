@@ -1,7 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ToastProvider } from '../components/Toast'
 import TableauDeBord from './TableauDeBord'
 
 // SCRUM-280 : tableau de bord (Prototype-tableau-de-bord) ; SCRUM-281 : taux de remplissage et de présence du serveur
@@ -33,7 +35,12 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
-const afficher = () => render(<TableauDeBord />)
+// Page d'arrivée (SCRUM-280, corrections) : `etat` = state de la navigation (message d'arrivée)
+const afficher = (etat) => render(
+  <MemoryRouter initialEntries={[{ pathname: '/tableau-de-bord', state: etat }]}>
+    <ToastProvider><TableauDeBord /></ToastProvider>
+  </MemoryRouter>,
+)
 const cartes = () => within(screen.getByRole('region', { name: 'Chiffres clés' })).getAllByRole('article')
 const texte = (e) => e.textContent.replace(/\s/g, ' ')
 const textes = () => cartes().map(texte)
@@ -43,6 +50,61 @@ const regle = (selecteur) => {
   const debut = CSS.indexOf(`\n${selecteur}{`)
   return debut < 0 ? '' : CSS.slice(CSS.indexOf('{', debut) + 1, CSS.indexOf('}', debut))
 }
+
+describe('Page d’arrivée (SCRUM-280, corrections)', () => {
+  it('le message d’arrivée (« Vous êtes connecté… ») s’affiche en bas de l’écran, sans décaler la page', async () => {
+    afficher({ message: 'Vous êtes connecté. Bienvenue sur Quali-formation !' })
+    const message = await screen.findByText('Vous êtes connecté. Bienvenue sur Quali-formation !')
+    expect(message.closest('output.toast')).not.toBeNull()
+    expect(message.closest('.tdb')).toBeNull()
+  })
+
+  it('sans message : rien en bas de l’écran', () => {
+    const { container } = afficher()
+    expect(container.querySelector('output.toast').hidden).toBe(true)
+  })
+})
+
+describe('Sur un seul écran (SCRUM-280, corrections)', () => {
+  it('au-dessus de 1180 px : la page prend la hauteur de la fenêtre, la grille le reste, seule la liste des actions défile', () => {
+    const media = CSS.slice(CSS.indexOf('@media (min-width:1181px){'), CSS.indexOf('@media (max-width:1180px)'))
+    for (const morceau of [
+      '.contenu:has(> .tdb){display:flex;flex-direction:column;height:calc(100vh / var(--echelle));padding-bottom:16px}',
+      '.tdb{flex:1;min-height:0;display:flex;flex-direction:column}',
+      '.tdb-grille{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}',
+      '.tdb-actions{flex:1;min-height:0;display:flex;flex-direction:column}',
+      '.tdb-actions .tdb-liste{flex:1;min-height:0;overflow-y:auto}',
+    ]) expect(media).toContain(morceau)
+    expect(CSS).toContain('@media (max-width:1180px){.tdb-grille{grid-template-columns:minmax(0,1fr)}}') // une colonne : la page défile
+  })
+
+  it('cartes compactes, graphique sur la hauteur restante (200 px au moins), Qualiopi et actions resserrés', () => {
+    expect(regle('.tdb-carte')).toContain('gap:6px;min-width:0;padding:12px 16px')
+    expect(regle('.tdb-carte-ic')).toContain('width:38px;height:38px')
+    expect(regle('.tdb-nombre')).toContain('font-size:calc(28 * var(--px-texte))')
+    expect(regle('.tdb-graphique')).toContain('flex:1')
+    expect(regle('.tdb-graphique-dessin')).toContain('flex:1;min-height:200px')
+    expect(regle('.tdb-qualiopi')).toContain('padding:12px 14px')
+    expect(regle('.tdb-qualiopi-milieu')).toContain('margin-top:10px')
+    expect(regle('.tdb-anneau svg')).toBe('width:calc(80 * var(--px-texte));height:calc(80 * var(--px-texte))')
+    expect(regle('.tdb-anneau-texte b')).toContain('font-size:calc(20 * var(--px-texte))')
+    expect(regle('.tdb-liste')).toContain('gap:6px')
+    expect(regle('.tdb-action')).toContain('padding:9px 12px')
+    expect(regle('.tdb-action-ic')).toContain('width:30px;height:30px')
+    expect(regle('.tdb-action-nb')).toContain('font-size:calc(18 * var(--px-texte))')
+    expect(regle('.tdb-actions-tete')).toContain('padding:12px 18px')
+    expect(regle('.tdb-total')).toContain('font-size:calc(24 * var(--px-texte))')
+  })
+
+  it('l’anneau Qualiopi fait 80 px ; la liste des actions est dans son propre bloc (en-tête à part)', () => {
+    afficher()
+    const anneau = document.querySelector('.tdb-anneau svg')
+    expect([anneau.getAttribute('width'), anneau.getAttribute('height')]).toEqual(['80', '80'])
+    const actions = screen.getByRole('region', { name: 'Actions à traiter' })
+    expect(actions.classList.contains('tdb-actions')).toBe(true)
+    expect(actions.querySelector('.tdb-actions-tete + .tdb-liste')).not.toBeNull()
+  })
+})
 
 describe('En-tête', () => {
   it('« Bonjour » suivi du prénom de l’utilisateur connecté, avec une majuscule', async () => {

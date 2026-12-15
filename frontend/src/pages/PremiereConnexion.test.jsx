@@ -121,7 +121,7 @@ describe('Formulaire « Première connexion »', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/^3 champs sont à corriger/)
   })
 
-  it('CA6 : formulaire valide, le centre est enregistré et Sessions et planning s’affiche avec « Bienvenue sur Quali-formation ! »', async () => {
+  it('CA6 : formulaire valide, le centre est enregistré et le Tableau de bord s’affiche avec « Bienvenue sur Quali-formation ! » (SCRUM-280)', async () => {
     const fetch = serveur()
     const router = afficher()
     await screen.findByRole('heading', { level: 1 })
@@ -129,7 +129,7 @@ describe('Formulaire « Première connexion »', () => {
     saisir('Ville de signature', ' Paris ')
     enregistrer()
     expect(await screen.findByText('Bienvenue sur Quali-formation !')).toBeTruthy()
-    expect(router.state.location.pathname).toBe('/sessions')
+    expect(router.state.location.pathname).toBe('/tableau-de-bord')
     const [, options] = fetch.mock.calls.find(([url]) => url.endsWith('/organisme/'))
     expect(options.method).toBe('POST')
     expect(JSON.parse(options.body)).toMatchObject({ raison_sociale: 'HiTech Formation', siret: '12345678900012',
@@ -181,13 +181,13 @@ describe('Formulaire « Première connexion »', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Erreur du serveur.')
   })
 
-  it('CA6 : centre déjà enregistré pour ce compte (ex. depuis un autre onglet) : Sessions et planning, pas de bandeau rouge', async () => {
+  it('CA6 : centre déjà enregistré pour ce compte (ex. depuis un autre onglet) : Tableau de bord, pas de bandeau rouge', async () => {
     serveur({ enregistrement: reponse(409, { code: 'ORGANISME_DEJA_RENSEIGNE', detail: 'Les informations de votre centre sont déjà enregistrées.' }) })
     const router = afficher()
     await screen.findByRole('heading', { level: 1 })
     remplirObligatoires()
     enregistrer()
-    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sessions'))
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/tableau-de-bord'))
     expect(screen.queryByText('Les informations de votre centre sont déjà enregistrées.')).toBeNull()
   })
 
@@ -203,8 +203,8 @@ describe('Formulaire « Première connexion »', () => {
   it('CA6 : centre déjà enregistré, le formulaire ne s’affiche plus', async () => {
     serveur({ compte: AVEC_CENTRE })
     const router = afficher()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sessions' })).toBeTruthy()
-    expect(router.state.location.pathname).toBe('/sessions')
+    expect(await screen.findByRole('heading', { level: 1, name: /^Bonjour/ })).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/tableau-de-bord')
   })
 
   it('personne n’est connecté : page de connexion', async () => {
@@ -294,7 +294,7 @@ describe('Recherche par SIRET', () => {
     await screen.findByText('Aucune information trouvée, renseignez les champs ci-dessous.')
     enregistrer()
     expect(await screen.findByText('Bienvenue sur Quali-formation !')).toBeTruthy()
-    expect(router.state.location.pathname).toBe('/sessions')
+    expect(router.state.location.pathname).toBe('/tableau-de-bord')
   })
 
   it('seule la réponse du dernier SIRET saisi compte', async () => {

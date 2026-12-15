@@ -3,11 +3,12 @@
 // « Se déconnecter » (SCRUM-17, menu du profil SCRUM-19) POST /auth/logout
 import { apiBase } from '../api'
 
-// Page d'accueil (SCRUM-19) : Sessions et planning, après la connexion et après la création de compte (RG-CC-09, RG-CX-06)
-export const PAGE_D_ACCUEIL = '/sessions'
+// Page d'accueil : le Tableau de bord (SCRUM-280, corrections ; c'était Sessions et planning depuis SCRUM-19), après la
+// connexion, après la création de compte et après le formulaire « Première connexion » (RG-CC-09, RG-CX-06)
+export const PAGE_D_ACCUEIL = '/tableau-de-bord'
 // Messages affichés en arrivant sur la page d'accueil, puis sur la page de connexion après la déconnexion
 // SCRUM-221 : le message de création est coupé en deux, la 1re partie en haut du formulaire « Première connexion »,
-// la 2de sur Sessions et planning après l'enregistrement du centre
+// la 2de sur le Tableau de bord après l'enregistrement du centre
 export const MSG_COMPTE_CREE = 'Votre compte a été créé.'
 export const MSG_BIENVENUE = 'Bienvenue sur Quali-formation !'
 export const MSG_CONNECTE = 'Vous êtes connecté. Bienvenue sur Quali-formation !'

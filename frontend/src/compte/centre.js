@@ -6,7 +6,7 @@ import { initiales, PAGE_D_ACCUEIL } from './serviceCompte'
 // Représentant, contacts et conditions de vente ne sont plus demandés ici (renseignés plus tard dans Paramètres).
 
 export const PAGE_PREMIERE_CONNEXION = '/premiere-connexion'
-// Page affichée après l'enregistrement (critère 6) : Sessions et planning, comme après la création du compte (SCRUM-19)
+// Page affichée après l'enregistrement (critère 6) : la page d'accueil, le Tableau de bord (SCRUM-280, corrections)
 export const PAGE_APRES_CENTRE = PAGE_D_ACCUEIL
 
 // Un champ : nom côté serveur, libellé, exemple, aide sous le champ, obligatoire, largeur (pleine ligne)
