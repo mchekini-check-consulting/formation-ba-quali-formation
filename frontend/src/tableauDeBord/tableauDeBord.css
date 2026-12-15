@@ -97,6 +97,25 @@
 .tdb-actions-ic{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:#FFFFFF;color:#B42318;box-shadow:0 2px 6px rgba(225,29,72,.15)}
 .tdb-total{margin-left:auto;font-size:calc(24 * var(--px-texte));font-weight:700;color:#B42318}
 
+/* SCRUM-282 : attente, erreur et « Tout est à jour » dans le bloc des actions ; fenêtre qui liste les éléments d'une ligne */
+.tdb-actions-etat{margin:0;padding:18px 20px;font-size:calc(13 * var(--px-texte));color:#94A3B8}
+.tdb-actions-etat.erreur{color:#B42318}
+.tdb-total.a-jour{color:#15803D}
+.tdb-a-jour{margin:14px;padding:16px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px dashed #BBF7D0;border-radius:12px;background:#F0FDF4;color:#15803D;font-size:calc(14 * var(--px-texte));font-weight:600}
+.tdb-fenetre{max-width:520px;gap:12px}
+.tdb-fenetre p{font-size:calc(13 * var(--px-texte));color:#64748B}
+.tdb-fenetre-tete{display:flex;align-items:center;gap:12px}
+.tdb-fenetre-tete h2{flex:1;min-width:0;font-size:calc(17 * var(--px-texte))}
+.tdb-fenetre-fermer{flex:none;width:32px;height:32px;border:0;border-radius:8px;background:none;color:#64748B;display:grid;place-items:center;cursor:pointer}
+.tdb-fenetre-fermer:hover{background:#F1F5F9;color:#0F172A}
+.tdb-fenetre-liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow-y:auto}
+.tdb-fenetre-liste button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 12px;border:1px solid #E7ECF1;border-radius:12px;background:#FFFFFF;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.tdb-fenetre-liste button:hover{border-color:#0E4A5C;background:#F8FAFC}
+.tdb-fenetre-liste button:focus-visible,.tdb-fenetre-fermer:focus-visible{outline:2px solid #0E4A5C;outline-offset:2px}
+.tdb-fenetre-liste b{min-width:0;font-size:calc(14 * var(--px-texte));color:#0F172A;overflow-wrap:anywhere}
+.tdb-fenetre-dates{font-size:calc(12 * var(--px-texte));color:#64748B;white-space:nowrap}
+.tdb-fenetre-detail{grid-column:1/-1;font-size:calc(12.5 * var(--px-texte));color:#475569;overflow-wrap:anywhere}
+
 /* Écrans plus étroits : la colonne de droite passe sous le graphique, puis les cartes l'une sous l'autre */
 /* Sur un seul écran (SCRUM-280, corrections) : au-dessus de 1180 px, la page prend exactement la hauteur de la fenêtre
    (avec l'échelle) ; la grille prend tout ce qui reste sous la barre du haut, les deux colonnes ont cette hauteur. Le

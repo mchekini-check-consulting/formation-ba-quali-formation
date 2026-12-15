@@ -3,8 +3,10 @@ import { useLocation } from 'react-router-dom'
 import { EnTetePage } from '../components/EnTetePage'
 import { useToast } from '../components/toastContext'
 import { compteConnecte } from '../compte/serviceCompte'
-import { ACTIONS, CARTES, GRAPHIQUES, PERIODE_PAR_DEFAUT, PERIODES, QUALIOPI } from '../tableauDeBord/donneesExemple'
+import { BlocActions, LigneAction } from '../tableauDeBord/BlocActions'
+import { CARTES, GRAPHIQUES, PERIODE_PAR_DEFAUT, PERIODES, QUALIOPI } from '../tableauDeBord/donneesExemple'
 import { courbeLissee, evolution, kiloEuros, nombre, positions } from '../tableauDeBord/graphique'
+import { Pictogramme } from '../tableauDeBord/Pictogramme'
 import { lireIndicateurs } from '../tableauDeBord/serviceTableauDeBord'
 import '../tableauDeBord/tableauDeBord.css'
 
@@ -13,33 +15,7 @@ import '../tableauDeBord/tableauDeBord.css'
 // Qualiopi et Actions à traiter. Le titre « Bonjour <prénom> » et le choix de la période vont dans la barre du haut.
 // SCRUM-281 : taux de remplissage et de présence lus sur le serveur pour la période choisie (RG07 « Nouveau », RG08
 // « Aucune session sur la période », RG09 « provisoire ») ; le chiffre d'affaires reste en exemple.
-
-// Icônes du prototype (traits de 24 × 24)
-const ICONES = {
-  euro: ['M17 6.5A7 7 0 1 0 17 17.5', 'M4 10h9M4 14h9'],
-  personnes: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0', 'M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8'],
-  stylo: ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'],
-  medaille: ['M18 8a6 6 0 1 1-12 0 6 6 0 0 1 12 0', 'M15.5 13 17 22l-5-3-5 3 1.5-9'],
-  enveloppe: ['M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z', 'm22 7-10 5L2 7'],
-  document: ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z', 'M14 2v6h6M12 12v6M9 15h6'],
-  calendrier: ['M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z', 'M16 2v4M8 2v4M3 10h18'],
-  coche: ['M9 11l3 3L22 4', 'M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11'],
-  info: ['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0', 'M12 16v-4M12 8h.01'],
-  courbe: ['M7 17 17 7M7 7h10v10'],
-  hausse: ['M7 17 17 7M8 7h9v9'],
-  baisse: ['M7 7l10 10M17 7v10H7'],
-  fleche: ['M5 12h14M13 6l6 6-6 6'],
-  etincelles: ['M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z', 'M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z'],
-  horloge: ['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0', 'M12 7v5l3 2'],
-}
-function Pictogramme({ nom, taille = 17, epaisseur = 2 }) {
-  return (
-    <svg width={taille} height={taille} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={epaisseur}
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      {ICONES[nom].map((d) => <path key={d} d={d} />)}
-    </svg>
-  )
-}
+// SCRUM-282 : « Actions à traiter » calculées par le serveur (tableauDeBord/BlocActions.jsx), sans période.
 
 // « nassiba » → « Nassiba »
 const prenomAffiche = (compte) => {
@@ -184,20 +160,6 @@ function Anneau({ pourcentage }) {
   )
 }
 
-// Ligne d'action : icône, nombre, titre, explication, bouton (cliquable ; la destination viendra avec SCRUM-282)
-function LigneAction({ action }) {
-  return (
-    <li className={`tdb-action${action.urgent ? ' urgent' : ''}`} style={{ '--c': action.couleur, '--f': action.fond }}>
-      <span className="tdb-action-ic"><Pictogramme nom={action.icone} /></span>
-      <span className="tdb-action-nb">{action.nombre}</span>
-      <div className="tdb-action-texte"><b>{action.titre}</b><small>{action.detail}</small></div>
-      <button type="button" className="tdb-action-btn" aria-label={`${action.bouton} : ${action.titre}`}>
-        {action.bouton}<Pictogramme nom="fleche" taille={13} epaisseur={2.2} />
-      </button>
-    </li>
-  )
-}
-
 function TableauDeBord() {
   const [prenom, setPrenom] = useState('')
   const [periode, setPeriode] = useState(PERIODE_PAR_DEFAUT)
@@ -230,7 +192,6 @@ function TableauDeBord() {
   const etatTaux = indicateurs.periode === periode ? indicateurs.etat : 'chargement'
   const p = PERIODES.find((x) => x.code === periode)
   const graphique = GRAPHIQUES[mesure]
-  const totalActions = ACTIONS.reduce((total, a) => total + a.nombre, 0)
   const [cadre, taille] = useTailleCadre()
 
   return (
@@ -290,16 +251,7 @@ function TableauDeBord() {
               bouton: 'Compléter', icone: 'document', couleur: '#C2410C', fond: '#FFF7ED' }} />
           </ul>
 
-          <section className="tdb-actions" aria-labelledby="tdb-actions-titre">
-            <div className="tdb-actions-tete">
-              <span className="tdb-actions-ic"><Pictogramme nom="info" /></span>
-              <div><h2 id="tdb-actions-titre">Actions à traiter</h2><small>Tâches qui demandent votre intervention</small></div>
-              <span className="tdb-total" aria-label={`${totalActions} actions`}>{totalActions}</span>
-            </div>
-            <ul className="tdb-liste">
-              {ACTIONS.map((a) => <LigneAction key={a.code} action={a} />)}
-            </ul>
-          </section>
+          <BlocActions />
         </div>
       </div>
     </div>

@@ -33,6 +33,8 @@ urlpatterns = [
     path('notifications/<int:pk>/lue', views.notification_lue),
     # SCRUM-281 : taux de remplissage et de présence du tableau de bord, selon la période
     path('tableau-de-bord/indicateurs', views.indicateurs_tableau_de_bord),
+    # SCRUM-282 : actions à traiter du tableau de bord (sans période)
+    path('tableau-de-bord/actions', views.actions_tableau_de_bord),
     # Se déconnecter (SCRUM-17, menu du profil SCRUM-19) : POST /auth/logout
     path('auth/logout', views.deconnexion),
     path('formations/', views.formations),

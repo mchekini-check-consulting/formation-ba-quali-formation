@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ACTIONS, CARTES, GRAPHIQUES, PERIODE_PAR_DEFAUT, PERIODES, QUALIOPI } from './donneesExemple'
+import * as exemples from './donneesExemple'
+import { CARTES, GRAPHIQUES, PERIODE_PAR_DEFAUT, PERIODES, QUALIOPI } from './donneesExemple'
 import { courbeLissee, evolution, kiloEuros, nombre, positions } from './graphique'
 
 // SCRUM-280 : calculs d'affichage et données d'exemple du tableau de bord
@@ -48,11 +49,10 @@ describe('Données d’exemple (un seul fichier, remplacé par SCRUM-281 et SCRU
     expect(CARTES.map((c) => c.cle)).toEqual(['chiffreAffaires', 'remplissage', 'presence'])
   })
 
-  it('graphiques sur 6 mois ; Qualiopi cohérent ; total des actions = 9', () => {
+  it('graphiques sur 6 mois ; Qualiopi cohérent ; plus d’actions d’exemple (SCRUM-282)', () => {
     for (const g of Object.values(GRAPHIQUES)) expect(g.mois).toHaveLength(6)
     expect(QUALIOPI.total - QUALIOPI.valides).toBe(QUALIOPI.aCompleter)
     expect(Math.round((QUALIOPI.valides / QUALIOPI.total) * 100)).toBe(QUALIOPI.pourcentage)
-    expect(ACTIONS.reduce((t, a) => t + a.nombre, 0)).toBe(9)
-    expect(ACTIONS[0]).toMatchObject({ titre: 'Envois en échec', urgent: true })
+    expect(exemples.ACTIONS).toBeUndefined() // SCRUM-282 : les actions viennent du serveur
   })
 })

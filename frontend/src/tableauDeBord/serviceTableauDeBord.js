@@ -8,3 +8,11 @@ export async function lireIndicateurs(periode) {
   if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`)
   return reponse.json()
 }
+
+// SCRUM-282 : actions à traiter aujourd'hui (GET /tableau-de-bord/actions, sans période) :
+// {total, categories: [{code, nombre, elements: [{session: {id, intitule, date_debut, date_fin}, nom, detail, onglet, lien}]}]}
+export async function lireActions() {
+  const reponse = await fetch(`${apiBase()}/tableau-de-bord/actions`, { credentials: 'include' })
+  if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`)
+  return reponse.json()
+}
