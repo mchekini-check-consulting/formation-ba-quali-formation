@@ -103,6 +103,8 @@
 .em-liste-formateur li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .em-du-jour{border-color:var(--brand) !important}
 .em-telephone{max-width:480px}
+/* Demande BA du 15/12/2026 : titre « Émargement » à la taille des autres titres de page (.entete h1), pas 2em */
+.em-telephone h1{font-size:calc(20 * var(--px-texte));font-weight:700;letter-spacing:-.02em;line-height:1.25}
 /* SCRUM-268 : téléphone de l'apprenant (maquette prototype-sessions › Démo) */
 .em-tel-tete{display:flex;flex-direction:column;gap:2px}
 .em-tel-tete b{font-size:calc(14.5 * var(--px-texte))}
