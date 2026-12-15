@@ -4,18 +4,23 @@ puis la sécurité (limites, journaux, laissez-passer). L'heure est simulée (em
 
 import json
 import re
+from datetime import datetime, timedelta
+from email.utils import parsedate_to_datetime
 from unittest import mock
 
 from django.core import mail, signing
 from django.test import Client
+from django.utils import timezone
 
 from quali_formation.emargement_apprenant import (
     SEL_ACCES,
     adresse_ip,
     appareil,
     email_masque,
+    fin_de_session,
     nom_cookie,
 )
+from quali_formation.envois import PARIS
 from quali_formation.models import (
     Apprenant,
     CodeIdentification,
@@ -152,7 +157,12 @@ class CriteresTests(SignatureApprenantBase):
         self.assertTrue(cookie['httponly'])
         self.assertTrue(cookie['secure'])
         self.assertEqual(cookie['samesite'], 'Lax')
-        self.assertEqual(cookie['expires'], 'Mon, 14 Dec 2026 22:59:59 GMT')  # fin du dernier jour (23 h 59, Paris)
+        # RG-E10 : reconnu jusqu'à la fin du dernier jour (23 h 59, Paris). Django calcule la date du cookie avec l'heure
+        # réelle de l'ordinateur (pas l'heure simulée du test) : une fois cette date passée, le cookie expire tout de suite
+        fin = fin_de_session(self.session)
+        self.assertEqual(fin, datetime(2026, 12, 14, 23, 59, 59, tzinfo=PARIS))
+        attendu = max(fin, timezone.now())
+        self.assertLess(abs(parsedate_to_datetime(cookie['expires']) - attendu), timedelta(seconds=3))
         self.telephone.signer()
         envoyes = len(mail.outbox)
         apres_midi = self.apres_midi()
