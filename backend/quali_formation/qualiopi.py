@@ -52,11 +52,13 @@ NOMBRE_INDICATEURS = len(INDICATEURS)
 #   CV_FORMATEURS : tous les formateurs de l'organisme ont un CV (aucun formateur : non validé)
 #   REFERENT_HANDICAP : référent handicap renseigné dans les informations du centre
 #   RECLAMATION_ENVOYEE : le formulaire de réclamation a été envoyé
+FORMATION_VALIDEE = ('FORMATION_VALIDEE', 'Formation validée')
+RECLAMATION_ENVOYEE = ('RECLAMATION_ENVOYEE', 'Formulaire de réclamation envoyé')
 PREUVES = {
-    1: ('FORMATION_VALIDEE', 'Formation validée'),
+    1: FORMATION_VALIDEE,
     4: ('QUESTIONNAIRE_4', 'Questionnaire d’analyse du besoin envoyé'),
-    5: ('FORMATION_VALIDEE', 'Formation validée'),
-    6: ('FORMATION_VALIDEE', 'Formation validée'),
+    5: FORMATION_VALIDEE,
+    6: FORMATION_VALIDEE,
     8: ('QUESTIONNAIRE_8', 'Questionnaire de positionnement envoyé'),
     9: ('CONVOCATION_ENVOYEE', 'Convocation envoyée'),
     10: ('QUESTIONNAIRE_10', 'Questionnaire de suivi envoyé'),
@@ -65,8 +67,8 @@ PREUVES = {
     21: ('CV_FORMATEURS', 'CV de tous les formateurs'),
     26: ('REFERENT_HANDICAP', 'Référent handicap renseigné'),
     30: ('QUESTIONNAIRE_30', 'Questionnaire d’appréciation envoyé'),
-    31: ('RECLAMATION_ENVOYEE', 'Formulaire de réclamation envoyé'),
-    32: ('RECLAMATION_ENVOYEE', 'Formulaire de réclamation envoyé'),
+    31: RECLAMATION_ENVOYEE,
+    32: RECLAMATION_ENVOYEE,
 }
 
 # Code du formulaire de réclamation fourni (questionnaires-et-quiz.json)
