@@ -37,10 +37,17 @@ describe('Échelle de l’interface (85 % sur ordinateur)', () => {
     expect(INDEX).toContain('@media (min-width:761px){:root{--echelle:.85;--texte-min:calc(11px / var(--echelle));zoom:var(--echelle)}}')
   })
 
-  it('grands écrans (demande BA du 13/12/2026) : l’échelle grandit avec la largeur, environ 1 700 px de largeur utile', () => {
+  it('grands écrans (demandes BA du 13/12 et du 15/12/2026) : l’échelle grandit moins vite, environ 2 000 px de largeur utile', () => {
     const paliers = [...INDEX.matchAll(/@media \(min-width:(\d+)px\)\{:root\{--echelle:([\d.]+)\}\}/g)].map(([, l, e]) => [Number(l), Number(e)])
-    expect(paliers).toEqual([[1600, 0.9], [1760, 1], [1920, 1.1], [2240, 1.3], [2560, 1.5], [2880, 1.7], [3400, 2]])
-    for (const [largeur, echelle] of paliers) expect(largeur / echelle).toBeGreaterThan(1650)
+    expect(paliers).toEqual([[1600, 0.85], [1760, 0.88], [1920, 0.95], [2240, 1.1], [2560, 1.25], [2880, 1.45], [3400, 1.7]])
+    for (const [largeur, echelle] of paliers) {
+      expect(largeur / echelle).toBeGreaterThan(1850)
+      expect(largeur / echelle).toBeLessThan(2100)
+    }
+    // Vers 1 900 px de large : 88 % au lieu de 100 %, tout est 12 % plus petit
+    expect(paliers.find(([l]) => l === 1760)[1]).toBe(0.88)
+    // Le texte suit toujours la même règle (N px à 85 %), et l'ordinateur portable reste à 85 %
+    expect(INDEX).toContain('@media (min-width:761px){:root{--px-texte:calc(1px / .85)}}')
   })
 
   it('les unités de fenêtre (vh, vw) sont toutes divisées par l’échelle : menu et fenêtres remplissent l’écran', () => {
