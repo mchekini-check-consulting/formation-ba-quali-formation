@@ -37,13 +37,17 @@ test('tableau de bord : période, graphique, Qualiopi et actions ; rien ne débo
   await expect(page.getByRole('button', { name: 'Ce mois-ci' })).toHaveAttribute('aria-pressed', 'true')
   await expect(cartes.nth(1)).toHaveText(/—Taux de remplissageAucune session sur la période/)
   await expect(cartes.nth(2)).toHaveText(/—Taux de présenceAucune session sur la période/)
+  // SCRUM-282 : aucune action : « Tout est à jour », total 0
+  const actions = page.getByRole('region', { name: 'Actions à traiter' })
+  await expect(actions.getByText('Tout est à jour')).toBeVisible()
+  await expect(actions.locator('.tdb-total')).toHaveText('0')
 
   // Une session de 10 places, 1 inscrit, qui finit aujourd'hui : 10 %, « Nouveau » (rien le mois dernier), provisoire
   await creerFormationBrouillon(page, 'Excel intermédiaire')
   const [formation] = await (await page.request.get('/api/formations/')).json()
   const formateur = await creer(page.request, '/formateurs/', { prenom: 'Nadia', nom: 'Benali', email: emailUnique('nadia') })
   const apprenant = await creer(page.request, '/apprenants/', { prenom: 'Paul', nom: 'Garnier', email: emailUnique('paul'), statut: 'PARTICULIER' })
-  await creer(page.request, '/sessions/', { formation: formation.id, date_debut: aujourdHui(), date_fin: aujourdHui(), duree_heures: '7',
+  const session = await creer(page.request, '/sessions/', { formation: formation.id, date_debut: aujourdHui(), date_fin: aujourdHui(), duree_heures: '7',
     modalite: 'PRESENTIEL', lieu: 'Lyon', nombre_places: 10, formateurs: [formateur.id], apprenants: [apprenant.id] })
   await page.goto('/tableau-de-bord')
   await expect(cartes.nth(1)).toHaveText(/^Nouveau10%Taux de remplissageprovisoire$/)
@@ -62,20 +66,20 @@ test('tableau de bord : période, graphique, Qualiopi et actions ; rien ne débo
   await expect(page.getByRole('img', { name: 'Évolution du nombre de sessions' })).toContainText('prévu 9')
 
   await expect(page.getByRole('region', { name: 'Conformité Qualiopi' })).toContainText('75 %')
-  await expect(page.getByRole('region', { name: 'Actions à traiter' }).getByRole('listitem')).toHaveCount(5)
-  await page.getByRole('button', { name: 'Corriger : Envois en échec' }).click()
-  await expect(page).toHaveURL(/\/tableau-de-bord$/) // ne mène encore nulle part (SCRUM-282)
+  // SCRUM-282 : la session commence aujourd'hui avec 1 inscrit sur 10 places : « 1 Session peu remplie » (RG45)
+  await expect(actions.getByRole('listitem')).toHaveText(['1Session peu remplieMoins de la moitié des places prisesVoir'])
+  await expect(actions.locator('.tdb-total')).toHaveText('1')
 
-  // Clavier (Tab) : la deuxième carte, puis le bouton « Corriger », reçoivent le focus avec un contour visible
+  // Clavier (Tab) : la deuxième carte, puis le bouton « Voir » de l'action, reçoivent le focus avec un contour visible
   await cartes.first().focus()
   await page.keyboard.press('Tab')
   await expect(cartes.nth(1)).toBeFocused()
   expect(await cartes.nth(1).evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('solid')
-  const corriger = page.getByRole('button', { name: 'Corriger : Envois en échec' })
+  const voir = page.getByRole('button', { name: 'Voir : Session peu remplie' })
   await page.getByRole('button', { name: 'Compléter : Formations incomplètes' }).focus()
   await page.keyboard.press('Tab')
-  await expect(corriger).toBeFocused()
-  expect(await corriger.evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('solid')
+  await expect(voir).toBeFocused()
+  expect(await voir.evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('solid')
 
   // Grand écran, ordinateur portable (1920 × 1080 à 125 % et 1366 px), écran plus étroit, téléphone
   for (const [largeur, hauteur] of [[1920, 1080], [1536, 740], [1366, 650], [1100, 700], [375, 740]]) {
@@ -83,6 +87,12 @@ test('tableau de bord : période, graphique, Qualiopi et actions ; rien ne débo
     await page.waitForTimeout(300)
     expect(await debordements(page), `${largeur} px`).toEqual({ dehors: [], defilement: false })
   }
+
+  // RG12 : une seule session concernée : « Voir » ouvre directement sa fiche, sur l'Aperçu
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await voir.click()
+  await expect(page).toHaveURL(new RegExp(`/sessions/${session.id}$`))
+  await expect(page.getByRole('tab', { name: 'Aperçu' })).toHaveAttribute('aria-selected', 'true')
 })
 
 // SCRUM-280 (corrections) : au-dessus de 1180 px, le tableau de bord tient sur un seul écran : la page ne défile pas,
@@ -104,14 +114,14 @@ test('le tableau de bord tient sur un seul écran en 1366 × 768 et en 1920 × 1
   for (const [largeur, hauteur] of [[1366, 768], [1920, 1080]]) {
     await page.setViewportSize({ width: largeur, height: hauteur })
     await page.goto('/tableau-de-bord')
-    await expect(page.getByRole('region', { name: 'Actions à traiter' }).getByRole('listitem')).toHaveCount(5)
+    await expect(page.getByRole('region', { name: 'Actions à traiter' }).getByText('Tout est à jour')).toBeVisible()
     await expect(page.getByRole('region', { name: 'Chiffres clés' }).getByRole('article').nth(1)).toHaveAttribute('aria-busy', 'false')
     await page.waitForTimeout(300) // le graphique se redessine à la taille de son cadre
     const mesure = await surUnEcran(page)
     expect(mesure, `${largeur} × ${hauteur}`).toMatchObject({ defilementVertical: false, defilementHorizontal: false, coupes: 0 })
     expect(mesure.etiquettes, 'mois du graphique lisibles').toBeGreaterThanOrEqual(11)
     // Tout est visible : la dernière action et le bas du graphique
-    await expect(page.getByRole('button', { name: 'Clôturer : Émargement à clôturer' })).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('region', { name: 'Actions à traiter' }).getByText('Tout est à jour')).toBeInViewport({ ratio: 1 })
     await expect(page.locator('.tdb-courbe .tdb-mois').last()).toBeInViewport({ ratio: 1 })
     hauteurs.push(mesure.hauteurGraphique)
   }

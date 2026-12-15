@@ -95,6 +95,7 @@ from quali_formation.services import (
 )
 from quali_formation.signatures import signature_service
 from quali_formation.tableau_de_bord import PERIODE_PAR_DEFAUT, tableau_de_bord_service
+from quali_formation.tableau_de_bord_actions import actions_a_traiter_service
 from quali_formation.verification_email import verifier as verifier_email
 from quali_formation.word_export import DOCX_MIME
 from quali_formation.yousign import client_yousign
@@ -561,6 +562,14 @@ def indicateurs_tableau_de_bord(request, utilisateur):
             utilisateur, request.query_params.get('periode') or PERIODE_PAR_DEFAUT))
     except ErreurMetier as e:
         return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def actions_tableau_de_bord(request, utilisateur):
+    """SCRUM-282 : GET /tableau-de-bord/actions -> {total, categories: [{code, nombre, elements: [{session, nom, detail,
+    onglet, lien}]}]} : actions à traiter aujourd'hui dans les sessions du centre du compte (sans période) ; 401."""
+    return Response(actions_a_traiter_service.actions(utilisateur))
 
 
 @api_view(["PUT"])

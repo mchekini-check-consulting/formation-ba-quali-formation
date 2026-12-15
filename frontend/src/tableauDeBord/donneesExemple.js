@@ -1,6 +1,7 @@
 // SCRUM-280 : toutes les données d'exemple du tableau de bord (Prototype-tableau-de-bord), réunies ici pour être
 // remplacées par les vraies données. SCRUM-281 : les taux de remplissage et de présence viennent du serveur
-// (serviceTableauDeBord.js) ; restent ici le chiffre d'affaires, le graphique, Qualiopi et les actions (SCRUM-282).
+// (serviceTableauDeBord.js) ; SCRUM-282 : les actions à traiter aussi (actions.js). Restent ici le chiffre d'affaires,
+// le graphique et Qualiopi.
 
 // Sélecteur de période : il change les 3 cartes. Chiffre d'affaires d'exemple (€) : [valeur, période de comparaison]
 export const PERIODES = [
@@ -48,12 +49,3 @@ export const QUALIOPI = {
   aCompleter: 8,
   formationsIncompletes: 4,
 }
-
-// « Actions à traiter », dans l'ordre d'affichage (les envois en échec d'abord, ligne surlignée)
-export const ACTIONS = [
-  { code: 'envois-echec', nombre: 2, titre: 'Envois en échec', detail: 'Adresse e-mail à vérifier', bouton: 'Corriger', icone: 'enveloppe', couleur: '#B42318', fond: '#FEF3F2', urgent: true },
-  { code: 'documents-manquants', nombre: 3, titre: 'Documents manquants', detail: 'À joindre avant l’envoi', bouton: 'Ajouter', icone: 'document', couleur: '#B7791F', fond: '#FDF6E7' },
-  { code: 'envoi-retard', nombre: 1, titre: 'Envoi en retard', detail: 'Date conseillée dépassée', bouton: 'Voir', icone: 'calendrier', couleur: '#0E4A5C', fond: '#EEF6F8' },
-  { code: 'signatures-attente', nombre: 2, titre: 'Signatures en attente', detail: 'Conventions non signées', bouton: 'Relancer', icone: 'stylo', couleur: '#475569', fond: '#F1F5F9' },
-  { code: 'emargement-cloturer', nombre: 1, titre: 'Émargement à clôturer', detail: 'Session terminée, à fermer', bouton: 'Clôturer', icone: 'coche', couleur: '#0E4A5C', fond: '#EEF6F8' },
-]

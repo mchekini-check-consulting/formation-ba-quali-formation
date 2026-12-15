@@ -16,12 +16,19 @@ const INDICATEURS = {
   trois: { remplissage: taux(75, null), presence: taux(null, null) },
   annee: { remplissage: taux(null, 70), presence: taux(90, null) },
 }
+// SCRUM-282 : actions à traiter du serveur (5 lignes, comme le prototype ; la 6e catégorie à 0 est masquée)
+const element = (id) => ({ session: { id, intitule: `Session ${id}`, date_debut: '2026-12-07', date_fin: '2026-12-08' },
+  nom: 'Convocation', detail: 'Envoi non parti', onglet: 'documents', lien: `/sessions/${id}` })
+const categorie = (code, nombre) => ({ code, nombre, elements: Array.from({ length: nombre }, (_, i) => element(i + 1)) })
+const ACTIONS_SERVEUR = { total: 9, categories: [categorie('envois-echec', 2), categorie('documents-manquants', 3),
+  categorie('envoi-retard', 1), categorie('signatures-attente', 2), categorie('emargement-cloturer', 1), categorie('sessions-peu-remplies', 0)] }
 let compte = null
 let serveur = 'ok'
 beforeEach(() => {
   compte = { id: 1, email: 'nassiba@organisme.fr', prenom: 'nassiba', nom: 'Brahimi', organisme: { id: 1 } }
   serveur = 'ok'
   vi.stubGlobal('fetch', vi.fn(async (url) => {
+    if (url.includes('/tableau-de-bord/actions')) return { ok: true, status: 200, json: async () => ACTIONS_SERVEUR }
     if (url.includes('/tableau-de-bord/indicateurs')) {
       if (serveur === 'attente') return new Promise(() => {})
       if (serveur === 'erreur') return { ok: false, status: 500, json: async () => ({}) }
@@ -96,12 +103,13 @@ describe('Sur un seul écran (SCRUM-280, corrections)', () => {
     expect(regle('.tdb-total')).toContain('font-size:calc(24 * var(--px-texte))')
   })
 
-  it('l’anneau Qualiopi fait 80 px ; la liste des actions est dans son propre bloc (en-tête à part)', () => {
+  it('l’anneau Qualiopi fait 80 px ; la liste des actions est dans son propre bloc (en-tête à part)', async () => {
     afficher()
     const anneau = document.querySelector('.tdb-anneau svg')
     expect([anneau.getAttribute('width'), anneau.getAttribute('height')]).toEqual(['80', '80'])
     const actions = screen.getByRole('region', { name: 'Actions à traiter' })
     expect(actions.classList.contains('tdb-actions')).toBe(true)
+    await within(actions).findAllByRole('listitem')
     expect(actions.querySelector('.tdb-actions-tete + .tdb-liste')).not.toBeNull()
   })
 })
@@ -291,13 +299,13 @@ describe('Conformité Qualiopi', () => {
   })
 })
 
-describe('Actions à traiter', () => {
-  it('en-tête avec le total (9), puis une ligne par action, les envois en échec en premier et surlignés', () => {
+describe('Actions à traiter (SCRUM-282 : calculées par le serveur, détail dans BlocActions.test.jsx)', () => {
+  it('le bloc affiche les actions du serveur : total, une ligne par catégorie non vide, les envois en échec en premier et surlignés', async () => {
     afficher()
     const bloc = screen.getByRole('region', { name: 'Actions à traiter' })
     expect(within(bloc).getByText('Tâches qui demandent votre intervention')).toBeTruthy()
+    const lignes = await within(bloc).findAllByRole('listitem')
     expect(bloc.querySelector('.tdb-total').textContent).toBe('9')
-    const lignes = within(bloc).getAllByRole('listitem')
     expect(lignes.map(texte)).toEqual([
       '2Envois en échecAdresse e-mail à vérifierCorriger',
       '3Documents manquantsÀ joindre avant l’envoiAjouter',
@@ -306,24 +314,17 @@ describe('Actions à traiter', () => {
       '1Émargement à clôturerSession terminée, à fermerClôturer',
     ])
     expect(lignes[0].classList.contains('urgent')).toBe(true)
-    expect(lignes.slice(1).some((l) => l.classList.contains('urgent'))).toBe(false)
-    // Rouge foncé uniquement pour les envois en échec
     expect(lignes[0].style.getPropertyValue('--c')).toBe('#B42318')
     expect(lignes.slice(1).map((l) => l.style.getPropertyValue('--c'))).not.toContain('#B42318')
-    for (const l of lignes) expect(l.querySelector('.tdb-action-ic svg')).not.toBeNull()
+    expect(fetch.mock.calls.filter(([url]) => url.includes('/tableau-de-bord/actions'))).toHaveLength(1)
   })
 
-  it('les boutons sont cliquables mais ne mènent encore nulle part (SCRUM-282)', () => {
+  it('les actions ne dépendent pas de la période (RG37) : pas de nouvel appel en changeant de période', async () => {
     afficher()
-    const bloc = screen.getByRole('region', { name: 'Actions à traiter' })
-    const boutons = within(bloc).getAllByRole('button')
-    expect(boutons.map((b) => b.textContent)).toEqual(['Corriger', 'Ajouter', 'Voir', 'Relancer', 'Clôturer'])
-    for (const b of boutons) {
-      expect(b.getAttribute('type')).toBe('button')
-      expect(b.disabled).toBe(false)
-      fireEvent.click(b)
-    }
-    expect(within(bloc).getAllByRole('listitem')).toHaveLength(5)
+    await within(screen.getByRole('region', { name: 'Actions à traiter' })).findAllByRole('listitem')
+    fireEvent.click(screen.getByRole('button', { name: 'Cette année' }))
+    await vi.waitFor(() => expect(fetch.mock.calls.some(([url]) => url.includes('periode=annee'))).toBe(true))
+    expect(fetch.mock.calls.filter(([url]) => url.includes('/tableau-de-bord/actions'))).toHaveLength(1)
   })
 })
 

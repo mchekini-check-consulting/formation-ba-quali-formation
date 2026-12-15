@@ -22,7 +22,7 @@ describe('App', () => {
   it('personne n’est connecté : pas d’avatar', async () => {
     const { container } = afficher()
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    expect(fetchMock.mock.calls[0][0]).toMatch(/\/auth\/moi$/)
+    expect(fetchMock.mock.calls.some(([url]) => /\/auth\/moi$/.test(url))).toBe(true) // SCRUM-282 : le tableau de bord appelle aussi ses actions
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Bonjour') // SCRUM-280 : sans prénom connu
     expect(container.querySelector('.avatar')).toBeNull()
     expect(container.textContent).not.toContain('Nassiba')
