@@ -114,10 +114,11 @@ const surUnEcran = (page) => page.evaluate(() => {
     coupes: coupes.length, hauteurGraphique: Math.round(dessin.height), etiquettes: Math.min(...etiquettes) }
 })
 
-test('le tableau de bord tient sur un seul écran en 1366 × 768 et en 1920 × 1080', async ({ page }) => {
+// Demande BA du 15/12/2026 : affichage plus petit sur grand écran (1 900 px : 88 %) ; il tient toujours sur un écran
+test('le tableau de bord tient sur un seul écran en 1366 × 768, 1900 × 1000 et 1920 × 1080', async ({ page }) => {
   await creerCompteParApi(page.request)
   const hauteurs = []
-  for (const [largeur, hauteur] of [[1366, 768], [1920, 1080]]) {
+  for (const [largeur, hauteur] of [[1366, 768], [1900, 1000], [1920, 1080]]) {
     await page.setViewportSize({ width: largeur, height: hauteur })
     await page.goto('/tableau-de-bord')
     await expect(page.getByRole('region', { name: 'Actions à traiter' }).getByText('Tout est à jour')).toBeVisible()
@@ -131,5 +132,5 @@ test('le tableau de bord tient sur un seul écran en 1366 × 768 et en 1920 × 1
     await expect(page.locator('.tdb-courbe .tdb-mois').last()).toBeInViewport({ ratio: 1 })
     hauteurs.push(mesure.hauteurGraphique)
   }
-  expect(hauteurs[1]).toBeGreaterThan(hauteurs[0]) // le graphique s'agrandit avec la fenêtre
+  expect(hauteurs.at(-1)).toBeGreaterThan(hauteurs[0]) // le graphique s'agrandit avec la fenêtre
 })
