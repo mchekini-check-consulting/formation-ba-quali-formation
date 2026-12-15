@@ -184,7 +184,8 @@
 /* Éditeur d'un modèle (SCRUM-213, maquettes SCRUM-213-1/2) : en-tête, barre de mise en forme, feuille A4, panneau */
 /* SCRUM-244 (maquettes SCRUM-244-1/2) : titre à gauche, boutons à droite sur la même ligne (passent dessous si étroit) */
 .mod-entete{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
-.mod-entete h1{margin:0}
+/* Demande BA du 15/12/2026 : titre du document à la taille des autres titres de page (.entete h1), pas 2em */
+.mod-entete h1{margin:0;font-size:calc(20 * var(--px-texte));font-weight:700;letter-spacing:-.02em;line-height:1.25}
 .mod-entete .mod-erreur{flex-basis:100%}
 .mod-actions{display:flex;flex-wrap:wrap;gap:8px}
 .mod-actions .btn:disabled,.mod-word:disabled{opacity:.55;cursor:not-allowed}
