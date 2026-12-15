@@ -13,7 +13,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: a8f3972
-      qualif: 29ab8f6
+      qualif: a8f3972
       preprod: ""
       prod: ""
     containerPort: 8000
