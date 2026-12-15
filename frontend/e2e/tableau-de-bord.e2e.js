@@ -1,7 +1,15 @@
 // SCRUM-280 : tableau de bord (données d'exemple) : « Bonjour <prénom> », période, graphique, Qualiopi, actions ;
-// rien ne déborde des cartes, ni sur grand écran ni sur ordinateur portable ; cartes et boutons atteignables au clavier
+// rien ne déborde des cartes, ni sur grand écran ni sur ordinateur portable ; cartes et boutons atteignables au clavier.
+// SCRUM-281 : taux de remplissage et de présence calculés par le serveur selon la période
 import { expect, test } from '@playwright/test'
-import { creerCompteParApi } from './outils'
+import { creerCompteParApi, creerFormationBrouillon, emailUnique } from './outils'
+
+const aujourdHui = () => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date())
+async function creer(requete, chemin, data) {
+  const reponse = await requete.post(`/api${chemin}`, { data })
+  expect(reponse.ok(), await reponse.text()).toBe(true)
+  return reponse.json()
+}
 
 // Éléments sortis de leur carte, et défilement horizontal de la page
 const debordements = (page) => page.evaluate(() => {
@@ -25,11 +33,28 @@ test('tableau de bord : période, graphique, Qualiopi et actions ; rien ne débo
   await expect(cartes.first()).toContainText('Chiffre d’affaires estimé')
   await expect(cartes.first()).toContainText('+21 %')
 
-  // Période : « Ce mois-ci » par défaut ; « Cette année » change les 3 cartes
+  // SCRUM-281 : nouveau compte, aucune session : « — » et « Aucune session sur la période » (RG08)
   await expect(page.getByRole('button', { name: 'Ce mois-ci' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(cartes.nth(1)).toHaveText(/—Taux de remplissageAucune session sur la période/)
+  await expect(cartes.nth(2)).toHaveText(/—Taux de présenceAucune session sur la période/)
+
+  // Une session de 10 places, 1 inscrit, qui finit aujourd'hui : 10 %, « Nouveau » (rien le mois dernier), provisoire
+  await creerFormationBrouillon(page, 'Excel intermédiaire')
+  const [formation] = await (await page.request.get('/api/formations/')).json()
+  const formateur = await creer(page.request, '/formateurs/', { prenom: 'Nadia', nom: 'Benali', email: emailUnique('nadia') })
+  const apprenant = await creer(page.request, '/apprenants/', { prenom: 'Paul', nom: 'Garnier', email: emailUnique('paul'), statut: 'PARTICULIER' })
+  await creer(page.request, '/sessions/', { formation: formation.id, date_debut: aujourdHui(), date_fin: aujourdHui(), duree_heures: '7',
+    modalite: 'PRESENTIEL', lieu: 'Lyon', nombre_places: 10, formateurs: [formateur.id], apprenants: [apprenant.id] })
+  await page.goto('/tableau-de-bord')
+  await expect(cartes.nth(1)).toHaveText(/^Nouveau10%Taux de remplissageprovisoire$/)
+
+  // Période : « Mois dernier » relit les taux (aucune session, pas provisoire) ; « Cette année » change les 3 cartes
+  await page.getByRole('button', { name: 'Mois dernier' }).click()
+  await expect(cartes.nth(1)).toHaveText(/—Taux de remplissageAucune session sur la période/)
+  await expect(page.locator('.tdb-provisoire')).toHaveCount(0)
   await page.getByRole('button', { name: 'Cette année' }).click()
   await expect(cartes.first()).toContainText(/182\s400/)
-  await expect(cartes.nth(1)).toContainText('73')
+  await expect(cartes.nth(1)).toContainText('10')
 
   // Graphique : « Nombre de sessions » change la courbe et le titre
   await page.getByRole('button', { name: 'Nombre de sessions' }).click()

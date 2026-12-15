@@ -28,6 +28,18 @@
 .tdb-nombre{margin-top:2px;font-size:calc(32 * var(--px-texte));font-weight:650;line-height:1.1;letter-spacing:-.03em;color:#0F172A;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .tdb-nombre small{margin-left:3px;font-size:.5em;font-weight:500;color:#94A3B8}
 .tdb-carte-titre{margin-top:-6px;font-size:calc(13 * var(--px-texte));font-weight:500;color:#64748B}
+/* SCRUM-281 : états des cartes de taux. « Nouveau » (RG07) : pastille de l'évolution ; « provisoire » (RG09) et « Aucune
+   session sur la période » (RG08) sous le taux ; chargement : attente discrète (valeurs grisées ou barre pâle) */
+.tdb-provisoire,.tdb-note{margin-top:-6px;display:flex;align-items:center;gap:4px;min-width:0;font-size:calc(12 * var(--px-texte));color:#94A3B8;overflow-wrap:anywhere}
+.tdb-provisoire{font-style:italic}
+.tdb-provisoire svg{flex:none}
+.tdb-note.erreur{color:#B42318}
+.tdb-sans-valeur{color:#94A3B8}
+.tdb-carte.en-attente .tdb-nombre,.tdb-carte.en-attente .tdb-evolution{opacity:.45;transition:opacity .2s}
+.tdb-attente{display:flex;align-items:center;height:calc(35 * var(--px-texte))}
+.tdb-attente span{display:block;width:60%;max-width:110px;height:calc(22 * var(--px-texte));border-radius:8px;background:linear-gradient(90deg,#F1F5F9,#E2E8F0,#F1F5F9);background-size:200% 100%;animation:tdb-attente 1.2s ease-in-out infinite}
+@keyframes tdb-attente{from{background-position:100% 0}to{background-position:-100% 0}}
+@media (prefers-reduced-motion:reduce){.tdb-attente span{animation:none}}
 
 /* Graphique : titre, sous-titre et bouton « Chiffre d'affaires / Nombre de sessions » */
 .tdb-graphique{flex:1;display:flex;flex-direction:column}

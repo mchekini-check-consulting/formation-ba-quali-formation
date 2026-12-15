@@ -1,21 +1,22 @@
 // SCRUM-280 : toutes les données d'exemple du tableau de bord (Prototype-tableau-de-bord), réunies ici pour être
-// remplacées par les vraies données : chiffres des cartes et graphique (SCRUM-281), Qualiopi et actions (SCRUM-282).
+// remplacées par les vraies données. SCRUM-281 : les taux de remplissage et de présence viennent du serveur
+// (serviceTableauDeBord.js) ; restent ici le chiffre d'affaires, le graphique, Qualiopi et les actions (SCRUM-282).
 
-// Sélecteur de période : il ne change que les 3 cartes. valeurs = [chiffre d'affaires €, remplissage %, présence %] ;
-// precedentes = mêmes chiffres sur la période de comparaison (calcul de l'évolution)
+// Sélecteur de période : il change les 3 cartes. Chiffre d'affaires d'exemple (€) : [valeur, période de comparaison]
 export const PERIODES = [
-  { code: 'mois', libelle: 'Ce mois-ci', valeurs: [18450, 76, 94], precedentes: [15200, 72, 91] },
-  { code: 'dernier', libelle: 'Mois dernier', valeurs: [15200, 72, 91], precedentes: [16800, 68, 89] },
-  { code: 'trois', libelle: '3 derniers mois', valeurs: [49800, 74, 92], precedentes: [42100, 70, 88] },
-  { code: 'annee', libelle: 'Cette année', valeurs: [182400, 73, 90], precedentes: [151000, 70, 87] },
+  { code: 'mois', libelle: 'Ce mois-ci', chiffreAffaires: [18450, 15200] },
+  { code: 'dernier', libelle: 'Mois dernier', chiffreAffaires: [15200, 16800] },
+  { code: 'trois', libelle: '3 derniers mois', chiffreAffaires: [49800, 42100] },
+  { code: 'annee', libelle: 'Cette année', chiffreAffaires: [182400, 151000] },
 ]
 export const PERIODE_PAR_DEFAUT = 'mois'
 
-// Les 3 cartes, dans l'ordre des valeurs ; evolution : en % (chiffre d'affaires) ou en points (taux)
+// Les 3 cartes ; cle : chiffreAffaires (exemple ci-dessus), remplissage ou presence (serveur) ; evolution : en %
+// (chiffre d'affaires) ou en points (taux)
 export const CARTES = [
-  { titre: 'Chiffre d’affaires estimé', unite: '€', icone: 'euro', couleur: '#0E4A5C', evolution: 'pourcentage' },
-  { titre: 'Taux de remplissage', unite: '%', icone: 'personnes', couleur: '#475569', evolution: 'points' },
-  { titre: 'Taux de présence', unite: '%', icone: 'stylo', couleur: '#B7791F', evolution: 'points' },
+  { cle: 'chiffreAffaires', titre: 'Chiffre d’affaires estimé', unite: '€', icone: 'euro', couleur: '#0E4A5C', evolution: 'pourcentage' },
+  { cle: 'remplissage', titre: 'Taux de remplissage', unite: '%', icone: 'personnes', couleur: '#475569', evolution: 'points' },
+  { cle: 'presence', titre: 'Taux de présence', unite: '%', icone: 'stylo', couleur: '#B7791F', evolution: 'points' },
 ]
 
 // Graphique des 6 derniers mois : [mois, réalisé, prévu en plus sur le mois en cours (pointillés)]
