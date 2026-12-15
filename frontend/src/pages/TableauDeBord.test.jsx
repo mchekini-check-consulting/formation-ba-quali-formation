@@ -22,6 +22,8 @@ const element = (id) => ({ session: { id, intitule: `Session ${id}`, date_debut:
 const categorie = (code, nombre) => ({ code, nombre, elements: Array.from({ length: nombre }, (_, i) => element(i + 1)) })
 const ACTIONS_SERVEUR = { total: 9, categories: [categorie('envois-echec', 2), categorie('documents-manquants', 3),
   categorie('envoi-retard', 1), categorie('signatures-attente', 2), categorie('emargement-cloturer', 1), categorie('sessions-peu-remplies', 0)] }
+// SCRUM-283 : conformité Qualiopi du serveur (comme le prototype : 75 %, 24 sur 32, 4 formations incomplètes)
+const QUALIOPI_SERVEUR = { valides: 24, a_completer: 8, total: 32, taux: 75, etiquette: 'En bonne voie', formations_incompletes: 4, indicateurs: [] }
 let compte = null
 let serveur = 'ok'
 beforeEach(() => {
@@ -29,6 +31,7 @@ beforeEach(() => {
   serveur = 'ok'
   vi.stubGlobal('fetch', vi.fn(async (url) => {
     if (url.includes('/tableau-de-bord/actions')) return { ok: true, status: 200, json: async () => ACTIONS_SERVEUR }
+    if (url.includes('/tableau-de-bord/qualiopi')) return { ok: true, status: 200, json: async () => QUALIOPI_SERVEUR }
     if (url.includes('/tableau-de-bord/indicateurs')) {
       if (serveur === 'attente') return new Promise(() => {})
       if (serveur === 'erreur') return { ok: false, status: 500, json: async () => ({}) }
@@ -105,6 +108,7 @@ describe('Sur un seul écran (SCRUM-280, corrections)', () => {
 
   it('l’anneau Qualiopi fait 80 px ; la liste des actions est dans son propre bloc (en-tête à part)', async () => {
     afficher()
+    await within(screen.getByRole('region', { name: 'Conformité Qualiopi' })).findByText('75 %')
     const anneau = document.querySelector('.tdb-anneau svg')
     expect([anneau.getAttribute('width'), anneau.getAttribute('height')]).toEqual(['80', '80'])
     const actions = screen.getByRole('region', { name: 'Actions à traiter' })
@@ -283,10 +287,11 @@ describe('Graphique', () => {
   })
 })
 
-describe('Conformité Qualiopi', () => {
-  it('icône, « Préparation à l’audit », « En bonne voie », 75 % conforme, indicateurs, formations incomplètes', () => {
+describe('Conformité Qualiopi (SCRUM-283 : calculée par le serveur, détail dans BlocQualiopi.test.jsx)', () => {
+  it('icône, « Préparation à l’audit », « En bonne voie », 75 % conforme, indicateurs, formations incomplètes', async () => {
     afficher()
     const bloc = screen.getByRole('region', { name: 'Conformité Qualiopi' })
+    await within(bloc).findByText('75 %')
     expect(bloc.querySelector('.tdb-qualiopi-ic svg')).not.toBeNull()
     expect(within(bloc).getByText('Préparation à l’audit')).toBeTruthy()
     expect(within(bloc).getByText('En bonne voie')).toBeTruthy()

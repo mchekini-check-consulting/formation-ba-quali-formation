@@ -35,6 +35,8 @@ urlpatterns = [
     path('tableau-de-bord/indicateurs', views.indicateurs_tableau_de_bord),
     # SCRUM-282 : actions à traiter du tableau de bord (sans période)
     path('tableau-de-bord/actions', views.actions_tableau_de_bord),
+    # SCRUM-283 : conformité Qualiopi du tableau de bord (sans période)
+    path('tableau-de-bord/qualiopi', views.qualiopi_tableau_de_bord),
     # Se déconnecter (SCRUM-17, menu du profil SCRUM-19) : POST /auth/logout
     path('auth/logout', views.deconnexion),
     path('formations/', views.formations),

@@ -1,7 +1,7 @@
 // SCRUM-280 : toutes les données d'exemple du tableau de bord (Prototype-tableau-de-bord), réunies ici pour être
 // remplacées par les vraies données. SCRUM-281 : les taux de remplissage et de présence viennent du serveur
-// (serviceTableauDeBord.js) ; SCRUM-282 : les actions à traiter aussi (actions.js). Restent ici le chiffre d'affaires,
-// le graphique et Qualiopi.
+// (serviceTableauDeBord.js) ; SCRUM-282 : les actions à traiter aussi (actions.js) ; SCRUM-283 : la conformité Qualiopi
+// aussi (BlocQualiopi.jsx). Restent ici le chiffre d'affaires et le graphique.
 
 // Sélecteur de période : il change les 3 cartes. Chiffre d'affaires d'exemple (€) : [valeur, période de comparaison]
 export const PERIODES = [
@@ -38,14 +38,4 @@ export const GRAPHIQUES = {
     enEuros: false,
     mois: [['Juil.', 3, 0], ['Août', 5, 0], ['Sept.', 6, 0], ['Oct.', 8, 0], ['Nov.', 7, 0], ['Déc.', 4, 5]],
   },
-}
-
-// Encadré « Conformité Qualiopi »
-export const QUALIOPI = {
-  pourcentage: 75,
-  etat: 'En bonne voie',
-  valides: 24,
-  total: 32,
-  aCompleter: 8,
-  formationsIncompletes: 4,
 }

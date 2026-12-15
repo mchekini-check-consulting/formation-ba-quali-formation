@@ -11,8 +11,8 @@ import { artAccent, THEME_LIBELLE, themeDe } from '../formations/themes'
 beforeEach(() => service.chargerExemples())
 afterEach(cleanup)
 
-async function afficherListe() {
-  const router = createMemoryRouter(routes, { initialEntries: ['/formations'] })
+async function afficherListe(state) {
+  const router = createMemoryRouter(routes, { initialEntries: [{ pathname: '/formations', state }] })
   const vue = render(<RouterProvider router={router} />)
   await screen.findByRole('toolbar', { name: 'Filtrer par statut' })
   return { router, ...vue }
@@ -22,6 +22,17 @@ const carte = (titre) => screen.getByRole('button', { name: titre }).closest('ar
 const filtre = (nom) => within(screen.getByRole('toolbar')).getByRole('button', { name: new RegExp(`^${nom}`) })
 
 describe('Liste des formations', () => {
+  it('SCRUM-283 : filtre de départ passé par la navigation (« Compléter » du tableau de bord : Incomplètes) ; inconnu : Toutes', async () => {
+    const { container } = await afficherListe({ filtre: 'incomplete' })
+    expect(filtre('Incomplètes').getAttribute('aria-pressed')).toBe('true')
+    expect(titres(container).length).toBeGreaterThan(0)
+    const attendues = (await service.listerFormations()).filter((f) => life(f) === 'incomplete').map((f) => f.title)
+    expect(titres(container).sort()).toEqual(attendues.sort())
+    cleanup()
+    await afficherListe({ filtre: 'nimporte' })
+    expect(filtre('Toutes').getAttribute('aria-pressed')).toBe('true')
+  })
+
   it('trie de la plus récente à la plus ancienne (RG29, RG30)', async () => {
     const { container } = await afficherListe()
     const t = titres(container)

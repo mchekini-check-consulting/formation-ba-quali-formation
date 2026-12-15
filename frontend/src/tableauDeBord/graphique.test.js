@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as exemples from './donneesExemple'
-import { CARTES, GRAPHIQUES, PERIODE_PAR_DEFAUT, PERIODES, QUALIOPI } from './donneesExemple'
+import { CARTES, GRAPHIQUES, PERIODE_PAR_DEFAUT, PERIODES } from './donneesExemple'
 import { courbeLissee, evolution, kiloEuros, nombre, positions } from './graphique'
 
 // SCRUM-280 : calculs d'affichage et données d'exemple du tableau de bord
@@ -49,10 +49,9 @@ describe('Données d’exemple (un seul fichier, remplacé par SCRUM-281 et SCRU
     expect(CARTES.map((c) => c.cle)).toEqual(['chiffreAffaires', 'remplissage', 'presence'])
   })
 
-  it('graphiques sur 6 mois ; Qualiopi cohérent ; plus d’actions d’exemple (SCRUM-282)', () => {
+  it('graphiques sur 6 mois ; plus d’actions ni de Qualiopi d’exemple (SCRUM-282, SCRUM-283)', () => {
     for (const g of Object.values(GRAPHIQUES)) expect(g.mois).toHaveLength(6)
-    expect(QUALIOPI.total - QUALIOPI.valides).toBe(QUALIOPI.aCompleter)
-    expect(Math.round((QUALIOPI.valides / QUALIOPI.total) * 100)).toBe(QUALIOPI.pourcentage)
+    expect(exemples.QUALIOPI).toBeUndefined() // SCRUM-283 : la conformité vient du serveur
     expect(exemples.ACTIONS).toBeUndefined() // SCRUM-282 : les actions viennent du serveur
   })
 })

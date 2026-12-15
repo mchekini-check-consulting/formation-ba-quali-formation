@@ -16,3 +16,11 @@ export async function lireActions() {
   if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`)
   return reponse.json()
 }
+
+// SCRUM-283 : conformité Qualiopi (GET /tableau-de-bord/qualiopi, sans période) : {valides, a_completer, total, taux,
+// etiquette, formations_incompletes, indicateurs: [{numero, critere, libelle, valide, preuve}]}
+export async function lireQualiopi() {
+  const reponse = await fetch(`${apiBase()}/tableau-de-bord/qualiopi`, { credentials: 'include' })
+  if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`)
+  return reponse.json()
+}
