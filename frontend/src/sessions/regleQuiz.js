@@ -8,7 +8,8 @@ import { libelleScore } from '../reponses/reglesReponse'
 // Élément d'envoi : `quiz` donné par le serveur (GET /sessions/<id>/envois/) ; élément de la Bibliothèque : `quiz` aussi
 export const estQuiz = (element) => element.type === 'QUESTIONNAIRE' && Boolean(element.quiz)
 export const contientQuiz = (envoi) => envoi.elements.some(estQuiz)
-export const sansQuiz = (envois) => envois.filter((e) => !contientQuiz(e))
+// (liste pas encore chargée : liste vide)
+export const sansQuiz = (envois) => (envois ?? []).filter((e) => !contientQuiz(e))
 // Envois qui contiennent un quiz, chacun réduit à ses quiz (envoi mixte d'avant la SCRUM-278)
 export const envoisDeQuiz = (envois) => envois.filter(contientQuiz).map((e) => ({ ...e, elements: e.elements.filter(estQuiz) }))
 

@@ -22,15 +22,40 @@ import { dateFr, envoyerEnvoi, modifierEnvoi, supprimerEnvoi } from './serviceAp
 // ouvrent la fenêtre « Destinataires ». Envoi mixte : « Envoyer » cite les documents qui partiront aussi. `envois` : tous les envois de la session ; `onChange(envois)` après chaque action, `onMessage(texte)`.
 // SCRUM-278 (`quiz`) : même tableau pour l'onglet Quiz, limité aux envois de quiz (« 2 passés sur 3 ») ; un envoi de quiz
 // ne contient que des quiz (décision BA). Envoi mixte d'avant la SCRUM-278 : la corbeille ne retire que ses quiz.
+// Ce qui change entre l'onglet Questionnaires et l'onglet Quiz (SCRUM-278)
+const MODES = {
+  questionnaires: { affiches: envoisAvecQuestionnaires, retenu: estQuestionnaire, reponses: true, avecDocuments },
+  quiz: { affiches: envoisDeQuiz, retenu: estQuiz, reponses: 'quiz', avecDocuments: () => false },
+}
+
+// Fenêtre « Envoyer maintenant … ? » : éléments de l'onglet, date, et documents qui partiront aussi (onglet Questionnaires)
+function texteEnvoyer(envoi, mode) {
+  const aussi = mode.avecDocuments(envoi) ? `. ${messageContientAussi(envoi)}` : ''
+  return `${libelleElements(envoi.elements.filter(mode.retenu))} · prévu le ${dateFr(envoi.date)} à ${envoi.heure}${aussi}`
+}
+
+// Fenêtre « Supprimer cet envoi ? » / « Retirer les … de cet envoi ? » (envoi mixte : seuls les éléments de l'onglet partent)
+function fenetreSupprimer(envoi, mode, quiz) {
+  const mixte = envoi.elements.some((x) => !mode.retenu(x))
+  const quand = `${dateFr(envoi.date)} à ${envoi.heure}`
+  if (!mixte) return { titre: questionAnnuler(envoi), action: 'Supprimer', texte: `${libelleElements(envoi.elements)} · ${quand}` }
+  return {
+    titre: questionAnnuler(envoi, quiz),
+    action: 'Retirer',
+    texte: `${libelleElements(envoi.elements.filter(mode.retenu))} · les documents (${libelleElements(envoi.elements.filter((x) => !mode.retenu(x)))}) restent programmés le ${quand}`,
+  }
+}
+
 export function EnvoisQuestionnaires({ session, envois, onChange, onMessage, lectureSeule = false, quiz = false }) {
+  const mode = quiz ? MODES.quiz : MODES.questionnaires
   const [enModification, setEnModification] = useState(null)
   const [aSupprimer, setASupprimer] = useState(null)
   const [aEnvoyer, setAEnvoyer] = useState(null)
   const [lecture, setLecture] = useState(null)
   const fermerLecture = useCallback(() => setLecture(null), [])
   const [destinataires, setDestinataires] = useState(null)
-  const affiches = quiz ? envoisDeQuiz(envois) : envoisAvecQuestionnaires(envois)
-  const retenu = quiz ? estQuiz : estQuestionnaire // éléments de l'onglet
+  const affiches = mode.affiches(envois)
+  const { retenu } = mode // éléments de l'onglet
   const mixte = (e) => e.elements.some((x) => !retenu(x))
   const complet = (e) => envois.find((x) => x.id === e.id) // envoi tel qu'enregistré (documents compris)
   const remplacer = (envoi) => onChange(envois.map((e) => (e.id === envoi.id ? envoi : e)))
@@ -67,7 +92,7 @@ export function EnvoisQuestionnaires({ session, envois, onChange, onMessage, lec
   if (affiches.length === 0) return null
   return (
     <>
-      <TableauEnvois envois={affiches} session={session} reponses={quiz ? 'quiz' : true} titre="oq-titre" onRemplacer={remplacer} onMessage={onMessage}
+      <TableauEnvois envois={affiches} session={session} reponses={mode.reponses} titre="oq-titre" onRemplacer={remplacer} onMessage={onMessage}
                    lectureSeule={lectureSeule}
                    onModifier={(e) => { onMessage(null); setEnModification(complet(e)) }}
                    onSupprimer={(e) => { onMessage(null); setASupprimer(complet(e)) }}
@@ -89,16 +114,12 @@ export function EnvoisQuestionnaires({ session, envois, onChange, onMessage, lec
       {lecture && <FenetreDocumentEnvoi sessionId={session.id} envoi={lecture.envoi} numero={lecture.numero} onFermer={fermerLecture} />}
       {aEnvoyer && (
         <ConfirmDialog titre={questionEnvoyer(aEnvoyer)} action="Envoyer" icone="check"
-          fondIcone="var(--brand-soft)" couleurIcone="var(--brand)"
-          texte={`${libelleElements(aEnvoyer.elements.filter(retenu))} · prévu le ${dateFr(aEnvoyer.date)} à ${aEnvoyer.heure}${!quiz && avecDocuments(aEnvoyer) ? `. ${messageContientAussi(aEnvoyer)}` : ''}`}
+          fondIcone="var(--brand-soft)" couleurIcone="var(--brand)" texte={texteEnvoyer(aEnvoyer, mode)}
           onAnnuler={() => setAEnvoyer(null)} onOk={envoyer} />
       )}
       {aSupprimer && (
-        <ConfirmDialog titre={questionAnnuler(aSupprimer, quiz && mixte(aSupprimer))} action={mixte(aSupprimer) ? 'Retirer' : 'Supprimer'} danger icone="trash"
+        <ConfirmDialog {...fenetreSupprimer(aSupprimer, mode, quiz)} danger icone="trash"
           fondIcone="var(--danger-soft)" couleurIcone="var(--danger)"
-          texte={mixte(aSupprimer)
-            ? `${libelleElements(aSupprimer.elements.filter(retenu))} · les documents (${libelleElements(aSupprimer.elements.filter((x) => !retenu(x)))}) restent programmés le ${dateFr(aSupprimer.date)} à ${aSupprimer.heure}`
-            : `${libelleElements(aSupprimer.elements)} · ${dateFr(aSupprimer.date)} à ${aSupprimer.heure}`}
           onAnnuler={() => setASupprimer(null)} onOk={supprimer} />
       )}
     </>
