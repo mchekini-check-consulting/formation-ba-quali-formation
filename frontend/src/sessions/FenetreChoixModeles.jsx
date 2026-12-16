@@ -136,6 +136,39 @@ function Accueil({ type, elements, onOuvrir }) {
   )
 }
 
+// Dossier ouvert : « ← Retour » (vers l'accueil ; sans accueil, `onAccueil` nul : ferme la fenêtre), fil d'Ariane
+// « Mes modèles › … », puis ses cartes
+function Dossier({ dossier, elements, etat, onBasculer, onAccueil, onFermer }) {
+  const ouvert = DOSSIERS[dossier]
+  const deFormation = dossier === 'formation'
+  const titre = deFormation ? (elements.find(estDeFormation)?.dossier || 'Formation de la session') : ouvert.titre
+  const affiches = elements.filter(ouvert.retenu)
+  return (
+    <>
+      <div className="mod-fil cm-fil">
+        <button type="button" className="btn btn-line btn-sm" onClick={onAccueil || onFermer}>← Retour</button>
+        <nav aria-label="Fil d'Ariane">
+          {onAccueil
+            ? <button type="button" className="cm-lien" onClick={onAccueil}>Mes modèles</button>
+            : <span>Mes modèles</span>}
+          <span aria-hidden="true"> › </span>
+          {deFormation && <><span>Formations</span><span aria-hidden="true"> › </span></>}
+          <b aria-current="page">{titre}</b>
+        </nav>
+      </div>
+      {affiches.length === 0
+        ? <p className="cm-vide">Aucun modèle dans ce dossier.</p>
+        : (
+          <div className="mod-grille cm-grille">
+            {affiches.map((e) => (
+              <CarteChoix key={cleElement(e)} element={e} etat={etat(e)} onBasculer={() => onBasculer(e)} />
+            ))}
+          </div>
+        )}
+    </>
+  )
+}
+
 function texteSelectionnes(n) {
   if (n === 0) return 'Aucun modèle sélectionné'
   return <><b>{n}</b> {n > 1 ? 'modèles sélectionnés' : 'modèle sélectionné'}</>
@@ -163,12 +196,6 @@ export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer
     if (deja.has(cleElement(e))) return 'deja'
     return cles.has(cleElement(e)) ? 'coche' : ''
   }
-  const ouvert = dossier ? DOSSIERS[dossier] : null
-  const titre = dossier === 'formation' ? (elements.find(estDeFormation)?.dossier || 'Formation de la session') : ouvert?.titre
-  const affiches = ouvert ? elements.filter(ouvert.retenu) : []
-  // « ← Retour » : vers l'accueil ; sans accueil : ferme la fenêtre
-  const retour = accueil ? () => setDossier(null) : onFermer
-
   return (
     <Modal onFermer={onFermer}>
       <dialog open className="dialog cm-fenetre" aria-modal="true" aria-labelledby="cm-titre">
@@ -180,30 +207,10 @@ export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer
           <button type="button" className="pa-croix ns-croix" aria-label="Fermer" onClick={onFermer}><Icone nom="x" taille={18} /></button>
         </div>
         <div className="cm-corps">
-          {ouvert ? (
-            <>
-              <div className="mod-fil cm-fil">
-                <button type="button" className="btn btn-line btn-sm" onClick={retour}>← Retour</button>
-                <nav aria-label="Fil d'Ariane">
-                  {accueil
-                    ? <button type="button" className="cm-lien" onClick={() => setDossier(null)}>Mes modèles</button>
-                    : <span>Mes modèles</span>}
-                  <span aria-hidden="true"> › </span>
-                  {dossier === 'formation' && <><span>Formations</span><span aria-hidden="true"> › </span></>}
-                  <b aria-current="page">{titre}</b>
-                </nav>
-              </div>
-              {affiches.length === 0
-                ? <p className="cm-vide">Aucun modèle dans ce dossier.</p>
-                : (
-                  <div className="mod-grille cm-grille">
-                    {affiches.map((e) => (
-                      <CarteChoix key={cleElement(e)} element={e} etat={etat(e)} onBasculer={() => basculer(e)} />
-                    ))}
-                  </div>
-                )}
-            </>
-          ) : <Accueil type={type} elements={elements} onOuvrir={setDossier} />}
+          {dossier
+            ? <Dossier dossier={dossier} elements={elements} etat={etat} onBasculer={basculer}
+                       onAccueil={accueil ? () => setDossier(null) : null} onFermer={onFermer} />
+            : <Accueil type={type} elements={elements} onOuvrir={setDossier} />}
         </div>
         <div className="cm-pied">
           <span className="cm-compte" aria-live="polite">{texteSelectionnes(coches.length)}</span>
