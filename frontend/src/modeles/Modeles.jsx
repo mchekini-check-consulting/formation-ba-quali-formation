@@ -4,10 +4,12 @@ import { ConfirmerQuitter } from '../components/ConfirmerQuitter'
 import { PageEnChargement } from '../components/ErreurChargement'
 import { useProtectionQuitter } from '../components/protectionQuitter'
 import { ConfirmDialog, Modal } from '../components/Modal'
+import { EnTetePage } from '../components/EnTetePage'
 import Icone from '../components/Icone'
 import { useToast } from '../components/toastContext'
+import { ART_COL, themeDe } from '../formations/themes'
 import {
-  adresseBibliotheque, couleurTuile, filtrerFormations, initiales, LIEN_BIBLIOTHEQUE, LIEN_DOCUMENTS_TYPES, lienDocumentType,
+  adresseBibliotheque, filtrerFormations, initiales, LIEN_BIBLIOTHEQUE, LIEN_DOCUMENTS_TYPES, lienDocumentType,
   LIEN_QUESTIONNAIRES, LIEN_QUIZ, lienCopieFormulaire, lienDocumentFormation, lienDossier, lienFormulaire, lienModeleFormation,
   lienNouvelleCopie, SEUIL_RECHERCHE, FEUILLE_EMARGEMENT, texteNombre,
 } from './bibliotheque'
@@ -98,33 +100,52 @@ const chargerNombres = () => Promise.allSettled([listerModeles(), listerFormulai
 const chargerBibliotheque = () => listerBibliotheque()
 const chargerListe = () => listerModeles()
 
+// Bibliotheque-nouvelle : petit carré vert devant les titres de section (décoratif)
+const TitreIcone = ({ nom }) => <span className="bib-titre-ic" aria-hidden="true"><Icone nom={nom} taille={15} /></span>
+
 // « Ouvrir → » en bas des cartes (SCRUM-276) ; la flèche avance au survol
 const Ouvrir = ({ texte = 'Ouvrir' }) => (
   <span className="bib-ouvrir" aria-hidden="true">{texte} <Icone nom="arrow" taille={15} /></span>
 )
 
-// Phrase du bandeau, avec les vrais nombres (formations : celles qui ont au moins un document) ; sans les nombres tant
-// qu'ils ne sont pas tous connus
-const SUITE_BANDEAU = 'Ils se remplissent tout seuls avec les informations de chaque session.'
-function phraseBandeau(nombres, formations) {
+// Bibliotheque-v3 : pastilles du bandeau, avec les vrais nombres en gras (formations : celles qui ont au moins un
+// document) ; sans le nombre tant qu'il n'est pas connu.
+// Bibliotheque-nouvelle : le nombre dans un petit rond de couleur (documents types vert, questionnaires bleu, formations violet)
+function PastillesBandeau({ nombres, formations }) {
   const [documents, questionnaires] = nombres ?? []
-  if (typeof documents !== 'number' || typeof questionnaires !== 'number' || !formations) {
-    return `Des documents types, des questionnaires et des documents propres à vos formations. ${SUITE_BANDEAU}`
-  }
-  const avecDocuments = formations.filter((f) => f.nombre_documents !== 0).length
-  return `${texteNombre(documents, ['document type', 'documents types'])}, ${texteNombre(questionnaires, ['questionnaire', 'questionnaires'])} `
-    + `et des documents propres à ${texteNombre(avecDocuments, ['formation', 'formations'])}. ${SUITE_BANDEAU}`
+  const avecDocuments = formations ? formations.filter((f) => f.nombre_documents !== 0).length : null
+  const pastilles = [
+    { couleur: 'vert', nombre: documents, mots: ['document type', 'documents types'] },
+    { couleur: 'bleu', nombre: questionnaires, mots: ['questionnaire', 'questionnaires'] },
+    { couleur: 'violet', nombre: avecDocuments, mots: ['formation', 'formations'] },
+  ]
+  return (
+    <ul className="bib-pastilles">
+      {pastilles.map(({ couleur, nombre, mots }) => (
+        <li key={couleur} className="bib-pastille">
+          {typeof nombre === 'number' ? <><b className={`bib-n-${couleur}`}>{nombre}</b> {nombre > 1 ? mots[1] : mots[0]}</> : mots[1]}
+        </li>
+      ))}
+      <li className="bib-pastille bib-pastille-auto"><Icone nom="check" taille={14} />Remplis automatiquement à chaque session</li>
+    </ul>
+  )
 }
 
 // Accueil-Bibliotheque-nouveau : carte d'une rubrique dans sa couleur : bandeau du haut (icône, nombre en pastille),
 // nom, phrase, exemples et lien du bas ; toute la carte ouvre la rubrique
+// Bibliotheque-nouvelle : carte blanche ; en haut, l'icône dans un carré en dégradé de la couleur de la carte et, à
+// droite, le nombre en grand avec son mot en dessous ; lien du bas sous une ligne pointillée
 function CarteRubrique({ rubrique: r, nombre, charge }) {
   const texte = typeof nombre === 'number' ? texteNombre(nombre, r.mot) : null
   return (
     <Link className={`bib-rubrique bib-rubrique-${r.couleur}`} to={r.lien} aria-label={texte ? `${r.libelle}, ${texte}` : r.libelle}>
       <span className="bib-rubrique-haut" aria-hidden="true">
-        <span className={`bib-rubrique-ic bib-ic-${r.couleur}`}><Icone nom={r.icone} taille={30} /></span>
-        {(texte || !charge) && <span className="bib-rubrique-nombre">{charge ? texte : '…'}</span>}
+        <span className={`bib-rubrique-ic bib-ic-${r.couleur}`}><Icone nom={r.icone} taille={24} /></span>
+        {(texte || !charge) && (
+          <span className="bib-rubrique-nombre">
+            {charge ? <><strong>{nombre}</strong> <span>{texte.replace(/^\d+ /, '')}</span></> : '…'}
+          </span>
+        )}
       </span>
       <span className="bib-rubrique-bas" aria-hidden="true">
         <b>{r.libelle}</b>
@@ -136,16 +157,19 @@ function CarteRubrique({ rubrique: r, nombre, charge }) {
   )
 }
 
-// Tuile d'une formation (RG30) ; SCRUM-276 : initiales dans un carré foncé de couleur fixe, nom (coupé avec « … »),
-// nombre de documents de son dossier et « Ouvrir → » ; le lecteur d'écran annonce le nom et le nombre
+// Tuile d'une formation (RG30) ; SCRUM-276 : initiales dans un carré, nom (coupé avec « … »), nombre de documents de
+// son dossier et « Ouvrir → » ; le lecteur d'écran annonce le nom et le nombre. Le carré prend le dégradé du thème de
+// la formation (themes.js), comme le bandeau de sa carte sur la page Formations, initiales en blanc
+// Bibliotheque-v3 : liseré en haut et halo derrière le carré, de la couleur de la formation (variables --t1, --t2) ;
+// Bibliotheque-nouvelle : plus de liseré ni de halo, petit halo du carré seulement, « Ouvrir → » en petit bouton
 function TuileFormation({ formation }) {
-  const { fond, texte } = couleurTuile(formation.intitule)
+  const [debut, fin] = ART_COL[themeDe(formation.intitule)]
   const nombre = formation.nombre_documents
   const documents = typeof nombre === 'number' ? texteNombre(nombre, ['document', 'documents']) : null
   return (
-    <Link className="bib-tuile" to={lienDossier(formation.id)}
+    <Link className="bib-tuile bib-tuile-formation" to={lienDossier(formation.id)} style={{ '--t1': debut, '--t2': fin }}
       aria-label={`Ouvrir le dossier ${formation.intitule}${documents ? `, ${documents}` : ''}`}>
-      <span className="bib-tuile-initiales" style={{ background: fond, color: texte }} aria-hidden="true">{initiales(formation.intitule)}</span>
+      <span className="bib-tuile-initiales" style={{ backgroundImage: `linear-gradient(135deg, ${debut}, ${fin})`, color: '#fff' }} aria-hidden="true">{initiales(formation.intitule)}</span>
       <span className="bib-tuile-bas" aria-hidden="true">
         <span className="bib-tuile-nom" title={formation.intitule}>{formation.intitule}</span>
         {/* Le nombre à gauche, « Ouvrir → » à droite, sur la même ligne (prototype-bibliotheque) */}
@@ -172,7 +196,7 @@ function FormationsBibliotheque({ formations }) {
       <div className="bib-cadre-tete">
         <div>
           <h2 id="bib-formations-titre">
-            Formations <span className="bib-compte" aria-label={`${affichees.length} formation${affichees.length > 1 ? 's' : ''}`}>{affichees.length}</span>
+            <TitreIcone nom="diplome" />Formations <span className="bib-compte" aria-label={`${affichees.length} formation${affichees.length > 1 ? 's' : ''}`}>{affichees.length}</span>
           </h2>
           <p>Les documents propres à chaque formation.</p>
         </div>
@@ -209,20 +233,23 @@ export function Bibliotheque() {
   const { donnee: nombres } = useChargement(chargerNombres)
   return (
     <div className="wrap modeles">
+      {/* Harmonisation sur Sessions : le titre de la page dans la barre du haut ; le bandeau garde son texte */}
+      <EnTetePage titre="Bibliothèque" />
       <header className="bib-entete">
         <div>
           <p className="bib-entete-surtitre">Bibliothèque</p>
-          <h1>Vos documents sont prêts</h1>
-          <p>{phraseBandeau(nombres, donnee?.formations)}</p>
+          <h2>Vos documents sont prêts</h2>
+          <PastillesBandeau nombres={nombres} formations={donnee?.formations} />
         </div>
         <div className="bib-pile" aria-hidden="true">
           <span className="bib-feuille bib-feuille-3" />
           <span className="bib-feuille bib-feuille-2" />
           <span className="bib-feuille bib-feuille-1"><span /><span /><span /><span /></span>
+          <span className="bib-coche">✓</span>
         </div>
       </header>
       <section className="bib-communs" aria-labelledby="bib-communs-titre">
-        <div className="bib-section-titre"><h2 id="bib-communs-titre">Modèles communs</h2><small>utilisés par toutes vos formations</small></div>
+        <div className="bib-section-titre"><h2 id="bib-communs-titre"><TitreIcone nom="dossier" />Modèles communs</h2><small>utilisés par toutes vos formations</small></div>
         <nav className="bib-rubriques" aria-label="Rubriques de la Bibliothèque">
           {RUBRIQUES.map((r, i) => <CarteRubrique key={r.lien} rubrique={r} nombre={nombres?.[i]} charge={Boolean(nombres)} />)}
         </nav>

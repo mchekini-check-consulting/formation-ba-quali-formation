@@ -2,21 +2,23 @@ import { useCallback, useEffect, useState } from 'react'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { ConfirmDialog } from '../components/Modal'
-import { RappelAEnvoyer } from './FenetreApprenantAjoute'
 import { FenetreDestinataires } from './FenetreDestinataires'
 import { FenetreDocumentEnvoi } from './FenetreDocumentEnvoi'
 import { BandeauSessionAnnulee } from './AnnulationSession'
 import { EncartSansEnvoi } from './FenetrePlanEnvoi'
 import { estAnnulee } from './regleAnnulation'
-import { FriseEnvois } from './FriseEnvois'
 import { PanneauEnvoi } from './PanneauEnvoi'
 import { SignaturesSession } from './SignaturesSession'
+import { TableauEnvois } from './TableauEnvois'
+import { BandeauxDiscrets } from './BandeauxDiscrets'
 import {
-  libelleElements, messageAdresseCentre, messageEnvoye, MESSAGE_SUPPRIME, messageModifie, messageProgramme, questionEnvoyer,
+  libelleElements, messageAdresseCentre, messageEnvoye, MESSAGE_SUPPRIME, messageModifie, messageProgramme, nombreEnvois,
+  questionEnvoyer,
 } from './regleEnvoi'
-import { rappelsParApprenant, titreRappels } from './regleArrivee'
-import { REPERES_QUALIOPI } from './regleFiche'
-import { envoisDocuments } from './reglePlanType'
+import { rappelsParApprenant } from './regleArrivee'
+import { REPERES_QUALIOPI, reperesPresents } from './regleFiche'
+import { sansQuiz } from './regleQuiz'
+import { bandeauDocuments } from './reglePlanType'
 import { dateFr, envoisSession, envoyerEnvoi, etatAdresseCentre, supprimerEnvoi } from './serviceApi'
 
 // SCRUM-178 : onglet Documents de la fiche session. Message « aucun document » et « Voir les repères Qualiopi », qui
@@ -77,14 +79,23 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
     }
   }
 
+  // Maquette XE6 : tous les envois, aussi ceux qui attendent leur questionnaire (« Questionnaire à choisir »)
+  // SCRUM-278 : sans les envois de quiz (onglet Quiz seulement, décision BA)
+  const affiches = envois && sansQuiz(envois)
+  const bandeau = affiches && !lectureSeule ? bandeauDocuments(affiches) : null
+  const rappels = envois && !lectureSeule ? rappelsParApprenant(envois) : []
+  const presents = reperesPresents(envois || [])
   let contenu
   if (envois === null) {
     contenu = erreurChargement ? <ErreurChargement erreur={erreurChargement} /> : <p className="chargement">Chargement des envois…</p>
   } else if (envois.length === 0) {
-    contenu = lectureSeule ? <p className="fe-aucun">Aucun envoi pour cette session.</p> : <EncartSansEnvoi onChoisirPlan={onChoisirPlan} />
+    contenu = lectureSeule ? <p className="te-aucun">Aucun envoi pour cette session.</p> : (
+      <EncartSansEnvoi onChoisirPlan={onChoisirPlan} variante="od-sans-envoi"
+                       texte="Aucun document envoyé ni programmé pour cette session." />
+    )
   } else {
     contenu = (
-      <FriseEnvois envois={envoisDocuments(envois)} session={session} lectureSeule={lectureSeule}
+      <TableauEnvois envois={affiches} session={session} lectureSeule={lectureSeule}
                    onRemplacer={(maj) => setEnvois((liste) => liste.map((e) => (e.id === maj.id ? maj : e)))}
                    onMessage={setConfirmation}
                    onModifier={(e) => { setConfirmation(null); setEnModification(e) }}
@@ -96,20 +107,31 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
   }
   return (
     <div className={`od-grille${reperes ? ' avec-reperes' : ''}`}>
-      {/* Demande de la BA : pas de titre, boutons compacts comme les autres onglets, « + Ajouter un document » tout à
-          droite et « Voir les repères Qualiopi » à sa gauche */}
-      <section className="card od-carte" aria-label="Documents de la session">
-        <div className="od-actions">
-          <button type="button" className="btn od-bouton" aria-expanded={reperes} aria-controls="od-reperes"
-                  onClick={() => setReperes(!reperes)}>
-            {reperes ? 'Masquer les repères Qualiopi' : 'Voir les repères Qualiopi'}
-          </button>
-          {!lectureSeule && (
-            <button type="button" className="btn od-bouton" onClick={() => { setConfirmation(null); setPanneau(true) }}>
-              + Ajouter un document
+      {/* Maquettes XE6 et XE7 : onglet à plat, « Voir les repères Qualiopi » puis « + Ajouter un document » à droite ; sans
+          petit titre ni « Envois programmés · N envois » visibles (demande de la BA : le tableau remonte) */}
+      <section className="od-onglet" aria-label="Documents de la session">
+        <div className="od-tete">
+          <div>
+            {/* Demande de la BA : titre retiré de l'écran (trop de place) ; gardé pour les lecteurs d'écran */}
+            <h2 className="ap-cache" id="od-titre">
+              {lectureSeule ? 'Envois' : 'Envois programmés'}{affiches?.length > 0 && ` · ${nombreEnvois(affiches.length)}`}
+            </h2>
+          </div>
+          <div className="od-actions">
+            <button type="button" className="btn od-bouton" aria-expanded={reperes} aria-controls="od-reperes"
+                    onClick={() => setReperes(!reperes)}>
+              <Icone nom="qualiopi" taille={16} />{reperes ? 'Masquer les repères Qualiopi' : 'Voir les repères Qualiopi'}
             </button>
-          )}
+            {!lectureSeule && (
+              <button type="button" className="btn od-bouton od-principal" onClick={() => { setConfirmation(null); setPanneau(true) }}>
+                + Ajouter un document
+              </button>
+            )}
+          </div>
         </div>
+        {/* Bandeaux discrets (XE6) : envois qui attendent leur document (SCRUM-202) et documents à envoyer soi-même à une
+            personne ajoutée en cours de route (SCRUM-199) ; chaque lien ouvre l'envoi comme avant */}
+        <BandeauxDiscrets bandeau={bandeau} rappels={rappels} onOuvrir={(envoi) => setDestinataires({ envoi, categorie: null })} />
         {lectureSeule && <BandeauSessionAnnulee session={session} />}
         {adresseCentre && !lectureSeule && <p className="od-adresse">{adresseCentre}</p>}
         {confirmation && (
@@ -118,22 +140,20 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
             <button type="button" className="sp-fermer" aria-label="Fermer le message" onClick={() => setConfirmation(null)}><Icone nom="x" taille={18} /></button>
           </div>
         )}
-        {/* SCRUM-199 (maquette 199_5) : apprenant ajouté en cours de route, documents déjà envoyés à ses camarades */}
-        {(envois && !lectureSeule ? rappelsParApprenant(envois) : []).map((g) => (
-          <RappelAEnvoyer key={g.cle} titre={titreRappels(g)}
-                          texte="Ce rappel reste affiché tant que ces documents ne sont pas envoyés : ouvrez l’envoi puis cliquez sur « Envoyer »."
-                          lignes={g.lignes.map((l) => ({ ...l, cle: l.destinataire, nom: libelleElements(l.envoi.elements) }))}
-                          onOuvrir={(l) => setDestinataires({ envoi: l.envoi, categorie: null })} />
-        ))}
         {contenu}
         <SignaturesSession sessionId={session.id} />
       </section>
+      {/* Colonne des repères à droite du tableau (comme avant) ; demande de la BA (14/12/2026) : repère présent dans les envois coché */}
       {reperes && (
         <aside className="card od-reperes" id="od-reperes" aria-labelledby="od-reperes-titre">
           <h2 id="od-reperes-titre">Repères Qualiopi</h2>
           <ul>
             {REPERES_QUALIOPI.map(({ nom, reference }) => (
-              <li key={nom}><span className="od-nom">{nom}</span><span className="od-ref">{reference}</span></li>
+              <li key={nom} className={presents.has(nom) ? 'od-present' : undefined}>
+                <span className="od-coche" aria-hidden="true">{presents.has(nom) && <Icone nom="check" taille={12} epaisseur={3} />}</span>
+                <span className="od-textes"><span className="od-nom">{nom}</span> <span className="od-ref">{reference}</span></span>
+                {presents.has(nom) && <span className="ap-cache"> (présent dans les envois)</span>}
+              </li>
             ))}
           </ul>
         </aside>

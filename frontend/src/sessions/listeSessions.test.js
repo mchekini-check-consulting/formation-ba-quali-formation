@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  aujourdhuiParis, avancement, datesCourtes, etat, formateurs, inscrits, lieu, nombresOnglets, remplissage, sessionsOnglet,
+  aujourdhuiParis, avancement, calendrierCarte, complete, couleurAvancement, datesCourtes, degradeFormation, etat, formateurs, inscrits,
+  lieu, nombresOnglets, remplissage, sessionsOnglet, statutCarte,
 } from './listeSessions'
 
 // SCRUM-167 : règles de la liste des sessions
@@ -97,5 +98,48 @@ describe('affichage d’une ligne', () => {
     // Anciennes sessions sans nombre de places
     expect(inscrits({ nombre_apprenants: 2, nombre_places: null })).toBe('2')
     expect(remplissage({ nombre_apprenants: 2, nombre_places: null })).toBe(0)
+  })
+})
+
+// Maquette E3 : couleur de l'avancement
+describe('couleur de l’avancement', () => {
+  it('en cours, à venir, passée, annulée', () => {
+    const couleur = (debut, fin, autres) => couleurAvancement(session(1, debut, fin, autres), AUJOURDHUI)
+    expect(couleur('2026-03-10', '2026-03-12')).toBe('cours')
+    expect(couleur('2026-03-11', '2026-03-11')).toBe('cours') // premier et dernier jour
+    expect(couleur('2026-03-12', '2026-03-12')).toBe('avenir') // demain
+    expect(couleur('2026-04-20', '2026-04-21')).toBe('avenir')
+    expect(couleur('2026-03-09', '2026-03-10')).toBe('passee') // finie hier
+    expect(couleur('2026-03-12', '2026-03-12', { statut: 'ANNULEE' })).toBe('annulee')
+  })
+})
+
+describe('Carte de session (maquette P2)', () => {
+  it('petit calendrier : mois du début en capitales et jour sur deux chiffres', () => {
+    expect(calendrierCarte(session(1, '2026-12-08', '2026-12-12'))).toEqual({ mois: 'DÉC.', jour: '08' })
+    expect(calendrierCarte(session(1, '2027-01-12', '2027-01-12'))).toEqual({ mois: 'JANV.', jour: '12' })
+    expect(calendrierCarte(session(1, '2027-05-25', '2027-06-02'))).toEqual({ mois: 'MAI', jour: '25' })
+  })
+
+  it('couleur du calendrier stable pour une même formation (6 dégradés)', () => {
+    expect([1, 6, 7, 11].map((formation) => degradeFormation({ formation }))).toEqual([1, 0, 1, 5])
+    // Sans identifiant de formation : calculée à partir de l'intitulé, toujours la même
+    const a = degradeFormation({ formation_intitule: 'Excel avancé' })
+    expect(degradeFormation({ formation_intitule: 'Excel avancé' })).toBe(a)
+    expect(a).toBeGreaterThanOrEqual(0)
+    expect(a).toBeLessThan(6)
+    expect(degradeFormation({})).toBe(0)
+  })
+
+  it('statut : En cours, À venir, Passée, Annulée', () => {
+    expect(SESSIONS.slice(0, 3).map((s) => statutCarte(s, AUJOURDHUI))).toEqual(['À venir', 'En cours', 'Passée'])
+    expect(statutCarte({ ...SESSIONS[0], statut: 'ANNULEE' }, AUJOURDHUI)).toBe('Annulée')
+  })
+
+  it('complète : autant d’inscrits que de places, ou plus ; jamais sans places définies', () => {
+    expect(complete({ nombre_apprenants: 6, nombre_places: 6 })).toBe(true)
+    expect(complete({ nombre_apprenants: 7, nombre_places: 6 })).toBe(true)
+    expect(complete({ nombre_apprenants: 5, nombre_places: 6 })).toBe(false)
+    expect(complete({ nombre_apprenants: 5, nombre_places: null })).toBe(false)
   })
 })

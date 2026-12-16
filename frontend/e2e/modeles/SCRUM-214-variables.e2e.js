@@ -6,6 +6,9 @@ import { creerCompteParApi } from '../outils'
 const RG10 = ['Session', 'Formation', 'Apprenant', 'Client', 'Prix', 'Fin de formation', 'Document', 'Organisme']
 
 test('insérer une variable par clic et par glisser-déposer, enregistrer puis rouvrir', async ({ page }) => {
+  // Fenêtre assez haute pour voir à la fois la variable à glisser et le titre : avec l'échelle de 85 % (index.css),
+  // le robot de test vise mal un élément qu'il doit d'abord faire défiler (un utilisateur, lui, glisse normalement)
+  await page.setViewportSize({ width: 1280, height: 1100 })
   await creerCompteParApi(page.request)
   await page.goto('/bibliotheque/documents-types/convocation')
   const document = page.getByRole('textbox', { name: 'Convocation' })

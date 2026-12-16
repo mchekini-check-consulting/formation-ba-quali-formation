@@ -27,13 +27,110 @@ function afficher(f) {
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
+// Échelle de l'interface : sur ordinateur, tout le logiciel est affiché à 85 % (zoom de la racine), sans que
+// l'utilisateur change son zoom ; téléphone inchangé ; fenêtre toujours remplie ; aucun texte sous 11 px à l'écran
+describe('Échelle de l’interface (85 % sur ordinateur)', () => {
+  const tousLesCss = () => Object.values(import.meta.glob('../**/*.css', { query: '?raw', import: 'default', eager: true }))
+
+  it('une seule valeur : --echelle à 85 % et zoom de la racine au-dessus de 760 px ; 1 sur téléphone', () => {
+    expect(INDEX).toContain(':root{--echelle:1;--texte-min:0px}')
+    expect(INDEX).toContain('@media (min-width:761px){:root{--echelle:.85;--texte-min:calc(11px / var(--echelle));zoom:var(--echelle)}}')
+  })
+
+  it('grands écrans (demandes BA du 13/12 et du 15/12/2026) : l’échelle grandit moins vite, environ 2 000 px de largeur utile', () => {
+    const paliers = [...INDEX.matchAll(/@media \(min-width:(\d+)px\)\{:root\{--echelle:([\d.]+)\}\}/g)].map(([, l, e]) => [Number(l), Number(e)])
+    expect(paliers).toEqual([[1600, 0.85], [1760, 0.88], [1920, 0.95], [2240, 1.1], [2560, 1.25], [2880, 1.45], [3400, 1.7]])
+    for (const [largeur, echelle] of paliers) {
+      expect(largeur / echelle).toBeGreaterThan(1850)
+      expect(largeur / echelle).toBeLessThan(2100)
+    }
+    // Vers 1 900 px de large : 88 % au lieu de 100 %, tout est 12 % plus petit
+    expect(paliers.find(([l]) => l === 1760)[1]).toBe(0.88)
+    // Le texte suit toujours la même règle (N px à 85 %), et l'ordinateur portable reste à 85 %
+    expect(INDEX).toContain('@media (min-width:761px){:root{--px-texte:calc(1px / .85)}}')
+  })
+
+  it('les unités de fenêtre (vh, vw) sont toutes divisées par l’échelle : menu et fenêtres remplissent l’écran', () => {
+    expect(regle(INDEX, '.app')).toContain('min-height:calc(100vh / var(--echelle))')
+    expect(regle(INDEX, '.sidebar')).toContain('height:calc(100vh / var(--echelle))')
+    for (const css of tousLesCss()) expect(css.replaceAll(/calc\(\d+(\.\d+)?v[hw] \/ var\(--echelle\)\)/g, '')).not.toMatch(/\d(\.\d+)?v[hw]\b/)
+  })
+
+  // Demande BA du 13/12/2026 : le texte garde sa taille choisie malgré les 85 % (calc(N * var(--px-texte)) = N px à l'écran)
+  it('textes non réduits par les 85 % : toutes les tailles en calc(N * var(--px-texte)), au moins 11 px à l’écran', () => {
+    expect(INDEX).toContain(':root{--px-texte:1px}')
+    expect(INDEX).toContain('@media (min-width:761px){:root{--px-texte:calc(1px / .85)}}')
+    for (const css of tousLesCss()) {
+      expect(css).not.toMatch(/font-size: *(max\()?\d+(\.\d+)?px/)
+      for (const [, taille] of css.matchAll(/font-size: *calc\((\d+(?:\.\d+)?) \* var\(--px-texte\)\)/g)) expect(Number(taille)).toBeGreaterThanOrEqual(11)
+    }
+  })
+})
+
+// Menu latéral (Prototype-menu-lateral) collé au bord gauche depuis la maquette L3 (13/12/2026) : hauteur de l'écran avec
+// l'échelle, réduit à 68 px en icônes (ordinateur seulement) ; téléphone : menu ouvert par ☰ comme avant
+describe('Menu latéral collé au bord', () => {
+  it('collé au bord gauche, toute la hauteur de l’écran avec l’échelle, fine ligne à droite sans ombre, 316 px ; bouton de réduction à l’intérieur', () => {
+    const barre = regle(INDEX, '.sidebar')
+    for (const morceau of ['position:sticky', 'top:0', 'width:316px', 'height:calc(100vh / var(--echelle))', 'margin:0',
+      'border-radius:0', 'box-shadow:1px 0 0 #E2E8F0;']) expect(barre).toContain(morceau)
+    expect(regle(INDEX, '.sb-plier')).toContain('right:12px;top:24px')
+    expect(regle(INDEX, '.sidebar.reduite .sb-plier')).toContain('right:-12px') // menu réduit : bouton sur le bord
+    // Couleurs de la maquette O6 (13/12/2026) : logo, fond blanc avec halo violet, points ronds, carrés d'icônes teintés
+    expect(regle(INDEX, '.logo-badge')).toContain('background:linear-gradient(135deg,#14B8A6,#3B82F6)')
+    expect(barre).toContain('background:radial-gradient(240px 140px at 100% 0%,rgba(192,132,252,.14),rgba(255,255,255,0) 70%),#FFFFFF')
+    expect(regle(INDEX, '.nav-titre i')).toContain('border-radius:50%')
+    expect(regle(INDEX, '.nav-ico')).toContain('color:var(--c-encre,var(--c));background:var(--c-fond,')
+    expect(regle(INDEX, '.nav a,.nav .nav-a')).toContain('height:40px')
+    expect(regle(INDEX, '.nav-ico')).toContain('width:30px;height:30px;border-radius:9px')
+  })
+
+  it('menu réduit à 68 px sur ordinateur, nom en bulle au survol ; téléphone : pas de bouton de réduction', () => {
+    const css = INDEX.replaceAll('\r\n', '\n') // fins de ligne Windows ou Linux
+    expect(css).toContain('@media (min-width:761px){\n  .sidebar.reduite{width:68px;')
+    expect(css).toContain('.sidebar.reduite [data-bulle]:hover::after{content:attr(data-bulle);')
+    expect(css).toContain('  .sidebar.ouverte{transform:none;box-shadow:var(--ombre-forte)}\n  .sb-plier{display:none}')
+    // Menu fermé sur téléphone : pas d'ombre, sinon elle déborde en bande grise sur le bord gauche (13/12/2026)
+    expect(css).toContain('transition:transform .2s,box-shadow .2s;box-shadow:none}')
+    // Sur téléphone, le menu ouvert reste une carte arrondie
+    expect(css).toContain('margin:12px;border:1px solid #E7ECF1;border-radius:18px;z-index:20;')
+  })
+})
+
 describe('Pleine largeur du logiciel', () => {
-  it('le contenu prend toute la largeur à côté du menu, même marge à gauche et à droite', () => {
+  // Maquette M1 (13/12/2026, toutes les pages) : contenu « à plat » sur fond blanc, directement après le menu, jusqu'au bord
+  // droit ; barre du haut à plat (filet en bas, ni arrondi ni ombre). Espace blanc de 40 px après le menu, 32 px à droite (15/12/2026)
+  it('contenu à plat sur fond blanc, sans largeur maximale ni centrage, 40 px à gauche et 32 px à droite ; barre du haut à plat', () => {
     const contenu = regle(INDEX, '.contenu')
     expect(contenu).not.toContain('max-width')
     expect(contenu).not.toContain('margin:0 auto')
-    expect(contenu).toContain('padding:24px 32px 48px')
-    expect(INDEX).toContain('.contenu{padding:24px 24px 48px}')
+    expect(contenu).toContain('margin:0')
+    expect(contenu).toContain('padding:0 32px 48px 40px')
+    expect(contenu).toContain('background:var(--carte)')
+    const barre = regle(INDEX, '.topbar')
+    for (const morceau of ['margin:0 -32px 18px -40px', 'padding:12px 32px 12px 40px', 'border-bottom:1px solid var(--line)', 'border-radius:0', 'box-shadow:none']) expect(barre).toContain(morceau)
+    expect(regle(INDEX, '.contenu .wrap')).toBe('max-width:none;margin:0')
+  })
+
+  it('espace blanc de 40 px partout : menu sans ombre, en-tête en bande de la fiche session après l’espace, cloche à 32 px du bord', () => {
+    expect(regle(INDEX, '.sidebar')).not.toContain('rgba(15,23,42,.07)')
+    expect(regle(INDEX, '.contenu')).toContain('background:var(--carte)')
+    const sessions = lire('src/sessions/sessions.css')
+    const bandeau = regle(sessions, '.fs-bandeau')
+    expect(bandeau).toContain('margin:0 -32px 0 0')
+    expect(bandeau).toContain('padding:20px 32px 20px 0')
+    expect(sessions).toContain('.contenu:has(.fs-page) .topbar{position:absolute;top:14px;right:32px;')
+    // Téléphone inchangé
+    expect(INDEX).toContain('  .contenu{padding:0 12px 40px}')
+    expect(INDEX).toContain('  .sidebar.ouverte{transform:none;box-shadow:var(--ombre-forte)}')
+    expect(sessions).toContain('.fs-bandeau{margin:0 -12px;padding:16px 12px}')
+  })
+
+  it('aucune page ne garde sa propre largeur maximale centrée (Bibliothèque, fiche session)', () => {
+    expect(lire('src/styles/modeles.css')).not.toContain('.contenu:has(> .modeles)')
+    const fichePage = regle(lire('src/sessions/sessions.css'), '.fs-page')
+    expect(fichePage).not.toContain('max-width')
+    expect(fichePage).not.toContain('margin:0 auto')
   })
 
   it('le formulaire de la formation garde une largeur de lecture, aligné à gauche', () => {
@@ -134,7 +231,7 @@ describe('Choix de la période : boutons arrondis séparés', () => {
     const bouton = regle(EMARGEMENT, '.em-periode')
     expect(bouton).toContain('height:38px')
     expect(bouton).toContain('border-radius:999px')
-    expect(bouton).toContain('font-size:14px')
+    expect(bouton).toContain('font-size:calc(14 * var(--px-texte))')
     expect(regle(EMARGEMENT, '.em-periode-aujourdhui .em-periode-point')).toBe('background:#0F766E')
     expect(regle(EMARGEMENT, '.em-periode-avenir .em-periode-point')).toBe('background:#2563EB')
     expect(regle(EMARGEMENT, '.em-periode-point')).toContain('background:#94A3B8')

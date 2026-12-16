@@ -74,10 +74,11 @@ function BarreHaut({ compte }) {
   return (
     <div className="topbar-droite" ref={zone}>
       <div className="bh-zone">
-        <button type="button" className="icone-btn" aria-label="Notifications" aria-haspopup="true"
+        {/* Maquette E3 : le nom du bouton annonce aussi le nombre de notifications non lues */}
+        <button type="button" className="icone-btn" aria-label={cloche.nonLues > 0 ? `Notifications, ${cloche.nonLues} non lue${cloche.nonLues > 1 ? 's' : ''}` : 'Notifications'} aria-haspopup="true"
           aria-expanded={ouvert === 'notifications'} onClick={() => basculer('notifications')}>
-          <Icone nom="notifications" taille={20} />
-          {cloche.nonLues > 0 && <span className="bh-pastille" data-testid="pastille-notifications">{cloche.nonLues > 99 ? '99+' : cloche.nonLues}</span>}
+          <Icone nom="notifications" taille={18} />
+          {cloche.nonLues > 0 && <span className="bh-pastille" data-testid="pastille-notifications" aria-hidden="true">{cloche.nonLues > 99 ? '99+' : cloche.nonLues}</span>}
         </button>
         {ouvert === 'notifications' && (
           <section className="bh-panneau bh-notifications" aria-label="Notifications">

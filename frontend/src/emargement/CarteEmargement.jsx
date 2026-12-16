@@ -121,8 +121,9 @@ export function CarteEmargement() {
               <input type="checkbox" role="switch" checked={valeurs.prevenir_entreprise} aria-describedby="em-entreprise-aide"
                 onChange={(e) => changer({ prevenir_entreprise: e.target.checked })} />
               <span className="par-switch" aria-hidden="true" />
+              {/* Texte du libellé directement dans son bloc (pas dans un <b>) : SonarQube le trouve ; gras par le style */}
               <span>
-                <b>Prévenir l’entreprise des absences de ses salariés</b>
+                Prévenir l’entreprise des absences de ses salariés
                 <span className="par-hint" id="em-entreprise-aide">À la fin de chaque demi-journée, l’interlocuteur de l’entreprise reçoit la liste de ses salariés absents.</span>
               </span>
             </label>

@@ -142,6 +142,6 @@ describe('Paramètres : présentation des cartes', () => {
     const cartes = ['Signature électronique (Yousign)', 'Émargement'].map((nom) => screen.getByRole('region', { name: nom }))
     cartes.forEach((c) => expect(c.className).toBe('card par-carte'))
     expect(readFileSync(resolve(process.cwd(), 'src/parametres/CarteEmails.jsx'), 'utf-8')).toContain('<section className="card par-carte"')
-    expect(regle('.par-carte')).toContain('padding:22px 24px')
+    expect(regle('.par-carte')).toContain('padding:16px')
   })
 })

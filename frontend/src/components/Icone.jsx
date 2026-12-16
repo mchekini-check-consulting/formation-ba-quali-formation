@@ -47,6 +47,7 @@ const ICONES = {
   up: 'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',
   restore: 'M4 12a8 8 0 1 0 3-6.2M4 4v4h4',
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  etincelles: 'M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8zM19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z',
   plus: 'M12 5v14M5 12h14',
   docplus: 'M6 3h8l5 5v13H6zM14 3v5h5M12 11v6M9 14h6',
   chev: 'M6 9l6 6 6-6',
@@ -64,6 +65,9 @@ const ICONES = {
   coucher: 'M17 18a5 5 0 0 0-10 0M12 2v7M8 6l4 3 4-3M4.2 10.2l1.4 1.4M2 18h2M20 18h2M18.4 11.6l1.4-1.4M2 22h20',
   back: 'M19 12H5M11 6l-6 6 6 6',
   x: 'M6 6l12 12M18 6L6 18',
+  // Fiche session (maquette H1) : retour aux sessions, places restantes
+  gauche: 'M15 18l-6-6 6-6',
+  siege: 'M6 19v2M18 19v2M5 11V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v5M3 11h18v8H3z',
   alert: 'M12 3l9.5 17h-19zM12 10v4M12 17v.5',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.5-3.5',
   filtre: 'M4 5h16l-6 7.5V19l-4-2v-4.5z',

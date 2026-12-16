@@ -495,6 +495,7 @@ class SessionService:
         for a in session.apprenants.all():
             if a.entreprise_cliente:
                 entreprises.setdefault(a.entreprise_cliente.pk, a.entreprise_cliente.raison_sociale)
+        demi_journees = self._demi_journees(session)
         return {
             'id': session.pk,
             # RG-M35 : documents créés pour la formation, proposés dans les envois de l'onglet Documents
@@ -507,6 +508,9 @@ class SessionService:
             'heure_fin': session.heure_fin,
             'modalite': session.modalite,
             'lieu': session.lieu,
+            # SCRUM-231 (maquette H1) : Aperçu, carte Durée (heures, nombre ou null) et lien de la classe virtuelle
+            'lien_classe_virtuelle': session.lien_classe_virtuelle,
+            'duree_heures': float(session.duree_heures) if session.duree_heures is not None else None,
             'nombre_places': session.nombre_places,
             'formateurs': [{'id': f.pk, 'prenom': f.prenom, 'nom': f.nom} for f in formateurs],
             'entreprises': sorted(entreprises.values(), key=str.lower),
@@ -515,12 +519,23 @@ class SessionService:
             'nombre_entreprises': len(entreprises),
             # Planning : nombre de jours, du premier au dernier inclus
             'nombre_jours': (session.date_fin - session.date_debut).days + 1,
-            'demi_journees': self._demi_journees(session),
+            'demi_journees': demi_journees,
+            # Maquette L3 : jours du calendrier de l'Aperçu (ceux du planning, sinon les jours ouvrés)
+            'jours': self._jours_session(session, demi_journees),
             # SCRUM-32 : « Annulée » : fiche en lecture seule ; jour de l'annulation (heure de Paris)
             'statut': session.statut,
             'date_annulation': (timezone.localtime(session.date_annulation, ZoneInfo('Europe/Paris')).date()
                                 if session.date_annulation else None),
         }
+
+    @staticmethod
+    def _jours_session(session, demi_journees):
+        """Maquette L3 (calendrier de l'Aperçu) : jours de la session, dans l'ordre et sans doublon ; ceux du planning
+        (demi-journées) s'il est saisi, sinon les jours ouvrés du premier au dernier jour (RG-E02)."""
+        from quali_formation.emargement import (
+            jours_de_formation,  # import ici : emargement importe ce module
+        )
+        return sorted({d['date'] for d in demi_journees}) or jours_de_formation(session)
 
     @staticmethod
     def _demi_journees(session):

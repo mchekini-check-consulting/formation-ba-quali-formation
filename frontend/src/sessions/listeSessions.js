@@ -66,6 +66,22 @@ export function classeAvancement(session, aujourdhui) {
   return etat(session, aujourdhui) === 'EN_COURS' ? 'sp-avancement en-cours' : 'sp-avancement'
 }
 
+// Couleur d'une carte de session (point du calendrier, texte d'avancement, barre des inscrits), selon son état à
+// l'heure de Paris (demande BA du 11/12/2026) : « cours » (vert), « avenir » (orange), « passee » (bleu) ;
+// « annulee » pour une session annulée (SCRUM-32)
+const COULEURS = { EN_COURS: 'cours', A_VENIR: 'avenir', PASSEE: 'passee' }
+export function couleurAvancement(session, aujourdhui) {
+  if (session.statut === 'ANNULEE') return 'annulee'
+  return COULEURS[etat(session, aujourdhui)]
+}
+
+// Légende des couleurs, au-dessus des cartes
+export const LEGENDE_AVANCEMENT = [
+  { cle: 'cours', titre: 'En cours' },
+  { cle: 'avenir', titre: 'À venir' },
+  { cle: 'passee', titre: 'Passée' },
+]
+
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const jourMois = (iso) => `${Number(iso.slice(8, 10))} ${MOIS[Number(iso.slice(5, 7)) - 1]}`
 
@@ -87,3 +103,26 @@ export const formateurs = (session) =>
 export const inscrits = ({ nombre_apprenants: n, nombre_places: places }) => (places ? `${n} / ${places}` : String(n))
 export const remplissage = ({ nombre_apprenants: n, nombre_places: places }) =>
   (places ? Math.min(100, Math.round((n / places) * 100)) : 0)
+
+// ---- Carte de session, maquette P2 (13/12/2026) ----
+// Petit calendrier : mois du début en capitales (« DÉC. », « JANV. ») et jour du début sur deux chiffres (« 08 »)
+export const calendrierCarte = ({ date_debut: d }) => ({
+  mois: MOIS[Number(d.slice(5, 7)) - 1].toLocaleUpperCase('fr-FR'),
+  jour: d.slice(8, 10),
+})
+
+// Dégradé de la bande du calendrier (0 à 5, sessions.css .sp-cal-deg<n>), stable pour une même formation
+export function degradeFormation(session) {
+  if (Number.isInteger(session.formation)) return session.formation % 6
+  const texte = session.formation_intitule || ''
+  let somme = 0
+  for (const c of texte) somme += c.codePointAt(0)
+  return somme % 6
+}
+
+// Pastille de statut : En cours, À venir, Passée (couleurs de la légende), ou Annulée (SCRUM-32)
+const STATUTS = { cours: 'En cours', avenir: 'À venir', passee: 'Passée', annulee: 'Annulée' }
+export const statutCarte = (session, aujourdhui) => STATUTS[couleurAvancement(session, aujourdhui)]
+
+// Session complète : autant d'inscrits que de places, ou plus (barre orange et « Complet »)
+export const complete = ({ nombre_apprenants: n, nombre_places: places }) => Boolean(places) && n >= places

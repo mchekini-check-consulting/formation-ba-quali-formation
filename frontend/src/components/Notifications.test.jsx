@@ -42,7 +42,7 @@ async function afficher(adresse = '/sessions') {
   await screen.findByRole('button', { name: 'Profil' })
   return router
 }
-const boutonCloche = () => screen.getByRole('button', { name: 'Notifications' })
+const boutonCloche = () => screen.getByRole('button', { name: /^Notifications/ })
 const pastille = () => screen.queryByTestId('pastille-notifications')?.textContent ?? null
 
 describe('Règles de la cloche (SCRUM-203)', () => {

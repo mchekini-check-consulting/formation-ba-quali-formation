@@ -12,7 +12,7 @@ test('Bibliothèque : 3 rubriques, tuile de la formation après « Enregistrer �
   await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Bibliothèque' }).click()
   await expect(page).toHaveURL(/\/bibliotheque$/)
   // Accueil-Bibliotheque-nouveau : bandeau « Vos documents sont prêts » ; chaque carte : nombre, nom, phrase, exemples, lien
-  await expect(page.getByRole('heading', { level: 1, name: 'Vos documents sont prêts' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Vos documents sont prêts' })).toBeVisible()
   const rubriques = page.getByRole('navigation', { name: 'Rubriques de la Bibliothèque' }).getByRole('link')
   await expect(rubriques).toHaveText([/^\d+ modèles?Documents types.*Voir les documents\s*$/,
     /^\d+ questionnaires?Questionnaires.*Voir les questionnaires\s*$/, /^\d+ quizQuiz.*(Créer un premier quiz|Voir les quiz)\s*$/])

@@ -22,17 +22,17 @@ describe('App', () => {
   it('personne n’est connecté : pas d’avatar', async () => {
     const { container } = afficher()
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    expect(fetchMock.mock.calls[0][0]).toMatch(/\/auth\/moi$/)
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Bienvenue dans Quali-formation')
+    expect(fetchMock.mock.calls.some(([url]) => /\/auth\/moi$/.test(url))).toBe(true) // SCRUM-282 : le tableau de bord appelle aussi ses actions
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Bonjour') // SCRUM-280 : sans prénom connu
     expect(container.querySelector('.avatar')).toBeNull()
     expect(container.textContent).not.toContain('Nassiba')
   })
 
-  it('le titre ne change pas selon le compte ; le profil montre les initiales, sans l’e-mail (SCRUM-19)', async () => {
+  it('compte sans prénom : « Bonjour » seul ; le profil montre les initiales, sans l’e-mail (SCRUM-19, SCRUM-280)', async () => {
     connecte('prenom.nom@organisme.fr')
     const { container } = afficher()
     await vi.waitFor(() => expect(container.querySelector('.avatar')).not.toBeNull())
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Bienvenue dans Quali-formation')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Bonjour')
     expect(container.querySelector('.avatar').textContent).toBe('PN')
     expect(screen.getByRole('button', { name: 'Profil' }).textContent).toBe('PN')
     expect(container.textContent).not.toContain('prenom.nom@organisme.fr')
@@ -45,10 +45,12 @@ describe('App', () => {
     await vi.waitFor(() => expect(container.querySelector('.avatar')?.textContent).toBe('AC'))
   })
 
-  it('le tableau de bord est vide pour l’instant (titre seulement)', () => {
+  it('le tableau de bord (SCRUM-280) s’affiche dans la coque : période dans la barre du haut, cartes, Qualiopi, actions', () => {
     const { container } = afficher()
-    expect(container.querySelector('.contenu').textContent).not.toContain('Conformité Qualiopi')
-    expect(container.querySelectorAll('.module, .kpi, .carte')).toHaveLength(0)
+    expect(container.querySelector('.topbar .tdb-segments')).not.toBeNull()
+    expect(container.querySelectorAll('.contenu .tdb-carte')).toHaveLength(3)
+    expect(container.querySelector('.contenu').textContent).toContain('Conformité Qualiopi')
+    expect(container.querySelector('.contenu').textContent).toContain('Actions à traiter')
   })
 
   it('la barre du haut n’a plus de champ « Rechercher… »', () => {
@@ -70,7 +72,7 @@ describe('App', () => {
     afficher('/tableau-de-bord')
     fireEvent.click(screen.getByRole('link', { name: 'Quali-formation' }))
     expect(await screen.findByRole('link', { name: 'Se connecter' })).toBeTruthy()
-    expect(screen.queryByRole('heading', { level: 1, name: 'Bienvenue dans Quali-formation' })).toBeNull()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Bonjour' })).toBeNull()
   })
 
   it('le lien « Formations » de la barre latérale ouvre la liste des formations', async () => {

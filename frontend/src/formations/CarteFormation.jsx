@@ -79,7 +79,8 @@ function CarteFormation({ f, menuOuvert, onMenu, onAction }) {
       <div className="fc-top">
         <Illustration formation={f} />
       </div>
-      <h3><button type="button" className="fc-t" onClick={ouvrir}>{f.title}</button></h3>
+      {/* Formations-nouvelle : nom sur une ligne, coupé avec « … », nom complet au survol */}
+      <h3><button type="button" className="fc-t" title={f.title} onClick={ouvrir}>{f.title}</button></h3>
       {/* Modalité à droite, en face de la date de mise à jour */}
       <div className="fc-ligne">
         <p className="fc-sub">Mise à jour le {frDate(f.maj)}</p>

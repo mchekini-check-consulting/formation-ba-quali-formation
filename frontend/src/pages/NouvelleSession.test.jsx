@@ -15,7 +15,7 @@ function afficher(adresse = '/sessions') {
 }
 const bouton = (nom) => screen.getByRole('button', { name: nom })
 const saisir = (label, valeur) => fireEvent.change(screen.getByLabelText(new RegExp(`^${label}`)), { target: { value: valeur } })
-const titreEtape = () => screen.getByRole('heading', { level: 3 }).textContent
+const titreEtape = () => within(screen.getByRole('dialog')).getByRole('heading', { level: 3 }).textContent
 const choisirModalite = (valeur) => fireEvent.change(screen.getByLabelText(/^Modalité/), { target: { value: valeur } })
 const cocher = (nom) => fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(nom) }))
 const nomsAffiches = (liste) => within(screen.getByRole('list', { name: liste })).getAllByRole('checkbox').map((c) => c.closest('label').querySelector('b').textContent)
@@ -44,13 +44,67 @@ async function allerEtape3() {
 }
 
 describe('Page Sessions et planning', () => {
-  it('liste les sessions : dates, formation et avancement, lieu, formateur, inscrits (SCRUM-167)', async () => {
+  it('une carte par session : calendrier, dates, avancement, statut, formation, lieu, formateur, inscrits (SCRUM-167, maquette P2)', async () => {
     installerFauxBackend()
     afficher()
-    const ligne = (await screen.findByText('Excel avancé')).closest('tr')
-    expect([...ligne.cells].map((c) => c.textContent)).toEqual(['18 – 19 nov.', 'Excel avancéDemain', 'Lyon', 'Nadia Haddad', '3 / 8'])
-    expect(within(ligne).getByRole('progressbar', { name: 'Inscrits : 3 / 8' }).getAttribute('aria-valuenow')).toBe('38')
-    expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Dates', 'Formation', 'Lieu', 'Formateur', 'Inscrits'])
+    const carte = (await screen.findByText('Excel avancé')).closest('article')
+    expect(carte.textContent).toBe('NOV.1818 – 19 nov.DemainÀ venirExcel avancéLyonNadia Haddad3 / 8 inscrits')
+    expect(carte.dataset.av).toBe('avenir') // couleur « À venir » (pastille de statut, légende)
+    // Petit calendrier : bande du mois aux couleurs de la formation (formation 1 : 2e dégradé), jour du début
+    expect(carte.querySelector('.sp-cal small').className).toBe('sp-cal-deg1')
+    expect(within(carte).getByRole('heading', { level: 3 }).textContent).toBe('Excel avancé')
+    expect(carte.querySelector('.sp-barre').className).toBe('sp-barre')
+    expect(within(carte).queryByText('Complet')).toBeNull()
+    const barre = within(carte).getByRole('img', { name: '3 inscrits sur 8 places' })
+    expect(barre.firstChild.style.width).toBe('38%')
+    // Toute la carte ouvre la fiche : un seul lien, celui de la formation
+    expect(within(carte).getByRole('link').getAttribute('href')).toBe('/sessions/1')
+    // Maquette P2 : titre « Sessions » dans la barre du haut ; pas de bandeau de titre (demande BA du 14/12/2026 : plus de
+    // « • FORMATIONS », de second titre ni de sous-titre) ; légende gardée
+    const entete = document.querySelector('.topbar')
+    expect(within(entete).getByRole('heading', { level: 1, name: 'Sessions' })).toBeTruthy()
+    expect(document.querySelector('.sp-entete')).toBeNull()
+    expect(screen.queryByText('Toutes les sessions de formation du centre.')).toBeNull()
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Sessions'])
+    expect(within(entete).queryByRole('button', { name: /Nouvelle session/ })).toBeNull()
+    expect(within(screen.getByRole('list', { name: 'Légende de l’avancement' })).getAllByRole('listitem').map((l) => l.textContent))
+      .toEqual(['En cours', 'À venir', 'Passée'])
+  })
+
+  it('plus de bouton « Parties prenantes » ; recherche, « Filtrer » puis « + Nouvelle session » sur une ligne, onglets dessous (maquette P2)', async () => {
+    installerFauxBackend()
+    afficher()
+    await screen.findByText('Excel avancé')
+    expect(screen.queryByRole('button', { name: /Parties prenantes/ })).toBeNull()
+    expect(screen.queryByRole('menu')).toBeNull()
+    // La page Parties prenantes reste dans le menu de gauche
+    expect(screen.getByRole('link', { name: 'Parties prenantes' }).getAttribute('href')).toBe('/parties-prenantes')
+    // Une seule ligne : recherche, « Filtrer », puis « + Nouvelle session » juste à côté ; les onglets sont en dessous
+    const ligne = document.querySelector('.sr-barre')
+    expect(within(ligne).queryByRole('tablist')).toBeNull()
+    expect(document.querySelector('.sr-zone').nextElementSibling.getAttribute('role')).toBe('tablist')
+    expect(within(ligne).getByRole('searchbox', { name: 'Rechercher une session' })).toBeTruthy()
+    const boutons = within(ligne).getAllByRole('button').filter((b) => b.getAttribute('role') !== 'tab').map((b) => b.textContent)
+    expect(boutons).toEqual(['Filtrer', 'Nouvelle session'])
+    expect(within(ligne).getAllByRole('button').at(-1).className).toContain('sp-nouvelle')
+  })
+
+  it('« Filtrer » : les 4 filtres se répartissent en colonnes de même largeur sur toute la barre (demande BA du 11/12/2026)', async () => {
+    installerFauxBackend()
+    afficher()
+    fireEvent.click(await screen.findByRole('button', { name: 'Filtrer' }))
+    const filtres = document.getElementById('sr-filtres')
+    expect(filtres.hidden).toBe(false)
+    expect(filtres.querySelectorAll(':scope > .sr-filtre')).toHaveLength(4)
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync('src/sessions/sessions.css', 'utf8').replace(/\r\n/g, '\n')
+    // 4 colonnes égales (2 sous 1 100 px, 1 sur téléphone) ; chaque liste prend toute la largeur de sa colonne
+    expect(css).toContain('.sr-filtres{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));')
+    expect(css).toContain('@media (max-width:1100px){.sr-filtres{grid-template-columns:repeat(2,minmax(0,1fr))}}')
+    expect(css).toContain('.sr-filtres{grid-template-columns:minmax(0,1fr)}')
+    expect(css).toContain('.sr-filtre select.app-inp{flex:1 1 0;width:auto;min-width:0;')
+    expect(css).toContain('.sr-periode .sr-periode-bouton{flex:1 1 0;min-width:0}')
+    expect(css).not.toMatch(/\.sr-filtre select\.app-inp\{[^}]*max-width:220px/)
   })
 
   it('onglets avec leur nombre ; « Passées » : la plus récente en tête, absente de « Toutes » (SCRUM-167)', async () => {
@@ -79,6 +133,24 @@ describe('Page Sessions et planning', () => {
     expect(screen.getAllByText('Terminée')).toHaveLength(2)
     fireEvent.click(onglet('En cours'))
     expect(formations()).toEqual(['Accueil téléphonique'])
+  })
+
+  it('session pleine : barre orange et « Complet » ; distanciel ; sans places : « N inscrits » sans barre (maquette P2)', async () => {
+    installerFauxBackend({ sessions: [
+      { ...SESSION_EXCEL, id: 1, nombre_apprenants: 8 },
+      { ...SESSION_EXCEL, id: 2, formation_intitule: 'Word', modalite: 'DISTANCIEL', lieu: '', nombre_places: null, formateurs_noms: [] },
+    ] })
+    afficher()
+    const carte = (nom) => screen.getByText(nom).closest('article')
+    await screen.findByText('Word')
+    expect(carte('Excel avancé').querySelector('.sp-barre').className).toBe('sp-barre pleine')
+    expect(within(carte('Excel avancé')).getByText('Complet').className).toBe('sp-complet')
+    expect(within(carte('Excel avancé')).getByRole('img', { name: '8 inscrits sur 8 places' })).toBeTruthy()
+    expect(carte('Word').textContent).toContain('Distanciel—3 inscrits')
+    expect(carte('Word').querySelector('.sp-barre')).toBeNull()
+    // Un clic ailleurs sur la carte ouvre aussi la fiche
+    fireEvent.click(carte('Word').querySelector('.sp-cal'))
+    expect(await screen.findByRole('tab', { name: /Aperçu/ })).toBeTruthy()
   })
 
   it('indique quand il n’y a aucune session', async () => {

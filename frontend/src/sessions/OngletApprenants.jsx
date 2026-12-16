@@ -3,11 +3,10 @@ import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import Modal from '../components/Modal'
 import PanneauApprenant from '../apprenants/PanneauApprenant'
-import { EtatPresence } from '../emargement/EtatPresence'
 import { FenetreApprenantAjoute } from './FenetreApprenantAjoute'
 import { FenetreDestinataires } from './FenetreDestinataires'
 import { fenetreUtile, messageRetrait, noteHistorique, textesRetrait } from './regleArrivee'
-import { detailApprenant, filtrerApprenants, inscritVia, placesRestantes, resumePlaces } from './regleFiche'
+import { detailApprenant, filtrerApprenants, placesRestantes, resumePlaces } from './regleFiche'
 import {
   ajouterApprenantsSession, apercuRetrait, apprenantsSession, envoisSession, initiales, listerApprenants, retirerApprenantSession,
 } from './serviceApi'
@@ -17,8 +16,10 @@ const msgTrop = (n, restantes) =>
   `Trop d’apprenants : ${n} cochés pour ${restantes} ${restantes > 1 ? 'places restantes' : 'place restante'}.`
 const nomComplet = (a) => `${a.prenom} ${a.nom}`
 
-// Menu ⋯ d'une ligne : « Retirer de la session » (maquette SCRUM-179_02). Se ferme au clic ailleurs ou sur Échap.
-export function MenuLigne({ apprenant, onRetirer }) {
+// Menu ⋯ d'une ligne : « Retirer de la session » (maquette SCRUM-179_02). Se ferme au clic ailleurs ou sur Échap ; un
+// seul menu ouvert à la fois (ouvrir un autre menu est un clic ailleurs). Maquette M1 (onglet Apprenants) : bouton bordé
+// (`classe`) et icône de corbeille devant « Retirer de la session » (`corbeille`).
+export function MenuLigne({ apprenant, onRetirer, classe = '', corbeille = false }) {
   const [ouvert, setOuvert] = useState(false)
   const zone = useRef(null)
   useEffect(() => {
@@ -30,13 +31,15 @@ export function MenuLigne({ apprenant, onRetirer }) {
   }, [ouvert])
   return (
     <div className="oa-menu" ref={zone}>
-      <button type="button" className="oa-points" aria-label={`Actions pour ${nomComplet(apprenant)}`} aria-expanded={ouvert}
+      <button type="button" className={`oa-points ${classe}`.trim()} aria-label={`Actions pour ${nomComplet(apprenant)}`} aria-haspopup="menu" aria-expanded={ouvert}
               onClick={() => setOuvert((o) => !o)}>
         <Icone nom="dots" taille={20} />
       </button>
       {ouvert && (
         <div className="oa-liste" role="menu">
-          <button type="button" role="menuitem" onClick={() => { setOuvert(false); onRetirer(apprenant) }}>Retirer de la session</button>
+          <button type="button" role="menuitem" onClick={() => { setOuvert(false); onRetirer(apprenant) }}>
+            {corbeille && <Icone nom="trash" taille={15} />}Retirer de la session
+          </button>
         </div>
       )}
     </div>
@@ -73,7 +76,7 @@ export function ConfirmerRetrait({ apprenant, envoi, apercu = null, onAnnuler, o
 // gardées pendant la recherche, blocage au-delà des places restantes. « + Créer un apprenant » ouvre, à la place du
 // panneau, la fenêtre « Nouvel apprenant » de la SCRUM-112 telle quelle : après son enregistrement, l'apprenant est
 // inscrit ; « Annuler » revient à la liste sans perdre les cases cochées.
-function PanneauAjout({ titreSession, donnees, onFermer, onAjouter }) {
+export function PanneauAjout({ titreSession, donnees, onFermer, onAjouter }) {
   const [personnes, setPersonnes] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
   const [recherche, setRecherche] = useState('')
@@ -201,10 +204,12 @@ function PanneauAjout({ titreSession, donnees, onFermer, onAjouter }) {
   )
 }
 
-// SCRUM-179 (maquettes SCRUM-179_01 à 04) : onglet Apprenants de la fiche session. Liste des inscrits (« Inscrit via » :
-// entreprise ou « Individuel »), ajout dans la limite des places, retrait confirmé (jamais le dernier apprenant).
+// SCRUM-179 (maquettes SCRUM-179_01 à 04), présentation de la maquette M1 : onglet Apprenants de la fiche session, posé
+// sur le fond blanc. Liste des inscrits (sans colonne « Inscrit via », demande BA du 13/12/2026), retrait confirmé (jamais le
+// dernier apprenant). M1 (décision produit) : plus d'ajout depuis l'onglet. Le panneau « Ajouter des apprenants » et ses
+// appels sont gardés pour resservir ailleurs : `ajoutPossible` réaffiche le bouton (faux dans la fiche).
 // `onModifie` : appelé après un ajout ou un retrait, pour mettre à jour l'en-tête et le nombre de l'onglet.
-export function OngletApprenants({ sessionId, titreSession, onModifie, lectureSeule = false }) {
+export function OngletApprenants({ sessionId, titreSession, onModifie, lectureSeule = false, ajoutPossible = false }) {
   const [donnees, setDonnees] = useState(null)
   const [succes, setSucces] = useState(null) // SCRUM-199 : { texte, note } après un ajout ou un retrait
   const [arrivees, setArrivees] = useState([]) // SCRUM-199 : fenêtres « Que doit recevoir … ? » à ouvrir, une à la fois
@@ -280,18 +285,17 @@ export function OngletApprenants({ sessionId, titreSession, onModifie, lectureSe
     )
   }
   return (
-    <section className="card oa-carte" aria-labelledby="oa-titre">
-      <div className="oa-tete">
-        <h2 id="oa-titre">Apprenants <span className="oa-places">· {resumePlaces(donnees)}</span></h2>
-        <span className="oa-actions">
-          {/* SCRUM-274 (RG-E33) : emplacement à confirmer par le métier ; composant autonome, déplaçable */}
-          <EtatPresence sessionId={sessionId} />
-          {!lectureSeule && (
-            <button type="button" className="btn btn-primary oa-ajouter" onClick={() => { setMessage(null); setPanneau(true) }}>
-              <Icone nom="plus" taille={16} epaisseur={2.4} />Ajouter des apprenants
-            </button>
-          )}
-        </span>
+    <section className="ap-onglet" aria-labelledby="oa-titre">
+      <div className="ap-tete">
+        <div>
+          <span className="fs-petit-titre">Apprenants</span>
+          <h2 id="oa-titre" className="ap-titre">Apprenants · {resumePlaces(donnees)}</h2>
+        </div>
+        {ajoutPossible && !lectureSeule && (
+          <button type="button" className="btn btn-primary oa-ajouter" onClick={() => { setMessage(null); setPanneau(true) }}>
+            <Icone nom="plus" taille={16} epaisseur={2.4} />Ajouter des apprenants
+          </button>
+        )}
       </div>
       {succes && (
         <div className="sp-bandeau od-bandeau" role="status">
@@ -300,22 +304,24 @@ export function OngletApprenants({ sessionId, titreSession, onModifie, lectureSe
         </div>
       )}
       {message && <p className="oa-message" role="alert">{message}</p>}
-      <table className="oa-table">
+      <table className="ap-table">
         <thead>
-          <tr><th scope="col" aria-label="Initiales" /><th scope="col">Nom</th><th scope="col">Inscrit via</th><th scope="col" aria-label="Actions" /></tr>
+          <tr><th scope="col">Apprenant</th><th scope="col"><span className="ap-cache">Actions</span></th></tr>
         </thead>
         <tbody>
-          {donnees.apprenants.map((a) => {
-            const via = inscritVia(a)
-            return (
+          {donnees.apprenants.map((a) => (
               <tr key={a.id}>
-                <td className="oa-col-avatar"><span className={`ns-avatar ns-av${a.id % 5} oa-avatar`} aria-hidden="true">{initiales(a)}</span></td>
-                <td><b>{nomComplet(a)}</b><span>{a.email}</span></td>
-                <td><b>{via.titre}</b>{via.detail && <span>{via.detail}</span>}</td>
-                <td className="oa-col-actions">{!lectureSeule && <MenuLigne apprenant={a} onRetirer={demanderRetrait} />}</td>
+                <td>
+                  <div className="ap-qui">
+                    <span className={`ap-initiales ap-deg${a.id % 6}`} aria-hidden="true">{initiales(a)}</span>
+                    <span className="ap-textes"><b>{nomComplet(a)}</b><span>{a.email}</span></span>
+                  </div>
+                </td>
+                <td className="ap-col-actions">
+                  {!lectureSeule && <MenuLigne apprenant={a} onRetirer={demanderRetrait} classe="ap-points" corbeille />}
+                </td>
               </tr>
-            )
-          })}
+          ))}
         </tbody>
       </table>
       {succes?.note && <p className="ar-historique">{succes.note}</p>}

@@ -1,19 +1,17 @@
-import { useState } from 'react'
 import Icone from '../components/Icone'
 import { BoutonFichier } from './ChoixFichier'
-import { useBloquerOuvertureFichier, useDepotFichier } from './depotFichier'
+import { useDepotFichier } from './depotFichier'
 import { importerUnFichier } from './fichierEnvoi'
-import { FenetreDateEnvoi } from './FenetreDateEnvoi'
+import { useAjoutElement } from './ajoutElement'
 import {
-  aEnvoyer, classeStatut, dateHeurePassee, delaiEnvoi, etatEnvoi, groupesDestinataires, maintenantParis, libelleMode, nombreEnvois, partiesFrise,
+  aEnvoyer, classeStatut, delaiEnvoi, etatEnvoi, groupesDestinataires, maintenantParis, libelleMode, nombreEnvois, partiesFrise,
 } from './regleEnvoi'
 import { aussiEnvoye } from './regleArrivee'
 import {
-  bandeauAttente, categoriesVides, conseilleeDepassee, enAttente, estBloque, lendemain, libelleAttente, libelleBlocage,
+  bandeauAttente, categoriesVides, conseilleeDepassee, enAttente, estBloque, libelleAttente, libelleBlocage,
 } from './reglePlanType'
 import { compteur, pastilleReponses } from './regleQuestionnaires'
-import { compteurQuiz, pastilleQuiz } from './regleQuiz'
-import { ajouterElementEnvoi, dateFr } from './serviceApi'
+import { dateFr } from './serviceApi'
 
 // SCRUM-177 : carte « Envois programmés · N envois », frise verticale (choix de la BA) en trois parties toujours affichées
 // (avant, pendant, après la formation), envois triés par date puis heure. Une ligne par envoi : date et heure, délai,
@@ -27,36 +25,41 @@ import { ajouterElementEnvoi, dateFr } from './serviceApi'
 // SCRUM-208 : la pastille « Envoyé · 1 échec » ouvre tous les destinataires : `onDestinataires(envoi, null)`.
 // Demande de la BA (onglet Questionnaires, `reponses`) : sur un envoi parti, chaque questionnaire a son compteur
 // « 2 réponses sur 3 » et une pastille (« 1 en attente » / « Toutes les réponses reçues ») ; un clic sur l'un ou l'autre
-// ouvre la fenêtre « Destinataires » de l'envoi. Sans `reponses` (onglet Documents) : rien ne change. SCRUM-278 :
-// `reponses` = 'quiz' (onglet Quiz) : « 2 passés sur 3 », « 1 en attente » / « Tous les quiz passés ».
+// ouvre la fenêtre « Destinataires » de l'envoi. Sans `reponses` (onglet Documents) : rien ne change.
 // SCRUM-199 : envoi parti puis envoyé à un apprenant ajouté en cours de route : « Aussi envoyé à … le JJ/MM ».
 // SCRUM-202 : carte d'un envoi. `depot` : envoi « Document à ajouter » : un fichier glissé sur la carte est mis en
 // évidence puis ajouté comme avec « Importer un fichier » (`onFichier`) ; sinon curseur « interdit »
-function CarteEnvoi({ className, depot, nom, onFichier, children }) {
+export function CarteEnvoi({ className, depot, nom, onFichier, id, children }) {
   const { survol, gestionnaires } = useDepotFichier(depot, onFichier)
   return (
-    <li className={`${className}${survol ? ' pt-survol' : ''}`} aria-label={nom ? `Envoi « ${nom} »` : undefined} {...gestionnaires}>
+    <li id={id} className={`${className}${survol ? ' pt-survol' : ''}`} aria-label={nom ? `Envoi « ${nom} »` : undefined} {...gestionnaires}>
       {children}
     </li>
   )
 }
 
 // « Envoyer », stylo et corbeille d'un envoi pas encore parti (`envoyable` : ni « Document à ajouter » ni bloqué)
-function ActionsEnvoi({ envoi, envoyable, onEnvoyer, onModifier, onSupprimer }) {
+// `variante` : « frise » (onglet Questionnaires) ou « tableau » (onglet Documents, maquette XE6 : icône d'envoi, vert canard)
+const STYLES_ACTIONS = {
+  frise: { boite: 'fe-actions', envoyer: 'fe-envoyer', icone: 'fe-icone', supprimer: 'fe-supprimer', taille: 15, suffixe: '' },
+  tableau: { boite: 'te-boutons', envoyer: 'te-envoyer', icone: 'te-icone', supprimer: 'te-supprimer', taille: 16, suffixe: ' l’envoi' },
+}
+export function ActionsEnvoi({ envoi, envoyable, onEnvoyer, onModifier, onSupprimer, variante = 'frise' }) {
   const quand = `${dateFr(envoi.date)} à ${envoi.heure}`
+  const s = STYLES_ACTIONS[variante]
   return (
-    <span className="fe-actions">
+    <span className={s.boite}>
       {envoyable && (
-        <button type="button" className="fe-envoyer" aria-label={`Envoyer l’envoi du ${quand}`} onClick={() => onEnvoyer(envoi)}>
-          Envoyer
+        <button type="button" className={s.envoyer} aria-label={`Envoyer l’envoi du ${quand}`} onClick={() => onEnvoyer(envoi)}>
+          {variante === 'tableau' && <Icone nom="envoi" taille={15} />}Envoyer
         </button>
       )}
-      <button type="button" className="fe-icone" aria-label={`Modifier l’envoi du ${quand}`} title="Modifier" onClick={() => onModifier(envoi)}>
-        <Icone nom="pen" taille={15} />
+      <button type="button" className={s.icone} aria-label={`Modifier l’envoi du ${quand}`} title={`Modifier${s.suffixe}`} onClick={() => onModifier(envoi)}>
+        <Icone nom="pen" taille={s.taille} />
       </button>
-      <button type="button" className="fe-icone fe-supprimer" aria-label={`Supprimer l’envoi du ${quand}`} title="Supprimer"
+      <button type="button" className={`${s.icone} ${s.supprimer}`} aria-label={`Supprimer l’envoi du ${quand}`} title={`Supprimer${s.suffixe}`}
               onClick={() => onSupprimer(envoi)}>
-        <Icone nom="trash" taille={15} />
+        <Icone nom="trash" taille={s.taille} />
       </button>
     </span>
   )
@@ -71,7 +74,7 @@ function QuoiEnvoi({ envoi, etat, incomplet, reponses, session, onOuvrir, onDest
     return (
       <ul className="fe-quoi fe-reponses" aria-label="Réponses aux questionnaires">
         {envoi.elements.map((el, i) => (
-          <QuestionnaireRepondu key={`${el.type}-${el.reference}`} envoi={envoi} element={el} numero={i + 1} quiz={reponses === 'quiz'}
+          <QuestionnaireRepondu key={`${el.type}-${el.reference}`} envoi={envoi} element={el} numero={i + 1}
                                 onOuvrir={onOuvrir} onDestinataires={onDestinataires} />
         ))}
       </ul>
@@ -106,15 +109,15 @@ function StatutEnvoi({ envoi, etat, onDestinataires }) {
   return etat.texte ? <p className={`fe-statut ${classeStatut(etat)}`}>{etat.texte}</p> : null
 }
 
-function QuestionnaireRepondu({ envoi, element, numero, quiz, onOuvrir, onDestinataires }) {
-  const pastille = quiz ? pastilleQuiz(element) : pastilleReponses(element)
+function QuestionnaireRepondu({ envoi, element, numero, onOuvrir, onDestinataires }) {
+  const pastille = pastilleReponses(element)
   return (
     <li>
       <button type="button" className="fe-document" onClick={() => onOuvrir(envoi, numero)}>{element.nom}</button>
       {element.attendus > 0 && (
         <>
           {' · '}
-          <button type="button" className="fe-destinataires" onClick={() => onDestinataires(envoi, null)}>{quiz ? compteurQuiz(element) : compteur(element)}</button>
+          <button type="button" className="fe-destinataires" onClick={() => onDestinataires(envoi, null)}>{compteur(element)}</button>
           <button type="button" className={`app-pastille fe-pastille ${pastille.classe}`} onClick={() => onDestinataires(envoi, null)}>
             {pastille.texte}
           </button>
@@ -135,22 +138,8 @@ function QuestionnaireRepondu({ envoi, element, numero, quiz, onOuvrir, onDestin
 export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir, onEnvoyer, onDestinataires, reponses = false,
   attente = 'DOCUMENT', onRemplacer = () => {}, onMessage = () => {}, lectureSeule = false }) {
   const maintenant = maintenantParis()
-  const [dateDemandee, setDateDemandee] = useState(null) // { envoi, element }
-  useBloquerOuvertureFichier() // fichier lâché à côté d'une carte : pas ouvert par le navigateur
+  const { choisi, fenetreDate } = useAjoutElement(session, maintenant, onRemplacer, onMessage)
   const bandeau = lectureSeule ? null : bandeauAttente(envois, attente)
-
-  async function ajouter(envoi, element, date = null) {
-    try {
-      const corps = { type: element.type, reference: element.reference, ...(date ? { date: date.date, heure: date.heure } : {}) }
-      onRemplacer(await ajouterElementEnvoi(session.id, envoi.id, corps))
-    } catch (e) {
-      onMessage(e.message)
-    }
-  }
-  function choisi(envoi, element) {
-    if (dateHeurePassee(envoi.date, envoi.heure, maintenant)) setDateDemandee({ envoi, element })
-    else void ajouter(envoi, element)
-  }
   return (
     <section className="fe-carte" aria-labelledby="fe-titre">
       <h2 id="fe-titre">{lectureSeule ? 'Envois' : 'Envois programmés'} <span className="fe-nombre">· {nombreEnvois(envois.length)}</span></h2>
@@ -207,15 +196,7 @@ export function FriseEnvois({ envois, session, onModifier, onSupprimer, onOuvrir
           </li>
         ))}
       </ol>
-      {dateDemandee && (
-        <FenetreDateEnvoi nomEnvoi={dateDemandee.envoi.nom_plan || dateDemandee.element.nom} {...lendemain(maintenant)}
-                          proposee={lendemain(maintenant)} onAnnuler={() => setDateDemandee(null)}
-                          onValider={(date, heure) => {
-                            const { envoi, element } = dateDemandee
-                            setDateDemandee(null)
-                            void ajouter(envoi, element, { date, heure })
-                          }} />
-      )}
+      {fenetreDate}
     </section>
   )
 }

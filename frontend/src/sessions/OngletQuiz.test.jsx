@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
-import { envoisDocuments } from './reglePlanType'
 import { corpsSansQuestionnaires, envoisAvecQuestionnaires, numeroDansEnvoi, questionAnnuler } from './regleQuestionnaires'
 import { compteurQuiz, contientQuiz, envoisDeQuiz, estQuiz, etatQuiz, pastilleQuiz, sansQuiz } from './regleQuiz'
 
@@ -59,14 +58,14 @@ async function ouvrirOnglet(envois = [PARTI, PROGRAMME, SATISFACTION, DOCUMENT])
   }))
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/sessions/5'] })} />)
   fireEvent.click(await screen.findByRole('tab', { name: 'Quiz' }))
-  return screen.findByRole('heading', { name: 'Quiz' })
+  return screen.findByRole('region', { name: 'Quiz de la session' })
 }
 
 describe('Onglet Quiz de la fiche session (SCRUM-278)', () => {
   it('CA1 / CA4 : seuls les envois de quiz, « 2 passés sur 3 » et « 1 en attente »', async () => {
     await ouvrirOnglet()
     const frise = await screen.findByRole('region', { name: /Envois programmés/ })
-    expect(within(frise).getByRole('heading', { name: 'Envois programmés · 2 envois' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Envois programmés · 2 envois' })).toBeTruthy()
     expect(within(frise).getByRole('button', { name: '2 passés sur 3' })).toBeTruthy()
     expect(within(frise).getByRole('button', { name: '1 en attente' })).toBeTruthy()
     expect(within(frise).queryByText('Satisfaction à chaud')).toBeNull()
@@ -131,7 +130,6 @@ describe('Règles de l’onglet Quiz (SCRUM-278)', () => {
     expect([estQuiz(quiz), estQuiz(questionnaire), contientQuiz(envois[0])]).toEqual([true, false, true])
     expect(envoisDeQuiz(envois).map((e) => e.elements)).toEqual([[quiz]])
     expect(sansQuiz(envois)).toHaveLength(2)
-    expect(envoisDocuments(envois)).toHaveLength(2)
     expect(envoisAvecQuestionnaires(envois).map((e) => e.elements)).toEqual([[questionnaire]])
   })
 

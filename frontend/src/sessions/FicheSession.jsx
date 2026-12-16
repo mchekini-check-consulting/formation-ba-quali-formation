@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { BandeauSessionAnnulee, FenetreAnnulerSession, MenuSession } from './AnnulationSession'
+import { OngletApercu } from './OngletApercu'
 import { OngletApprenants } from './OngletApprenants'
 import { OngletEmargement } from '../emargement/OngletEmargement'
 import { OngletDocuments } from './OngletDocuments'
@@ -18,7 +19,7 @@ import { OngletFormateurs } from './OngletFormateurs'
 import { OngletPlanning } from './OngletPlanning'
 import { PanneauModifierSession } from './PanneauModifierSession'
 import { estAnnulee, messageAnnulation } from './regleAnnulation'
-import { datesEtLieu, ONGLETS_FICHE, resumeParticipants } from './regleFiche'
+import { ONGLETS_FICHE, pastillesEnTete } from './regleFiche'
 import { dateFr, envoisSession, ficheSession } from './serviceApi'
 import './sessions.css'
 
@@ -108,24 +109,35 @@ function Fiche({ id }) {
   const annulee = estAnnulee(session)
   return (
     <div className="wrap fs-page">
-      <Retour />
-      <header className="fs-tete">
-        <div className="ms-titre">
+      {/* Maquette L3 : en-tête clair (« ‹ Sessions » et petit titre « • SESSION », intitulé, pastilles d'information,
+          actions à droite) */}
+      <header className="fs-bandeau">
+        <div className="fs-bandeau-texte">
+          <div className="fs-bandeau-haut">
+            <Link className="fs-bandeau-retour" to="/sessions"><Icone nom="gauche" taille={13} epaisseur={2.4} />Sessions</Link>
+            <span className="fs-petit-titre">Session</span>
+          </div>
           <h1>{session.formation_intitule}{annulee && <span className="pill fs-badge-annulee">Annulée</span>}</h1>
-          {/* SCRUM-32 : session annulée en lecture seule : ni « Modifier la session », ni menu « ⋯ » */}
-          {!annulee && (
-            <span className="fs-tete-actions">
-              <button type="button" className="btn btn-line ms-modifier" onClick={() => { setConfirmation(null); setModification(true) }}>
-                Modifier la session
-              </button>
-              <MenuSession session={session} onAnnuler={() => { setConfirmation(null); setAnnulation(true) }} />
-            </span>
-          )}
+          <ul className="fs-infos" aria-label="Informations de la session">
+            {pastillesEnTete(session).map((p) => (
+              <li key={p.cle} className={`fs-info fs-info-${p.cle}`}>
+                {p.nombre === undefined
+                  ? <span className="fs-info-ic" aria-hidden="true"><Icone nom={p.icone} taille={11} epaisseur={2.6} /></span>
+                  : <><span className="fs-info-n">{p.nombre}</span>{' '}</>}
+                {p.texte}
+              </li>
+            ))}
+          </ul>
         </div>
-        <p className="fs-ligne">{datesEtLieu(session)}</p>
-        <p className="fs-ligne fs-infos">
-          {resumeParticipants(session).map((texte, i) => <span key={i}>{texte}</span>)}
-        </p>
+        {/* SCRUM-32 : session annulée en lecture seule : ni « Modifier la session », ni menu « ⋯ » */}
+        {!annulee && (
+          <span className="fs-tete-actions">
+            <button type="button" className="fs-modifier" onClick={() => { setConfirmation(null); setModification(true) }}>
+              <Icone nom="pen" taille={15} epaisseur={2.2} />Modifier la session
+            </button>
+            <MenuSession session={session} onAnnuler={() => { setConfirmation(null); setAnnulation(true) }} />
+          </span>
+        )}
       </header>
       {confirmation && (
         <div className="sp-bandeau ms-confirmation" role="status">
@@ -134,10 +146,10 @@ function Fiche({ id }) {
         </div>
       )}
       <div className="fs-onglets" role="tablist" aria-label="Session">
-        {ONGLETS_FICHE.map(({ cle, titre, nombre }) => (
+        {ONGLETS_FICHE.map(({ cle, titre }) => (
           <button type="button" role="tab" key={cle} id={`fs-onglet-${cle}`} aria-selected={onglet === cle}
                   aria-controls="fs-panneau" className={`fs-onglet${onglet === cle ? ' actif' : ''}`} onClick={() => { setOnglet(cle); setAjoutAOuvrir(false) }}>
-            {titre}{nombre && <span className="fs-nombre">{nombre(session)}</span>}
+            {titre}
           </button>
         ))}
       </div>
@@ -145,6 +157,7 @@ function Fiche({ id }) {
         {/* SCRUM-32 : bandeau de la session annulée (dans la carte des onglets Documents et Questionnaires) */}
         {annulee && !['documents', 'questionnaires', 'quiz'].includes(onglet) && <BandeauSessionAnnulee session={session} />}
         {/* SCRUM-179 et 180 : après un ajout ou un retrait, l'en-tête et les nombres des onglets sont relus */}
+        {onglet === 'apercu' && <OngletApercu session={session} />}
         {onglet === 'apprenants' && (
           <OngletApprenants sessionId={id} titreSession={session.formation_intitule} onModifie={relire} lectureSeule={annulee} />
         )}
@@ -158,7 +171,7 @@ function Fiche({ id }) {
         {onglet === 'questionnaires' && <OngletQuestionnaires key={`questionnaires-${ajouts}`} session={session} onChoisirPlan={choisirPlan} />}
         {/* SCRUM-278 : résultats des quiz */}
         {onglet === 'quiz' && <OngletQuestionnaires key={`quiz-${ajouts}`} session={session} onChoisirPlan={choisirPlan} quiz />}
-        {!['apprenants', 'formateurs', 'entreprises', 'planning', 'emargement', 'documents', 'questionnaires', 'quiz'].includes(onglet) && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
+        {!['apercu', 'apprenants', 'formateurs', 'entreprises', 'planning', 'emargement', 'documents', 'questionnaires', 'quiz'].includes(onglet) && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
       </div>
       {/* SCRUM-36 : la fiche renvoyée par l'enregistrement remplace l'ancienne : en-tête, nombre de jours de l'onglet
           Planning et planning à jour sans recharger la page */}
@@ -178,7 +191,7 @@ function Fiche({ id }) {
 }
 
 // SCRUM-168 (maquettes SCRUM-168_01 à 04) : fiche d'une session, ouverte depuis la liste des sessions (SCRUM-167).
-// En-tête et 9 onglets ; chaque onglet affiche « Bientôt disponible » (contenu : US suivantes). Changer d'onglet ne
+// Bandeau et 10 onglets (maquette H1) ; Quiz et Suivi des envois affichent « Bientôt disponible » (US suivantes). Changer d'onglet ne
 // recharge pas la page. Remplace la page de la SCRUM-220 (SessionDetail, gardée pour le futur onglet Documents).
 // `key` : une autre session repart de zéro (chargement, onglet « Aperçu »).
 export function FicheSession() {

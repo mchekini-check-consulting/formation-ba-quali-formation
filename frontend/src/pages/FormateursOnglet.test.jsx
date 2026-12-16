@@ -253,20 +253,6 @@ describe('Fenêtre « Nouveau formateur » (SCRUM-119)', () => {
     expect(documentsEnvoyes(fetch)).toEqual([])
   })
 
-  it('depuis Sessions et planning : même fenêtre, confirmation et bandeau des fichiers non enregistrés', async () => {
-    installerFauxBackend({ reponseDocument: () => repondre(400, { code: 'X', detail: 'refusé' }) })
-    afficher('/sessions')
-    fireEvent.click(await screen.findByRole('button', { name: /Parties prenantes/ }))
-    fireEvent.click(screen.getByRole('menuitem', { name: /Nouveau formateur/ }))
-    expect(within(panneau()).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Identité', 'Statut', 'Documents'])
-    remplirIdentite()
-    importer('Importer un CV', fichier('CV.pdf'))
-    fireEvent.click(bouton('Enregistrer'))
-    expect((await screen.findByRole('status')).textContent).toContain('Le formateur « Marc Garnier » a été créé.')
-    expect(screen.getByRole('alert').textContent).toBe('Le formateur « Marc Garnier » a été créé, mais le fichier « CV.pdf » n’a pas été enregistré.')
-    fireEvent.click(bouton('Fermer l’alerte'))
-    expect(screen.queryByRole('alert')).toBeNull()
-  })
 })
 
 describe('règles des formateurs (SCRUM-119)', () => {

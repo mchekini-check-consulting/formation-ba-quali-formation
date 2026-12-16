@@ -1,0 +1,141 @@
+/* SCRUM-280 : tableau de bord (Prototype-tableau-de-bord). Palette : bleu pétrole #0E4A5C, gris ardoise #475569, doré
+   #B7791F ; rouge foncé #B42318 seulement pour les envois en échec ; évolutions aux couleurs de l'Agent IA. */
+
+/* Sélecteur de période, à droite du titre dans la barre du haut */
+.tdb-segments{display:flex;flex-wrap:wrap;gap:2px;padding:3px;border-radius:10px;background:#EEF2F6}
+.tdb-segments button,.tdb-mini button{border:0;background:none;font:inherit;font-weight:500;color:#6B7280;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s}
+.tdb-segments button{height:30px;padding:0 13px;border-radius:7px;font-size:calc(13 * var(--px-texte))}
+.tdb-segments button:hover,.tdb-mini button:hover{color:#0F172A}
+.tdb-segments button.actif,.tdb-mini button.actif{background:#FFFFFF;color:#0E4A5C;font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.1),0 0 0 1px rgba(15,23,42,.04)}
+
+/* Deux colonnes : cartes et graphique à gauche, Qualiopi et actions à droite (400 px vus à l'écran, comme le texte) */
+.tdb-grille{display:grid;grid-template-columns:minmax(0,1fr) calc(400 * var(--px-texte));gap:16px;align-items:stretch}
+.tdb-gauche{display:flex;flex-direction:column;gap:16px;min-width:0}
+.tdb-bloc{background:#FFFFFF;border:1px solid #E7ECF1;border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.04);min-width:0}
+.tdb h2{margin:0;font-size:calc(15 * var(--px-texte));font-weight:600;color:#0F172A;letter-spacing:-.01em}
+
+/* Contour visible au clavier (cartes et boutons) */
+.tdb-carte:focus-visible,.tdb button:focus-visible{outline:2px solid #0E4A5C;outline-offset:2px}
+
+/* Les 3 cartes : icône pleine en haut à gauche, évolution en haut à droite (passe à la ligne plutôt que de sortir) */
+.tdb-cartes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.tdb-carte{display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px 16px;background:#FFFFFF;border:1px solid #E7ECF1;border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:border-color .15s,box-shadow .15s}
+.tdb-carte:hover{border-color:#CBD5E1;box-shadow:0 4px 14px rgba(15,23,42,.06)}
+.tdb-carte-haut{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+.tdb-carte-ic{flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--k);color:#FFFFFF;box-shadow:0 6px 14px color-mix(in srgb,var(--k) 30%,transparent)}
+.tdb-evolution{flex:none;max-width:100%;display:inline-flex;align-items:center;gap:3px;padding:3px 7px;border:1px solid #F0DBFF;border-radius:6px;background:linear-gradient(135deg,#FDF2F8,#F3E8FF);color:#9333EA;font-size:calc(12 * var(--px-texte));font-weight:600;white-space:nowrap}
+.tdb-evolution svg{color:#DB2777}
+.tdb-nombre{margin-top:0;font-size:calc(28 * var(--px-texte));font-weight:650;line-height:1.1;letter-spacing:-.03em;color:#0F172A;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tdb-nombre small{margin-left:3px;font-size:.5em;font-weight:500;color:#94A3B8}
+.tdb-carte-titre{margin-top:0;font-size:calc(13 * var(--px-texte));font-weight:500;color:#64748B}
+/* SCRUM-281 : états des cartes de taux. « Nouveau » (RG07) : pastille de l'évolution ; « provisoire » (RG09) et « Aucune
+   session sur la période » (RG08) sous le taux ; chargement : attente discrète (valeurs grisées ou barre pâle) */
+.tdb-provisoire,.tdb-note{margin-top:0;display:flex;align-items:center;gap:4px;min-width:0;font-size:calc(12 * var(--px-texte));color:#94A3B8;overflow-wrap:anywhere}
+.tdb-provisoire{font-style:italic}
+.tdb-provisoire svg{flex:none}
+.tdb-note.erreur{color:#B42318}
+.tdb-sans-valeur{color:#94A3B8}
+.tdb-carte.en-attente .tdb-nombre,.tdb-carte.en-attente .tdb-evolution{opacity:.45;transition:opacity .2s}
+.tdb-attente{display:flex;align-items:center;height:calc(31 * var(--px-texte))}
+.tdb-attente span{display:block;width:60%;max-width:110px;height:calc(22 * var(--px-texte));border-radius:8px;background:linear-gradient(90deg,#F1F5F9,#E2E8F0,#F1F5F9);background-size:200% 100%;animation:tdb-attente 1.2s ease-in-out infinite}
+@keyframes tdb-attente{from{background-position:100% 0}to{background-position:-100% 0}}
+@media (prefers-reduced-motion:reduce){.tdb-attente span{animation:none}}
+
+/* Graphique : titre, sous-titre et bouton « Chiffre d'affaires / Nombre de sessions » */
+.tdb-graphique{flex:1;display:flex;flex-direction:column}
+.tdb-graphique-tete{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:18px 22px 0}
+.tdb-graphique-ic{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#EEF6F8;color:#0E4A5C}
+.tdb-graphique-titres{flex:1 1 240px;min-width:0}
+.tdb-graphique-titres p{margin:2px 0 0;font-size:calc(12.5 * var(--px-texte));color:#64748B}
+.tdb-mini{flex:none;display:flex;gap:2px;margin-left:auto;padding:2px;border-radius:9px;background:#EEF2F6}
+.tdb-mini button{height:26px;padding:0 10px;border-radius:7px;font-size:calc(12 * var(--px-texte))}
+/* La courbe remplit la hauteur du cadre (aussi haut que la colonne de droite) ; dessin à la taille réelle du cadre */
+.tdb-graphique-dessin{position:relative;flex:1;min-height:200px;margin:4px 18px 12px}
+.tdb-courbe{position:absolute;inset:0;display:block;width:100%;height:100%}
+.tdb-courbe text{font-size:calc(12 * var(--px-texte));font-weight:600;fill:#334155}
+.tdb-courbe .tdb-mois{font-size:calc(12.5 * var(--px-texte));font-weight:500;fill:#94A3B8}
+.tdb-courbe .tdb-mois.actuel{font-weight:600;fill:#334155}
+.tdb-courbe .tdb-prevu text{fill:#0D9488}
+
+/* Colonne de droite */
+.tdb-droite{display:flex;flex-direction:column;overflow:hidden}
+.tdb-qualiopi{margin:14px 14px 0;padding:12px 14px;border:1px solid #D6E6EC;border-radius:16px;background:linear-gradient(160deg,#F3F8FA 0%,#FFFFFF 70%);box-shadow:0 6px 18px rgba(15,118,110,.08)}
+.tdb-qualiopi-tete,.tdb-actions-tete{display:flex;align-items:center;gap:12px}
+.tdb-qualiopi-tete h2{white-space:nowrap;font-size:calc(15.5 * var(--px-texte));font-weight:650}
+.tdb-qualiopi-tete small,.tdb-actions-tete small{display:block;font-size:calc(12 * var(--px-texte));color:#64748B}
+.tdb-qualiopi-ic{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:#0E4A5C;color:#FFFFFF;box-shadow:0 6px 14px rgba(15,118,110,.3)}
+.tdb-etiquette{margin-left:auto;padding:4px 10px;border-radius:20px;background:#DCEEF2;color:#0E4A5C;font-size:calc(11.5 * var(--px-texte));font-weight:600;white-space:nowrap}
+.tdb-qualiopi-milieu{display:flex;align-items:center;gap:20px;margin-top:10px}
+/* SCRUM-283 : étiquette « À renforcer » en orange (RG34) ; attente et erreur du calcul dans le bloc */
+.tdb-etiquette.renforcer{background:#FFEDD5;color:#C2410C}
+/* Sans ligne « Formations incomplètes » (RG35) : même espace et même filet avant « Actions à traiter » */
+.tdb-qualiopi + .tdb-actions{margin-top:14px;border-top:1px solid #EEF2F6}
+.tdb-qualiopi-etat{margin:10px 0 4px;font-size:calc(13 * var(--px-texte));color:#94A3B8}
+.tdb-qualiopi-etat.erreur{color:#B42318}
+.tdb-anneau{position:relative;flex:none;display:grid;place-items:center}
+/* Anneau de 80 px vus à l'écran (comme les textes) : « 75 % » et « conforme » restent à l'intérieur */
+.tdb-anneau svg{width:calc(80 * var(--px-texte));height:calc(80 * var(--px-texte))}
+.tdb-anneau-texte{position:absolute;text-align:center}
+.tdb-anneau-texte b{display:block;font-size:calc(20 * var(--px-texte));font-weight:700;line-height:1;letter-spacing:-.02em;color:#0F172A}
+.tdb-anneau-texte span{font-size:calc(11 * var(--px-texte));color:#64748B}
+.tdb-qualiopi-chiffres{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.tdb-qualiopi-chiffres div{display:flex;align-items:baseline;gap:8px;padding:8px 12px;border:1px solid #EEF2F6;border-radius:10px;background:#FFFFFF}
+.tdb-qualiopi-chiffres b{font-size:calc(20 * var(--px-texte));font-weight:700;color:#0E4A5C}
+.tdb-qualiopi-chiffres b.orange{color:#C2410C}
+.tdb-qualiopi-chiffres span{min-width:0;font-size:calc(12.5 * var(--px-texte));color:#475569}
+
+/* Lignes d'action (et « Formations incomplètes ») */
+.tdb-liste{list-style:none;margin:0;padding:14px;display:flex;flex-direction:column;gap:6px}
+.tdb-incompletes{padding:12px 14px 16px;border-bottom:1px solid #EEF2F6}
+.tdb-action{display:flex;align-items:center;gap:12px;padding:9px 12px;border:1px solid #F1F5F9;border-radius:12px;transition:border-color .15s,background .15s}
+.tdb-action:hover{border-color:var(--c);background:var(--f)}
+.tdb-action.urgent{background:#FEF3F2;border-color:#FECACA}
+.tdb-incompletes .tdb-action{background:#F8FAFC;border-color:#EEF2F6}
+.tdb-action-ic{flex:none;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:var(--f);color:var(--c)}
+.tdb-action-nb{flex:none;min-width:18px;text-align:center;font-size:calc(18 * var(--px-texte));font-weight:700;color:var(--c)}
+.tdb-action-texte{flex:1;min-width:0}
+.tdb-action-texte b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(13.5 * var(--px-texte));font-weight:600;color:#0F172A}
+.tdb-action-texte small{font-size:calc(12 * var(--px-texte));color:#64748B}
+.tdb-action-btn{flex:none;display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border:0;border-radius:8px;background:var(--c);color:#FFFFFF;font:inherit;font-size:calc(12 * var(--px-texte));font-weight:600;white-space:nowrap;cursor:pointer}
+.tdb-action-btn:hover{filter:brightness(.92)}
+.tdb-incompletes .tdb-action-btn{background:#0F172A}
+.tdb-actions-tete{padding:12px 18px;background:#F8FAFC;border-bottom:1px solid #EEF2F6}
+.tdb-actions-ic{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:#FFFFFF;color:#B42318;box-shadow:0 2px 6px rgba(225,29,72,.15)}
+.tdb-total{margin-left:auto;font-size:calc(24 * var(--px-texte));font-weight:700;color:#B42318}
+
+/* SCRUM-282 : attente, erreur et « Tout est à jour » dans le bloc des actions ; fenêtre qui liste les éléments d'une ligne */
+.tdb-actions-etat{margin:0;padding:18px 20px;font-size:calc(13 * var(--px-texte));color:#94A3B8}
+.tdb-actions-etat.erreur{color:#B42318}
+.tdb-total.a-jour{color:#15803D}
+.tdb-a-jour{margin:14px;padding:16px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px dashed #BBF7D0;border-radius:12px;background:#F0FDF4;color:#15803D;font-size:calc(14 * var(--px-texte));font-weight:600}
+.tdb-fenetre{max-width:520px;gap:12px}
+.tdb-fenetre p{font-size:calc(13 * var(--px-texte));color:#64748B}
+.tdb-fenetre-tete{display:flex;align-items:center;gap:12px}
+.tdb-fenetre-tete h2{flex:1;min-width:0;font-size:calc(17 * var(--px-texte))}
+.tdb-fenetre-fermer{flex:none;width:32px;height:32px;border:0;border-radius:8px;background:none;color:#64748B;display:grid;place-items:center;cursor:pointer}
+.tdb-fenetre-fermer:hover{background:#F1F5F9;color:#0F172A}
+.tdb-fenetre-liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow-y:auto}
+.tdb-fenetre-liste button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 12px;border:1px solid #E7ECF1;border-radius:12px;background:#FFFFFF;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.tdb-fenetre-liste button:hover{border-color:#0E4A5C;background:#F8FAFC}
+.tdb-fenetre-liste button:focus-visible,.tdb-fenetre-fermer:focus-visible{outline:2px solid #0E4A5C;outline-offset:2px}
+.tdb-fenetre-liste b{min-width:0;font-size:calc(14 * var(--px-texte));color:#0F172A;overflow-wrap:anywhere}
+.tdb-fenetre-dates{font-size:calc(12 * var(--px-texte));color:#64748B;white-space:nowrap}
+.tdb-fenetre-detail{grid-column:1/-1;font-size:calc(12.5 * var(--px-texte));color:#475569;overflow-wrap:anywhere}
+
+/* Écrans plus étroits : la colonne de droite passe sous le graphique, puis les cartes l'une sous l'autre */
+/* Sur un seul écran (SCRUM-280, corrections) : au-dessus de 1180 px, la page prend exactement la hauteur de la fenêtre
+   (avec l'échelle) ; la grille prend tout ce qui reste sous la barre du haut, les deux colonnes ont cette hauteur. Le
+   graphique prend la hauteur restante sous les cartes ; si les actions ne tiennent pas, seule leur liste défile (l'en-tête
+   « Actions à traiter » reste en place), jamais la page. En dessous de 1180 px (une colonne) : la page défile, comme avant. */
+@media (min-width:1181px){
+  .contenu:has(> .tdb){display:flex;flex-direction:column;height:calc(100vh / var(--echelle));padding-bottom:16px}
+  .contenu:has(> .tdb)>.topbar{flex:none}
+  .tdb{flex:1;min-height:0;display:flex;flex-direction:column}
+  .tdb-grille{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+  .tdb-gauche,.tdb-droite{min-height:0}
+  .tdb-qualiopi,.tdb-incompletes,.tdb-actions-tete{flex:none}
+  .tdb-actions{flex:1;min-height:0;display:flex;flex-direction:column}
+  .tdb-actions .tdb-liste{flex:1;min-height:0;overflow-y:auto}
+}
+@media (max-width:1180px){.tdb-grille{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.tdb-cartes{grid-template-columns:minmax(0,1fr)}.tdb-qualiopi-milieu,.tdb-qualiopi-tete{flex-wrap:wrap}.tdb-qualiopi-tete h2,.tdb-action-texte b{white-space:normal}.tdb-etiquette{margin-left:54px}}

@@ -218,7 +218,7 @@ describe('Se connecter : connexion mémorisée (session)', () => {
     expect(fetchMock.mock.calls[0][1].credentials).toBe('include')
   })
 
-  it('après la connexion, Sessions et planning s’affiche avec le message de bienvenue et le profil du compte (SCRUM-19 CA1)', async () => {
+  it('après la connexion, le Tableau de bord s’affiche avec le message de bienvenue et le profil du compte (SCRUM-19 CA1, SCRUM-280)', async () => {
     // POST /auth/login et GET /auth/moi : le compte ; GET /sessions/ : aucune session
     fetchMock.mockImplementation(async (url) => (url.endsWith('/sessions/')
       ? { ok: true, status: 200, json: async () => [] }
@@ -226,9 +226,12 @@ describe('Se connecter : connexion mémorisée (session)', () => {
     const router = afficher()
     seConnecter()
     expect(await screen.findByText('Vous êtes connecté. Bienvenue sur Quali-formation !', {}, { timeout: 3000 })).toBeTruthy()
-    expect(router.state.location.pathname).toBe('/sessions')
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Sessions')
-    expect(screen.getByRole('navigation', { name: 'Menu principal' })).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/tableau-de-bord')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Bonjour/)
+    // « Tableau de bord » en surbrillance dans le menu ; le lien « Sessions » est toujours là
+    const menu = screen.getByRole('navigation', { name: 'Menu principal' })
+    expect(within(menu).getByRole('link', { name: 'Tableau de bord' }).getAttribute('aria-current')).toBe('page')
+    expect(within(menu).getByRole('link', { name: /^Sessions/ }).getAttribute('href')).toBe('/sessions')
     await vi.waitFor(() => expect(document.querySelector('.avatar')?.textContent).toBe('RE'))
   })
 
