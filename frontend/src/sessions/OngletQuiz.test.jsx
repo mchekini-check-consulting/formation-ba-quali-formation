@@ -159,3 +159,17 @@ describe('Couleurs des pastilles (SCRUM-172 / 278)', () => {
     expect(css.match(/--c-pastille-orange:#FDBA74/g)).toHaveLength(2) // les deux thèmes sombres
   })
 })
+
+describe('Frise des envois en mode quiz (SCRUM-278)', () => {
+  it('envoi de quiz parti : « 2 passés sur 3 » et « 1 en attente », qui ouvrent les destinataires', async () => {
+    const { FriseEnvois } = await import('./FriseEnvois')
+    const onDestinataires = vi.fn()
+    const parti = { ...PROGRAMME, statut: 'ENVOYE', depart: { date: '2026-12-01', heure: '09:00' },
+      elements: [{ type: 'QUESTIONNAIRE', reference: '12', nom: 'Quiz Excel', quiz: true, reponses: 2, attendus: 3 }] }
+    render(<FriseEnvois envois={[parti]} session={{ id: 5, date_debut: '2026-12-07', date_fin: '2026-12-11' }} reponses="quiz"
+                        onModifier={vi.fn()} onSupprimer={vi.fn()} onOuvrir={vi.fn()} onEnvoyer={vi.fn()} onDestinataires={onDestinataires} />)
+    fireEvent.click(screen.getByRole('button', { name: '2 passés sur 3' }))
+    fireEvent.click(screen.getByRole('button', { name: '1 en attente' }))
+    expect(onDestinataires).toHaveBeenCalledTimes(2)
+  })
+})
