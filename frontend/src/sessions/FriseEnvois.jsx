@@ -8,7 +8,7 @@ import {
 } from './regleEnvoi'
 import { aussiEnvoye } from './regleArrivee'
 import {
-  bandeauAttente, categoriesVides, conseilleeDepassee, enAttente, estBloque, libelleAttente, libelleBlocage,
+  attenteDe, bandeauAttente, categoriesVides, conseilleeDepassee, enAttente, estBloque, libelleAttente, libelleBlocage,
 } from './reglePlanType'
 import { compteur, pastilleReponses } from './regleQuestionnaires'
 import { compteurQuiz, pastilleQuiz } from './regleQuiz'
@@ -86,7 +86,7 @@ function QuoiEnvoi({ envoi, etat, incomplet, reponses, session, onOuvrir, onDest
     return (
       <p className="fe-quoi fe-quoi-attente">
         <b>{envoi.nom_plan}</b>
-        <BoutonFichier session={session} attente={envoi.attente} nomEnvoi={envoi.nom_plan} onErreur={onMessage} onChoisi={onChoisi} />
+        <BoutonFichier session={session} attente={attenteDe(envoi)} nomEnvoi={envoi.nom_plan} onErreur={onMessage} onChoisi={onChoisi} />
       </p>
     )
   }

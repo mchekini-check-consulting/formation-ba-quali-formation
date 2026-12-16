@@ -7,7 +7,7 @@ import {
   aEnvoyer, groupesDestinataires, heureFr, idLigneEnvoi, libelleModeTableau, maintenantParis, nombreEnvois, partiesFrise, pastilleEnvoi,
 } from './regleEnvoi'
 import { aussiEnvoye } from './regleArrivee'
-import { categoriesVides, conseilleeDepassee, enAttente, estBloque } from './reglePlanType'
+import { attenteDe, categoriesVides, conseilleeDepassee, enAttente, estBloque } from './reglePlanType'
 import { compteur, pastilleReponses } from './regleQuestionnaires'
 import { compteurQuiz, pastilleQuiz } from './regleQuiz'
 import { dateFr } from './serviceApi'
@@ -64,7 +64,7 @@ function Documents({ envoi, incomplet, reponses, session, onOuvrir, onDestinatai
     return (
       <span className="te-noms">
         <span className="te-nom">{envoi.nom_plan}</span>
-        <BoutonFichier session={session} attente={envoi.attente} nomEnvoi={envoi.nom_plan} onErreur={onMessage} onChoisi={onChoisi}
+        <BoutonFichier session={session} attente={attenteDe(envoi)} nomEnvoi={envoi.nom_plan} onErreur={onMessage} onChoisi={onChoisi}
                        classe="te-ajouter" />
       </span>
     )

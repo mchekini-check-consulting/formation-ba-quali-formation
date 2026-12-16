@@ -51,3 +51,19 @@ export const lienNouveauFormulaireFormation = (formation, type) => `${lienDossie
 
 // SCRUM-275 : nombre d'une tuile de l'accueil : « 1 modèle », « 9 modèles », « 0 quiz »
 export const texteNombre = (nombre, [singulier, pluriel]) => `${nombre} ${nombre === 1 ? singulier : pluriel}`
+
+// Rubriques de la Bibliothèque (RG29)
+// SCRUM-275 : `mot` : le mot du nombre (singulier, pluriel) ; `couleur` : couleur de la carte (vert, bleu, violet)
+// Accueil-Bibliotheque-nouveau : une phrase, des exemples en pastilles et le lien du bas (`voir`, `creer` si 0)
+// SCRUM-284 : partagées avec « Choisir dans mes modèles » (fiche session, `type` : type des éléments de la rubrique)
+export const RUBRIQUES = [
+  { libelle: 'Documents types', lien: LIEN_DOCUMENTS_TYPES, type: 'DOCUMENT', icone: 'doc', mot: ['modèle', 'modèles'], couleur: 'vert',
+    texte: 'Les documents officiels de vos formations, déjà conformes Qualiopi.',
+    exemples: ['Convention', 'Contrat', 'Convocation', 'Attestation'], voir: 'Voir les documents' },
+  { libelle: 'Questionnaires', lien: LIEN_QUESTIONNAIRES, type: 'QUESTIONNAIRE', icone: 'questionnaire', mot: ['questionnaire', 'questionnaires'],
+    couleur: 'bleu', texte: 'Pour recueillir l’avis des apprenants, des clients et des financeurs.',
+    exemples: ['Analyse du besoin', 'Satisfaction à chaud', 'À froid'], voir: 'Voir les questionnaires' },
+  { libelle: 'Quiz', lien: LIEN_QUIZ, type: 'QUIZ', icone: 'quiz', mot: ['quiz', 'quiz'], couleur: 'violet',
+    texte: 'Pour évaluer les acquis en début et en fin de formation.',
+    exemples: ['Positionnement', 'Évaluation finale'], voir: 'Voir les quiz', creer: 'Créer un premier quiz' },
+]

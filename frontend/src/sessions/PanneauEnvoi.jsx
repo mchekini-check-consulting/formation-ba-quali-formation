@@ -2,14 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import Modal, { ConfirmDialog } from '../components/Modal'
-import { dossierFormation, listerFormulaires, listerModeles } from '../modeles/serviceApi'
 import {
-  ACCEPT_IMPORT, avertissementContrat, blocageConventionContrat, CATEGORIES, cleDestinataire, cleElement, corpsEnvoi, destinatairesActuels, elementsBibliotheque, envoiComplet, etapesVisibles,
+  ACCEPT_IMPORT, avertissementContrat, blocageConventionContrat, CATEGORIES, cleDestinataire, cleElement, corpsEnvoi, destinatairesActuels, envoiComplet, etapesVisibles,
   filtrerElements, filtrerInscrits, HEURE_PAR_DEFAUT, inscritsParCategorie, messageSansEmail, MODES_ENVOI,
   dateHeurePassee, maintenantParis, MESSAGE_DATE_PASSEE, saisieDepuisEnvoi, sousTitreEnvoi, suggestionPassee, suggestionsDates,
   messageRefus, refusFichier, TYPES_ELEMENT,
 } from './regleEnvoi'
-import { MESSAGE_DOCUMENTS_LIES } from './regleQuestionnaires'
+import { estDocument, estQuestionnaire, messageElementsLies } from './regleQuestionnaires'
+import { estQuiz } from './regleQuiz'
+import { chargerBibliotheque, preparerElements } from './fichierEnvoi'
 import { FenetreChoixModeles } from './FenetreChoixModeles'
 import {
   apprenantsSession, dateFr, entreprisesSession, formateursSession, importerFichierEnvoi, modifierEnvoi, programmerEnvoi,
@@ -21,9 +22,10 @@ const msgIncomplet = (verbe) => `Complétez les 4 étapes avant ${verbe === 'enr
 // Étape 1 : recherche d'un document ou questionnaire de la Bibliothèque. Demande de la BA : la liste ne s'affiche qu'à
 // partir d'un caractère tapé (ni à l'ouverture ni au clic dans le champ) et disparaît quand le champ est vidé.
 // Complément SCRUM-172 (`textes` = TEXTES_QUESTIONNAIRES) : la liste ne propose que des questionnaires.
-const TEXTES_TOUS = {
-  recherche: 'Rechercher un document ou un questionnaire', liste: 'Documents et questionnaires de la Bibliothèque',
-  aucun: 'Aucun document ni questionnaire ne correspond.', autre: '+ Ajouter un autre document ou questionnaire',
+// SCRUM-284 : onglet Documents : la liste ne propose que des documents
+const TEXTES_DOCUMENTS = {
+  recherche: 'Rechercher un document', liste: 'Documents de la Bibliothèque',
+  aucun: 'Aucun document ne correspond.', autre: '+ Ajouter un autre document',
 }
 // SCRUM-278 : « + Ajouter un quiz » (onglet Quiz) : la liste ne propose que des quiz
 const TEXTES_QUIZ = {
@@ -36,13 +38,17 @@ const TEXTES_QUESTIONNAIRES = {
 
 const choisirTextes = (questionnaires, quiz) => {
   if (quiz) return TEXTES_QUIZ
-  return questionnaires ? TEXTES_QUESTIONNAIRES : TEXTES_TOUS
+  return questionnaires ? TEXTES_QUESTIONNAIRES : TEXTES_DOCUMENTS
 }
 // Éléments propres à l'onglet d'où le panneau est ouvert (les autres éléments d'un envoi modifié sont gardés tels quels)
+// SCRUM-284 : un nouvel envoi ne contient qu'un seul type, celui de l'onglet (Documents : documents et fichiers importés)
 const elementDeLOnglet = (questionnaires, quiz) => {
-  if (quiz) return (e) => e.type === 'QUESTIONNAIRE' && Boolean(e.quiz)
-  if (questionnaires) return (e) => e.type === 'QUESTIONNAIRE' && !e.quiz
-  return () => true
+  if (quiz) return estQuiz
+  return questionnaires ? estQuestionnaire : estDocument
+}
+const typeDeLOnglet = (questionnaires, quiz) => {
+  if (quiz) return 'QUIZ'
+  return questionnaires ? 'QUESTIONNAIRE' : 'DOCUMENT'
 }
 
 // SCRUM-278 : un quiz est étiqueté « Quiz » (recherche et éléments choisis)
@@ -130,7 +136,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, que
   const textes = choisirTextes(questionnaires, quiz)
   // Éléments de l'onglet (modifiables) et éléments proposés (recherche et « Choisir dans mes modèles »)
   const dansOnglet = elementDeLOnglet(questionnaires, quiz)
-  const proposables = (liste) => liste.filter((e) => dansOnglet(e) && (quiz || !e.quiz))
+  const proposables = (liste) => liste.filter(dansOnglet)
   const [initiale] = useState(() => (envoi ? saisieDepuisEnvoi(envoi) : null))
   const [donnees, setDonnees] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
@@ -155,19 +161,16 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, que
   const [avertissement, setAvertissement] = useState(null) // contrat de formation pour des salariés, à confirmer
 
   useEffect(() => {
-    // RG-M35 : + les documents créés pour la formation de la session (pas les questionnaires ni les quiz : décision BA)
-    const documentsFormation = session.formation_id ? dossierFormation(session.formation_id) : Promise.resolve({ modeles: [] })
-    // SCRUM-277 : les quiz s'envoient aussi (décision BA), à la suite des questionnaires
-    Promise.all([listerModeles(), listerFormulaires('QUESTIONNAIRE'), entreprisesSession(session.id),
-      apprenantsSession(session.id), formateursSession(session.id), documentsFormation, listerFormulaires('QUIZ')])
-      .then(([m, q, e, a, f, d, z]) => {
+    // RG-M35 : + les documents créés pour la formation de la session ; SCRUM-277 : les quiz ; SCRUM-284 : les documents
+    // déjà importés (chargerBibliotheque)
+    Promise.all([chargerBibliotheque(session), entreprisesSession(session.id), apprenantsSession(session.id), formateursSession(session.id)])
+      .then(([bibliotheque, e, a, f]) => {
         const inscrits = inscritsParCategorie({ entreprises: e.entreprises, apprenants: a.apprenants, formateurs: f.formateurs })
-        const formulaires = [...q.formulaires, ...(z.formulaires || [])]
-        setDonnees({ bibliotheque: elementsBibliotheque(m.modeles, formulaires, d.modeles), inscrits })
+        setDonnees({ bibliotheque, inscrits })
         setDestinataires((d) => destinatairesActuels(d, inscrits)) // envoi modifié : adresses e-mail à jour
       })
       .catch(setErreurChargement)
-  }, [session.id, session.formation_id])
+  }, [session.id, session.formation_id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const saisie = { elements, destinataires, date, heure, mode }
   const complete = { ...saisie, elements: [...gardes, ...elements] } // ce qui est enregistré (documents gardés compris)
@@ -206,6 +209,16 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, que
     setRefus(messages)
     if (importes.length) ajouterElements(importes)
     setImportEnCours(false)
+  }
+
+  // SCRUM-284 : un document importé choisi dans « Choisir dans mes modèles » est d'abord copié pour cet envoi
+  async function ajouterModeles(choisis) {
+    setChoixModeles(false)
+    try {
+      ajouterElements(await preparerElements(session, choisis))
+    } catch (e) {
+      setErreur(e.message)
+    }
   }
 
   function ajouterElements(nouveaux) {
@@ -278,7 +291,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, que
           <button type="button" className="pa-croix ns-croix" aria-label="Fermer" onClick={onFermer}><Icone nom="x" taille={18} /></button>
         </div>
         <div className="pa-corps">
-          {gardes.length > 0 && <p className="pe-aussi" role="note">Cet envoi contient aussi : {gardes.map((e) => e.nom).join(' + ')}. {MESSAGE_DOCUMENTS_LIES}</p>}
+          {gardes.length > 0 && <p className="pe-aussi" role="note">Cet envoi contient aussi : {gardes.map((e) => e.nom).join(' + ')}. {messageElementsLies(gardes)}</p>}
           {!donnees
             ? (erreurChargement ? <ErreurChargement erreur={erreurChargement} /> : <p className="chargement">Chargement…</p>)
             : (
@@ -298,7 +311,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, que
                     </ul>
                   )}
                   {ajoutElement
-                    ? <RechercheElement elements={proposables(donnees.bibliotheque)}
+                    ? <RechercheElement elements={proposables(donnees.bibliotheque).filter((e) => !e.importe)}
                                         choisis={elements} onChoisir={choisirElement} textes={textes} />
                     : (
                       <button type="button" className="pe-lien" onClick={() => setAjoutElement(true)}>
@@ -388,9 +401,8 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, que
         </div>
       </dialog>
       {choixModeles && donnees && (
-        <FenetreChoixModeles bibliotheque={proposables(donnees.bibliotheque)} choisis={elements} onAjouter={ajouterElements}
-                             types={questionnaires ? ['QUESTIONNAIRE'] : undefined} quiz={quiz}
-                             onFermer={() => setChoixModeles(false)} />
+        <FenetreChoixModeles bibliotheque={proposables(donnees.bibliotheque)} choisis={elements} onAjouter={ajouterModeles}
+                             type={typeDeLOnglet(questionnaires, quiz)} onFermer={() => setChoixModeles(false)} />
       )}
       {avertissement && (
         <ConfirmDialog titre="Contrat de formation pour un salarié" texte={avertissement} icone="alert"

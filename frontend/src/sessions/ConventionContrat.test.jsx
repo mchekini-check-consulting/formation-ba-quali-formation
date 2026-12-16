@@ -117,9 +117,9 @@ async function ouvrir(modifier = false) {
   return panneau
 }
 function choisirDocument(panneau, nom) {
-  const recherche = within(panneau).queryByRole('searchbox', { name: /document ou un questionnaire/ })
-  if (!recherche) fireEvent.click(within(panneau).getByRole('button', { name: '+ Ajouter un autre document ou questionnaire' }))
-  fireEvent.change(within(panneau).getByRole('searchbox', { name: /document ou un questionnaire/ }), { target: { value: nom.slice(0, 5) } })
+  const recherche = within(panneau).queryByRole('searchbox', { name: /Rechercher un document/ })
+  if (!recherche) fireEvent.click(within(panneau).getByRole('button', { name: '+ Ajouter un autre document' }))
+  fireEvent.change(within(panneau).getByRole('searchbox', { name: /Rechercher un document/ }), { target: { value: nom.slice(0, 5) } })
   fireEvent.click(within(panneau).getByRole('button', { name: new RegExp(`^${nom}`) }))
 }
 function cocher(panneau, categorie, ...noms) {

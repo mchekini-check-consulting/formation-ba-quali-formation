@@ -13,7 +13,7 @@ const EXCEL = {
 const VEILLE = {
   id: 1, date: '2026-12-02', heure: '09:00', mode: 'AUTOMATIQUE',
   elements: [{ type: 'DOCUMENT', reference: 'CONVOCATION', nom: 'Convocation' },
-    { type: 'QUESTIONNAIRE', reference: 'origine-SAT', nom: 'Satisfaction à chaud' }],
+    { type: 'DOCUMENT', reference: 'REGLEMENT', nom: 'Règlement intérieur' }],
   destinataires: [{ categorie: 'APPRENANT', id: 11, nom: 'Sophie Leroy', email: 'ancienne@exemple.fr' },
     { categorie: 'FORMATEUR', id: 1, nom: 'Nadia Haddad', email: 'nadia@exemple.fr' }],
 }
@@ -21,13 +21,16 @@ const AUTRE = { ...VEILLE, id: 2, date: '2026-12-07', heure: '10:00', mode: 'RAP
   elements: [{ type: 'DOCUMENT', reference: 'PROGRAMME', nom: 'Programme de la formation' }],
   destinataires: [{ categorie: 'APPRENANT', id: 12, nom: 'Paul Durand', email: 'p@exemple.fr' }] }
 const ok = (json, status = 200) => ({ ok: status < 400, status, json: async () => json })
-const NOMS = { CONVOCATION: 'Convocation', 'origine-SAT': 'Satisfaction à chaud', PROGRAMME: 'Programme de la formation' }
+const NOMS = { CONVOCATION: 'Convocation', REGLEMENT: 'Règlement intérieur', 'origine-SAT': 'Satisfaction à chaud', PROGRAMME: 'Programme de la formation' }
+// SCRUM-284 : envoi mixte d'avant la SCRUM-284 (rien ne change en base) : l'onglet Documents n'en affiche que ses documents
+const MIXTE = { ...VEILLE, elements: [{ type: 'DOCUMENT', reference: 'CONVOCATION', nom: 'Convocation' },
+  { type: 'QUESTIONNAIRE', reference: 'origine-SAT', nom: 'Satisfaction à chaud' }] }
 
 // « Aujourd'hui » fixé au 20/11/2026 à Paris : les envois de décembre 2026 sont à venir
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T10:00:00+01:00') }) })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
-async function ouvrirOnglet() {
+async function ouvrirOnglet(envois = [VEILLE, AUTRE]) {
   vi.stubGlobal('fetch', vi.fn(async (url, options = {}) => {
     if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
     if (url.endsWith('/sessions/5/')) return ok(EXCEL)
@@ -37,9 +40,10 @@ async function ouvrirOnglet() {
         destinataires: corps.destinataires.map((d) => ({ ...d, nom: 'x', email: 'x@b.fr' })) })
     }
     if (url.includes('/sessions/5/envois/') && options.method === 'DELETE') return { ok: true, status: 204, json: async () => { throw new Error('vide') } }
-    if (url.endsWith('/sessions/5/envois/')) return ok({ envois: [VEILLE, AUTRE] })
+    if (url.endsWith('/sessions/5/envois/')) return ok({ envois })
     if (url.endsWith('/modeles/')) {
-      return ok({ modeles: [{ type: 'PROGRAMME', nom: 'Programme de la formation' }, { type: 'CONVOCATION', nom: 'Convocation' }] })
+      return ok({ modeles: [{ type: 'PROGRAMME', nom: 'Programme de la formation' }, { type: 'CONVOCATION', nom: 'Convocation' },
+        { type: 'REGLEMENT', nom: 'Règlement intérieur' }] })
     }
     if (url.includes('/formulaires/')) return ok({ formulaires: [{ id: 'origine-SAT', nom: 'Satisfaction à chaud' }] })
     if (url.endsWith('/sessions/5/entreprises/')) return ok({ entreprises: [] })
@@ -76,8 +80,8 @@ describe('Modifier ou supprimer un envoi programmé (SCRUM-173)', () => {
   it('CA1 : stylo -> panneau « Modifier l’envoi » avec les documents, destinataires, date, heure et mode de l’envoi', async () => {
     const panneau = await ouvrirModification()
     const choisis = within(panneau).getByRole('list', { name: 'Documents et questionnaires choisis' })
-    expect(within(choisis).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['ConvocationDocument', 'Satisfaction à chaudQuestionnaire'])
-    expect(within(panneau).getByRole('button', { name: '+ Ajouter un autre document ou questionnaire' })).toBeTruthy()
+    expect(within(choisis).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['ConvocationDocument', 'Règlement intérieurDocument'])
+    expect(within(panneau).getByRole('button', { name: '+ Ajouter un autre document' })).toBeTruthy()
     expect(within(panneau).getByRole('checkbox', { name: /^Apprenants/ }).checked).toBe(true)
     expect(within(panneau).getByRole('checkbox', { name: /^Formateurs/ }).checked).toBe(true)
     expect(within(panneau).getByRole('checkbox', { name: /^Entreprises/ }).checked).toBe(false)
@@ -98,7 +102,7 @@ describe('Modifier ou supprimer un envoi programmé (SCRUM-173)', () => {
     fireEvent.click(within(panneau).getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Modifier l’envoi' })).toBeNull())
     expect(JSON.parse(appels('PUT')[0][1].body)).toEqual({
-      elements: [{ type: 'DOCUMENT', reference: 'CONVOCATION' }, { type: 'QUESTIONNAIRE', reference: 'origine-SAT' }],
+      elements: [{ type: 'DOCUMENT', reference: 'CONVOCATION' }, { type: 'DOCUMENT', reference: 'REGLEMENT' }],
       destinataires: [{ categorie: 'APPRENANT', id: 11 }, { categorie: 'FORMATEUR', id: 1 }],
       date: '2026-12-05', heure: '09:00', mode: 'RAPPEL',
     })
@@ -114,13 +118,13 @@ describe('Modifier ou supprimer un envoi programmé (SCRUM-173)', () => {
     fireEvent.click(within(panneau).getByRole('button', { name: 'Annuler' }))
     expect(screen.queryByRole('dialog', { name: 'Modifier l’envoi' })).toBeNull()
     expect(appels('PUT')).toHaveLength(0)
-    expect(lignes('Avant la formation')[0].querySelector('.te-noms').textContent).toBe('Convocation + Satisfaction à chaud')
+    expect(lignes('Avant la formation')[0].querySelector('.te-noms').textContent).toBe('Convocation + Règlement intérieur')
   })
 
   it('en modification, le message d’étape incomplète dit « enregistrer »', async () => {
     const panneau = await ouvrirModification()
     fireEvent.click(within(panneau).getByRole('button', { name: 'Retirer Convocation' }))
-    fireEvent.click(within(panneau).getByRole('button', { name: 'Retirer Satisfaction à chaud' }))
+    fireEvent.click(within(panneau).getByRole('button', { name: 'Retirer Règlement intérieur' }))
     fireEvent.click(within(panneau).getByRole('button', { name: 'Enregistrer' }))
     expect(within(panneau).getByRole('alert').textContent).toBe('Complétez les 4 étapes avant d’enregistrer l’envoi.')
     expect(appels('PUT')).toHaveLength(0)
@@ -130,7 +134,7 @@ describe('Modifier ou supprimer un envoi programmé (SCRUM-173)', () => {
     await ouvrirOnglet()
     fireEvent.click(screen.getByRole('button', { name: 'Supprimer l’envoi du 02/12/2026 à 09:00' }))
     const fenetre = screen.getByRole('dialog', { name: 'Supprimer cet envoi ?' })
-    expect(within(fenetre).getByText('Convocation + Satisfaction à chaud · 02/12/2026 à 09:00')).toBeTruthy()
+    expect(within(fenetre).getByText('Convocation + Règlement intérieur · 02/12/2026 à 09:00')).toBeTruthy()
     fireEvent.click(within(fenetre).getByRole('button', { name: 'Supprimer' }))
     expect(await screen.findByRole('heading', { name: 'Envois programmés · 1 envoi' })).toBeTruthy()
     expect(appels('DELETE')[0][0]).toMatch(/\/sessions\/5\/envois\/1\/$/)
@@ -174,6 +178,32 @@ describe('Modifier ou supprimer un envoi programmé (SCRUM-173)', () => {
     fireEvent.click(within(panneau).getByRole('button', { name: 'Dernier jour' })) // 05/12 à 09:00 : à venir
     fireEvent.click(within(panneau).getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(appels('PUT')).toHaveLength(1))
+  })
+})
+
+describe('Envoi mixte existant dans l’onglet Documents (SCRUM-284)', () => {
+  it('seuls ses documents sont affichés ; la corbeille ne retire que les documents, le questionnaire reste programmé', async () => {
+    await ouvrirOnglet([MIXTE, AUTRE])
+    expect(lignes('Avant la formation')[0].querySelector('.te-noms').textContent).toBe('Convocation')
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer l’envoi du 02/12/2026 à 09:00' }))
+    const fenetre = screen.getByRole('dialog', { name: 'Retirer les documents de cet envoi ?' })
+    expect(within(fenetre).getByText('Convocation · les questionnaires (Satisfaction à chaud) restent programmés le 02/12/2026 à 09:00')).toBeTruthy()
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Retirer' }))
+    await waitFor(() => expect(appels('PUT')).toHaveLength(1))
+    expect(JSON.parse(appels('PUT')[0][1].body).elements).toEqual([{ type: 'QUESTIONNAIRE', reference: 'origine-SAT' }])
+    expect(await screen.findByText('Documents retirés de l’envoi. Les questionnaires seront envoyés comme prévu.')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Envois programmés · 1 envoi' })).toBeTruthy()
+  })
+
+  it('le stylo ne modifie que les documents ; le questionnaire est gardé tel quel', async () => {
+    await ouvrirOnglet([MIXTE, AUTRE])
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier l’envoi du 02/12/2026 à 09:00' }))
+    const panneau = await screen.findByRole('dialog', { name: 'Modifier l’envoi' })
+    await within(panneau).findByRole('heading', { name: /Quoi/ })
+    expect(within(panneau).getByRole('note').textContent)
+      .toBe('Cet envoi contient aussi : Satisfaction à chaud. La date, le mode et les destinataires s’appliquent aussi à ces questionnaires.')
+    const choisis = within(panneau).getByRole('list', { name: 'Documents et questionnaires choisis' })
+    expect(within(choisis).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['ConvocationDocument'])
   })
 })
 

@@ -68,12 +68,11 @@ describe('Visualiser un document d’un envoi programmé (SCRUM-207)', () => {
 
   it('CA2 : envoi avec plusieurs documents, clic sur le second -> c’est le second qui s’ouvre (questionnaire en lecture)', async () => {
     await ouvrirOnglet()
-    expect(document.querySelector('.te-noms').textContent).toBe('Convocation + Satisfaction à chaud + Programme de la formation')
-    fireEvent.click(screen.getByRole('button', { name: 'Satisfaction à chaud' }))
-    const f = await fenetre('Satisfaction à chaud')
-    expect(await within(f).findByText(/Êtes-vous satisfait/)).toBeTruthy()
-    expect(within(f).queryByText(/vous êtes convoqué/)).toBeNull()
-    expect(appelsElements()).toEqual([expect.stringMatching(/\/elements\/2\/$/)])
+    // SCRUM-284 : envoi mixte existant : l'onglet Documents n'en affiche que ses documents ; le second affiché est le
+    // 3e élément de l'envoi
+    expect(document.querySelector('.te-noms').textContent).toBe('Convocation + Programme de la formation')
+    fireEvent.click(screen.getByRole('button', { name: 'Programme de la formation' }))
+    await waitFor(() => expect(appelsElements()[0]).toMatch(/\/elements\/3\/$/))
   })
 
   it('CA3 : clic sur la croix -> fenêtre fermée, frise inchangée', async () => {

@@ -82,12 +82,14 @@ describe('« + Ajouter un questionnaire » (complément SCRUM-172)', () => {
     const panneau = await ouvrirPanneau()
     fireEvent.click(within(panneau).getByRole('button', { name: 'Choisir dans mes modèles' }))
     const fenetre = screen.getByRole('dialog', { name: 'Choisir dans mes modèles' })
-    expect(within(fenetre).getAllByRole('tab').map((t) => [t.textContent, t.getAttribute('aria-selected')]))
-      .toEqual([['Questionnaires 2', 'true']])
+    // SCRUM-284 (maquette 284_4) : seulement la rubrique Questionnaires des modèles communs
+    expect(within(fenetre).getByText('Onglet Questionnaires · questionnaires uniquement')).toBeTruthy()
+    expect(within(fenetre).queryByRole('button', { name: /^Documents types/ })).toBeNull()
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Questionnaires, 2 questionnaires' }))
     expect(within(fenetre).queryByText('Convocation')).toBeNull()
     fireEvent.click(within(fenetre).getByRole('checkbox', { name: /Satisfaction/ }))
-    fireEvent.click(within(fenetre).getByRole('button', { name: 'Ajouter (1)' }))
-    expect(within(within(panneau).getByRole('list', { name: 'Documents et questionnaires choisis' })).getAllByRole('listitem')
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Ajouter à l’envoi (1)' }))
+    expect(within(await within(panneau).findByRole('list', { name: 'Documents et questionnaires choisis' })).getAllByRole('listitem')
       .map((l) => l.textContent)).toEqual(['Satisfaction à chaudQuestionnaire'])
   })
 
@@ -99,7 +101,7 @@ describe('« + Ajouter un questionnaire » (complément SCRUM-172)', () => {
     expect(envoisPostes()).toHaveLength(0)
   })
 
-  it('« Programmer » : confirmation, l’envoi entre dans la frise de l’onglet et dans celle de l’onglet Documents', async () => {
+  it('« Programmer » : confirmation, l’envoi entre dans la frise de l’onglet, pas dans l’onglet Documents (SCRUM-284)', async () => {
     await ouvrirOnglet()
     const panneau = await ouvrirPanneau()
     fireEvent.change(within(panneau).getByRole('searchbox', { name: 'Rechercher un questionnaire' }), { target: { value: 'satis' } })
@@ -117,7 +119,10 @@ describe('« + Ajouter un questionnaire » (complément SCRUM-172)', () => {
     expect(screen.getByText('"Satisfaction à chaud" programmé le 03/12/2026 à 09:00 (envoi automatique).')).toBeTruthy()
     expect(within(screen.getByRole('region', { name: /Envois programmés/ })).getByRole('button', { name: 'Satisfaction à chaud' })).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'Documents' }))
-    expect(await screen.findByRole('region', { name: /Envois programmés/ })).toBeTruthy()
+    // aucun document : même encart qu'une session sans envoi
+    expect(await screen.findByText('Aucun document envoyé ni programmé pour cette session.')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Aucun envoi n’est prévu pour cette session' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Choisir le plan d’envoi' })).toBeTruthy()
   })
 
   it('adresse e-mail du centre non renseignée : même message que l’onglet Documents', async () => {

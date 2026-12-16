@@ -23,17 +23,28 @@ export const cleDestinataire = (d) => `${d.categorie}-${d.id}`
 // questionnaire, s'il est fourni par l'application (`fourni`)
 // RG-M35 : `documentsFormation` : documents créés à partir de zéro pour la formation de la session (dossier de la
 // formation, référence « formation-<n°> »). Critère 13 : « À signer » (`aSigner`) sur ceux qui ont une signature
-export function elementsBibliotheque(modeles, formulaires, documentsFormation = []) {
+// SCRUM-284 : chaque élément garde aussi sa page (`contenu`, `variables`) pour la miniature de « Choisir dans mes
+// modèles » ; documents de la formation : `dossier` = intitulé de la formation ; `fichiers` : documents déjà importés
+// par le centre (`importe`, copiés au moment de l'ajout à un envoi)
+export function elementsBibliotheque(modeles, formulaires, documentsFormation = [], fichiers = [], formation = null) {
   // SCRUM-267 (RG-M35) : la feuille d'émargement n'est pas un document de la session (onglet Émargement)
   const pasFeuille = (m) => m.type !== 'EMARGEMENT'
   return [
-    ...modeles.filter(pasFeuille).map((m) => ({ type: 'DOCUMENT', reference: m.type, nom: m.nom, statut: STATUTS[m.statut] || '', aSigner: Boolean(m.signature) })),
+    ...modeles.filter(pasFeuille).map((m) => ({
+      type: 'DOCUMENT', reference: m.type, nom: m.nom, statut: STATUTS[m.statut] || '', aSigner: Boolean(m.signature),
+      contenu: m.contenu, variables: m.variables,
+    })),
     ...documentsFormation.filter((d) => d.origine === 'CREE' && pasFeuille(d)).map((d) => ({
       type: 'DOCUMENT', reference: `formation-${d.id}`, nom: d.nom, statut: 'Créé pour la formation', aSigner: Boolean(d.signature),
+      contenu: d.contenu, variables: d.variables, dossier: formation?.intitule,
     })),
     ...formulaires.map((f) => ({
       type: 'QUESTIONNAIRE', reference: String(f.id), nom: f.nom, fourni: Boolean(f.code_origine), quiz: f.type === 'QUIZ',
       statut: statutFormulaire({ type: f.type || 'QUESTIONNAIRE', statut: f.statut }) || STATUTS.ORIGINE,
+      contenu: f.contenu, variables: f.variables,
+    })),
+    ...fichiers.map((f) => ({
+      type: 'FICHIER', reference: String(f.id), nom: f.nom, format: f.format, date: f.date_import, importe: true, statut: 'Document importé',
     })),
   ]
 }

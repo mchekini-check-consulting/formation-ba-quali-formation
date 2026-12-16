@@ -13,7 +13,7 @@ const EXCEL = {
 const apprenants = (n) => Array.from({ length: n }, (_, i) => ({ categorie: 'APPRENANT', id: i + 1, nom: `A${i}`, email: 'a@b.fr' }))
 // « Me le rappeler » du 07/12 à 10:00 ; « Automatique » du 02/12 à 09:00
 const RAPPEL = { id: 1, date: '2026-12-07', heure: '10:00', mode: 'RAPPEL', statut: 'PROGRAMME', depart: null, motif_non_envoi: '',
-  elements: [{ type: 'QUESTIONNAIRE', reference: '8', nom: 'Satisfaction à chaud' }], destinataires: apprenants(3) }
+  elements: [{ type: 'DOCUMENT', reference: 'ATTESTATION', nom: 'Attestation de fin de formation' }], destinataires: apprenants(3) }
 const AUTO = { ...RAPPEL, id: 2, date: '2026-12-02', heure: '09:00', mode: 'AUTOMATIQUE',
   elements: [{ type: 'DOCUMENT', reference: 'CONVOCATION', nom: 'Convocation' }], destinataires: apprenants(1) }
 const ok = (json, status = 200) => ({ ok: status < 400, status, json: async () => json })
@@ -35,7 +35,7 @@ describe('Règles « Envoyer » (SCRUM-176)', () => {
   it('question de confirmation et message après l’envoi', () => {
     expect(questionEnvoyer(RAPPEL)).toBe('Envoyer maintenant à 3 destinataires ?')
     expect(questionEnvoyer(AUTO)).toBe('Envoyer maintenant à 1 destinataire ?')
-    expect(messageEnvoye({ ...RAPPEL, statut: 'ENVOYE' })).toBe('"Satisfaction à chaud" envoyé à 3 destinataires.')
+    expect(messageEnvoye({ ...RAPPEL, statut: 'ENVOYE' })).toBe('"Attestation de fin de formation" envoyé à 3 destinataires.')
     expect(messageEnvoye({ ...AUTO, statut: 'ENVOYE', elements: [...AUTO.elements, ...RAPPEL.elements] }))
       .toBe('2 éléments envoyés à 1 destinataire.')
     expect(messageEnvoye({ ...AUTO, statut: 'NON_ENVOYE', motif_non_envoi: 'Serveur d’envoi des e-mails non configuré.' }))
@@ -83,7 +83,7 @@ describe('Envoyer moi-même un envoi programmé (SCRUM-176)', () => {
     await ouvrirOnglet([RAPPEL], () => parti(RAPPEL))
     fireEvent.click(within(await ligne('07/12/2026')).getByRole('button', { name: /^Envoyer l’envoi/ }))
     const confirmation = screen.getByRole('dialog', { name: 'Envoyer maintenant à 3 destinataires ?' })
-    expect(within(confirmation).getByText('Satisfaction à chaud · prévu le 07/12/2026 à 10:00')).toBeTruthy()
+    expect(within(confirmation).getByText('Attestation de fin de formation · prévu le 07/12/2026 à 10:00')).toBeTruthy()
     fireEvent.click(within(confirmation).getByRole('button', { name: 'Annuler' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(envois()).toHaveLength(0)

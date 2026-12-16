@@ -441,6 +441,31 @@ class EnvoiService:
                                              taille=fichier.size, contenu=fichier.read(), importe_par=utilisateur)
 
     @staticmethod
+    def fichiers_importes(utilisateur, session_id):
+        """SCRUM-284 : GET /sessions/<id>/envois/fichiers/ : documents importés par le centre pour ses envois
+        (« Documents importés » de « Choisir dans mes modèles »), un seul par nom et taille (le premier importé), le plus
+        récent d'abord. Les fichiers choisis puis abandonnés (sans envoi) ne sont pas proposés."""
+        session_service._session_du_centre(utilisateur, session_id)  # compte d'un centre (404 sinon)
+        vus, fichiers = set(), []
+        for f in (FichierImporte.objects.filter(organisme_id=utilisateur.organisme_id, envoi__isnull=False)
+                  .only('id', 'nom', 'format', 'taille', 'date_import').order_by('date_import', 'id')):
+            if (f.nom, f.taille) not in vus:
+                vus.add((f.nom, f.taille))
+                fichiers.append(f)
+        return sorted(fichiers, key=lambda f: (f.date_import, f.pk), reverse=True)
+
+    @staticmethod
+    def copier_fichier(utilisateur, session_id, fichier_id):
+        """SCRUM-284 : POST /sessions/<id>/envois/fichiers/<fichier>/copie : copie libre d'un document importé du
+        centre, à ajouter à un nouvel envoi (l'original reste avec le sien). 404 ELEMENT_INTROUVABLE (autre centre)."""
+        session_service._session_du_centre(utilisateur, session_id)
+        source = FichierImporte.objects.filter(pk=fichier_id, organisme_id=utilisateur.organisme_id).first()
+        if source is None:
+            raise document_introuvable()
+        return FichierImporte.objects.create(organisme_id=source.organisme_id, nom=source.nom, format=source.format,
+                                             taille=source.taille, contenu=source.contenu, importe_par=utilisateur)
+
+    @staticmethod
     def _fichier_de_l_element(element):
         """Fichier importé d'un élément FICHIER, rattaché à son envoi ; 404 ELEMENT_INTROUVABLE sinon."""
         fichier = FichierImporte.objects.filter(pk=int(element.reference), envoi_id=element.envoi_id).first()

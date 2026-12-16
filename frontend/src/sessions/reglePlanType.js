@@ -62,8 +62,15 @@ export function lendemain(maintenant) {
 // ---- Frise : envois qui attendent leur fichier ou sont bloqués ----
 export const enAttente = (envoi) => Boolean(envoi.attente) && envoi.elements.length === 0
 export const estBloque = (envoi) => Boolean(envoi.motif_blocage)
-export const libelleAttente = (envoi) => (envoi.attente === 'QUESTIONNAIRE' ? 'Questionnaire à choisir' : 'Document à ajouter')
-export const boutonAttente = (attente) => (attente === 'QUESTIONNAIRE' ? '+ Choisir un questionnaire' : '+ Ajouter le document')
+// SCRUM-284 (décision BA) : lignes du plan type rangées dans l'onglet Quiz, qui attendent un quiz
+export const LIGNES_QUIZ = ['POSITIONNEMENT', 'EVALUATION']
+// Ce qu'attend un envoi du plan type (ou une ligne de la fenêtre du plan type) : DOCUMENT, QUESTIONNAIRE ou QUIZ
+export const attenteDe = (x) => (x.attente === 'QUESTIONNAIRE' && LIGNES_QUIZ.includes(x.code_plan ?? x.code) ? 'QUIZ' : x.attente)
+// [mot, participe] de ce qu'attend un envoi
+const MOTS_ATTENTE = { DOCUMENT: ['document', 'ajouté'], QUESTIONNAIRE: ['questionnaire', 'choisi'], QUIZ: ['quiz', 'choisi'] }
+const motsAttente = (attente) => MOTS_ATTENTE[attente] || MOTS_ATTENTE.DOCUMENT
+export const libelleAttente = (envoi) => ({ QUESTIONNAIRE: 'Questionnaire à choisir', QUIZ: 'Quiz à choisir' }[attenteDe(envoi)] || 'Document à ajouter')
+export const boutonAttente = (attente) => ({ QUESTIONNAIRE: '+ Choisir un questionnaire', QUIZ: '+ Choisir un quiz' }[attente] || '+ Ajouter le document')
 export const libelleBlocage = (envoi) => `Bloquée · ${envoi.motif_blocage.charAt(0).toLowerCase()}${envoi.motif_blocage.slice(1)}`
 
 // « Date conseillée dépassée · conseillée le 08/12 » : seulement si l'application a elle-même reporté l'envoi au
@@ -77,9 +84,9 @@ export function conseilleeDepassee(envoi) {
 
 // Bandeau « 4 envois attendent leur document. » / « … leur questionnaire. »
 export function bandeauAttente(envois, attente) {
-  const n = envois.filter((e) => enAttente(e) && e.attente === attente && e.statut !== 'ENVOYE').length
+  const n = envois.filter((e) => enAttente(e) && attenteDe(e) === attente && e.statut !== 'ENVOYE').length
   if (n === 0) return null
-  const quoi = attente === 'QUESTIONNAIRE' ? 'questionnaire' : 'document'
+  const [quoi] = motsAttente(attente)
   return { titre: `${n} ${n > 1 ? 'envois attendent leur' : 'envoi attend son'} ${quoi}.`,
     texte: `${n > 1 ? 'Ils ne partiront' : 'Il ne partira'} pas tant que le fichier n’est pas ajouté.` }
 }
@@ -88,10 +95,10 @@ export function bandeauAttente(envois, attente) {
 // avec le premier envoi concerné (« Voir l'envoi » fait défiler jusqu'à sa ligne). Onglet Questionnaires (`attente`
 // QUESTIONNAIRE) : « 1 envoi attend son questionnaire · il ne partira pas tant que le questionnaire n'est pas choisi »
 export function bandeauDocuments(envois, attente = 'DOCUMENT') {
-  const concernes = envois.filter((e) => enAttente(e) && e.attente === attente && !['ENVOYE', 'ANNULE'].includes(e.statut))
+  const concernes = envois.filter((e) => enAttente(e) && attenteDe(e) === attente && !['ENVOYE', 'ANNULE'].includes(e.statut))
   if (concernes.length === 0) return null
   const n = concernes.length
-  const [quoi, fait] = attente === 'QUESTIONNAIRE' ? ['questionnaire', 'choisi'] : ['document', 'ajouté']
+  const [quoi, fait] = motsAttente(attente)
   return {
     titre: `${n} ${n > 1 ? 'envois attendent leur' : 'envoi attend son'} ${quoi}`,
     texte: `· ${n > 1 ? 'ils ne partiront' : 'il ne partira'} pas tant que le ${quoi} n’est pas ${fait}`,

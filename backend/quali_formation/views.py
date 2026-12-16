@@ -2,6 +2,7 @@ from functools import wraps
 from pathlib import Path
 
 from django.http import FileResponse, HttpResponse
+from django.utils import timezone
 from django.utils.http import content_disposition_header
 from rest_framework import status
 from rest_framework.decorators import api_view
@@ -655,16 +656,37 @@ def element_envoi_word(request, utilisateur, pk, envoi, numero):
     except ErreurMetier as e:
         return _erreur(e)
 
-@api_view(["POST"])
+def _fichier_json(f):
+    return {'id': f.pk, 'nom': f.nom, 'format': f.format, 'taille': f.taille}
+
+
+@api_view(["GET", "POST"])
 @_connexion_requise
 def fichiers_envoi(request, utilisateur, pk):
     """SCRUM-205 : POST /sessions/<id>/envois/fichiers/ (multipart, champ « fichier ») -> 201 {id, nom, format, taille} ;
-    400 FORMAT_INVALIDE / FICHIER_TROP_VOLUMINEUX / FICHIER_REQUIS, 401, 404 SESSION_INTROUVABLE (autre centre)."""
+    400 FORMAT_INVALIDE / FICHIER_TROP_VOLUMINEUX / FICHIER_REQUIS, 401, 404 SESSION_INTROUVABLE (autre centre).
+    SCRUM-284 : GET -> {fichiers: [{id, nom, format, taille, date_import}]}, documents déjà importés par le centre."""
     try:
+        if request.method == 'GET':
+            fichiers = envoi_service.fichiers_importes(utilisateur, pk)
+            return Response({'fichiers': [{**_fichier_json(f), 'date_import': timezone.localtime(f.date_import).date()}
+                                          for f in fichiers]})
         f = envoi_service.importer_fichier(utilisateur, pk, request.FILES.get('fichier'))
     except ErreurMetier as e:
         return _erreur(e)
-    return Response({'id': f.pk, 'nom': f.nom, 'format': f.format, 'taille': f.taille}, status=status.HTTP_201_CREATED)
+    return Response(_fichier_json(f), status=status.HTTP_201_CREATED)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def copie_fichier_envoi(request, utilisateur, pk, fichier):
+    """SCRUM-284 : POST /sessions/<id>/envois/fichiers/<fichier>/copie -> 201 {id, nom, format, taille} : copie d'un
+    document importé, à ajouter à un nouvel envoi ; 401, 404 SESSION_INTROUVABLE / ELEMENT_INTROUVABLE."""
+    try:
+        f = envoi_service.copier_fichier(utilisateur, pk, fichier)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response(_fichier_json(f), status=status.HTTP_201_CREATED)
 
 
 @api_view(["GET"])

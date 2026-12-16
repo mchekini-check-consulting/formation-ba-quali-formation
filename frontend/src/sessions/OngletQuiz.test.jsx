@@ -102,8 +102,10 @@ describe('Onglet Quiz de la fiche session (SCRUM-278)', () => {
     expect(screen.queryByRole('button', { name: 'Importer un document' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Choisir dans mes modèles' }))
     const fenetre = await screen.findByRole('dialog', { name: 'Choisir dans mes modèles' })
-    expect(within(fenetre).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Quiz 1'])
-    expect(within(fenetre).getByText('Mes quiz')).toBeTruthy()
+    // SCRUM-284 (maquette 284_5) : directement « Mes modèles › Quiz », sans autre rubrique
+    expect(within(fenetre).getByText('Quiz', { selector: '[aria-current="page"]' })).toBeTruthy()
+    expect(within(fenetre).getAllByRole('checkbox')).toHaveLength(1)
+    expect(within(fenetre).queryByRole('button', { name: /^Documents types/ })).toBeNull()
   })
 
   it('le quiz choisi est étiqueté « Quiz » ; « À qui ? » ne propose que les apprenants', async () => {

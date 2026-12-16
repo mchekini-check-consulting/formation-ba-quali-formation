@@ -3,7 +3,7 @@ import { Modal } from '../components/Modal'
 import Icone from '../components/Icone'
 import { FenetreChoixModeles } from './FenetreChoixModeles'
 import { normaliser } from './regles'
-import { chargerBibliotheque, importerUnFichier } from './fichierEnvoi'
+import { chargerBibliotheque, importerUnFichier, preparerElements } from './fichierEnvoi'
 import { ACCEPT_IMPORT } from './regleEnvoi'
 import { boutonAttente } from './reglePlanType'
 
@@ -14,24 +14,30 @@ import { boutonAttente } from './reglePlanType'
 
 // Fenêtre « Choisir un questionnaire » (maquette 202_3) : recherche, « Mes questionnaires » puis « Questionnaires
 // d'origine », un seul choix
-export function FenetreChoixQuestionnaire({ nomEnvoi, questionnaires, onChoisir, onAnnuler }) {
+// SCRUM-284 : `quiz` (Test de positionnement, Évaluation des acquis) : mêmes fenêtre et règles, avec les quiz
+const MOTS_CHOIX = {
+  questionnaire: { mot: 'questionnaire', mes: 'Mes questionnaires', origine: 'Questionnaires d’origine', detail: 'Questionnaire d’origine', liste: 'Questionnaires' },
+  quiz: { mot: 'quiz', mes: 'Mes quiz', origine: 'Quiz d’origine', detail: 'Quiz d’origine', liste: 'Quiz' },
+}
+export function FenetreChoixQuestionnaire({ nomEnvoi, questionnaires, onChoisir, onAnnuler, quiz = false }) {
+  const mots = quiz ? MOTS_CHOIX.quiz : MOTS_CHOIX.questionnaire
   const [recherche, setRecherche] = useState('')
   const [choisi, setChoisi] = useState(null)
   const r = normaliser(recherche.trim())
   const retenus = questionnaires.filter((q) => !r || normaliser(q.nom).includes(r))
   const groupes = [
-    { titre: 'Mes questionnaires', liste: retenus.filter((q) => !q.fourni), detail: 'Créé par votre centre' },
-    { titre: 'Questionnaires d’origine', liste: retenus.filter((q) => q.fourni), detail: 'Questionnaire d’origine' },
+    { titre: mots.mes, liste: retenus.filter((q) => !q.fourni), detail: 'Créé par votre centre' },
+    { titre: mots.origine, liste: retenus.filter((q) => q.fourni), detail: mots.detail },
   ].filter((g) => g.liste.length > 0)
   return (
     <Modal onFermer={onAnnuler}>
       <dialog open className="dialog pt-questionnaires" aria-modal="true" aria-labelledby="pt-q-titre">
-        <h2 id="pt-q-titre">Choisir un questionnaire</h2>
-        <p className="pt-q-sous-titre">Pour l’envoi « {nomEnvoi} » · questionnaires de la Bibliothèque</p>
-        <input type="search" className="inp" placeholder="Rechercher un questionnaire…" aria-label="Rechercher un questionnaire"
+        <h2 id="pt-q-titre">Choisir un {mots.mot}</h2>
+        <p className="pt-q-sous-titre">Pour l’envoi « {nomEnvoi} » · {mots.liste.toLowerCase()} de la Bibliothèque</p>
+        <input type="search" className="inp" placeholder={`Rechercher un ${mots.mot}…`} aria-label={`Rechercher un ${mots.mot}`}
                autoComplete="off" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
-        <div className="pt-q-liste" role="radiogroup" aria-label="Questionnaires">
-          {groupes.length === 0 && <p className="cm-vide">Aucun questionnaire ne correspond.</p>}
+        <div className="pt-q-liste" role="radiogroup" aria-label={mots.liste}>
+          {groupes.length === 0 && <p className="cm-vide">Aucun {mots.mot} ne correspond.</p>}
           {groupes.map((g) => (
             <section key={g.titre} aria-label={g.titre}>
               <h3>{g.titre}</h3>
@@ -46,7 +52,7 @@ export function FenetreChoixQuestionnaire({ nomEnvoi, questionnaires, onChoisir,
         </div>
         <div className="foot">
           <button type="button" className="btn btn-line" onClick={onAnnuler}>Annuler</button>
-          <button type="button" className="btn btn-primary" disabled={!choisi} onClick={() => onChoisir(choisi)}>Choisir ce questionnaire</button>
+          <button type="button" className="btn btn-primary" disabled={!choisi} onClick={() => onChoisir(choisi)}>Choisir ce {mots.mot}</button>
         </div>
       </dialog>
     </Modal>
@@ -62,7 +68,8 @@ export function BoutonFichier({ session, attente, nomEnvoi, bibliotheque: fourni
   const [enCours, setEnCours] = useState(false)
   const selecteur = useRef(null)
   const zone = useRef(null)
-  const questionnaire = attente === 'QUESTIONNAIRE'
+  const questionnaire = attente === 'QUESTIONNAIRE' || attente === 'QUIZ'
+  const quiz = attente === 'QUIZ'
 
   useEffect(() => {
     if (!menu) return undefined
@@ -86,6 +93,16 @@ export function BoutonFichier({ session, attente, nomEnvoi, bibliotheque: fourni
       }
     }
     setFenetre(quoi)
+  }
+  // SCRUM-284 : un document importé choisi dans « Choisir dans mes modèles » est copié pour cet envoi
+  async function choisirModele(element) {
+    setFenetre(null)
+    try {
+      const [pret] = await preparerElements(session, [element])
+      onChoisi(pret)
+    } catch (e) {
+      onErreur?.(e.message)
+    }
   }
   async function importer(fichier) {
     if (!fichier) return
@@ -116,11 +133,11 @@ export function BoutonFichier({ session, attente, nomEnvoi, bibliotheque: fourni
       <input ref={selecteur} type="file" accept={ACCEPT_IMPORT} hidden aria-label={`Importer un fichier : ${nomEnvoi}`}
              onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; void importer(f) }} />
       {fenetre === 'modeles' && (
-        <FenetreChoixModeles bibliotheque={liste} choisis={[]} types={['DOCUMENT']} unique
-                             onAjouter={([e]) => { setFenetre(null); onChoisi(e) }} onFermer={() => setFenetre(null)} />
+        <FenetreChoixModeles bibliotheque={liste} choisis={[]} type="DOCUMENT" unique sousTitre={`Pour l’envoi « ${nomEnvoi} » · un seul document`}
+                             onAjouter={([e]) => { void choisirModele(e) }} onFermer={() => setFenetre(null)} />
       )}
       {fenetre === 'questionnaires' && (
-        <FenetreChoixQuestionnaire nomEnvoi={nomEnvoi} questionnaires={liste.filter((e) => e.type === 'QUESTIONNAIRE')}
+        <FenetreChoixQuestionnaire nomEnvoi={nomEnvoi} quiz={quiz} questionnaires={liste.filter((e) => e.type === 'QUESTIONNAIRE' && Boolean(e.quiz) === quiz)}
                                    onChoisir={(q) => { setFenetre(null); onChoisi(q) }} onAnnuler={() => setFenetre(null)} />
       )}
     </span>
@@ -130,7 +147,7 @@ export function BoutonFichier({ session, attente, nomEnvoi, bibliotheque: fourni
 // Fichier choisi : nom, détail (« Modèle », « Fichier importé », « Questionnaire d'origine ») et croix pour le retirer
 export function FichierChoisi({ element, onRetirer }) {
   const detail = { FICHIER: 'Fichier importé', DOCUMENT: 'Modèle de la Bibliothèque' }[element.type]
-    || (element.fourni ? 'Questionnaire d’origine' : 'Questionnaire du centre')
+    || `${element.quiz ? 'Quiz' : 'Questionnaire'} ${element.fourni ? 'd’origine' : 'du centre'}`
   return (
     <span className="pt-fichier">
       <Icone nom="doc" taille={16} />

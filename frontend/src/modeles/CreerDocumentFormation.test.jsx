@@ -300,10 +300,11 @@ describe('Session, onglet Documents (critère 13)', () => {
   it('CA13 : « Choisir dans mes modèles » affiche l’étiquette « À signer », sans envoi en signature', () => {
     render(<FenetreChoixModeles bibliotheque={elementsBibliotheque([TYPES[0]], [], formation)} choisis={[]}
       onAjouter={() => {}} onFermer={() => {}} />)
-    const reglement = screen.getByRole('checkbox', { name: /Règlement intérieur/ }).closest('li')
+    fireEvent.click(screen.getByRole('button', { name: /^Ouvrir le dossier/ })) // SCRUM-284 : dossier de la formation
+    const reglement = screen.getByRole('article', { name: 'Règlement intérieur' })
     expect(within(reglement).getByText('À signer')).toBeTruthy()
     expect(within(reglement).getByText('Créé pour la formation')).toBeTruthy()
-    expect(within(screen.getByRole('checkbox', { name: /Charte/ }).closest('li')).queryByText('À signer')).toBeNull()
+    expect(within(screen.getByRole('article', { name: 'Charte' })).queryByText('À signer')).toBeNull()
     expect(screen.queryByRole('button', { name: /signature/i })).toBeNull()
   })
 })

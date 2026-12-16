@@ -112,12 +112,13 @@ describe('Fenêtre « Quels envois voulez-vous garder ? » (SCRUM-202)', () => {
     expect(within(menu).getByText('ou glissez-déposez un fichier sur la ligne')).toBeTruthy()
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Choisir dans mes modèles' }))
     const modeles = await screen.findByRole('dialog', { name: 'Choisir dans mes modèles' })
-    expect(within(modeles).queryByRole('tab', { name: /Questionnaires/ })).toBeNull()
+    expect(within(modeles).queryByRole('button', { name: /^Questionnaires/ })).toBeNull()
+    fireEvent.click(within(modeles).getByRole('button', { name: /^Documents types/ })) // SCRUM-284 : dossier des documents types
     fireEvent.click(within(modeles).getByRole('checkbox', { name: /Devis/ }))
     fireEvent.click(within(modeles).getByRole('checkbox', { name: /Convocation/ })) // un seul choix : remplace Devis
     expect(within(modeles).getByRole('checkbox', { name: /Devis/ }).checked).toBe(false)
     fireEvent.click(within(modeles).getByRole('button', { name: 'Choisir' }))
-    expect(within(ligne(plan, 'Convocation')).getByText('Modèle de la Bibliothèque')).toBeTruthy()
+    expect(await within(ligne(plan, 'Convocation')).findByText('Modèle de la Bibliothèque')).toBeTruthy()
     expect(within(plan).getByText('2 documents à ajouter')).toBeTruthy()
     fireEvent.click(within(plan).getByRole('button', { name: 'Retirer Convocation' }))
     expect(within(plan).getByRole('button', { name: 'Ajouter le document : Convocation' })).toBeTruthy()
@@ -222,6 +223,7 @@ describe('Fenêtre « Quels envois voulez-vous garder ? » (SCRUM-202)', () => {
     fireEvent.click(within(plan).getByRole('button', { name: 'Ajouter le document : Convocation' }))
     fireEvent.click(within(plan).getByRole('menuitem', { name: 'Choisir dans mes modèles' }))
     const modeles = await screen.findByRole('dialog', { name: 'Choisir dans mes modèles' })
+    fireEvent.click(within(modeles).getByRole('button', { name: /^Documents types/ }))
     fireEvent.click(within(modeles).getByRole('checkbox', { name: /Convocation/ }))
     fireEvent.click(within(modeles).getByRole('button', { name: 'Choisir' }))
     fireEvent.click(within(plan).getByRole('checkbox', { name: 'Garder Devis' }))
@@ -298,9 +300,8 @@ describe('Envois du plan type dans la frise (SCRUM-202)', () => {
     expect(within(carte('Devis')).getByText('Aucune entreprise dans la session')).toBeTruthy()
     expect(carte('Devis').className).toContain('te-attenuee')
     expect(within(carte('Devis')).getByText('Entreprises (0)')).toBeTruthy()
-    // Maquette XE6 : l'envoi qui attend son questionnaire est aussi dans l'onglet Documents, sans compter dans le bandeau
-    expect(within(carte('Satisfaction à chaud')).getByText('Questionnaire à choisir')).toBeTruthy()
-    expect(within(carte('Satisfaction à chaud')).queryByRole('button', { name: /^Envoyer/ })).toBeNull()
+    // SCRUM-284 : l'envoi qui attend son questionnaire n'est que dans l'onglet Questionnaires
+    expect(screen.queryByText('Satisfaction à chaud', { selector: 'b, .te-nom' })).toBeNull()
     fireEvent.click(screen.getByRole('tab', { name: 'Questionnaires' }))
     expect(await screen.findByText('1 envoi attend son questionnaire')).toBeTruthy()
     expect(screen.getByText('· il ne partira pas tant que le questionnaire n’est pas choisi')).toBeTruthy()
@@ -338,6 +339,7 @@ describe('Envois du plan type dans la frise (SCRUM-202)', () => {
     fireEvent.click(within(carte('Convocation')).getByRole('button', { name: 'Ajouter le document : Convocation' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Choisir dans mes modèles' }))
     const modeles = await screen.findByRole('dialog', { name: 'Choisir dans mes modèles' })
+    fireEvent.click(within(modeles).getByRole('button', { name: /^Documents types/ }))
     fireEvent.click(within(modeles).getByRole('checkbox', { name: /Convocation/ }))
     fireEvent.click(within(modeles).getByRole('button', { name: 'Choisir' }))
     expect(await screen.findByText('1 envoi attend son document')).toBeTruthy()

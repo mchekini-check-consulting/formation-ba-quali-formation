@@ -19,9 +19,11 @@ const VEILLE = {
   destinataires: [...apprenants(3), { categorie: 'FORMATEUR', id: 1, nom: 'Nadia Haddad', email: 'n@b.fr' }],
 }
 const PREMIER_JOUR = { ...VEILLE, id: 2, date: '2026-12-03', heure: '08:30', mode: 'RAPPEL',
-  elements: [{ type: 'QUESTIONNAIRE', reference: '7', nom: 'Test de positionnement' }], destinataires: apprenants(3) }
+  elements: [{ type: 'DOCUMENT', reference: 'PROGRAMME', nom: 'Programme de la formation' }], destinataires: apprenants(3) }
 const SURLENDEMAIN = { ...PREMIER_JOUR, id: 3, date: '2026-12-07', heure: '10:00',
-  elements: [{ type: 'QUESTIONNAIRE', reference: '8', nom: 'Satisfaction à chaud' }] }
+  elements: [{ type: 'DOCUMENT', reference: 'ATTESTATION', nom: 'Attestation de fin de formation' }] }
+// SCRUM-284 : un envoi de questionnaire n'est pas dans l'onglet Documents
+const QUESTIONNAIRE = { ...PREMIER_JOUR, id: 4, elements: [{ type: 'QUESTIONNAIRE', reference: '8', nom: 'Satisfaction à chaud' }] }
 const ok = (json, status = 200) => ({ ok: status < 400, status, json: async () => json })
 
 // « Aujourd'hui » fixé au 20/11/2026 à Paris : les envois de décembre 2026 sont à venir
@@ -63,7 +65,7 @@ describe('Envois programmés de la session (SCRUM-177)', () => {
   })
 
   it('CA3 : veille, premier jour et surlendemain placés dans « Avant », « Pendant », « Après », triés par date', async () => {
-    const panneau = await ouvrirOnglet([SURLENDEMAIN, PREMIER_JOUR, VEILLE])
+    const panneau = await ouvrirOnglet([SURLENDEMAIN, PREMIER_JOUR, QUESTIONNAIRE, VEILLE])
     expect(await within(panneau).findByRole('heading', { name: 'Envois programmés · 3 envois' })).toBeTruthy()
     expect(within(panneau).queryByText('Aucun envoi n’est prévu pour cette session')).toBeNull()
     expect(within(carte()).getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
@@ -71,9 +73,10 @@ describe('Envois programmés de la session (SCRUM-177)', () => {
     expect(lignes('Avant la formation').map((l) => l.textContent))
       .toEqual(['Convocation + Règlement intérieurApprenants (3), Formateurs (1)Automatique02/12/2026 à 09 h 00PrévuEnvoyer'])
     expect(lignes('Pendant la formation · du 03/12 au 05/12').map((l) => l.textContent))
-      .toEqual(['Test de positionnementApprenants (3)Manuellement03/12/2026 à 08 h 30PrévuEnvoyer'])
+      .toEqual(['Programme de la formationApprenants (3)Manuellement03/12/2026 à 08 h 30PrévuEnvoyer'])
     expect(lignes('Après la formation').map((l) => l.textContent))
-      .toEqual(['Satisfaction à chaudApprenants (3)Manuellement07/12/2026 à 10 h 00PrévuEnvoyer'])
+      .toEqual(['Attestation de fin de formationApprenants (3)Manuellement07/12/2026 à 10 h 00PrévuEnvoyer'])
+    expect(within(panneau).queryByText('Satisfaction à chaud')).toBeNull()
   })
 
   it('CA4 : envoi avec plusieurs documents -> une seule ligne « Convocation + Règlement intérieur »', async () => {
@@ -99,7 +102,7 @@ describe('Envois programmés de la session (SCRUM-177)', () => {
     const lectures = fetch.mock.calls.filter(([u, o]) => u.endsWith('/envois/') && !o?.method).length
     fireEvent.click(screen.getByRole('button', { name: '+ Ajouter un document' }))
     const panneau = await screen.findByRole('dialog', { name: 'Ajouter un envoi' })
-    fireEvent.change(await within(panneau).findByRole('searchbox', { name: /document ou un questionnaire/ }), { target: { value: 'conv' } })
+    fireEvent.change(await within(panneau).findByRole('searchbox', { name: /Rechercher un document/ }), { target: { value: 'conv' } })
     fireEvent.click(within(panneau).getByRole('button', { name: /^Convocation/ }))
     fireEvent.click(within(panneau).getByRole('checkbox', { name: /^Apprenants/ }))
     fireEvent.click(within(within(panneau).getByRole('list', { name: 'Apprenants' })).getByRole('checkbox'))
