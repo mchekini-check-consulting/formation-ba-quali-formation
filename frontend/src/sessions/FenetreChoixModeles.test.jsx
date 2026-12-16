@@ -1,35 +1,47 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
+import { FenetreChoixModeles } from './FenetreChoixModeles'
 
-// SCRUM-171 « Choisir des documents dans mes modèles pour un envoi » : backend simulé. GET /modeles/ et /formulaires/ ne
-// renvoient que la Bibliothèque du centre connecté (CA6 : vérifié côté backend par les tests des modèles et formulaires)
+// SCRUM-171 « Choisir des documents dans mes modèles pour un envoi » ; SCRUM-284 (maquettes 284_1 à 284_5) : la fenêtre
+// reprend l'affichage de la Bibliothèque, limité au type de l'onglet. Backend simulé : GET /modeles/ et /formulaires/ ne
+// renvoient que la Bibliothèque du centre connecté (vérifié côté backend)
 const EXCEL = {
-  id: 5, formation_intitule: 'Excel avancé', date_debut: '2026-12-03', date_fin: '2026-12-05', modalite: 'PRESENTIEL',
+  id: 5, formation_id: 7, formation_intitule: 'Excel avancé', date_debut: '2026-12-03', date_fin: '2026-12-05', modalite: 'PRESENTIEL',
   lieu: 'Lyon', nombre_places: 8, formateurs: [], entreprises: [], nombre_apprenants: 1, nombre_formateurs: 0,
   nombre_entreprises: 0, nombre_jours: 3,
 }
 const MODELES = [
-  { type: 'PROGRAMME', nom: 'Programme de la formation', statut: 'ORIGINE' },
-  { type: 'CONVENTION', nom: 'Convention de formation', statut: 'PERSONNALISE' },
-  { type: 'CONVOCATION', nom: 'Convocation', statut: 'IMPORTE' },
+  { type: 'PROGRAMME', nom: 'Programme de la formation', statut: 'ORIGINE', contenu: '<p>Programme</p>', variables: [] },
+  { type: 'CONVENTION', nom: 'Convention de formation', statut: 'PERSONNALISE', contenu: '<p>Convention</p>', variables: [] },
+  { type: 'CONVOCATION', nom: 'Convocation', statut: 'IMPORTE', contenu: '<p>Convocation</p>', variables: [] },
 ]
 const FORMULAIRES = [
   { id: 'origine-SAT', code_origine: 'SAT', nom: 'Satisfaction à chaud', statut: 'ORIGINE' },
   { id: 9, code_origine: null, nom: 'Mon test de positionnement', statut: 'CREE' },
 ]
-const ok = (json) => ({ ok: true, status: 200, json: async () => json })
+const DOSSIER = {
+  formation: { id: 7, intitule: 'Excel avancé' },
+  modeles: [{ id: 21, origine: 'CREE', nom: 'Support Excel', contenu: '<p>Support</p>', variables: [] }],
+}
+const FICHIERS = [{ id: 31, nom: 'Livret d’accueil.pdf', format: 'pdf', taille: 10, date_import: '2026-12-02' }]
+const ok = (json, status = 200) => ({ ok: true, status, json: async () => json })
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 async function ouvrirFenetre() {
-  vi.stubGlobal('fetch', vi.fn(async (url) => {
+  vi.stubGlobal('fetch', vi.fn(async (url, options = {}) => {
     if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
     if (url.endsWith('/sessions/5/')) return ok(EXCEL)
     if (url.endsWith('/sessions/5/envois/')) return ok({ envois: [] })
-    if (url.endsWith('/modeles/')) return ok({ modeles: MODELES })
+    if (url.endsWith('/modeles/') && !url.includes('/formations/')) return ok({ modeles: MODELES })
+    if (url.endsWith('/formations/7/modeles/')) return ok(DOSSIER)
     if (url.includes('/formulaires/?type=QUESTIONNAIRE')) return ok({ formulaires: FORMULAIRES })
+    if (url.endsWith('/sessions/5/envois/fichiers/31/copie') && options.method === 'POST') {
+      return ok({ id: 40, nom: 'Livret d’accueil.pdf', format: 'pdf', taille: 10 }, 201)
+    }
+    if (url.endsWith('/sessions/5/envois/fichiers/')) return ok({ fichiers: FICHIERS })
     if (url.endsWith('/sessions/5/entreprises/')) return ok({ entreprises: [] })
     if (url.endsWith('/sessions/5/apprenants/')) return ok({ apprenants: [] })
     if (url.endsWith('/sessions/5/formateurs/')) return ok({ formateurs: [] })
@@ -43,74 +55,84 @@ async function ouvrirFenetre() {
   fireEvent.click(within(panneau).getByRole('button', { name: 'Choisir dans mes modèles' }))
   return { panneau, fenetre: screen.getByRole('dialog', { name: 'Choisir dans mes modèles' }) }
 }
-const noms = (fenetre) => within(fenetre).queryAllByRole('checkbox').map((c) => c.closest('label').querySelector('b').textContent)
+const cartes = (fenetre) => within(fenetre).queryAllByRole('article').map((a) => a.getAttribute('aria-label'))
 const choisis = (panneau) => {
   const liste = within(panneau).queryByRole('list', { name: 'Documents et questionnaires choisis' })
   return liste ? within(liste).getAllByRole('listitem').map((l) => l.textContent) : []
 }
+const ouvrirTypes = (fenetre) => fireEvent.click(within(fenetre).getByRole('button', { name: 'Documents types, 3 modèles' }))
 
-describe('Choisir dans mes modèles (SCRUM-171)', () => {
-  it('CA1 : « Choisir dans mes modèles » -> fenêtre ouverte, onglet « Documents » actif, nombres dans les onglets', async () => {
+describe('Choisir dans mes modèles, onglet Documents (SCRUM-171, SCRUM-284)', () => {
+  it('accueil (284_1) : documents types, formation de la session et documents importés ; ni questionnaire ni quiz', async () => {
     const { fenetre } = await ouvrirFenetre()
-    expect(within(fenetre).getAllByRole('tab').map((t) => [t.textContent, t.getAttribute('aria-selected')]))
-      .toEqual([['Documents 3', 'true'], ['Questionnaires 2', 'false']])
-    // Documents regroupés par type, avec leur statut
-    expect(within(fenetre).getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
-      .toEqual(['Programme de la formation', 'Convention de formation', 'Convocation'])
-    expect(within(fenetre).getByText('Personnalisé')).toBeTruthy()
-    expect(within(fenetre).getByText('Mon document')).toBeTruthy()
-    fireEvent.click(within(fenetre).getByRole('tab', { name: /Questionnaires/ }))
-    expect(within(fenetre).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Questionnaires fournis', 'Mes questionnaires'])
-    expect(within(fenetre).getByText('Créé par vous')).toBeTruthy()
+    expect(within(fenetre).getByText('Onglet Documents · documents uniquement')).toBeTruthy()
+    expect(within(fenetre).getByRole('heading', { name: 'Modèles communs' })).toBeTruthy()
+    expect(within(fenetre).getByRole('button', { name: 'Documents types, 3 modèles' })).toBeTruthy()
+    expect(within(fenetre).queryByRole('button', { name: /^Questionnaires/ })).toBeNull()
+    expect(within(fenetre).queryByRole('button', { name: /^Quiz/ })).toBeNull()
+    expect(within(fenetre).getByRole('button', { name: 'Ouvrir le dossier Excel avancé, 1 document' })).toBeTruthy()
+    expect(within(fenetre).getByText('Importé le 02/12/2026')).toBeTruthy()
+    expect(within(fenetre).getByText('Aucun modèle sélectionné')).toBeTruthy()
+    expect(within(fenetre).getByRole('button', { name: 'Ajouter à l’envoi' }).disabled).toBe(true)
   })
 
-  it('CA2 : « Filtrer par nom » -> seuls les éléments qui correspondent restent affichés', async () => {
-    const { fenetre } = await ouvrirFenetre()
-    fireEvent.change(within(fenetre).getByRole('searchbox', { name: 'Filtrer par nom' }), { target: { value: 'conv' } })
-    expect(noms(fenetre)).toEqual(['Convention de formation', 'Convocation'])
-    fireEvent.change(within(fenetre).getByRole('searchbox', { name: 'Filtrer par nom' }), { target: { value: 'zzz' } })
-    expect(noms(fenetre)).toEqual([])
-    expect(within(fenetre).getByText('Aucun élément ne correspond.')).toBeTruthy()
-  })
-
-  it('CA3 : un document et un questionnaire cochés, « Ajouter » -> les deux dans l’étape 1, panneau toujours ouvert', async () => {
+  it('documents types (284_2) : cartes avec statut, « Sélectionné », compteur ; « Retour » garde la sélection', async () => {
     const { panneau, fenetre } = await ouvrirFenetre()
-    fireEvent.click(within(fenetre).getByRole('checkbox', { name: /Convocation/ }))
-    fireEvent.click(within(fenetre).getByRole('tab', { name: /Questionnaires/ }))
-    fireEvent.click(within(fenetre).getByRole('checkbox', { name: /Satisfaction à chaud/ }))
-    fireEvent.click(within(fenetre).getByRole('button', { name: 'Ajouter (2)' }))
+    ouvrirTypes(fenetre)
+    expect(within(fenetre).getByText('Documents types', { selector: '[aria-current="page"]' })).toBeTruthy()
+    expect(cartes(fenetre)).toEqual(['Programme de la formation', 'Convention de formation', 'Convocation'])
+    expect(within(fenetre).getByText('Personnalisé')).toBeTruthy()
+    fireEvent.click(within(fenetre).getByRole('checkbox', { name: 'Sélectionner Convocation' }))
+    fireEvent.click(within(fenetre).getByRole('checkbox', { name: 'Sélectionner Programme de la formation' }))
+    expect(within(fenetre).getByRole('checkbox', { name: 'Sélectionné Convocation' }).checked).toBe(true)
+    expect(within(fenetre).getByText('modèles sélectionnés')).toBeTruthy()
+    fireEvent.click(within(fenetre).getByRole('button', { name: '← Retour' }))
+    expect(within(fenetre).getByRole('button', { name: 'Documents types, 3 modèles' })).toBeTruthy()
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Ajouter à l’envoi (2)' }))
+    await waitFor(() => expect(choisis(panneau)).toEqual(['ConvocationDocument', 'Programme de la formationDocument']))
     expect(screen.queryByRole('dialog', { name: 'Choisir dans mes modèles' })).toBeNull()
-    expect(screen.getByRole('dialog', { name: 'Ajouter un envoi' })).toBeTruthy()
-    expect(choisis(panneau)).toEqual(['ConvocationDocument', 'Satisfaction à chaudQuestionnaire'])
-    expect(within(panneau).getByRole('heading', { name: /À qui/ })).toBeTruthy() // étape 2 visible
+  })
+
+  it('critère 2 : Formations › la formation liste ses documents, qui peuvent être ajoutés', async () => {
+    const { panneau, fenetre } = await ouvrirFenetre()
+    fireEvent.click(within(fenetre).getByRole('button', { name: /^Ouvrir le dossier Excel avancé/ }))
+    expect(within(within(fenetre).getByRole('navigation', { name: 'Fil d\'Ariane' })).getByText('Formations')).toBeTruthy()
+    expect(cartes(fenetre)).toEqual(['Support Excel'])
+    fireEvent.click(within(fenetre).getByRole('checkbox', { name: 'Sélectionner Support Excel' }))
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Mes modèles' })) // retour à l'accueil par le fil d'Ariane
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Ajouter à l’envoi (1)' }))
+    await waitFor(() => expect(choisis(panneau)).toEqual(['Support ExcelDocument']))
+  })
+
+  it('critère 3 : un document importé est proposé ; ajouté, il est copié pour ce nouvel envoi', async () => {
+    const { panneau, fenetre } = await ouvrirFenetre()
+    fireEvent.click(within(fenetre).getByRole('button', { name: /^Ouvrir les documents importés/ }))
+    expect(within(fenetre).getByText('PDF importé')).toBeTruthy()
+    fireEvent.click(within(fenetre).getByRole('checkbox', { name: 'Sélectionner Livret d’accueil.pdf' }))
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Ajouter à l’envoi (1)' }))
+    await waitFor(() => expect(choisis(panneau)).toEqual(['Livret d’accueil.pdfenvoyé tel quel']))
+    expect(fetch.mock.calls.some(([u, o]) => u.endsWith('/envois/fichiers/31/copie') && o?.method === 'POST')).toBe(true)
   })
 
   it('élément déjà dans l’étape 1 : coché, grisé, « Déjà ajouté », pas ajouté deux fois', async () => {
     const { panneau, fenetre } = await ouvrirFenetre()
+    ouvrirTypes(fenetre)
     fireEvent.click(within(fenetre).getByRole('checkbox', { name: /Convocation/ }))
-    fireEvent.click(within(fenetre).getByRole('button', { name: 'Ajouter (1)' }))
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Ajouter à l’envoi (1)' }))
+    await waitFor(() => expect(choisis(panneau)).toEqual(['ConvocationDocument']))
     fireEvent.click(within(panneau).getByRole('button', { name: 'Choisir dans mes modèles' }))
     const seconde = screen.getByRole('dialog', { name: 'Choisir dans mes modèles' })
-    const deja = within(seconde).getByRole('checkbox', { name: /Convocation/ })
+    ouvrirTypes(seconde)
+    const deja = within(seconde).getByRole('checkbox', { name: 'Déjà ajouté Convocation' })
     expect([deja.checked, deja.disabled]).toEqual([true, true])
-    expect(within(seconde).getByText('Déjà ajouté')).toBeTruthy()
     fireEvent.click(within(seconde).getByRole('checkbox', { name: /Programme/ }))
-    fireEvent.click(within(seconde).getByRole('button', { name: 'Ajouter (1)' }))
-    expect(choisis(panneau)).toEqual(['ConvocationDocument', 'Programme de la formationDocument'])
-  })
-
-  it('CA4 : rien de coché -> « Ajouter » désactivé', async () => {
-    const { fenetre } = await ouvrirFenetre()
-    expect(within(fenetre).getByRole('button', { name: 'Ajouter' }).disabled).toBe(true)
-    const case1 = within(fenetre).getByRole('checkbox', { name: /Programme/ })
-    fireEvent.click(case1)
-    expect(within(fenetre).getByRole('button', { name: 'Ajouter (1)' }).disabled).toBe(false)
-    fireEvent.click(case1)
-    expect(within(fenetre).getByRole('button', { name: 'Ajouter' }).disabled).toBe(true)
+    fireEvent.click(within(seconde).getByRole('button', { name: 'Ajouter à l’envoi (1)' }))
+    await waitFor(() => expect(choisis(panneau)).toEqual(['ConvocationDocument', 'Programme de la formationDocument']))
   })
 
   it('CA5 : « Annuler » ou la croix -> fenêtre fermée, étape 1 inchangée, panneau ouvert ; Échap ne ferme que la fenêtre', async () => {
     const { panneau, fenetre } = await ouvrirFenetre()
+    ouvrirTypes(fenetre)
     fireEvent.click(within(fenetre).getByRole('checkbox', { name: /Programme/ }))
     fireEvent.click(within(fenetre).getByRole('button', { name: 'Annuler' }))
     expect(screen.queryByRole('dialog', { name: 'Choisir dans mes modèles' })).toBeNull()
@@ -123,5 +145,53 @@ describe('Choisir dans mes modèles (SCRUM-171)', () => {
     expect(screen.queryByRole('dialog', { name: 'Choisir dans mes modèles' })).toBeNull()
     expect(screen.getByRole('dialog', { name: 'Ajouter un envoi' })).toBeTruthy()
     expect(choisis(panneau)).toEqual([])
+  })
+})
+
+describe('Choisir dans mes modèles, onglets Questionnaires et Quiz (SCRUM-284)', () => {
+  const BIBLIOTHEQUE = [
+    { type: 'DOCUMENT', reference: 'CONVOCATION', nom: 'Convocation', statut: 'Modèle d’origine' },
+    { type: 'QUESTIONNAIRE', reference: '3', nom: 'Satisfaction à chaud', statut: 'Modèle d’origine', contenu: { sections: [] }, variables: [] },
+    { type: 'QUESTIONNAIRE', reference: '4', nom: 'Quiz Excel', quiz: true, statut: 'Créé par vous' },
+  ]
+
+  it('Questionnaires (284_4) : seulement la rubrique Questionnaires ; « Mes modèles » revient à l’accueil', () => {
+    render(<FenetreChoixModeles bibliotheque={BIBLIOTHEQUE} choisis={[]} type="QUESTIONNAIRE" onAjouter={() => {}} onFermer={() => {}} />)
+    expect(screen.getByText('Onglet Questionnaires · questionnaires uniquement')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Documents types/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Questionnaires, 1 questionnaire' }))
+    expect(cartes(document.body)).toEqual(['Satisfaction à chaud'])
+    fireEvent.click(screen.getByRole('button', { name: 'Mes modèles' }))
+    expect(screen.getByRole('button', { name: 'Questionnaires, 1 questionnaire' })).toBeTruthy()
+  })
+
+  it('Quiz (284_5) : directement les quiz ; « Retour » ferme la fenêtre', () => {
+    const onFermer = vi.fn()
+    const onAjouter = vi.fn()
+    render(<FenetreChoixModeles bibliotheque={BIBLIOTHEQUE} choisis={[]} type="QUIZ" onAjouter={onAjouter} onFermer={onFermer} />)
+    expect(screen.getByText('Onglet Quiz · quiz uniquement')).toBeTruthy()
+    expect(cartes(document.body)).toEqual(['Quiz Excel'])
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner Quiz Excel' }))
+    expect(screen.getByText('modèle sélectionné')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter à l’envoi (1)' }))
+    expect(onAjouter).toHaveBeenCalledWith([BIBLIOTHEQUE[2]])
+    fireEvent.click(screen.getByRole('button', { name: '← Retour' }))
+    expect(onFermer).toHaveBeenCalled()
+  })
+
+  it('un seul choix (fichier d’un envoi du plan type) : cocher un autre modèle remplace le premier ; dossier vide', () => {
+    render(<FenetreChoixModeles bibliotheque={[BIBLIOTHEQUE[0], { ...BIBLIOTHEQUE[0], reference: 'DEVIS', nom: 'Devis' }]} choisis={[]}
+                                type="DOCUMENT" unique sousTitre="Pour l’envoi « Devis »" onAjouter={() => {}} onFermer={() => {}} />)
+    expect(screen.getByText('Pour l’envoi « Devis »')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Documents types, 2 modèles' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner Devis' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner Convocation' }))
+    expect(screen.getByRole('checkbox', { name: 'Sélectionner Devis' }).checked).toBe(false)
+    expect(screen.getByRole('button', { name: 'Choisir' }).disabled).toBe(false)
+  })
+
+  it('dossier sans modèle : message', () => {
+    render(<FenetreChoixModeles bibliotheque={[]} choisis={[]} type="QUIZ" onAjouter={() => {}} onFermer={() => {}} />)
+    expect(screen.getByText('Aucun modèle dans ce dossier.')).toBeTruthy()
   })
 })

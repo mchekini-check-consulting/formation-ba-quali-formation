@@ -18,7 +18,12 @@ from quali_formation.envois import (
     interlocuteur_destinataire,
     maintenant_paris,
 )
-from quali_formation.models import Envoi, EnvoiDestinataire, EnvoiElement
+from quali_formation.models import (
+    Envoi,
+    EnvoiDestinataire,
+    EnvoiElement,
+    reference_est_quiz,
+)
 from quali_formation.services import ErreurMetier, email_entreprise, session_service
 
 Attente = Envoi.Attente
@@ -65,6 +70,20 @@ PLAN_TYPE = (
 )
 LIGNES = {ligne.code: ligne for ligne in PLAN_TYPE}
 TYPES_ACCEPTES = {_D: (EnvoiElement.Type.DOCUMENT, EnvoiElement.Type.FICHIER), _Q: (EnvoiElement.Type.QUESTIONNAIRE,)}
+# SCRUM-284 (décision BA) : lignes rangées dans l'onglet Quiz, qui attendent un quiz (les autres lignes « questionnaire »
+# attendent un questionnaire qui n'est pas un quiz)
+LIGNES_QUIZ = frozenset({'POSITIONNEMENT', 'EVALUATION'})
+
+
+def controler_element_attendu(code, attente, element, debut):
+    """Élément du bon type pour une ligne du plan : document ou fichier importé (ligne document), quiz (lignes
+    LIGNES_QUIZ), questionnaire (autres lignes) ; 400 ELEMENT_INCOMPATIBLE « <debut> attend un … » sinon."""
+    quiz = code in LIGNES_QUIZ
+    quoi = 'quiz' if quiz else {_Q: 'questionnaire', _D: 'document'}[attente]
+    accepte = element['type'] in TYPES_ACCEPTES[attente] and (
+        attente != _Q or reference_est_quiz(element['reference']) == quiz)
+    if not accepte:
+        raise ErreurMetier('ELEMENT_INCOMPATIBLE', f'{debut} attend un {quoi}.')
 
 
 def date_conseillee(ligne, session):
@@ -190,9 +209,7 @@ class PlanTypeService:
             controler_a_venir(choisie['date'], choisie['heure'])
             element = choisie.get('element')
             if element is not None:
-                if element['type'] not in TYPES_ACCEPTES[ligne.attente]:
-                    raise ErreurMetier('ELEMENT_INCOMPATIBLE', f'« {ligne.nom} » attend un '
-                                       f'{"questionnaire" if ligne.attente == _Q else "document"}.')
+                controler_element_attendu(ligne.code, ligne.attente, element, f'« {ligne.nom} »')
                 element = envoi_service._element(utilisateur, element['type'], element['reference'], None, session)
             controlees.append((ligne, choisie['date'], choisie['heure'], element))
         return controlees
@@ -270,9 +287,7 @@ class PlanTypeService:
         envoi = envoi_service._pas_encore_parti(envoi_service._envoi_de_la_session(session, envoi_id))
         if not envoi.attente or envoi.elements.exists():
             raise ErreurMetier('ENVOI_COMPLET', 'Cet envoi a déjà son fichier : rechargez la page.', 409)
-        if element['type'] not in TYPES_ACCEPTES[envoi.attente]:
-            raise ErreurMetier('ELEMENT_INCOMPATIBLE', f'Cet envoi attend un '
-                               f'{"questionnaire" if envoi.attente == _Q else "document"}.')
+        controler_element_attendu(envoi.code_plan, envoi.attente, element, 'Cet envoi')
         jour, heure = (jour, heure) if jour is not None and heure is not None else (envoi.date_envoi, envoi.heure_envoi)
         controler_a_venir(jour, heure)
         choisi = envoi_service._element(utilisateur, element['type'], element['reference'], envoi, session)

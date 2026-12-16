@@ -8,7 +8,7 @@ import { FenetreDateEnvoi } from './FenetreDateEnvoi'
 import { useBloquerOuvertureFichier, useDepotFichier } from './depotFichier'
 import { libelleMode } from './regleEnvoi'
 import {
-  aAjouter, changerDate, cochees, corpsPlan, datesDepassees, depasseeActive, libelleAAjouter, libelleCategories, libelleCreer,
+  aAjouter, attenteDe, changerDate, cochees, corpsPlan, datesDepassees, depasseeActive, libelleAAjouter, libelleCategories, libelleCreer,
   libelleDepassees, libelleSelection, lignesInitiales, repereLigne, texteAlerte, titreAlerte,
 } from './reglePlanType'
 import { creerPlan, dateFr, proposerPlan } from './serviceApi'
@@ -63,7 +63,7 @@ function LignePlan({ ligne, session, bibliotheque, onChanger, onDate, onErreur }
         </span>
       </button>
       <span className={`pt-type pt-type-${ligne.attente.toLowerCase()}`} aria-hidden="true">
-        <Icone nom={ligne.attente === 'QUESTIONNAIRE' ? 'questionnaire' : 'doc'} taille={16} />
+        <Icone nom={{ QUESTIONNAIRE: 'questionnaire', QUIZ: 'quiz' }[attenteDe(ligne)] || 'doc'} taille={16} />
       </span>
       <span className="pt-quoi">
         <b title={ligne.nom}>{ligne.nom}</b>
@@ -74,7 +74,7 @@ function LignePlan({ ligne, session, bibliotheque, onChanger, onDate, onErreur }
       </span>
       {ligne.element
         ? <FichierChoisi element={ligne.element} onRetirer={() => onChanger({ element: null })} />
-        : <BoutonFichier session={session} attente={ligne.attente} nomEnvoi={ligne.nom} bibliotheque={bibliotheque}
+        : <BoutonFichier session={session} attente={attenteDe(ligne)} nomEnvoi={ligne.nom} bibliotheque={bibliotheque}
                          onChoisi={(element) => onChanger({ element })} onErreur={onErreur} />}
       <span className={`fe-mode fe-mode-${ligne.mode.toLowerCase()}`}>{libelleMode(ligne.mode)}</span>
     </li>

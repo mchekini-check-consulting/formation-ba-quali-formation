@@ -59,7 +59,8 @@ export function OngletQuestionnaires({ session, onChoisirPlan, quiz = false }) {
   }, [])
 
   const affiches = envois ? textes.envois(envois) : []
-  const bandeau = lectureSeule ? null : bandeauDocuments(affiches, 'QUESTIONNAIRE')
+  // SCRUM-284 : bandeau limité au type de l'onglet (lignes quiz du plan type dans l'onglet Quiz)
+  const bandeau = lectureSeule ? null : bandeauDocuments(affiches, quiz ? 'QUIZ' : 'QUESTIONNAIRE')
   return (
     <div className="od-grille">
       <section className="od-onglet" aria-label={textes.nom}>

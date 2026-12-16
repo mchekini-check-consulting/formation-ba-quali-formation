@@ -2,16 +2,19 @@
 // un envoi de quiz ne contient que des quiz et n'apparaît que dans sa frise (jamais dans celles des onglets Documents
 // ou Questionnaires) ; les envois de quiz déjà faits depuis l'onglet Documents y sont aussi.
 import { heureFr } from './regleEnvoi'
+import { attenteDe, enAttente } from './reglePlanType'
 import { dateFr } from './serviceApi'
 import { libelleScore } from '../reponses/reglesReponse'
 
 // Élément d'envoi : `quiz` donné par le serveur (GET /sessions/<id>/envois/) ; élément de la Bibliothèque : `quiz` aussi
 export const estQuiz = (element) => element.type === 'QUESTIONNAIRE' && Boolean(element.quiz)
 export const contientQuiz = (envoi) => envoi.elements.some(estQuiz)
+// SCRUM-284 : envoi de l'onglet Quiz : il contient un quiz ou c'est une ligne quiz du plan type qui attend son quiz
+export const estEnvoiDeQuiz = (envoi) => contientQuiz(envoi) || (enAttente(envoi) && attenteDe(envoi) === 'QUIZ')
 // (liste pas encore chargée : liste vide)
-export const sansQuiz = (envois) => (envois ?? []).filter((e) => !contientQuiz(e))
-// Envois qui contiennent un quiz, chacun réduit à ses quiz (envoi mixte d'avant la SCRUM-278)
-export const envoisDeQuiz = (envois) => envois.filter(contientQuiz).map((e) => ({ ...e, elements: e.elements.filter(estQuiz) }))
+export const sansQuiz = (envois) => (envois ?? []).filter((e) => !estEnvoiDeQuiz(e))
+// Envois de l'onglet Quiz, chacun réduit à ses quiz (envoi mixte d'avant la SCRUM-278 : seulement sa partie quiz)
+export const envoisDeQuiz = (envois) => (envois ?? []).filter(estEnvoiDeQuiz).map((e) => ({ ...e, elements: e.elements.filter(estQuiz) }))
 
 // Quiz d'un envoi parti (`reponses` sur `attendus`) : « 2 passés sur 3 »
 export const compteurQuiz = ({ reponses, attendus }) => `${reponses} passé${reponses > 1 ? 's' : ''} sur ${attendus}`

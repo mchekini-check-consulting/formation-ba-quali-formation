@@ -1,25 +1,20 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
-import { ConfirmDialog } from '../components/Modal'
 import { FenetreDestinataires } from './FenetreDestinataires'
-import { FenetreDocumentEnvoi } from './FenetreDocumentEnvoi'
 import { BandeauSessionAnnulee } from './AnnulationSession'
 import { EncartSansEnvoi } from './FenetrePlanEnvoi'
 import { estAnnulee } from './regleAnnulation'
 import { PanneauEnvoi } from './PanneauEnvoi'
 import { SignaturesSession } from './SignaturesSession'
-import { TableauEnvois } from './TableauEnvois'
+import { EnvoisQuestionnaires } from './EnvoisQuestionnaires'
 import { BandeauxDiscrets } from './BandeauxDiscrets'
-import {
-  libelleElements, messageAdresseCentre, messageEnvoye, MESSAGE_SUPPRIME, messageModifie, messageProgramme, nombreEnvois,
-  questionEnvoyer,
-} from './regleEnvoi'
+import { messageAdresseCentre, messageProgramme, nombreEnvois } from './regleEnvoi'
 import { rappelsParApprenant } from './regleArrivee'
 import { REPERES_QUALIOPI, reperesPresents } from './regleFiche'
-import { sansQuiz } from './regleQuiz'
+import { envoisDeDocuments } from './regleQuestionnaires'
 import { bandeauDocuments } from './reglePlanType'
-import { dateFr, envoisSession, envoyerEnvoi, etatAdresseCentre, supprimerEnvoi } from './serviceApi'
+import { envoisSession, etatAdresseCentre } from './serviceApi'
 
 // SCRUM-178 : onglet Documents de la fiche session. Message « aucun document » et « Voir les repères Qualiopi », qui
 // affiche à droite la colonne des 11 repères (choix de la BA : colonne dans l'onglet, pas de maquette). Colonne masquée
@@ -30,6 +25,23 @@ import { dateFr, envoisSession, envoyerEnvoi, etatAdresseCentre, supprimerEnvoi 
 // SCRUM-169 : session sans aucun envoi -> encart « Choisir le plan d'envoi » (onChoisirPlan) ; ajoutOuvert : panneau
 // « Ajouter un envoi » ouvert dès l'affichage (« Partir de zéro »).
 // SCRUM-32 : session annulée : bandeau « Session annulée le … », ni ajout, ni encart, ni rappel, frise en lecture seule.
+// SCRUM-284 : l'onglet n'envoie et n'affiche que des documents (documents types, documents de la formation, fichiers
+// importés) : envoi mixte existant réduit à ses documents (la corbeille ne retire que ses documents), tableau, compteurs et
+// bandeaux limités aux documents ; tableau commun aux trois onglets (EnvoisQuestionnaires, type « documents »).
+
+// Contenu sous l'en-tête : chargement ou erreur, encart sans envoi (SCRUM-169), « Aucun document … », sinon le tableau
+function Contenu({ envois, affiches, erreurChargement, lectureSeule, onChoisirPlan, ...tableau }) {
+  if (envois === null) return erreurChargement ? <ErreurChargement erreur={erreurChargement} /> : <p className="chargement">Chargement des envois…</p>
+  // Aucun envoi de documents (même s'il existe des questionnaires ou des quiz) : encart « Choisir le plan d'envoi »
+  if (affiches.length === 0) {
+    if (!lectureSeule) {
+      return <EncartSansEnvoi onChoisirPlan={onChoisirPlan} variante="od-sans-envoi" texte="Aucun document envoyé ni programmé pour cette session." />
+    }
+    return <p className="te-aucun">{envois.length === 0 ? 'Aucun envoi pour cette session.' : 'Aucun document envoyé ni programmé pour cette session.'}</p>
+  }
+  return <EnvoisQuestionnaires envois={envois} lectureSeule={lectureSeule} type="documents" {...tableau} />
+}
+
 export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false }) {
   const lectureSeule = estAnnulee(session)
   const [reperes, setReperes] = useState(false)
@@ -37,12 +49,7 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
   const [confirmation, setConfirmation] = useState(null)
   const [envois, setEnvois] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
-  const [enModification, setEnModification] = useState(null)
-  const [aSupprimer, setASupprimer] = useState(null)
-  const [aEnvoyer, setAEnvoyer] = useState(null) // SCRUM-176 : « Envoyer maintenant à N destinataires ? »
-  const [lecture, setLecture] = useState(null) // SCRUM-207 : { envoi, numero } du document ouvert
-  const fermerLecture = useCallback(() => setLecture(null), [])
-  const [destinataires, setDestinataires] = useState(null) // SCRUM-174 : { envoi, categorie } de la fenêtre ouverte
+  const [destinataires, setDestinataires] = useState(null) // SCRUM-199 : envoi ouvert depuis le bandeau « À envoyer vous-même »
   // SCRUM-206 (critère 6) : message tant que l'adresse e-mail du centre n'est pas renseignée (relu à chaque ouverture de
   // l'onglet : il disparaît une fois l'adresse enregistrée dans Paramètres). Lecture impossible : pas de message.
   const [adresseCentre, setAdresseCentre] = useState(null)
@@ -54,57 +61,12 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
     return () => { actif = false }
   }, [])
 
-  async function supprimer() {
-    const envoi = aSupprimer
-    setASupprimer(null)
-    try {
-      await supprimerEnvoi(session.id, envoi.id)
-      setEnvois((liste) => liste.filter((e) => e.id !== envoi.id))
-      setConfirmation(MESSAGE_SUPPRIME)
-    } catch (e) {
-      setConfirmation(e.message)
-    }
-  }
-
-  // SCRUM-176 : l'e-mail de la SCRUM-175 part tout de suite ; la frise affiche « Envoyé le … » (ou « Non envoyé : … »)
-  async function envoyer() {
-    const envoi = aEnvoyer
-    setAEnvoyer(null)
-    try {
-      const parti = await envoyerEnvoi(session.id, envoi.id)
-      setEnvois((liste) => liste.map((e) => (e.id === parti.id ? parti : e)))
-      setConfirmation(messageEnvoye(parti))
-    } catch (e) {
-      setConfirmation(e.message)
-    }
-  }
-
-  // Maquette XE6 : tous les envois, aussi ceux qui attendent leur questionnaire (« Questionnaire à choisir »)
-  // SCRUM-278 : sans les envois de quiz (onglet Quiz seulement, décision BA)
-  const affiches = sansQuiz(envois)
+  // Maquette XE6 : envois de documents, aussi ceux qui attendent leur document (« Document à ajouter »)
+  const affiches = envoisDeDocuments(envois)
   const bandeau = lectureSeule ? null : bandeauDocuments(affiches)
-  const rappels = envois && !lectureSeule ? rappelsParApprenant(envois) : []
+  const rappels = lectureSeule ? [] : rappelsParApprenant(affiches)
   const presents = reperesPresents(envois || [])
-  let contenu
-  if (envois === null) {
-    contenu = erreurChargement ? <ErreurChargement erreur={erreurChargement} /> : <p className="chargement">Chargement des envois…</p>
-  } else if (envois.length === 0) {
-    contenu = lectureSeule ? <p className="te-aucun">Aucun envoi pour cette session.</p> : (
-      <EncartSansEnvoi onChoisirPlan={onChoisirPlan} variante="od-sans-envoi"
-                       texte="Aucun document envoyé ni programmé pour cette session." />
-    )
-  } else {
-    contenu = (
-      <TableauEnvois envois={affiches} session={session} lectureSeule={lectureSeule}
-                   onRemplacer={(maj) => setEnvois((liste) => liste.map((e) => (e.id === maj.id ? maj : e)))}
-                   onMessage={setConfirmation}
-                   onModifier={(e) => { setConfirmation(null); setEnModification(e) }}
-                   onSupprimer={(e) => { setConfirmation(null); setASupprimer(e) }}
-                   onOuvrir={(e, numero) => setLecture({ envoi: e, numero })}
-                   onEnvoyer={(e) => { setConfirmation(null); setAEnvoyer(e) }}
-                   onDestinataires={(e, categorie) => setDestinataires({ envoi: e, categorie })} />
-    )
-  }
+  const remplacer = (modifie) => setEnvois((liste) => liste.map((e) => (e.id === modifie.id ? modifie : e)))
   return (
     <div className={`od-grille${reperes ? ' avec-reperes' : ''}`}>
       {/* Maquettes XE6 et XE7 : onglet à plat, « Voir les repères Qualiopi » puis « + Ajouter un document » à droite ; sans
@@ -130,8 +92,9 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
           </div>
         </div>
         {/* Bandeaux discrets (XE6) : envois qui attendent leur document (SCRUM-202) et documents à envoyer soi-même à une
-            personne ajoutée en cours de route (SCRUM-199) ; chaque lien ouvre l'envoi comme avant */}
-        <BandeauxDiscrets bandeau={bandeau} rappels={rappels} onOuvrir={(envoi) => setDestinataires({ envoi, categorie: null })} />
+            personne ajoutée en cours de route (SCRUM-199) ; chaque lien ouvre l'envoi comme avant (envoi complet) */}
+        <BandeauxDiscrets bandeau={bandeau} rappels={rappels}
+                          onOuvrir={(envoi) => setDestinataires(envois.find((e) => e.id === envoi.id))} />
         {lectureSeule && <BandeauSessionAnnulee session={session} />}
         {adresseCentre && !lectureSeule && <p className="od-adresse">{adresseCentre}</p>}
         {confirmation && (
@@ -140,7 +103,8 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
             <button type="button" className="sp-fermer" aria-label="Fermer le message" onClick={() => setConfirmation(null)}><Icone nom="x" taille={18} /></button>
           </div>
         )}
-        {contenu}
+        <Contenu envois={envois} affiches={affiches} erreurChargement={erreurChargement} lectureSeule={lectureSeule}
+                 onChoisirPlan={onChoisirPlan} session={session} onChange={setEnvois} onMessage={setConfirmation} />
         <SignaturesSession sessionId={session.id} />
       </section>
       {/* Colonne des repères à droite du tableau (comme avant) ; demande de la BA (14/12/2026) : repère présent dans les envois coché */}
@@ -166,31 +130,9 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
                         setEnvois((liste) => [...(liste || []), envoi])
                       }} />
       )}
-      {enModification && (
-        <PanneauEnvoi session={session} envoi={enModification} onFermer={() => setEnModification(null)}
-                      onProgramme={(modifie) => {
-                        setEnModification(null)
-                        setConfirmation(messageModifie(modifie))
-                        setEnvois((liste) => liste.map((e) => (e.id === modifie.id ? modifie : e)))
-                      }} />
-      )}
       {destinataires && (
-        <FenetreDestinataires sessionId={session.id} envoi={destinataires.envoi} categorie={destinataires.categorie}
-                              onFermer={() => setDestinataires(null)} lectureSeule={lectureSeule}
-                              onModifie={(modifie) => setEnvois((liste) => liste.map((e) => (e.id === modifie.id ? modifie : e)))} />
-      )}
-      {lecture && <FenetreDocumentEnvoi sessionId={session.id} envoi={lecture.envoi} numero={lecture.numero} onFermer={fermerLecture} />}
-      {aEnvoyer && (
-        <ConfirmDialog titre={questionEnvoyer(aEnvoyer)} action="Envoyer" icone="check"
-          fondIcone="var(--brand-soft)" couleurIcone="var(--brand)"
-          texte={`${libelleElements(aEnvoyer.elements)} · prévu le ${dateFr(aEnvoyer.date)} à ${aEnvoyer.heure}`}
-          onAnnuler={() => setAEnvoyer(null)} onOk={envoyer} />
-      )}
-      {aSupprimer && (
-        <ConfirmDialog titre="Supprimer cet envoi ?" action="Supprimer" danger icone="trash"
-          fondIcone="var(--danger-soft)" couleurIcone="var(--danger)"
-          texte={`${libelleElements(aSupprimer.elements)} · ${dateFr(aSupprimer.date)} à ${aSupprimer.heure}`}
-          onAnnuler={() => setASupprimer(null)} onOk={supprimer} />
+        <FenetreDestinataires sessionId={session.id} envoi={destinataires} categorie={null}
+                              onFermer={() => setDestinataires(null)} lectureSeule={lectureSeule} onModifie={remplacer} />
       )}
     </div>
   )

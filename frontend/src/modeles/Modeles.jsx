@@ -11,7 +11,7 @@ import { ART_COL, themeDe } from '../formations/themes'
 import {
   adresseBibliotheque, filtrerFormations, initiales, LIEN_BIBLIOTHEQUE, LIEN_DOCUMENTS_TYPES, lienDocumentType,
   LIEN_QUESTIONNAIRES, LIEN_QUIZ, lienCopieFormulaire, lienDocumentFormation, lienDossier, lienFormulaire, lienModeleFormation,
-  lienNouvelleCopie, SEUIL_RECHERCHE, FEUILLE_EMARGEMENT, texteNombre,
+  lienNouvelleCopie, RUBRIQUES, SEUIL_RECHERCHE, FEUILLE_EMARGEMENT, texteNombre,
 } from './bibliotheque'
 import { DocumentModele } from './DocumentModele'
 import { FenetreCreerDocument } from './FenetreCreerDocument'
@@ -76,20 +76,6 @@ function FilAriane({ retour, etapes }) {
 
 const BIBLIOTHEQUE = { libelle: 'Bibliothèque', lien: LIEN_BIBLIOTHEQUE }
 const DOCUMENTS_TYPES = { libelle: 'Documents types', lien: LIEN_DOCUMENTS_TYPES }
-// Rubriques de la Bibliothèque (RG29)
-// SCRUM-275 : `mot` : le mot du nombre (singulier, pluriel) ; `couleur` : couleur de la carte (vert, bleu, violet)
-// Accueil-Bibliotheque-nouveau : une phrase, des exemples en pastilles et le lien du bas (`voir`, `creer` si 0)
-const RUBRIQUES = [
-  { ...DOCUMENTS_TYPES, icone: 'doc', mot: ['modèle', 'modèles'], couleur: 'vert',
-    texte: 'Les documents officiels de vos formations, déjà conformes Qualiopi.',
-    exemples: ['Convention', 'Contrat', 'Convocation', 'Attestation'], voir: 'Voir les documents' },
-  { libelle: 'Questionnaires', lien: `${LIEN_BIBLIOTHEQUE}/questionnaires`, icone: 'questionnaire', mot: ['questionnaire', 'questionnaires'],
-    couleur: 'bleu', texte: 'Pour recueillir l’avis des apprenants, des clients et des financeurs.',
-    exemples: ['Analyse du besoin', 'Satisfaction à chaud', 'À froid'], voir: 'Voir les questionnaires' },
-  { libelle: 'Quiz', lien: `${LIEN_BIBLIOTHEQUE}/quiz`, icone: 'quiz', mot: ['quiz', 'quiz'], couleur: 'violet',
-    texte: 'Pour évaluer les acquis en début et en fin de formation.',
-    exemples: ['Positionnement', 'Évaluation finale'], voir: 'Voir les quiz', creer: 'Créer un premier quiz' },
-]
 // SCRUM-275 : nombres des tuiles, lus dans les mêmes listes que les rubriques (le nombre est ce qu'on trouve en
 // ouvrant la tuile) ; une liste qui ne se charge pas : tuile sans nombre
 const chargerNombres = () => Promise.allSettled([listerModeles(), listerFormulaires('QUESTIONNAIRE'), listerFormulaires('QUIZ')])

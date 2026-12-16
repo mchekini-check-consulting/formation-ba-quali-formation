@@ -76,7 +76,7 @@ const choisis = (panneau) => {
   const liste = within(panneau).queryByRole('list', { name: 'Documents et questionnaires choisis' })
   return liste ? within(liste).getAllByRole('listitem').map((l) => l.textContent) : []
 }
-const imports = () => fetch.mock.calls.filter(([u]) => u.endsWith('/envois/fichiers/'))
+const imports = () => fetch.mock.calls.filter(([u, o]) => u.endsWith('/envois/fichiers/') && o?.method === 'POST')
 
 describe('Importer un document pour un envoi (SCRUM-205)', () => {
   it('« Importer un document » est actif et ouvre le sélecteur (PDF, Word, JPG, PNG, plusieurs fichiers)', async () => {
@@ -120,8 +120,8 @@ describe('Importer un document pour un envoi (SCRUM-205)', () => {
     const panneau = await ouvrirPanneau()
     choisirFichiers(panneau, [fichier('programme.pdf')])
     await waitFor(() => expect(choisis(panneau)).toHaveLength(1))
-    fireEvent.click(within(panneau).getByRole('button', { name: '+ Ajouter un autre document ou questionnaire' }))
-    fireEvent.change(within(panneau).getByRole('searchbox', { name: /document ou un questionnaire/ }), { target: { value: 'conv' } })
+    fireEvent.click(within(panneau).getByRole('button', { name: '+ Ajouter un autre document' }))
+    fireEvent.change(within(panneau).getByRole('searchbox', { name: /Rechercher un document/ }), { target: { value: 'conv' } })
     fireEvent.click(within(panneau).getByRole('button', { name: /^Convocation/ }))
     fireEvent.click(within(panneau).getByRole('checkbox', { name: /^Apprenants/ }))
     fireEvent.click(within(within(panneau).getByRole('list', { name: 'Apprenants' })).getByRole('checkbox'))

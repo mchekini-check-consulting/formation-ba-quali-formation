@@ -43,7 +43,7 @@ function simulerBackend() {
     if (url.endsWith('/sessions/5/envois/') && options.method !== 'POST') return ok({ envois: [] }) // SCRUM-177
     if (url.endsWith('/sessions/5/envois/') && options.method === 'POST') {
       const corps = JSON.parse(options.body)
-      const noms = { CONVOCATION: 'Convocation', 'origine-SATISFACTION': 'Satisfaction à chaud' }
+      const noms = { CONVOCATION: 'Convocation', PROGRAMME: 'Programme de la formation', 'origine-SATISFACTION': 'Satisfaction à chaud' }
       return ok({ id: 1, ...corps, elements: corps.elements.map((e) => ({ ...e, nom: noms[e.reference] })) }, 201)
     }
     return ok([])
@@ -64,7 +64,7 @@ async function ouvrirPanneau() {
 const etapes = (panneau) => within(panneau).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
   .concat(within(panneau).queryByRole('group', { name: /Comment/ }) ? ['4Comment ?'] : [])
 const choisir = (panneau, nom) => fireEvent.click(within(panneau).getByRole('button', { name: new RegExp(nom) }))
-const champElement = (panneau) => within(panneau).getByRole('searchbox', { name: /document ou un questionnaire/ })
+const champElement = (panneau) => within(panneau).getByRole('searchbox', { name: /Rechercher un document/ })
 const listeElements = (panneau) => within(panneau).queryByRole('list', { name: /Bibliothèque/ })
 // Étape 1 : taper dans la recherche, puis choisir l'élément proposé
 function chercherEtChoisir(panneau, texte, nom) {
@@ -96,11 +96,13 @@ describe('Panneau « Ajouter un envoi » (SCRUM-170)', () => {
     fireEvent.click(champElement(panneau))
     expect(listeElements(panneau)).toBeNull() // ni au clic dans le champ
     fireEvent.change(champElement(panneau), { target: { value: 'a' } })
-    // Documents types et questionnaires dont le nom correspond
+    // SCRUM-284 : onglet Documents : seulement les documents dont le nom correspond (ni questionnaire ni quiz)
     expect(within(listeElements(panneau)).getAllByRole('button').map((b) => b.textContent))
-      .toEqual(['Programme de la formationDocument', 'ConvocationDocument', 'Satisfaction à chaudQuestionnaire'])
+      .toEqual(['Programme de la formationDocument', 'ConvocationDocument'])
+    fireEvent.change(champElement(panneau), { target: { value: 'satis' } })
+    expect(screen.getByText('Aucun document ne correspond.')).toBeTruthy()
     fireEvent.change(champElement(panneau), { target: { value: 'quiz' } }) // SCRUM-278 : plus de quiz hors de l'onglet Quiz
-    expect(screen.getByText('Aucun document ni questionnaire ne correspond.')).toBeTruthy()
+    expect(screen.getByText('Aucun document ne correspond.')).toBeTruthy()
     fireEvent.change(champElement(panneau), { target: { value: 'prog' } })
     expect(within(listeElements(panneau)).getAllByRole('button').map((b) => b.textContent)).toEqual(['Programme de la formationDocument'])
     fireEvent.change(champElement(panneau), { target: { value: '   ' } })
@@ -115,16 +117,16 @@ describe('Panneau « Ajouter un envoi » (SCRUM-170)', () => {
     expect(within(listeElements(panneau)).getAllByRole('button')).toHaveLength(1)
     choisir(panneau, '^Convocation')
     expect(etapes(panneau)).toEqual(['1Quoi ?', '2À qui ?'])
-    fireEvent.click(within(panneau).getByRole('button', { name: '+ Ajouter un autre document ou questionnaire' }))
+    fireEvent.click(within(panneau).getByRole('button', { name: '+ Ajouter un autre document' }))
     expect(listeElements(panneau)).toBeNull()
     // Convocation déjà choisie : plus proposée
     fireEvent.change(champElement(panneau), { target: { value: 'o' } })
     expect(within(listeElements(panneau)).queryByRole('button', { name: /^Convocation/ })).toBeNull()
-    chercherEtChoisir(panneau, 'satis', '^Satisfaction')
+    chercherEtChoisir(panneau, 'prog', '^Programme de')
     const choisis = within(panneau).getByRole('list', { name: 'Documents et questionnaires choisis' })
-    expect(within(choisis).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['ConvocationDocument', 'Satisfaction à chaudQuestionnaire'])
+    expect(within(choisis).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['ConvocationDocument', 'Programme de la formationDocument'])
     fireEvent.click(within(panneau).getByRole('button', { name: 'Retirer Convocation' }))
-    fireEvent.click(within(panneau).getByRole('button', { name: 'Retirer Satisfaction à chaud' }))
+    fireEvent.click(within(panneau).getByRole('button', { name: 'Retirer Programme de la formation' }))
     expect(etapes(panneau)).toEqual(['1Quoi ?'])
   })
 
@@ -197,15 +199,15 @@ describe('Panneau « Ajouter un envoi » (SCRUM-170)', () => {
   it('CA6 : « Programmer » enregistre l’envoi avec tous ses éléments, ferme le panneau et confirme', async () => {
     const panneau = await ouvrirPanneau()
     await remplirJusquaQuand(panneau)
-    fireEvent.click(within(panneau).getByRole('button', { name: '+ Ajouter un autre document ou questionnaire' }))
-    chercherEtChoisir(panneau, 'satis', '^Satisfaction')
+    fireEvent.click(within(panneau).getByRole('button', { name: '+ Ajouter un autre document' }))
+    chercherEtChoisir(panneau, 'prog', '^Programme de')
     choisir(panneau, '^1er jour')
     fireEvent.change(within(panneau).getByLabelText('Heure'), { target: { value: '14:30' } })
     fireEvent.click(within(panneau).getByRole('radio', { name: 'Me le rappeler' }))
     fireEvent.click(within(panneau).getByRole('button', { name: 'Programmer' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ajouter un envoi' })).toBeNull())
     expect(JSON.parse(envois()[0][1].body)).toEqual({
-      elements: [{ type: 'DOCUMENT', reference: 'CONVOCATION' }, { type: 'QUESTIONNAIRE', reference: 'origine-SATISFACTION' }],
+      elements: [{ type: 'DOCUMENT', reference: 'CONVOCATION' }, { type: 'DOCUMENT', reference: 'PROGRAMME' }],
       destinataires: [{ categorie: 'APPRENANT', id: 11 }],
       date: '2026-12-03', heure: '14:30', mode: 'RAPPEL',
     })

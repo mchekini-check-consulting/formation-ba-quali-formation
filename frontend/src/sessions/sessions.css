@@ -675,19 +675,37 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .fe-document:hover{color:var(--brand)}
 .fd-fenetre .pa-croix{flex-shrink:0}
 /* SCRUM-171 : fenêtre « Choisir dans mes modèles » */
-.cm-fenetre{width:min(560px,calc(100% - 32px));max-height:min(640px,calc(calc(100vh / var(--echelle)) - 48px));display:flex;flex-direction:column;gap:12px;text-align:left}
-.cm-tete{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.cm-tete h2{margin:0;font-size:calc(16 * var(--px-texte))}
-.cm-filtre{width:100%}
-.cm-liste{flex:1;min-height:120px;overflow:auto;display:flex;flex-direction:column;gap:12px}
-.cm-groupe h3{margin:0 0 6px;font-size:calc(13 * var(--px-texte));font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
-.cm-groupe ul{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:10px}
-.cm-groupe li+li{border-top:1px solid var(--line)}
-.cm-groupe label{display:flex;align-items:center;gap:10px;padding:8px 12px;cursor:pointer}
-.cm-groupe input{width:18px;height:18px;accent-color:var(--brand);flex-shrink:0}
-.cm-nom{display:flex;flex-direction:column;font-size:calc(14 * var(--px-texte));color:var(--ink)}
-.cm-nom span{font-size:calc(13 * var(--px-texte));color:var(--ink-3)}
-.cm-deja label{cursor:default;opacity:.6}
+/* SCRUM-284 (maquettes 284_1 à 284_5) : « Choisir dans mes modèles » comme la Bibliothèque : en-tête, corps gris clair qui défile
+   (rubriques, tuiles, cartes avec miniature), pied fixe avec le nombre de modèles sélectionnés et les boutons */
+.dialog.cm-fenetre{width:min(900px,calc(100% - 32px));max-width:none;height:min(800px,calc(calc(100vh / var(--echelle)) - 48px));padding:0;gap:0;overflow:hidden;text-align:left}
+.cm-tete{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px 24px 14px;border-bottom:1px solid var(--line)}
+.dialog .cm-tete h2{margin:0;font-size:calc(16 * var(--px-texte))}
+.dialog .cm-sous-titre{margin:4px 0 0;font-size:calc(14 * var(--px-texte));color:var(--ink-2)}
+.cm-corps{flex:1;min-height:0;overflow:auto;padding:18px 24px 24px;background:var(--surface-2)}
+.cm-communs{margin-top:4px}
+.cm-fenetre .bib-section-titre h3,.cm-fenetre .bib-cadre-tete h3{margin:0;font-size:calc(16 * var(--px-texte));font-weight:700;color:var(--bib-titre);display:flex;align-items:center;gap:10px}
+.cm-rubrique{font:inherit;text-align:left;cursor:pointer;width:100%}
+.cm-cadres{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:4px}
+.cm-cadres .bib-cadre{margin-top:16px}
+.cm-fenetre .bib-tuiles{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.cm-tuile{font:inherit;text-align:left;cursor:pointer;width:100%}
+.cm-tuile-ic{background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2)}
+.cm-fil{margin-bottom:14px}
+.cm-lien{border:0;background:none;padding:0;font:inherit;color:var(--brand-text);cursor:pointer}
+.cm-lien:hover{text-decoration:underline}
+.cm-grille{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.cm-carte .mod-mini{height:170px}
+.cm-carte .mod-modele-corps{padding:12px 14px 12px;gap:8px}
+.cm-carte-coche{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+.cm-carte-deja{opacity:.6}
+.cm-mini-importe{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--ink-3);font-size:calc(12 * var(--px-texte));font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.cm-selection{align-self:flex-end;margin-top:auto;display:inline-flex;align-items:center;gap:8px;font-size:calc(14 * var(--px-texte));color:var(--ink-2);cursor:pointer}
+.cm-selection input{width:18px;height:18px;accent-color:var(--brand)}
+.cm-carte-coche .cm-selection{color:var(--brand-text);font-weight:600}
+.cm-carte-deja .cm-selection{cursor:default}
+.cm-pied{display:flex;align-items:center;gap:10px;padding:14px 24px;border-top:1px solid var(--line);background:var(--surface)}
+.cm-compte{margin-right:auto;font-size:calc(14 * var(--px-texte));color:var(--ink-2)}
+.cm-compte b{color:var(--ink)}
 .cm-vide{margin:0;padding:24px 8px;text-align:center;font-size:calc(14 * var(--px-texte));color:var(--ink-3)}
 .pe-suggestion:disabled{opacity:.45;cursor:not-allowed;background:var(--surface)}
 .pe-refus p{margin:0}
