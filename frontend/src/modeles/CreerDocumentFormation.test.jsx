@@ -290,11 +290,13 @@ describe('Après « Créer » (critères 7, 8, 9)', () => {
 describe('Session, onglet Documents (critère 13)', () => {
   const formation = [CONVOCATION, REGLEMENT, { ...REGLEMENT, id: 6, nom: 'Charte', signature: null }]
 
-  it('CA13 : les documents créés pour la formation s’ajoutent aux documents types ; « À signer » seulement s’ils ont une signature', () => {
+  it('CA13 : les documents de la formation s’ajoutent aux documents types ; « À signer » seulement s’ils ont une signature', () => {
     const elements = elementsBibliotheque([{ ...TYPES[1], signature: SIGNATURE }, TYPES[0]], [], formation)
-    expect(elements.map((e) => [e.reference, e.nom, e.aSigner])).toEqual([
-      ['CONVOCATION', 'Convocation', true], ['PROGRAMME', 'Programme de la formation', false],
-      ['formation-5', 'Règlement intérieur', true], ['formation-6', 'Charte', false]])
+    // SCRUM-284 : aussi le document type adapté pour la formation (envoyé par son type)
+    expect(elements.map((e) => [e.reference, e.nom, e.aSigner, e.statut])).toEqual([
+      ['CONVOCATION', 'Convocation', true, 'Modèle d’origine'], ['PROGRAMME', 'Programme de la formation', false, 'Modèle d’origine'],
+      ['CONVOCATION', 'Convocation', false, 'Modèle de la formation'],
+      ['formation-5', 'Règlement intérieur', true, 'Créé pour la formation'], ['formation-6', 'Charte', false, 'Créé pour la formation']])
   })
 
   it('CA13 : « Choisir dans mes modèles » affiche l’étiquette « À signer », sans envoi en signature', () => {

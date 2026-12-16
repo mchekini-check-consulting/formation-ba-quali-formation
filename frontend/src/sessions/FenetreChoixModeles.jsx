@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
-import { ART_COL, themeDe } from '../formations/themes'
 import { DocumentModele } from '../modeles/DocumentModele'
 import { PageFormulaire } from '../modeles/formulaires/PageFormulaire'
-import { initiales, RUBRIQUES, texteNombre } from '../modeles/bibliotheque'
+import { RUBRIQUES, texteNombre } from '../modeles/bibliotheque'
 import '../styles/modeles.css'
 import { cleElement } from './regleEnvoi'
-import { dateFr } from './serviceApi'
 
 // SCRUM-171 : fenêtre « Choisir dans mes modèles », ouverte par-dessus le panneau « Ajouter un envoi » (étape 1).
 // Éléments déjà dans l'étape 1 : cochés, grisés, « Déjà ajouté » (décision BA). « Ajouter à l’envoi » (désactivé sans
@@ -15,8 +13,12 @@ import { dateFr } from './serviceApi'
 // SCRUM-202 : `unique` (fichier d'une ligne du plan type) : un seul élément peut être coché, bouton « Choisir ».
 // SCRUM-284 (maquettes 284_1 à 284_5) : même affichage que la Bibliothèque (rubriques, cartes avec miniature, navigation
 // par dossier avec « ← Retour » et fil d'Ariane « Mes modèles › … », « Sélectionner » sur chaque carte), limité au `type`
-// de l'onglet : DOCUMENT (documents types, documents de la formation de la session, documents importés), QUESTIONNAIRE
+// de l'onglet : DOCUMENT (documents types, documents de la formation de la session), QUESTIONNAIRE
 // (rubrique Questionnaires) ou QUIZ (directement les quiz). Pied : « N modèles sélectionnés ».
+// Retour de la BA : la tuile de la formation de la session (section « Formations ») apparaît dans les trois onglets dès
+// qu'elle a des modèles du type de l'onglet : documents types adaptés pour elle, documents, questionnaires ou quiz créés
+// pour elle. Onglet Quiz : accueil (rubrique Quiz + formation) seulement si la formation a ses propres quiz.
+// Pas de documents importés ; « Formations » à côté des modèles communs, sur la même ligne (décisions BA).
 const SOUS_TITRES = {
   DOCUMENT: 'Onglet Documents · documents uniquement',
   QUESTIONNAIRE: 'Onglet Questionnaires · questionnaires uniquement',
@@ -27,25 +29,26 @@ const DU_TYPE = {
   QUESTIONNAIRE: (e) => e.type === 'QUESTIONNAIRE' && !e.quiz,
   QUIZ: (e) => e.type === 'QUESTIONNAIRE' && Boolean(e.quiz),
 }
-const estDeFormation = (e) => e.type === 'DOCUMENT' && String(e.reference).startsWith('formation-')
-// Dossiers de la fenêtre : titre du fil d'Ariane et éléments affichés
+const estDeFormation = (e) => Boolean(e.dossier)
+// Dossiers de la fenêtre : titre du fil d'Ariane et éléments affichés (modèles communs : hors formation)
 const DOSSIERS = {
   types: { titre: 'Documents types', retenu: (e) => e.type === 'DOCUMENT' && !estDeFormation(e) },
   formation: { titre: null, retenu: estDeFormation },
-  importes: { titre: 'Documents importés', retenu: (e) => Boolean(e.importe) },
-  questionnaires: { titre: 'Questionnaires', retenu: DU_TYPE.QUESTIONNAIRE },
-  quiz: { titre: 'Quiz', retenu: DU_TYPE.QUIZ },
+  questionnaires: { titre: 'Questionnaires', retenu: (e) => DU_TYPE.QUESTIONNAIRE(e) && !estDeFormation(e) },
+  quiz: { titre: 'Quiz', retenu: (e) => DU_TYPE.QUIZ(e) && !estDeFormation(e) },
 }
+// Dossier des modèles communs de chaque onglet
+const COMMUN = { DOCUMENT: 'types', QUESTIONNAIRE: 'questionnaires', QUIZ: 'quiz' }
 const RUBRIQUE = Object.fromEntries(RUBRIQUES.map((r) => [r.type, r]))
 
 const TitreIcone = ({ nom }) => <span className="bib-titre-ic" aria-hidden="true"><Icone nom={nom} taille={15} /></span>
 const Ouvrir = ({ texte = 'Ouvrir' }) => <span className="bib-ouvrir" aria-hidden="true">{texte} <Icone nom="arrow" taille={15} /></span>
 
 // Carte d'une rubrique des modèles communs, comme dans la Bibliothèque ; ouvre son dossier
-function CarteRubrique({ rubrique: r, nombre, onOuvrir }) {
+function CarteRubrique({ rubrique: r, nombre, onOuvrir, libelle = r.libelle }) {
   return (
     <button type="button" className={`bib-rubrique bib-rubrique-${r.couleur} cm-rubrique`} onClick={onOuvrir}
-            aria-label={`${r.libelle}, ${texteNombre(nombre, r.mot)}`}>
+            aria-label={`${libelle}, ${texteNombre(nombre, r.mot)}`}>
       <span className="bib-rubrique-haut" aria-hidden="true">
         <span className={`bib-rubrique-ic bib-ic-${r.couleur}`}><Icone nom={r.icone} taille={24} /></span>
         <span className="bib-rubrique-nombre"><strong>{nombre}</strong> <span>{r.mot[nombre === 1 ? 0 : 1]}</span></span>
@@ -60,47 +63,8 @@ function CarteRubrique({ rubrique: r, nombre, onOuvrir }) {
   )
 }
 
-// Tuile (formation de la session ou document importé), comme les tuiles des formations de la Bibliothèque
-function Tuile({ nom, sous, libelle, icone, couleurs, onOuvrir }) {
-  const [debut, fin] = couleurs || []
-  return (
-    <button type="button" className="bib-tuile bib-tuile-formation cm-tuile" onClick={onOuvrir} aria-label={libelle}
-            style={couleurs ? { '--t1': debut, '--t2': fin } : undefined}>
-      {couleurs
-        ? <span className="bib-tuile-initiales" style={{ backgroundImage: `linear-gradient(135deg, ${debut}, ${fin})`, color: '#fff' }} aria-hidden="true">{initiales(nom)}</span>
-        : <span className="bib-tuile-initiales cm-tuile-ic" aria-hidden="true"><Icone nom={icone} taille={16} /></span>}
-      <span className="bib-tuile-bas" aria-hidden="true">
-        <span className="bib-tuile-nom" title={nom}>{nom}</span>
-        <span className="bib-ligne"><span className="bib-tuile-sous">{sous}</span><Ouvrir /></span>
-      </span>
-    </button>
-  )
-}
-
-// Section « Formations » ou « Documents importés » de l'accueil des documents
-function Cadre({ id, icone, titre, texte, nombre, children }) {
-  return (
-    <section className="bib-cadre cm-cadre" aria-labelledby={id}>
-      <div className="bib-cadre-tete">
-        <div>
-          <h3 id={id}><TitreIcone nom={icone} />{titre} <span className="bib-compte">{nombre}</span></h3>
-          <p>{texte}</p>
-        </div>
-      </div>
-      <div className="bib-tuiles">{children}</div>
-    </section>
-  )
-}
-
-// Miniature : page du document, du questionnaire ou du quiz ; document importé : « PDF IMPORTÉ »
+// Miniature : page du document, du questionnaire ou du quiz
 function Miniature({ element: e }) {
-  if (e.type === 'FICHIER') {
-    return (
-      <div className="mod-mini cm-mini-importe" aria-hidden="true">
-        <Icone nom="up" taille={26} /><span>{`${(e.format || 'fichier').toUpperCase()} importé`}</span>
-      </div>
-    )
-  }
   let page = null
   if (e.contenu !== undefined && e.type === 'QUESTIONNAIRE') page = <PageFormulaire contenu={e.contenu} nom={e.nom} variables={e.variables} />
   else if (e.contenu !== undefined) page = <DocumentModele contenu={e.contenu} variables={e.variables} />
@@ -110,8 +74,7 @@ function Miniature({ element: e }) {
 // Repère de couleur devant le nom, comme dans la Bibliothèque
 function repere(e) {
   if (e.type === 'QUESTIONNAIRE') return e.quiz ? 'quiz' : 'questionnaire'
-  if (e.type === 'FICHIER') return 'fichier'
-  return estDeFormation(e) ? 'cree' : String(e.reference).toLowerCase()
+  return String(e.reference).startsWith('formation-') ? 'cree' : String(e.reference).toLowerCase()
 }
 
 const texteSelection = (etat) => ({ deja: 'Déjà ajouté', coche: 'Sélectionné' }[etat] || 'Sélectionner')
@@ -136,41 +99,40 @@ function CarteChoix({ element: e, etat, onBasculer }) {
   )
 }
 
-// Accueil des documents (284_1) ou des questionnaires (284_4) : modèles communs, puis formation et documents importés
+// Section de l'accueil : titre, sous-titre, puis sa carte
+function Section({ id, icone, titre, sous, children }) {
+  return (
+    <section className="bib-communs cm-communs" aria-labelledby={id}>
+      <div className="bib-section-titre"><h3 id={id}><TitreIcone nom={icone} />{titre}</h3><small>{sous}</small></div>
+      <div className="bib-rubriques">{children}</div>
+    </section>
+  )
+}
+
+// Accueil (284_1, 284_4) : carte des modèles communs et, au même niveau à côté, carte de la formation de la session
+// (même présentation qu'une rubrique, décision BA ; couleur différente de celle de la rubrique de l'onglet)
 function Accueil({ type, elements, onOuvrir }) {
   const rubrique = RUBRIQUE[type]
-  const communs = elements.filter(type === 'DOCUMENT' ? DOSSIERS.types.retenu : DOSSIERS.questionnaires.retenu)
+  const communs = elements.filter(DOSSIERS[COMMUN[type]].retenu)
   const deFormation = elements.filter(estDeFormation)
-  const importes = elements.filter(DOSSIERS.importes.retenu)
   const intitule = deFormation[0]?.dossier || 'Formation de la session'
+  const mots = type === 'DOCUMENT' ? ['document', 'documents'] : rubrique.mot
+  const formation = {
+    libelle: intitule, icone: 'diplome', mot: mots, couleur: rubrique.couleur === 'bleu' ? 'violet' : 'bleu',
+    texte: `Les ${mots[1]} propres à la formation de cette session.`, exemples: [], voir: 'Ouvrir le dossier',
+  }
   return (
-    <>
-      <section className="bib-communs cm-communs" aria-labelledby="cm-communs">
-        <div className="bib-section-titre"><h3 id="cm-communs"><TitreIcone nom="dossier" />Modèles communs</h3><small>utilisés par toutes vos formations</small></div>
-        <div className="bib-rubriques">
-          <CarteRubrique rubrique={rubrique} nombre={communs.length} onOuvrir={() => onOuvrir(type === 'DOCUMENT' ? 'types' : 'questionnaires')} />
-        </div>
-      </section>
-      {(deFormation.length > 0 || importes.length > 0) && (
-        <div className="cm-cadres">
-          {deFormation.length > 0 && (
-            <Cadre id="cm-formations" icone="diplome" titre="Formations" texte="Les documents propres à chaque formation." nombre={1}>
-              <Tuile nom={intitule} sous={texteNombre(deFormation.length, ['document', 'documents'])}
-                     couleurs={ART_COL[themeDe(intitule)]} onOuvrir={() => onOuvrir('formation')}
-                     libelle={`Ouvrir le dossier ${intitule}, ${texteNombre(deFormation.length, ['document', 'documents'])}`} />
-            </Cadre>
-          )}
-          {importes.length > 0 && (
-            <Cadre id="cm-importes" icone="up" titre="Documents importés" texte="Les documents chargés dans l’application." nombre={importes.length}>
-              {importes.map((f) => (
-                <Tuile key={cleElement(f)} nom={f.nom} icone="up" sous={f.date ? `Importé le ${dateFr(f.date)}` : 'Importé'}
-                       libelle={`Ouvrir les documents importés : ${f.nom}`} onOuvrir={() => onOuvrir('importes')} />
-              ))}
-            </Cadre>
-          )}
-        </div>
+    <div className="cm-accueil">
+      <Section id="cm-communs" icone="dossier" titre="Modèles communs" sous="utilisés par toutes vos formations">
+        <CarteRubrique rubrique={rubrique} nombre={communs.length} onOuvrir={() => onOuvrir(COMMUN[type])} />
+      </Section>
+      {deFormation.length > 0 && (
+        <Section id="cm-formations" icone="diplome" titre="Formations" sous="propres à la formation de la session">
+          <CarteRubrique rubrique={formation} nombre={deFormation.length} onOuvrir={() => onOuvrir('formation')}
+                         libelle={`Ouvrir le dossier ${intitule}`} />
+        </Section>
       )}
-    </>
+    </div>
   )
 }
 
@@ -186,7 +148,9 @@ function texteBouton(unique, n) {
 
 export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer, type = 'DOCUMENT', unique = false, sousTitre = null }) {
   const elements = bibliotheque.filter(DU_TYPE[type])
-  const [dossier, setDossier] = useState(type === 'QUIZ' ? 'quiz' : null) // null : accueil
+  // Onglet Quiz sans quiz propre à la formation : pas d'accueil, directement les quiz (maquette 284_5)
+  const accueil = type !== 'QUIZ' || elements.some(estDeFormation)
+  const [dossier, setDossier] = useState(accueil ? null : 'quiz') // null : accueil
   const [coches, setCoches] = useState([])
   const deja = new Set(choisis.map(cleElement))
   const cles = new Set(coches.map(cleElement))
@@ -202,8 +166,8 @@ export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer
   const ouvert = dossier ? DOSSIERS[dossier] : null
   const titre = dossier === 'formation' ? (elements.find(estDeFormation)?.dossier || 'Formation de la session') : ouvert?.titre
   const affiches = ouvert ? elements.filter(ouvert.retenu) : []
-  // « ← Retour » : vers l'accueil ; onglet Quiz (pas d'accueil) : ferme la fenêtre
-  const retour = type === 'QUIZ' ? onFermer : () => setDossier(null)
+  // « ← Retour » : vers l'accueil ; sans accueil : ferme la fenêtre
+  const retour = accueil ? () => setDossier(null) : onFermer
 
   return (
     <Modal onFermer={onFermer}>
@@ -221,9 +185,9 @@ export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer
               <div className="mod-fil cm-fil">
                 <button type="button" className="btn btn-line btn-sm" onClick={retour}>← Retour</button>
                 <nav aria-label="Fil d'Ariane">
-                  {type === 'QUIZ'
-                    ? <span>Mes modèles</span>
-                    : <button type="button" className="cm-lien" onClick={() => setDossier(null)}>Mes modèles</button>}
+                  {accueil
+                    ? <button type="button" className="cm-lien" onClick={() => setDossier(null)}>Mes modèles</button>
+                    : <span>Mes modèles</span>}
                   <span aria-hidden="true"> › </span>
                   {dossier === 'formation' && <><span>Formations</span><span aria-hidden="true"> › </span></>}
                   <b aria-current="page">{titre}</b>

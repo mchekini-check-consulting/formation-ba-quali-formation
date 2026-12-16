@@ -106,11 +106,6 @@ export function importerFichierEnvoi(id, fichier) {
   formulaire.append('fichier', fichier)
   return appel(`/sessions/${encodeURIComponent(id)}/envois/fichiers/`, formulaire)
 }
-// SCRUM-284 : documents déjà importés par le centre -> { fichiers: [{ id, nom, format, taille, date_import }] } ;
-// copie libre de l'un d'eux pour un nouvel envoi -> { id, nom, format, taille }
-export const fichiersImportes = (id) => appel(`/sessions/${encodeURIComponent(id)}/envois/fichiers/`)
-export const copierFichierEnvoi = (id, fichier) =>
-  appel(`/sessions/${encodeURIComponent(id)}/envois/fichiers/${encodeURIComponent(fichier)}/copie`, {})
 export const adresseFichierElement = (id, envoi, numero) => `${urlEnvoi(id, envoi)}elements/${encodeURIComponent(numero)}/fichier`
 export const lireFichierElement = (id, envoi, numero) => lireFichier(adresseFichierElement(id, envoi, numero))
 // SCRUM-174 : fenêtre « Destinataires » d'un envoi -> { envoi: { id, date, heure, statut, motif_non_envoi },

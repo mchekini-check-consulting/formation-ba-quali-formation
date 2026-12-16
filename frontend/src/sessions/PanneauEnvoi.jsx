@@ -10,7 +10,7 @@ import {
 } from './regleEnvoi'
 import { estDocument, estQuestionnaire, messageElementsLies } from './regleQuestionnaires'
 import { estQuiz } from './regleQuiz'
-import { chargerBibliotheque, preparerElements } from './fichierEnvoi'
+import { chargerBibliotheque } from './fichierEnvoi'
 import { FenetreChoixModeles } from './FenetreChoixModeles'
 import {
   apprenantsSession, dateFr, entreprisesSession, formateursSession, importerFichierEnvoi, modifierEnvoi, programmerEnvoi,
@@ -56,7 +56,8 @@ const libelleType = (e) => (e.quiz ? 'Quiz' : TYPES_ELEMENT[e.type])
 
 function RechercheElement({ elements, choisis, onChoisir, textes }) {
   const [recherche, setRecherche] = useState('')
-  const proposes = filtrerElements(elements, recherche, choisis)
+  // SCRUM-284 : les modèles de la formation qui doublent un modèle commun ne sont proposés que dans « Choisir dans mes modèles »
+  const proposes = filtrerElements(elements.filter((e) => !e.copie), recherche, choisis)
   return (
     <div className="pe-recherche">
       <input type="search" className="inp" placeholder={textes.recherche} autoComplete="off"
@@ -161,8 +162,8 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, que
   const [avertissement, setAvertissement] = useState(null) // contrat de formation pour des salariés, à confirmer
 
   useEffect(() => {
-    // RG-M35 : + les documents créés pour la formation de la session ; SCRUM-277 : les quiz ; SCRUM-284 : les documents
-    // déjà importés (chargerBibliotheque)
+    // RG-M35 : + les documents créés pour la formation de la session ; SCRUM-277 : les quiz ; SCRUM-284 : questionnaires
+    // et quiz de la formation (chargerBibliotheque)
     Promise.all([chargerBibliotheque(session), entreprisesSession(session.id), apprenantsSession(session.id), formateursSession(session.id)])
       .then(([bibliotheque, e, a, f]) => {
         const inscrits = inscritsParCategorie({ entreprises: e.entreprises, apprenants: a.apprenants, formateurs: f.formateurs })
@@ -211,14 +212,9 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, que
     setImportEnCours(false)
   }
 
-  // SCRUM-284 : un document importé choisi dans « Choisir dans mes modèles » est d'abord copié pour cet envoi
-  async function ajouterModeles(choisis) {
+  function ajouterModeles(choisis) {
     setChoixModeles(false)
-    try {
-      ajouterElements(await preparerElements(session, choisis))
-    } catch (e) {
-      setErreur(e.message)
-    }
+    ajouterElements(choisis)
   }
 
   function ajouterElements(nouveaux) {
@@ -311,7 +307,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, que
                     </ul>
                   )}
                   {ajoutElement
-                    ? <RechercheElement elements={proposables(donnees.bibliotheque).filter((e) => !e.importe)}
+                    ? <RechercheElement elements={proposables(donnees.bibliotheque)}
                                         choisis={elements} onChoisir={choisirElement} textes={textes} />
                     : (
                       <button type="button" className="pe-lien" onClick={() => setAjoutElement(true)}>

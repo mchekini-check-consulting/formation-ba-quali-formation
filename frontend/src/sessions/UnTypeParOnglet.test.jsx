@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BoutonFichier, FichierChoisi } from './ChoixFichier'
 import { elementsBibliotheque } from './regleEnvoi'
@@ -64,26 +64,38 @@ describe('chaque onglet n’affiche que son type (SCRUM-284)', () => {
     expect(messageElementsLies([QUIZ])).toBe('La date, le mode et les destinataires s’appliquent aussi à ces quiz.')
   })
 
-  it('Bibliothèque : miniatures gardées, documents de la formation et documents importés', () => {
+  it('Bibliothèque : miniatures gardées, documents, questionnaires et quiz de la formation', () => {
     const elements = elementsBibliotheque(
       [{ type: 'CONVOCATION', nom: 'Convocation', statut: 'ORIGINE', contenu: '<p>c</p>', variables: [] }], [],
-      [{ id: 21, origine: 'CREE', nom: 'Support', contenu: '<p>s</p>' }],
-      [{ id: 31, nom: 'Livret.pdf', format: 'pdf', date_import: '2026-12-02' }], { intitule: 'Excel avancé' })
-    expect(elements.map((e) => [e.type, e.reference, e.contenu, e.dossier, e.importe])).toEqual([
-      ['DOCUMENT', 'CONVOCATION', '<p>c</p>', undefined, undefined],
-      ['DOCUMENT', 'formation-21', '<p>s</p>', 'Excel avancé', undefined],
-      ['FICHIER', '31', undefined, undefined, true],
+      [{ id: 21, origine: 'CREE', nom: 'Support', contenu: '<p>s</p>' }, { id: 22, origine: 'COPIE', type: 'CONVOCATION', nom: 'Convocation' }],
+      { intitule: 'Excel avancé' },
+      [{ id: 50, type: 'QUESTIONNAIRE', nom: 'Satisfaction', cree: false }, { id: 51, type: 'QUIZ', nom: 'Quiz Excel', cree: true }])
+    expect(elements.map((e) => [e.type, e.reference, e.contenu, e.dossier, Boolean(e.copie), Boolean(e.quiz)])).toEqual([
+      ['DOCUMENT', 'CONVOCATION', '<p>c</p>', undefined, false, false],
+      ['DOCUMENT', 'formation-21', '<p>s</p>', 'Excel avancé', false, false],
+      ['DOCUMENT', 'CONVOCATION', undefined, 'Excel avancé', true, false],
+      ['QUESTIONNAIRE', '50', undefined, 'Excel avancé', true, false],
+      ['QUESTIONNAIRE', '51', undefined, 'Excel avancé', false, true],
     ])
   })
 })
 
 describe('fichier d’un envoi du plan type (SCRUM-284)', () => {
-  const ok = (json) => ({ ok: true, status: 200, json: async () => json })
   const BIBLIOTHEQUE = [
     { type: 'QUESTIONNAIRE', reference: '3', nom: 'Satisfaction à chaud', fourni: true },
     { type: 'QUESTIONNAIRE', reference: '4', nom: 'Quiz Excel', quiz: true },
-    { type: 'FICHIER', reference: '31', nom: 'Livret.pdf', format: 'pdf', importe: true },
+    { type: 'DOCUMENT', reference: 'CERTIFICAT', nom: 'Certificat de réalisation', statut: 'Modèle de la formation', dossier: 'Excel avancé', copie: true },
   ]
+
+  it('ligne questionnaire : ceux de la formation de la session d’abord, avec leur statut', () => {
+    const avecFormation = [...BIBLIOTHEQUE, { type: 'QUESTIONNAIRE', reference: '50', nom: 'Satisfaction Excel', statut: 'Modèle de la formation', dossier: 'Excel avancé' }]
+    render(<BoutonFichier session={{ id: 5 }} attente="QUESTIONNAIRE" nomEnvoi="Satisfaction" bibliotheque={avecFormation} onChoisi={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Choisir un questionnaire : Satisfaction' }))
+    const fenetre = screen.getByRole('dialog', { name: 'Choisir un questionnaire' })
+    expect(within(fenetre).getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
+      .toEqual(['Formation « Excel avancé »', 'Questionnaires d’origine'])
+    expect(within(fenetre).getByText('Modèle de la formation')).toBeTruthy()
+  })
 
   it('ligne quiz : « + Choisir un quiz » ne propose que des quiz', () => {
     const onChoisi = vi.fn()
@@ -98,26 +110,15 @@ describe('fichier d’un envoi du plan type (SCRUM-284)', () => {
     expect(screen.getByText('Quiz du centre')).toBeTruthy()
   })
 
-  it('ligne document : un document importé choisi est copié pour l’envoi ; copie refusée : message', async () => {
-    const fetchMock = vi.fn(async () => ok({ id: 40, nom: 'Livret.pdf' }))
-    vi.stubGlobal('fetch', fetchMock)
+  it('ligne document : un document de la formation de la session peut être choisi', () => {
     const onChoisi = vi.fn()
-    const onErreur = vi.fn()
-    render(<BoutonFichier session={{ id: 5 }} attente="DOCUMENT" nomEnvoi="Règlement" bibliotheque={BIBLIOTHEQUE}
-                          onChoisi={onChoisi} onErreur={onErreur} />)
-    const choisir = () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Ajouter le document : Règlement' }))
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Choisir dans mes modèles' }))
-      const fenetre = screen.getByRole('dialog', { name: 'Choisir dans mes modèles' })
-      fireEvent.click(within(fenetre).getByRole('button', { name: /^Ouvrir les documents importés/ }))
-      fireEvent.click(within(fenetre).getByRole('checkbox', { name: 'Sélectionner Livret.pdf' }))
-      fireEvent.click(within(fenetre).getByRole('button', { name: 'Choisir' }))
-    }
-    choisir()
-    await waitFor(() => expect(onChoisi).toHaveBeenCalledWith({ type: 'FICHIER', reference: '40', nom: 'Livret.pdf' }))
-    expect(fetchMock.mock.calls[0][0]).toMatch(/\/sessions\/5\/envois\/fichiers\/31\/copie$/)
-    fetchMock.mockImplementationOnce(async () => ({ ok: false, status: 404, json: async () => ({ code: 'ELEMENT_INTROUVABLE', detail: 'Document introuvable' }) }))
-    choisir()
-    await waitFor(() => expect(onErreur).toHaveBeenCalledWith('Document introuvable'))
+    render(<BoutonFichier session={{ id: 5 }} attente="DOCUMENT" nomEnvoi="Certificat" bibliotheque={BIBLIOTHEQUE} onChoisi={onChoisi} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter le document : Certificat' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Choisir dans mes modèles' }))
+    const fenetre = screen.getByRole('dialog', { name: 'Choisir dans mes modèles' })
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Ouvrir le dossier Excel avancé, 1 document' }))
+    fireEvent.click(within(fenetre).getByRole('checkbox', { name: 'Sélectionner Certificat de réalisation' }))
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Choisir' }))
+    expect(onChoisi).toHaveBeenCalledWith(BIBLIOTHEQUE[2])
   })
 })
