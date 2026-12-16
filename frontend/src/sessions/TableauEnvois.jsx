@@ -8,6 +8,7 @@ import {
 } from './regleEnvoi'
 import { aussiEnvoye } from './regleArrivee'
 import { categoriesVides, conseilleeDepassee, enAttente, estBloque } from './reglePlanType'
+import { compteur, pastilleReponses } from './regleQuestionnaires'
 import { dateFr } from './serviceApi'
 
 // État d'une ligne : envoi parti ou annulé (ni ajout ni action), « Document à ajouter », bloqué, pastille et petits
@@ -26,9 +27,35 @@ function etatLigne(e, maintenant, lectureSeule) {
 }
 
 
+// Onglet Questionnaires (`reponses`), envoi parti : chaque questionnaire avec son compteur « 2 réponses sur 3 » et sa
+// pastille (« 1 en attente » / « Toutes les réponses reçues ») ; compteur et pastille ouvrent les destinataires
+function Reponses({ envoi, onOuvrir, onDestinataires }) {
+  return (
+    <ul className="te-reponses" aria-label="Réponses aux questionnaires">
+      {envoi.elements.map((el, i) => {
+        const pastille = pastilleReponses(el)
+        return (
+          <li key={`${el.type}-${el.reference}`}>
+            <button type="button" className="te-document" onClick={() => onOuvrir(envoi, i + 1)}>{el.nom}</button>
+            {el.attendus > 0 && (
+              <span className="te-compteur">
+                <button type="button" className="te-groupe" onClick={() => onDestinataires(envoi, null)}>{compteur(el)}</button>
+                <button type="button" className={`app-pastille te-pastille ${pastille.classe}`} onClick={() => onDestinataires(envoi, null)}>
+                  {pastille.texte}
+                </button>
+              </span>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 // Colonne « Documents » : noms cliquables reliés par « + » (SCRUM-207) ; « Document à ajouter » : nom de l'envoi et
 // « + Ajouter le document » (SCRUM-202) ; envoi sans élément : son nom ; envoi annulé (SCRUM-32) : nom barré
-function Documents({ envoi, incomplet, session, onOuvrir, onMessage, onChoisi }) {
+function Documents({ envoi, incomplet, reponses, session, onOuvrir, onDestinataires, onMessage, onChoisi }) {
+  if (reponses && envoi.statut === 'ENVOYE') return <Reponses envoi={envoi} onOuvrir={onOuvrir} onDestinataires={onDestinataires} />
   if (incomplet) {
     return (
       <span className="te-noms">
@@ -91,7 +118,7 @@ function Destinataires({ envoi, bloque, notes, onDestinataires }) {
 }
 
 // Une ligne du tableau. SCRUM-202 : « Document à ajouter » : un fichier glissé sur la ligne est ajouté (\`choisi\`).
-function LigneEnvoi({ envoi: e, cle, session, maintenant, lectureSeule, choisi, actions }) {
+function LigneEnvoi({ envoi: e, cle, reponses, session, maintenant, lectureSeule, choisi, actions }) {
   const { fini, incomplet, bloque, pastille, notes } = etatLigne(e, maintenant, lectureSeule)
   const ajouter = (element) => choisi(e, element)
   return (
@@ -99,8 +126,9 @@ function LigneEnvoi({ envoi: e, cle, session, maintenant, lectureSeule, choisi, 
                 nom={e.nom_plan}
                 onFichier={(fichier) => importerUnFichier(session, fichier).then(ajouter, (err) => actions.onMessage(err.message))}>
       <div className="te-docs">
-        <span className={`te-vignette te-vignette-${cle}`} aria-hidden="true"><Icone nom="doc" taille={16} /></span>
-        <Documents envoi={e} incomplet={incomplet} session={session} onOuvrir={actions.onOuvrir} onMessage={actions.onMessage} onChoisi={ajouter} />
+        <span className={`te-vignette te-vignette-${cle}`} aria-hidden="true"><Icone nom={reponses ? 'questionnaire' : 'doc'} taille={16} /></span>
+        <Documents envoi={e} incomplet={incomplet} reponses={reponses} session={session} onOuvrir={actions.onOuvrir}
+                   onDestinataires={actions.onDestinataires} onMessage={actions.onMessage} onChoisi={ajouter} />
       </div>
       <Destinataires envoi={e} bloque={bloque} notes={notes} onDestinataires={actions.onDestinataires} />
       <div className="te-mode">{libelleModeTableau(e.mode)}</div>
@@ -137,19 +165,20 @@ function PartieEnvois({ partie, ...ligne }) {
 // Maquette XE6 : envois de l'onglet Documents en tableau épuré (DOCUMENTS · DESTINATAIRES · MODE · DATE · ÉTAT), en trois
 // parties toujours affichées (avant, pendant, après la formation), triées par date (SCRUM-177). Pas de délai (décision
 // produit). Les clics ouvrent les mêmes fenêtres que la frise (SCRUM-170 à 176, 202, 207, 208). `lectureSeule`
-// (SCRUM-32, session annulée) : aucune action.
-export function TableauEnvois({ envois, session, onModifier, onSupprimer, onOuvrir, onEnvoyer, onDestinataires,
-  onRemplacer = () => {}, onMessage = () => {}, lectureSeule = false }) {
+// (SCRUM-32, session annulée) : aucune action. Onglet Questionnaires : `reponses` (réponses des envois partis), colonne
+// « Questionnaires » ; `titre` : id du titre (caché) qui nomme le tableau.
+export function TableauEnvois({ envois, session, onModifier, onSupprimer, onOuvrir, onEnvoyer, onDestinataires, reponses = false,
+  titre = 'od-titre', onRemplacer = () => {}, onMessage = () => {}, lectureSeule = false }) {
   const maintenant = maintenantParis()
   const { choisi, fenetreDate } = useAjoutElement(session, maintenant, onRemplacer, onMessage)
   const actions = { onModifier, onSupprimer, onOuvrir, onEnvoyer, onDestinataires, onMessage }
   return (
-    <section className="te-tableau" aria-labelledby="od-titre">
+    <section className={`te-tableau${reponses ? ' te-questionnaires' : ''}`} aria-labelledby={titre}>
       <div className="te-colonnes" aria-hidden="true">
-        <span>Documents</span><span>Destinataires</span><span>Mode</span><span>Date</span><span>État</span><span />
+        <span>{reponses ? 'Questionnaires' : 'Documents'}</span><span>Destinataires</span><span>Mode</span><span>Date</span><span>État</span><span />
       </div>
       {partiesFrise(envois, session).map((partie) => (
-        <PartieEnvois key={partie.cle} partie={partie} session={session} maintenant={maintenant} lectureSeule={lectureSeule}
+        <PartieEnvois key={partie.cle} partie={partie} reponses={reponses} session={session} maintenant={maintenant} lectureSeule={lectureSeule}
                       choisi={choisi} actions={actions} />
       ))}
       {fenetreDate}

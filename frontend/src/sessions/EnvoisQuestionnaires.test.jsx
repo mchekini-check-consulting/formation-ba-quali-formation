@@ -59,7 +59,7 @@ const appels = (methode) => fetch.mock.calls.filter(([, o]) => o?.method === met
 describe('Frise des envois de l’onglet Questionnaires', () => {
   it('envois qui contiennent un questionnaire (aussi depuis l’onglet Documents), réduits à leurs questionnaires', async () => {
     const frise = await ouvrirOnglet()
-    expect(within(frise).getByRole('heading', { name: 'Envois programmés · 2 envois' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Envois programmés · 2 envois' })).toBeTruthy()
     expect(within(frise).getAllByRole('button', { name: /Satisfaction à chaud|Évaluation à froid|Convocation|Programme/ })
       .map((b) => b.textContent)).toEqual(['Satisfaction à chaud', 'Évaluation à froid'])
     expect(within(frise).getAllByRole('button', { name: /^Modifier l’envoi du/ })).toHaveLength(2)

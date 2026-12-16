@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
+import { BandeauxDiscrets } from './BandeauxDiscrets'
 import { EnvoisQuestionnaires } from './EnvoisQuestionnaires'
 import { BandeauSessionAnnulee } from './AnnulationSession'
 import { EncartSansEnvoi } from './FenetrePlanEnvoi'
 import { estAnnulee } from './regleAnnulation'
 import { PanneauEnvoi } from './PanneauEnvoi'
-import { messageAdresseCentre, messageProgramme } from './regleEnvoi'
+import { messageAdresseCentre, messageProgramme, nombreEnvois } from './regleEnvoi'
+import { bandeauDocuments } from './reglePlanType'
 import { envoisAvecQuestionnaires } from './regleQuestionnaires'
 import { envoisSession, etatAdresseCentre } from './serviceApi'
 
@@ -20,6 +22,8 @@ import { envoisSession, etatAdresseCentre } from './serviceApi'
 // Adresse e-mail du centre non renseignée : même message que l'onglet Documents (SCRUM-206).
 // SCRUM-169 : session sans aucun envoi (ni document ni questionnaire) -> encart « Choisir le plan d'envoi ».
 // SCRUM-32 : session annulée : bandeau, ni ajout ni encart, frise en lecture seule.
+// Demande de la BA : affichage de l'onglet Documents (maquette XE6) : pas de carte ni de titre visible, bouton à droite,
+// bandeau discret « 1 envoi attend son questionnaire · … » (« Voir l'envoi »), tableau en trois parties.
 export function OngletQuestionnaires({ session, onChoisirPlan }) {
   const lectureSeule = estAnnulee(session)
   const [envois, setEnvois] = useState(null)
@@ -35,43 +39,53 @@ export function OngletQuestionnaires({ session, onChoisirPlan }) {
     return () => { actif = false }
   }, [])
 
+  const affiches = envois ? envoisAvecQuestionnaires(envois) : []
+  const bandeau = lectureSeule ? null : bandeauDocuments(affiches, 'QUESTIONNAIRE')
   let contenu
   if (envois === null) {
     contenu = erreurChargement ? <ErreurChargement erreur={erreurChargement} /> : <p className="chargement">Chargement des envois…</p>
   } else if (envois.length === 0) {
-    contenu = lectureSeule ? <p className="oq-vide">Aucun envoi pour cette session.</p> : <EncartSansEnvoi onChoisirPlan={onChoisirPlan} />
-  } else if (envoisAvecQuestionnaires(envois).length === 0) {
+    contenu = lectureSeule ? <p className="oq-vide">Aucun envoi pour cette session.</p> : <EncartSansEnvoi onChoisirPlan={onChoisirPlan} variante="od-sans-envoi" />
+  } else if (affiches.length === 0) {
     contenu = <p className="oq-vide">Aucun questionnaire envoyé ni programmé pour cette session.</p>
   } else {
     contenu = <EnvoisQuestionnaires session={session} envois={envois} onChange={setEnvois} onMessage={setConfirmation} lectureSeule={lectureSeule} />
   }
   return (
-    <section className="card oa-carte" aria-labelledby="oq-titre">
-      <div className="oa-tete">
-        <h2 id="oq-titre">Questionnaires</h2>
-        {!lectureSeule && (
-          <button type="button" className="btn od-bouton" onClick={() => { setConfirmation(null); setPanneau(true) }}>
-            + Ajouter un questionnaire
-          </button>
-        )}
-      </div>
-      {lectureSeule && <BandeauSessionAnnulee session={session} />}
-      {adresseCentre && !lectureSeule && <p className="od-adresse">{adresseCentre}</p>}
-      {confirmation && (
-        <div className="sp-bandeau od-bandeau" role="status">
-          <Icone nom="check" taille={18} epaisseur={2.4} /><span>{confirmation}</span>
-          <button type="button" className="sp-fermer" aria-label="Fermer le message" onClick={() => setConfirmation(null)}><Icone nom="x" taille={18} /></button>
+    <div className="od-grille">
+      <section className="od-onglet" aria-label="Questionnaires de la session">
+        <div className="od-tete">
+          {/* Comme l'onglet Documents : titre retiré de l'écran, gardé pour les lecteurs d'écran */}
+          <h2 className="ap-cache" id="oq-titre">
+            {lectureSeule ? 'Envois' : 'Envois programmés'}{affiches.length > 0 && ` · ${nombreEnvois(affiches.length)}`}
+          </h2>
+          {!lectureSeule && (
+            <div className="od-actions">
+              <button type="button" className="btn od-bouton od-principal" onClick={() => { setConfirmation(null); setPanneau(true) }}>
+                + Ajouter un questionnaire
+              </button>
+            </div>
+          )}
         </div>
-      )}
-      {contenu}
-      {panneau && (
-        <PanneauEnvoi session={session} questionnaires onFermer={() => setPanneau(false)}
-                      onProgramme={(envoi) => {
-                        setPanneau(false)
-                        setConfirmation(messageProgramme(envoi))
-                        setEnvois((liste) => [...(liste || []), envoi])
-                      }} />
-      )}
-    </section>
+        <BandeauxDiscrets bandeau={bandeau} />
+        {lectureSeule && <BandeauSessionAnnulee session={session} />}
+        {adresseCentre && !lectureSeule && <p className="od-adresse">{adresseCentre}</p>}
+        {confirmation && (
+          <div className="sp-bandeau od-bandeau" role="status">
+            <Icone nom="check" taille={18} epaisseur={2.4} /><span>{confirmation}</span>
+            <button type="button" className="sp-fermer" aria-label="Fermer le message" onClick={() => setConfirmation(null)}><Icone nom="x" taille={18} /></button>
+          </div>
+        )}
+        {contenu}
+        {panneau && (
+          <PanneauEnvoi session={session} questionnaires onFermer={() => setPanneau(false)}
+                        onProgramme={(envoi) => {
+                          setPanneau(false)
+                          setConfirmation(messageProgramme(envoi))
+                          setEnvois((liste) => [...(liste || []), envoi])
+                        }} />
+        )}
+      </section>
+    </div>
   )
 }

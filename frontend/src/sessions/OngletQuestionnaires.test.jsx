@@ -61,7 +61,7 @@ describe('Onglet Questionnaires : frise et réponses (SCRUM-172)', () => {
   it('plus de liste ni de filtres : seulement la frise des envois de questionnaires', async () => {
     await ouvrirOnglet()
     const f = await frise()
-    expect(within(f).getByRole('heading', { name: 'Envois programmés · 2 envois' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Envois programmés · 2 envois' })).toBeTruthy()
     expect(screen.queryByRole('searchbox')).toBeNull()
     expect(screen.queryByRole('button', { name: /Filtrer/ })).toBeNull()
     expect(within(f).queryByText('Attestation')).toBeNull()
@@ -73,8 +73,8 @@ describe('Onglet Questionnaires : frise et réponses (SCRUM-172)', () => {
     const f = await frise()
     const reponses = within(f).getByRole('list', { name: 'Réponses aux questionnaires' })
     expect(within(reponses).getAllByRole('listitem').map((l) => l.textContent)).toEqual([
-      'Satisfaction à chaud · 2 réponses sur 31 en attente',
-      'Positionnement · 3 réponses sur 3Toutes les réponses reçues',
+      'Satisfaction à chaud2 réponses sur 31 en attente',
+      'Positionnement3 réponses sur 3Toutes les réponses reçues',
     ])
     expect(within(f).getByRole('button', { name: '1 en attente' }).className).toContain('oq-attente')
     expect(within(f).getByRole('button', { name: 'Toutes les réponses reçues' }).className).toContain('app-pastille-verte')

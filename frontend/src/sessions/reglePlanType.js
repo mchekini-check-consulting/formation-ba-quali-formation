@@ -85,14 +85,16 @@ export function bandeauAttente(envois, attente) {
 }
 
 // Maquette XE6 : bandeau discret « 1 envoi attend son document · il ne partira pas tant que le document n'est pas ajouté »,
-// avec le premier envoi concerné (« Voir l'envoi » fait défiler jusqu'à sa ligne)
-export function bandeauDocuments(envois) {
-  const concernes = envois.filter((e) => enAttente(e) && e.attente === 'DOCUMENT' && !['ENVOYE', 'ANNULE'].includes(e.statut))
+// avec le premier envoi concerné (« Voir l'envoi » fait défiler jusqu'à sa ligne). Onglet Questionnaires (`attente`
+// QUESTIONNAIRE) : « 1 envoi attend son questionnaire · il ne partira pas tant que le questionnaire n'est pas choisi »
+export function bandeauDocuments(envois, attente = 'DOCUMENT') {
+  const concernes = envois.filter((e) => enAttente(e) && e.attente === attente && !['ENVOYE', 'ANNULE'].includes(e.statut))
   if (concernes.length === 0) return null
   const n = concernes.length
+  const [quoi, fait] = attente === 'QUESTIONNAIRE' ? ['questionnaire', 'choisi'] : ['document', 'ajouté']
   return {
-    titre: `${n} ${n > 1 ? 'envois attendent leur' : 'envoi attend son'} document`,
-    texte: `· ${n > 1 ? 'ils ne partiront' : 'il ne partira'} pas tant que le document n’est pas ajouté`,
+    titre: `${n} ${n > 1 ? 'envois attendent leur' : 'envoi attend son'} ${quoi}`,
+    texte: `· ${n > 1 ? 'ils ne partiront' : 'il ne partira'} pas tant que le ${quoi} n’est pas ${fait}`,
     premier: concernes[0],
   }
 }
