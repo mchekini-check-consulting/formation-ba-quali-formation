@@ -38,6 +38,14 @@ describe('Règles du tableau des envois (XE6)', () => {
     })
     expect(bandeauDocuments([attente, { ...attente, id: 5 }]).titre).toBe('2 envois attendent leur document')
   })
+
+  it('onglet Questionnaires : « N envois attendent leur questionnaire », seulement les envois qui attendent un questionnaire', () => {
+    const attente = { ...ENVOI, attente: 'QUESTIONNAIRE' }
+    expect(bandeauDocuments([attente])).toBeNull()
+    expect(bandeauDocuments([attente, { ...attente, id: 5 }], 'QUESTIONNAIRE')).toEqual({
+      titre: '2 envois attendent leur questionnaire', texte: '· ils ne partiront pas tant que le questionnaire n’est pas choisi', premier: attente,
+    })
+  })
 })
 
 describe('Repères Qualiopi cochés (demande de la BA)', () => {

@@ -2,8 +2,8 @@ import { useCallback, useState } from 'react'
 import { ConfirmDialog } from '../components/Modal'
 import { FenetreDestinataires } from './FenetreDestinataires'
 import { FenetreDocumentEnvoi } from './FenetreDocumentEnvoi'
-import { FriseEnvois } from './FriseEnvois'
 import { PanneauEnvoi } from './PanneauEnvoi'
+import { TableauEnvois } from './TableauEnvois'
 import { libelleElements, messageEnvoye, MESSAGE_SUPPRIME, messageModifie, questionEnvoyer } from './regleEnvoi'
 import {
   avecDocuments, corpsSansQuestionnaires, envoisAvecQuestionnaires, estQuestionnaire, messageContientAussi, MESSAGE_RETIRES,
@@ -11,12 +11,13 @@ import {
 } from './regleQuestionnaires'
 import { dateFr, envoyerEnvoi, modifierEnvoi, supprimerEnvoi } from './serviceApi'
 
-// Demande de la BA : frise « Envois programmés » de l'onglet Questionnaires, même principe et même affichage que l'onglet
+// Demande de la BA : tableau « Envois programmés » de l'onglet Questionnaires (affiché comme le tableau XE6 de l'onglet
+// Documents, données et règles inchangées), même principe et même affichage que l'onglet
 // Documents (SCRUM-177, 173, 176, 174, 207), limitée aux questionnaires : envois qui contiennent au moins un
 // questionnaire (aussi ceux programmés depuis l'onglet Documents), chacun réduit à ses questionnaires. Pas encore
 // parti : « Envoyer », stylo (« Modifier l'envoi », questionnaires seulement) et corbeille (« Supprimer cet envoi ? » ;
 // envoi qui contient aussi des documents : « Retirer les questionnaires de cet envoi ? », les documents restent
-// programmés). Envoi parti : compteur et pastille des réponses de chaque questionnaire (FriseEnvois `reponses`), qui
+// programmés). Envoi parti : compteur et pastille des réponses de chaque questionnaire (TableauEnvois `reponses`), qui
 // ouvrent la fenêtre « Destinataires ». Envoi mixte : « Envoyer » cite les documents qui partiront aussi. `envois` : tous les envois de la session ; `onChange(envois)` après chaque action, `onMessage(texte)`.
 export function EnvoisQuestionnaires({ session, envois, onChange, onMessage, lectureSeule = false }) {
   const [enModification, setEnModification] = useState(null)
@@ -61,7 +62,7 @@ export function EnvoisQuestionnaires({ session, envois, onChange, onMessage, lec
   if (affiches.length === 0) return null
   return (
     <>
-      <FriseEnvois envois={affiches} session={session} reponses attente="QUESTIONNAIRE" onRemplacer={remplacer} onMessage={onMessage}
+      <TableauEnvois envois={affiches} session={session} reponses titre="oq-titre" onRemplacer={remplacer} onMessage={onMessage}
                    lectureSeule={lectureSeule}
                    onModifier={(e) => { onMessage(null); setEnModification(complet(e)) }}
                    onSupprimer={(e) => { onMessage(null); setASupprimer(complet(e)) }}
