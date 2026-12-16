@@ -83,14 +83,14 @@ describe('Fiche d’une session (SCRUM-168)', () => {
     expect(infosBandeau()).toEqual(['Du 10/12/2026 au 10/12/2026', 'Distanciel', '2 / 6 inscrits', 'Paul Durand'])
   })
 
-  it('CA4 : un clic sur un onglet le rend actif, sans recharger la page ; Quiz et Suivi des envois : « Bientôt disponible »', async () => {
+  it('CA4 : un clic sur un onglet le rend actif, sans recharger la page ; Suivi des envois : « Bientôt disponible »', async () => {
     afficher('/sessions/5')
     await screen.findByRole('heading', { level: 1, name: 'Excel avancé' })
     // Seules les lectures de la session comptent : la cloche des notifications (en-tête) se charge à part et peut
     // arriver après le titre sur une machine lente
     const appelsSession = () => fetch.mock.calls.filter(([url]) => url.includes('/sessions/')).length
     const appels = appelsSession()
-    for (const nom of [/Quiz/, /Suivi des envois/]) {
+    for (const nom of [/Suivi des envois/]) {
       const onglet = screen.getByRole('tab', { name: nom })
       fireEvent.click(onglet)
       expect(onglet.getAttribute('aria-selected')).toBe('true')

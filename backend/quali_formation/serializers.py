@@ -18,6 +18,7 @@ from quali_formation.models import (
     Item,
     Sequence,
     Session,
+    reference_est_quiz,
 )
 from quali_formation.verification_email import probleme_domaine
 
@@ -580,6 +581,8 @@ class EnvoiSerializer(serializers.ModelSerializer):
         """Demande de la BA (onglet Questionnaires) : questionnaire d'un envoi parti -> `reponses` sur `attendus`
         (destinataires qui l'ont reçu, pas ceux en échec SCRUM-208)."""
         element = {'type': e.type, 'reference': e.reference, 'nom': e.nom}
+        if e.type == EnvoiElement.Type.QUESTIONNAIRE:  # SCRUM-278 : un quiz a son onglet (frise de l'onglet Quiz)
+            element['quiz'] = reference_est_quiz(e.reference)
         if e.type == EnvoiElement.Type.QUESTIONNAIRE and envoi.statut == Envoi.Statut.ENVOYE:
             recus = {d.pk for d in envoi.destinataires.all() if d.statut in ('', EnvoiDestinataire.Statut.ENVOYE)}
             element['attendus'] = len(recus)

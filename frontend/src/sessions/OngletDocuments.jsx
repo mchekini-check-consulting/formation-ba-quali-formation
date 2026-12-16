@@ -17,6 +17,7 @@ import {
 } from './regleEnvoi'
 import { rappelsParApprenant } from './regleArrivee'
 import { REPERES_QUALIOPI, reperesPresents } from './regleFiche'
+import { sansQuiz } from './regleQuiz'
 import { bandeauDocuments } from './reglePlanType'
 import { dateFr, envoisSession, envoyerEnvoi, etatAdresseCentre, supprimerEnvoi } from './serviceApi'
 
@@ -79,8 +80,9 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
   }
 
   // Maquette XE6 : tous les envois, aussi ceux qui attendent leur questionnaire (« Questionnaire à choisir »)
-  const affiches = envois
-  const bandeau = affiches && !lectureSeule ? bandeauDocuments(affiches) : null
+  // SCRUM-278 : sans les envois de quiz (onglet Quiz seulement, décision BA)
+  const affiches = sansQuiz(envois)
+  const bandeau = lectureSeule ? null : bandeauDocuments(affiches)
   const rappels = envois && !lectureSeule ? rappelsParApprenant(envois) : []
   const presents = reperesPresents(envois || [])
   let contenu
@@ -112,7 +114,7 @@ export function OngletDocuments({ session, onChoisirPlan, ajoutOuvert = false })
           <div>
             {/* Demande de la BA : titre retiré de l'écran (trop de place) ; gardé pour les lecteurs d'écran */}
             <h2 className="ap-cache" id="od-titre">
-              {lectureSeule ? 'Envois' : 'Envois programmés'}{affiches?.length > 0 && ` · ${nombreEnvois(affiches.length)}`}
+              {lectureSeule ? 'Envois' : 'Envois programmés'}{affiches.length > 0 && ` · ${nombreEnvois(affiches.length)}`}
             </h2>
           </div>
           <div className="od-actions">

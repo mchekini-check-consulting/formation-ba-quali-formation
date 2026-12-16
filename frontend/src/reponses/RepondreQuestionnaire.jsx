@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import './reponses.css'
 import {
-  CHOIX_MULTIPLE, CHOIX_UNIQUE, cle, dateFr, deplacer, ECHELLES, libelleScore, NIVEAUX_OBJECTIFS, nombreFr, ordreInitial,
+  CHOIX_MULTIPLE, CHOIX_UNIQUE, classePalier, cle, dateFr, deplacer, ECHELLES, libelleScore, NIVEAUX_OBJECTIFS, nombreFr, ordreInitial,
   questionsManquantes, REMETTRE_EN_ORDRE, reponsesAEnvoyer,
 } from './reglesReponse'
 import {
@@ -193,10 +193,19 @@ function FormulaireReponses({ questionnaire, reponses, manquantes, alerte, envoi
 // SCRUM-172 : le questionnaire tel que le destinataire l'a vu (en-tête, questions figées à sa réponse) avec ses réponses,
 // en lecture seule (onglet Questionnaires de la fiche session) : mêmes zones que la page de réponse, désactivées.
 const rien = () => {}
+// SCRUM-278 : copie d'un quiz (`resultat`) : score, palier et correction, toujours, pour le gestionnaire (décision BA)
 export function QuestionnaireEnLecture({ donnees }) {
   const questionnaire = donnees.questionnaire || {}
   const sections = questionnaire.sections || []
   const debuts = debutsDesParties(sections)
+  if (donnees.resultat) {
+    return (
+      <div className="rq-lecture">
+        <Entete donnees={donnees} />
+        <Resultat resultat={donnees.resultat} mots={MOTS_GESTIONNAIRE} />
+      </div>
+    )
+  }
   return (
     <div className="rq-lecture">
       <Entete donnees={donnees} />
@@ -217,24 +226,31 @@ export function QuestionnaireEnLecture({ donnees }) {
   )
 }
 
-// SCRUM-277 : pastille du palier (charte : verte, orange, rouge)
-const COULEURS_PALIER = { ACQUIS: 'rq-palier-acquis', EN_COURS: 'rq-palier-en-cours', NON_ACQUIS: 'rq-palier-non-acquis' }
+// Libellés du résultat : pour l'apprenant (SCRUM-277) ou pour le gestionnaire (SCRUM-278)
+const MOTS_APPRENANT = {
+  score: 'Votre score', ordre: 'Votre ordre', reponse: 'Votre réponse', marque: 'votre réponse',
+  a_corriger: 'Vos réponses seront corrigées par le formateur.',
+}
+const MOTS_GESTIONNAIRE = {
+  score: 'Score', ordre: 'Ordre donné', reponse: 'Réponse', marque: 'réponse de l’apprenant',
+  a_corriger: 'Réponses à corriger par le formateur.',
+}
 const pluriel = (n) => (Number(n) > 1 ? 's' : '')
 const points = ({ obtenus, sur }) => `${nombreFr(obtenus)} / ${nombreFr(sur)} pt${pluriel(sur)}`
 
 // Correction d'une question notée : réponses proposées avec la bonne et celle de l'apprenant, ou l'ordre attendu
-function ReponsesCorrigees({ question, reponse }) {
+function ReponsesCorrigees({ question, reponse, mots }) {
   const options = question.options || []
   if (question.type === REMETTRE_EN_ORDRE) {
     const suite = (ordre) => (ordre || []).map((i) => options[i]).join(' → ')
     return (
       <>
-        <p className="rq-corr-ligne">Votre ordre : {suite(reponse)}</p>
+        <p className="rq-corr-ligne">{mots.ordre} : {suite(reponse)}</p>
         <p className="rq-corr-ligne rq-corr-bonne">Ordre attendu : {suite(question.ordre)}</p>
       </>
     )
   }
-  if (!options.length) return <p className="rq-corr-ligne">Votre réponse : {reponse || '—'}</p>
+  if (!options.length) return <p className="rq-corr-ligne">{mots.reponse} : {reponse || '—'}</p>
   const choisies = Array.isArray(reponse) ? reponse : [reponse]
   const bonnes = question.bonnes_reponses || []
   return (
@@ -242,7 +258,7 @@ function ReponsesCorrigees({ question, reponse }) {
       {options.map((o, i) => (
         <li key={o} className={bonnes.includes(i) ? 'rq-corr-bonne' : undefined}>
           {o}
-          {choisies.includes(i) && <span className="rq-corr-marque"> · votre réponse</span>}
+          {choisies.includes(i) && <span className="rq-corr-marque"> · {mots.marque}</span>}
           {bonnes.includes(i) && <span className="rq-corr-marque"> · bonne réponse</span>}
         </li>
       ))}
@@ -251,7 +267,7 @@ function ReponsesCorrigees({ question, reponse }) {
 }
 
 // Correction (si le quiz l'affiche) : chaque question notée, avec les points obtenus
-function Correction({ correction }) {
+function Correction({ correction, mots }) {
   const sections = correction.questionnaire.sections || []
   const debuts = debutsDesParties(sections)
   return (
@@ -267,7 +283,7 @@ function Correction({ correction }) {
               <span>{debuts[s] + q}. {question.texte}</span>
               <span className="rq-corr-points">{note.a_corriger ? 'Corrigée par le formateur' : points(note)}</span>
             </p>
-            <ReponsesCorrigees question={question} reponse={correction.reponses[k]} />
+            <ReponsesCorrigees question={question} reponse={correction.reponses[k]} mots={mots} />
           </div>
         )
       }))}
@@ -276,17 +292,17 @@ function Correction({ correction }) {
 }
 
 // SCRUM-277 : résultat du quiz : « 14 / 20 · 70 % », palier, puis la correction si le quiz l'affiche
-export function Resultat({ resultat }) {
+export function Resultat({ resultat, mots = MOTS_APPRENANT }) {
   const score = libelleScore(resultat)
   return (
     <div className="rq-resultat">
       {score ? (
         <p className="rq-score">
-          <span>Votre score : <strong>{score}</strong></span>
-          <span className={`rq-palier ${COULEURS_PALIER[resultat.palier] || ''}`}>{resultat.palier_libelle}</span>
+          <span>{mots.score} : <strong>{score}</strong></span>
+          <span className={classePalier(resultat.palier)}>{resultat.palier_libelle}</span>
         </p>
-      ) : <p className="rq-score">Vos réponses seront corrigées par le formateur.</p>}
-      {resultat.correction && <Correction correction={resultat.correction} />}
+      ) : <p className="rq-score">{mots.a_corriger}</p>}
+      {resultat.correction && <Correction correction={resultat.correction} mots={mots} />}
     </div>
   )
 }

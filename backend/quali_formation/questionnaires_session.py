@@ -6,9 +6,10 @@ le questionnaire tel que le destinataire l'a vu, avec ses réponses. Lecture des
 table. Seulement pour une session du centre du compte connecté (404 sinon).
 """
 
+from quali_formation import quiz
 from quali_formation.destinataires_envoi import _heure_paris
 from quali_formation.models import ReponseQuestionnaire
-from quali_formation.reponses import SECTIONS, ReponseService
+from quali_formation.reponses import SECTIONS, ReponseService, est_quiz
 from quali_formation.services import ErreurMetier, session_service
 
 
@@ -24,7 +25,9 @@ class QuestionnairesSessionService:
         if reponse is None:
             raise ErreurMetier('REPONSE_INTROUVABLE', 'Réponse introuvable', 404)
         questionnaire = reponse.questionnaire or {}
-        return {**ReponseService._entete(reponse.destinataire), 'nom': questionnaire.get('nom', ''),
+        # SCRUM-278 : quiz : score, palier et toujours la correction pour le gestionnaire (décision BA)
+        resultat = {'resultat': quiz.resultat(reponse, correction=True)} if est_quiz(questionnaire) else {}
+        return {**resultat, **ReponseService._entete(reponse.destinataire), 'nom': questionnaire.get('nom', ''),
                 'destinataire': reponse.destinataire.nom, 'recu': _heure_paris(reponse.date_reception),
                 'questionnaire': {'nom': questionnaire.get('nom', ''),
                                   'introduction': questionnaire.get('introduction', ''),

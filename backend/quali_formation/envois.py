@@ -24,6 +24,7 @@ from quali_formation.models import (
     ModeleOrigine,
     TypeFormulaire,
     TypeModele,
+    reference_est_quiz,
 )
 from quali_formation.reponses import reponse_service
 from quali_formation.services import (
@@ -209,7 +210,22 @@ class EnvoiService:
         if sans_email:
             raise ErreurMetier('DESTINATAIRE_SANS_EMAIL', message_sans_email(sans_email, verbe))
         self._controler_convention_contrat(choisis, retenus)
+        self._controler_quiz_seuls(choisis, retenus)
         return choisis, retenus
+
+    @staticmethod
+    def _controler_quiz_seuls(choisis, retenus):
+        """SCRUM-278 (décisions BA) : un envoi de quiz ne contient que des quiz (envoyés depuis l'onglet Quiz) et ne
+        vise que des apprenants ; 400 ENVOI_QUIZ_MIXTE, QUIZ_APPRENANTS_SEULEMENT (qui nomme les destinataires refusés)."""
+        quiz = [c for c in choisis if c[0] == EnvoiElement.Type.QUESTIONNAIRE and reference_est_quiz(c[1])]
+        if not quiz:
+            return
+        if len(quiz) < len(choisis):
+            raise ErreurMetier('ENVOI_QUIZ_MIXTE', 'Un envoi de quiz ne contient que des quiz.')
+        refuses = [nom for (categorie, _), _, nom, _ in retenus if categorie != Categorie.APPRENANT]
+        if refuses:
+            raise ErreurMetier('QUIZ_APPRENANTS_SEULEMENT', 'Un quiz ne s’envoie qu’aux apprenants. Retirez : '
+                               f'{", ".join(refuses)}.')
 
     @staticmethod
     def _controler_convention_contrat(choisis, retenus):

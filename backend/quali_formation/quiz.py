@@ -139,15 +139,22 @@ def _nombre(valeur):
     return int(valeur) if valeur == valeur.to_integral_value() else float(valeur)
 
 
-def resultat(reponse):
-    """Résultat d'un quiz enregistré, pour l'apprenant : score, palier ; avec la correction (quiz affiché, bonnes
-    réponses, ses réponses, points par question) si le paramètre « correction affichée » est activé."""
+def resume(reponse):
+    """Score et palier d'un quiz enregistré (SCRUM-278 : aussi dans la fenêtre « Destinataires » du gestionnaire)."""
+    return {'score': _nombre(reponse.score), 'total': _nombre(reponse.total), 'pourcentage': reponse.pourcentage,
+            'palier': reponse.palier, 'palier_libelle': PALIERS.get(reponse.palier, '')}
+
+
+def resultat(reponse, correction=None):
+    """Résultat d'un quiz enregistré : score, palier ; avec la correction (quiz affiché, bonnes réponses, ses réponses,
+    points par question) si `correction` est vrai. Par défaut (apprenant) : selon le paramètre « correction affichée »
+    du quiz ; SCRUM-278 : toujours pour le gestionnaire (décision BA)."""
     questionnaire = reponse.questionnaire
-    resume = {'score': _nombre(reponse.score), 'total': _nombre(reponse.total), 'pourcentage': reponse.pourcentage,
-              'palier': reponse.palier, 'palier_libelle': PALIERS.get(reponse.palier, '')}
-    if not (questionnaire.get('parametres') or {}).get('correction'):
-        return resume
+    if correction is None:
+        correction = (questionnaire.get('parametres') or {}).get('correction')
+    if not correction:
+        return resume(reponse)
     points = {k: {c: _nombre(v) if c in ('obtenus', 'sur') else v for c, v in p.items()}
               for k, p in noter(questionnaire, reponse.reponses)['points'].items()}
-    return {**resume, 'correction': {'questionnaire': {k: v for k, v in questionnaire.items() if k != 'parametres'},
+    return {**resume(reponse), 'correction': {'questionnaire': {k: v for k, v in questionnaire.items() if k != 'parametres'},
                                      'reponses': reponse.reponses, 'points': points}}

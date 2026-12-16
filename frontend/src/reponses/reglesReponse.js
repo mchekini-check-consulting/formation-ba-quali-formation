@@ -70,6 +70,10 @@ export function deplacer(ordre, de, sens) {
 export const nombreFr = (n) => String(n).replace('.', ',')
 
 // SCRUM-277 : « 14 / 20 · 70 % » ; sans question notée automatiquement : rien
+// SCRUM-277 / 278 : pastille du palier (charte : verte, orange, rouge)
+const COULEURS_PALIER = { ACQUIS: 'rq-palier-acquis', EN_COURS: 'rq-palier-en-cours', NON_ACQUIS: 'rq-palier-non-acquis' }
+export const classePalier = (palier) => `rq-palier ${COULEURS_PALIER[palier] || ''}`.trim()
+
 export function libelleScore({ score, total, pourcentage }) {
   if (pourcentage === null || pourcentage === undefined) return ''
   return `${nombreFr(score)} / ${nombreFr(total)} · ${pourcentage} %`

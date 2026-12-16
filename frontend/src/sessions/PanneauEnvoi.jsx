@@ -25,10 +25,28 @@ const TEXTES_TOUS = {
   recherche: 'Rechercher un document ou un questionnaire', liste: 'Documents et questionnaires de la Bibliothèque',
   aucun: 'Aucun document ni questionnaire ne correspond.', autre: '+ Ajouter un autre document ou questionnaire',
 }
+// SCRUM-278 : « + Ajouter un quiz » (onglet Quiz) : la liste ne propose que des quiz
+const TEXTES_QUIZ = {
+  recherche: 'Rechercher un quiz', liste: 'Quiz de la Bibliothèque', aucun: 'Aucun quiz ne correspond.', autre: '+ Ajouter un autre quiz',
+}
 const TEXTES_QUESTIONNAIRES = {
   recherche: 'Rechercher un questionnaire', liste: 'Questionnaires de la Bibliothèque',
   aucun: 'Aucun questionnaire ne correspond.', autre: '+ Ajouter un autre questionnaire',
 }
+
+const choisirTextes = (questionnaires, quiz) => {
+  if (quiz) return TEXTES_QUIZ
+  return questionnaires ? TEXTES_QUESTIONNAIRES : TEXTES_TOUS
+}
+// Éléments propres à l'onglet d'où le panneau est ouvert (les autres éléments d'un envoi modifié sont gardés tels quels)
+const elementDeLOnglet = (questionnaires, quiz) => {
+  if (quiz) return (e) => e.type === 'QUESTIONNAIRE' && Boolean(e.quiz)
+  if (questionnaires) return (e) => e.type === 'QUESTIONNAIRE' && !e.quiz
+  return () => true
+}
+
+// SCRUM-278 : un quiz est étiqueté « Quiz » (recherche et éléments choisis)
+const libelleType = (e) => (e.quiz ? 'Quiz' : TYPES_ELEMENT[e.type])
 
 function RechercheElement({ elements, choisis, onChoisir, textes }) {
   const [recherche, setRecherche] = useState('')
@@ -44,7 +62,7 @@ function RechercheElement({ elements, choisis, onChoisir, textes }) {
           {proposes.map((e) => (
             <li key={cleElement(e)}>
               <button type="button" onClick={() => onChoisir(e)}>
-                <span>{e.nom}</span><span className="pe-type">{e.quiz ? 'Quiz' : TYPES_ELEMENT[e.type]}</span>
+                <span>{e.nom}</span><span className="pe-type">{libelleType(e)}</span>
               </button>
             </li>
           ))}
@@ -106,19 +124,24 @@ function ListeInscrits({ categorie, personnes, choisis, onBasculer, onToutSelect
 // documents : seuls ses questionnaires sont affichés et modifiables, ses documents sont gardés tels quels, et le
 // panneau le dit en haut (« Cet envoi contient aussi : Convocation. La date, le mode et les destinataires s'appliquent
 // aussi à ces documents. », demande de la BA).
-export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, questionnaires = false }) {
-  const textes = questionnaires ? TEXTES_QUESTIONNAIRES : TEXTES_TOUS
-  // Éléments proposés (recherche et « Choisir dans mes modèles ») : seulement les questionnaires depuis l'onglet Questionnaires
-  const proposables = (liste) => (questionnaires ? liste.filter((e) => e.type === 'QUESTIONNAIRE') : liste)
+// SCRUM-278 : `quiz` (« + Ajouter un quiz » et stylo de l'onglet Quiz) : seuls des quiz sont proposés et modifiables ;
+// partout ailleurs, plus aucun quiz n'est proposé (les quiz ne s'envoient que depuis l'onglet Quiz, décision BA).
+export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, questionnaires = false, quiz = false }) {
+  const textes = choisirTextes(questionnaires, quiz)
+  // Éléments de l'onglet (modifiables) et éléments proposés (recherche et « Choisir dans mes modèles »)
+  const dansOnglet = elementDeLOnglet(questionnaires, quiz)
+  const proposables = (liste) => liste.filter((e) => dansOnglet(e) && (quiz || !e.quiz))
   const [initiale] = useState(() => (envoi ? saisieDepuisEnvoi(envoi) : null))
   const [donnees, setDonnees] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
-  const [gardes] = useState(() => (questionnaires ? (initiale?.elements || []).filter((e) => e.type !== 'QUESTIONNAIRE') : []))
-  const [elements, setElements] = useState(() => (initiale?.elements || []).filter((e) => !questionnaires || e.type === 'QUESTIONNAIRE'))
+  const [gardes] = useState(() => (initiale?.elements || []).filter((e) => !dansOnglet(e)))
+  const [elements, setElements] = useState(() => (initiale?.elements || []).filter(dansOnglet))
   // SCRUM-202 : envoi du plan type encore sans fichier : la recherche de l'étape « Quoi » est ouverte d'emblée
   const [ajoutElement, setAjoutElement] = useState(!initiale || elements.length === 0)
-  const [categories, setCategories] = useState(initiale?.categories || [])
-  const [destinataires, setDestinataires] = useState(initiale?.destinataires || [])
+  // SCRUM-278 : un quiz ne s'envoie qu'aux apprenants (décision BA) : ni Entreprises ni Formateurs à l'étape « À qui ? »
+  const categoriesProposees = quiz ? CATEGORIES.filter((c) => c.valeur === 'APPRENANT') : CATEGORIES
+  const [categories, setCategories] = useState(() => (initiale?.categories || []).filter((v) => categoriesProposees.some((c) => c.valeur === v)))
+  const [destinataires, setDestinataires] = useState(() => (initiale?.destinataires || []).filter((d) => categoriesProposees.some((c) => c.valeur === d.categorie)))
   const [date, setDate] = useState(initiale?.date || '')
   const [heure, setHeure] = useState(initiale?.heure || HEURE_PAR_DEFAUT)
   const [mode, setMode] = useState(initiale?.mode || '')
@@ -266,7 +289,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, que
                     <ul className="pe-choisis" aria-label="Documents et questionnaires choisis">
                       {elements.map((e) => (
                         <li key={cleElement(e)}>
-                          <span>{e.nom}</span><span className="pe-type">{TYPES_ELEMENT[e.type]}</span>
+                          <span>{e.nom}</span><span className="pe-type">{libelleType(e)}</span>
                           <button type="button" className="pe-retirer" aria-label={`Retirer ${e.nom}`} onClick={() => retirerElement(e)}>
                             <Icone nom="x" taille={14} epaisseur={2.4} />
                           </button>
@@ -284,7 +307,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, que
                     )}
                   <div className="pe-autres">
                     <button type="button" className="btn od-bouton" onClick={() => setChoixModeles(true)}>Choisir dans mes modèles</button>
-                    {!questionnaires && (
+                    {!questionnaires && !quiz && (
                       <>
                         <button type="button" className="btn od-bouton" disabled={importEnCours} onClick={() => selecteur.current?.click()}>
                           {importEnCours ? 'Import en cours…' : 'Importer un document'}
@@ -303,7 +326,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, que
                   <section className="pe-etape" aria-labelledby="pe-qui">
                     <h3 id="pe-qui"><span className="pe-num">2</span>À qui ?</h3>
                     <div className="pe-cases">
-                      {CATEGORIES.map((c) => (
+                      {categoriesProposees.map((c) => (
                         <label key={c.valeur} className="pe-case">
                           <input type="checkbox" checked={categories.includes(c.valeur)} onChange={() => basculerCategorie(c.valeur)} />
                           {c.libelle}
@@ -312,7 +335,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, que
                         </label>
                       ))}
                     </div>
-                    {CATEGORIES.filter((c) => categories.includes(c.valeur)).map((c) => (
+                    {categoriesProposees.filter((c) => categories.includes(c.valeur)).map((c) => (
                       <ListeInscrits key={c.valeur} categorie={c} personnes={donnees.inscrits[c.valeur]} choisis={destinataires}
                                      onBasculer={basculerDestinataire} onToutSelectionner={toutSelectionner} />
                     ))}
@@ -366,7 +389,7 @@ export function PanneauEnvoi({ session, envoi = null, onFermer, onProgramme, que
       </dialog>
       {choixModeles && donnees && (
         <FenetreChoixModeles bibliotheque={proposables(donnees.bibliotheque)} choisis={elements} onAjouter={ajouterElements}
-                             types={questionnaires ? ['QUESTIONNAIRE'] : undefined}
+                             types={questionnaires ? ['QUESTIONNAIRE'] : undefined} quiz={quiz}
                              onFermer={() => setChoixModeles(false)} />
       )}
       {avertissement && (

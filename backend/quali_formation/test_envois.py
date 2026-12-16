@@ -142,7 +142,9 @@ class EnvoisSessionTests(EnvoisBase):
         quiz = Formulaire.objects.create(organisme=org, type='QUIZ', nom='Mon quiz', contenu={'sections': []})
         reponse = self.envoi(elements=[{'type': 'QUESTIONNAIRE', 'reference': str(cree.pk)}])
         self.assertEqual((reponse.status_code, reponse.json()['elements'][0]['nom']), (201, 'Mon questionnaire'))
-        reponse = self.envoi(elements=[{'type': 'QUESTIONNAIRE', 'reference': str(quiz.pk)}])
+        # SCRUM-278 : un quiz ne s'envoie qu'aux apprenants
+        reponse = self.envoi(elements=[{'type': 'QUESTIONNAIRE', 'reference': str(quiz.pk)}],
+                             destinataires=[{'categorie': 'APPRENANT', 'id': self.sophie.pk}])
         self.assertEqual((reponse.status_code, reponse.json()['elements'][0]['nom']), (201, 'Mon quiz'))
 
     def test_ca7_envoi_invisible_depuis_un_autre_centre(self):

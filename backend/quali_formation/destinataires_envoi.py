@@ -12,6 +12,7 @@ from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
 
+from quali_formation import quiz
 from quali_formation.envois import (
     PARIS,
     document_introuvable,
@@ -23,6 +24,7 @@ from quali_formation.models import (
     EnvoiDestinataire,
     EnvoiElement,
     ReponseQuestionnaire,
+    reference_est_quiz,
 )
 from quali_formation.services import ErreurMetier, session_service
 from quali_formation.verification_email import probleme_domaine
@@ -62,6 +64,8 @@ class _Recu:
         self.elements = list(enumerate(envoi.elements.all(), start=1))
         self.pdfs = set(DocumentEnvoye.objects.filter(envoi=envoi).values_list('destinataire_id', 'element_id'))
         self.reponses = {(r.destinataire_id, r.element_id): r for r in ReponseQuestionnaire.objects.filter(envoi=envoi)}
+        # SCRUM-278 : quiz de l'envoi : score et palier de chaque apprenant qui l'a passé
+        self.quiz = {e.id for _, e in self.elements if e.type == Type.QUESTIONNAIRE and reference_est_quiz(e.reference)}
 
     def ligne(self, d):
         if d.statut == EnvoiDestinataire.Statut.ECHEC:  # SCRUM-208 : adresse utilisée et motif, rien de reçu
@@ -69,11 +73,20 @@ class _Recu:
         ligne = _ligne(d, 'ENVOYE', d.email, _heure_paris(d.date_envoi or self.envoi.date_envoi_reelle))
         for numero, e in self.elements:
             if e.type == Type.QUESTIONNAIRE:
-                reponse = self.reponses.get((d.id, e.id))  # `reponse` : à ouvrir en lecture seule (SCRUM-172)
-                ligne['questionnaires'].append({'nom': e.nom, 'reponse': reponse.pk if reponse else None,
-                                                'repondu': _heure_paris(reponse.date_reception) if reponse else None})
+                ligne['questionnaires'].append(self._questionnaire(d, e))
             elif e.type == Type.FICHIER or (d.id, e.id) in self.pdfs:
                 ligne['documents'].append({'numero': numero, 'nom': e.nom, 'importe': e.type == Type.FICHIER})
+        return ligne
+
+
+    def _questionnaire(self, d, e):
+        """`reponse` : à ouvrir en lecture seule (SCRUM-172) ; quiz passé (SCRUM-278) : `resultat` (score, palier)."""
+        reponse = self.reponses.get((d.id, e.id))
+        ligne = {'nom': e.nom, 'reponse': reponse.pk if reponse else None,
+                 'repondu': _heure_paris(reponse.date_reception) if reponse else None}
+        if e.id in self.quiz:
+            ligne['quiz'] = True
+            ligne['resultat'] = quiz.resume(reponse) if reponse else None
         return ligne
 
 

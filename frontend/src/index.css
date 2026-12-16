@@ -37,6 +37,8 @@
   --sh-panel:0 1px 2px rgba(15,23,42,.05),0 8px 24px rgba(15,23,42,.06);
   --sh-card:0 1px 2px rgba(15,23,42,.05),0 6px 18px rgba(15,23,42,.05);
   --sh-card-hover:0 2px 4px rgba(15,23,42,.05),0 18px 36px rgba(15,23,42,.12);
+  /* Pastilles de la charte, pour toute l'application (SCRUM-172 / 278 : onglets Questionnaires et Quiz) */
+  --c-pastille-verte-fond:#F0FDFA; --c-pastille-verte:#115E59; --c-pastille-orange-fond:#FFF7ED; --c-pastille-orange:#9A3412;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --fond:#0C1416; --carte:#121D20; --carte-2:#172427; --bordure:#243337; --bordure-forte:#33464B;
@@ -49,6 +51,7 @@
   --ink2:#D9E2E4; --muted:#AEBCC0; --faint:#7D8E94; --line2:#172427; --bg:#0C1416;
   --sh-side:0 1px 2px rgba(0,0,0,.3),0 0 0 1px #243337; --sh-panel:0 1px 2px rgba(0,0,0,.3),0 0 0 1px #243337;
   --sh-card:0 1px 2px rgba(0,0,0,.3),0 0 0 1px #243337; --sh-card-hover:0 18px 36px rgba(0,0,0,.5),0 0 0 1px #33464B;
+  --c-pastille-verte-fond:#123A36; --c-pastille-verte:#7FE0D3; --c-pastille-orange-fond:#3B2413; --c-pastille-orange:#FDBA74;
   color-scheme:dark}}
 :root[data-theme="dark"]{
   --fond:#0C1416; --carte:#121D20; --carte-2:#172427; --bordure:#243337; --bordure-forte:#33464B;
@@ -61,6 +64,7 @@
   --ink2:#D9E2E4; --muted:#AEBCC0; --faint:#7D8E94; --line2:#172427; --bg:#0C1416;
   --sh-side:0 1px 2px rgba(0,0,0,.3),0 0 0 1px #243337; --sh-panel:0 1px 2px rgba(0,0,0,.3),0 0 0 1px #243337;
   --sh-card:0 1px 2px rgba(0,0,0,.3),0 0 0 1px #243337; --sh-card-hover:0 18px 36px rgba(0,0,0,.5),0 0 0 1px #33464B;
+  --c-pastille-verte-fond:#123A36; --c-pastille-verte:#7FE0D3; --c-pastille-orange-fond:#3B2413; --c-pastille-orange:#FDBA74;
   color-scheme:dark}
 
 /* ---------- Échelle de l'interface ----------
