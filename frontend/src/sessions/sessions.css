@@ -962,6 +962,29 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .te-icone{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:8px;background:none;color:#64748B;cursor:pointer}
 .te-icone:hover{color:#0F172A;background:#F1F5F9}
 .te-supprimer:hover{color:#B91C1C;background:#FEF2F2}
+/* SCRUM-285 : onglet « Suivi des envois » (maquettes 285_1 et 285_2) : colonnes ENVOIS · TYPE · DESTINATAIRES · MODE ·
+   DATE · ÉTAT, étiquettes de type et pastilles d'état en couleur */
+.su-onglet{display:flex;flex-direction:column;gap:14px;margin-top:20px}
+.su-intro{margin:0;font-size:calc(14 * var(--px-texte));color:#475569}
+.su-tableau .te-colonnes,.su-tableau .te-ligne{grid-template-columns:minmax(0,1.5fr) 130px minmax(0,1fr) 130px 170px 120px}
+.su-noms{display:flex;flex-direction:column;gap:4px}
+.su-nom{display:block}
+.su-types{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.su-type{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-size:calc(12.5 * var(--px-texte));font-weight:700}
+.su-type-document{background:#ECFDF5;color:#047857}
+.su-type-questionnaire{background:#EFF6FF;color:#1D4ED8}
+.su-type-quiz{background:#F5F3FF;color:#6D28D9}
+.su-etat{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:calc(12.5 * var(--px-texte));font-weight:700;white-space:nowrap}
+.su-etat::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.su-etat-envoye{background:#ECFDF5;color:#047857}
+.su-etat-echec{background:#FEF2F2;color:#B91C1C}
+.su-etat-programme{background:#EFF6FF;color:#1D4ED8}
+.su-etat-bloque{background:#FFF7ED;color:#C2410C}
+.su-etat-annule{background:#F1F5F9;color:#64748B}
+@media (max-width:1100px){
+  .su-tableau .te-ligne{grid-template-columns:1fr auto;grid-template-areas:"doc st" "type type" "dest dest" "mode date"}
+  .su-types{grid-area:type;flex-direction:row}
+}
 @media (max-width:1100px){
   .te-colonnes{display:none}
   .te-ligne{grid-template-columns:1fr auto;grid-template-areas:"doc st" "dest dest" "mode date" "act act";row-gap:6px}
@@ -1007,3 +1030,4 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .te-compteur .te-pastille{display:inline-flex;align-items:center;height:22px;padding:0 9px;border:0;border-radius:999px;font:inherit;font-size:calc(12 * var(--px-texte));font-weight:600;white-space:nowrap;cursor:pointer}
 .te-compteur .te-pastille.oq-attente{background:var(--c-pastille-orange-fond,#FFF7ED);color:var(--c-pastille-orange,#9A3412)}
 .te-compteur .te-pastille.app-pastille-verte{background:var(--c-pastille-verte-fond,#F0FDFA);color:var(--c-pastille-verte,#115E59)}
+.su-type-email{background:#F1F5F9;color:#334155}

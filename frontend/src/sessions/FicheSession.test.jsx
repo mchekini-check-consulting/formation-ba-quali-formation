@@ -83,12 +83,12 @@ describe('Fiche d’une session (SCRUM-168)', () => {
     expect(infosBandeau()).toEqual(['Du 10/12/2026 au 10/12/2026', 'Distanciel', '2 / 6 inscrits', 'Paul Durand'])
   })
 
-  it('CA4 : un clic sur un onglet le rend actif, sans recharger la page ; Suivi des envois : « Bientôt disponible »', async () => {
+  it('CA4 : un clic sur un onglet le rend actif, sans recharger la page ; Suivi des envois (SCRUM-285) : consultation seule', async () => {
     afficher('/sessions/5')
     await screen.findByRole('heading', { level: 1, name: 'Excel avancé' })
     // Seules les lectures de la session comptent : la cloche des notifications (en-tête) se charge à part et peut
     // arriver après le titre sur une machine lente
-    const appelsSession = () => fetch.mock.calls.filter(([url]) => url.includes('/sessions/')).length
+    const appelsSession = () => fetch.mock.calls.filter(([url]) => url.endsWith('/sessions/5/')).length
     const appels = appelsSession()
     for (const nom of [/Suivi des envois/]) {
       const onglet = screen.getByRole('tab', { name: nom })
@@ -96,7 +96,7 @@ describe('Fiche d’une session (SCRUM-168)', () => {
       expect(onglet.getAttribute('aria-selected')).toBe('true')
       expect(onglet.className).toContain('actif')
       expect(screen.getAllByRole('tab').filter((t) => t.getAttribute('aria-selected') === 'true')).toHaveLength(1)
-      expect(screen.getByRole('tabpanel').textContent).toBe('Bientôt disponible')
+      expect(screen.getByRole('tabpanel').textContent).toContain('Consultation seule. Cliquez sur un envoi pour voir ses destinataires.')
     }
     fireEvent.click(screen.getByRole('tab', { name: 'Aperçu' }))
     expect(within(screen.getByRole('tabpanel')).getByRole('region', { name: 'Où en est la session' })).toBeTruthy()

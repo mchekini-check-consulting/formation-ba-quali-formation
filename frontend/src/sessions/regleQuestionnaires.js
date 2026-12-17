@@ -18,8 +18,10 @@ const envoisDuType = (envois, retenu, attente, aussi = () => false) => (envois ?
 export const envoisAvecQuestionnaires = (envois) => envoisDuType(envois, estQuestionnaire, 'QUESTIONNAIRE')
 // SCRUM-284 : onglet Documents : documents types, documents de la formation et fichiers importés
 export const estDocument = (element) => element.type !== 'QUESTIONNAIRE'
-// (aussi les envois sans élément qui n'attendent rien : e-mail « Annulation de la session », SCRUM-32)
-export const envoisDeDocuments = (envois) => envoisDuType(envois, estDocument, 'DOCUMENT', (e) => e.elements.length === 0 && !e.attente)
+// (aussi les envois sans élément qui n'attendent rien)
+// L'e-mail « Annulation de la session » n'est pas un envoi de documents : seulement dans « Suivi des envois » (SCRUM-285)
+export const envoisDeDocuments = (envois) => envoisDuType((envois ?? []).filter((e) => !e.annulation_session), estDocument, 'DOCUMENT',
+  (e) => e.elements.length === 0 && !e.attente)
 // Numéro (à partir de 1) dans l'envoi complet du n-ième questionnaire (SCRUM-278 : ou quiz, `retenu`) affiché
 export function numeroDansEnvoi(envoi, numero, retenu = estQuestionnaire) {
   const cible = envoi.elements.filter(retenu)[numero - 1]

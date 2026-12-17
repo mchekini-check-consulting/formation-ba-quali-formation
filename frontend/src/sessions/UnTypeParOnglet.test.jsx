@@ -28,8 +28,8 @@ const ENVOIS = [
 const resume = (liste) => liste.map((e) => [e.id, e.elements.map((x) => x.nom)])
 
 describe('chaque onglet n’affiche que son type (SCRUM-284)', () => {
-  it('Documents : documents et fichiers importés, envois qui attendent un document, e-mail d’annulation', () => {
-    expect(resume(envoisDeDocuments(ENVOIS))).toEqual([[1, ['Convocation']], [2, ['Livret.pdf']], [3, []], [6, []]])
+  it('Documents : documents et fichiers importés, envois qui attendent un document ; sans l’e-mail d’annulation (SCRUM-285)', () => {
+    expect(resume(envoisDeDocuments(ENVOIS))).toEqual([[1, ['Convocation']], [2, ['Livret.pdf']], [3, []]])
     expect(envoisDeDocuments(null)).toEqual([])
   })
 
