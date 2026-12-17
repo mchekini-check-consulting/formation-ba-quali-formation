@@ -14,6 +14,7 @@ import { lignesDecalage, messageDecalage } from './regleDecalage'
 import { maintenantParis } from './regleEnvoi'
 import { messagePlanCree } from './reglePlanType'
 import { OngletQuestionnaires } from './OngletQuestionnaires'
+import { OngletSuivi } from './OngletSuivi'
 import { OngletEntreprises } from './OngletEntreprises'
 import { OngletFormateurs } from './OngletFormateurs'
 import { OngletPlanning } from './OngletPlanning'
@@ -155,7 +156,7 @@ function Fiche({ id }) {
       </div>
       <div role="tabpanel" id="fs-panneau" aria-labelledby={`fs-onglet-${onglet}`}>
         {/* SCRUM-32 : bandeau de la session annulée (dans la carte des onglets Documents et Questionnaires) */}
-        {annulee && !['documents', 'questionnaires', 'quiz'].includes(onglet) && <BandeauSessionAnnulee session={session} />}
+        {annulee && !['documents', 'questionnaires', 'quiz', 'suivi-envois'].includes(onglet) && <BandeauSessionAnnulee session={session} />}
         {/* SCRUM-179 et 180 : après un ajout ou un retrait, l'en-tête et les nombres des onglets sont relus */}
         {onglet === 'apercu' && <OngletApercu session={session} />}
         {onglet === 'apprenants' && (
@@ -171,7 +172,8 @@ function Fiche({ id }) {
         {onglet === 'questionnaires' && <OngletQuestionnaires key={`questionnaires-${ajouts}`} session={session} onChoisirPlan={choisirPlan} />}
         {/* SCRUM-278 : résultats des quiz */}
         {onglet === 'quiz' && <OngletQuestionnaires key={`quiz-${ajouts}`} session={session} onChoisirPlan={choisirPlan} quiz />}
-        {!['apercu', 'apprenants', 'formateurs', 'entreprises', 'planning', 'emargement', 'documents', 'questionnaires', 'quiz'].includes(onglet) && <div className="card fs-vide"><p>Bientôt disponible</p></div>}
+        {/* SCRUM-285 : suivi de tous les envois, en consultation seule */}
+        {onglet === 'suivi-envois' && <OngletSuivi key={`suivi-${ajouts}`} session={session} />}
       </div>
       {/* SCRUM-36 : la fiche renvoyée par l'enregistrement remplace l'ancienne : en-tête, nombre de jours de l'onglet
           Planning et planning à jour sans recharger la page */}
@@ -191,7 +193,7 @@ function Fiche({ id }) {
 }
 
 // SCRUM-168 (maquettes SCRUM-168_01 à 04) : fiche d'une session, ouverte depuis la liste des sessions (SCRUM-167).
-// Bandeau et 10 onglets (maquette H1) ; Quiz et Suivi des envois affichent « Bientôt disponible » (US suivantes). Changer d'onglet ne
+// Bandeau et 10 onglets (maquette H1) ; Quiz (SCRUM-278) et Suivi des envois (SCRUM-285) ajoutés ensuite. Changer d'onglet ne
 // recharge pas la page. Remplace la page de la SCRUM-220 (SessionDetail, gardée pour le futur onglet Documents).
 // `key` : une autre session repart de zéro (chargement, onglet « Aperçu »).
 export function FicheSession() {

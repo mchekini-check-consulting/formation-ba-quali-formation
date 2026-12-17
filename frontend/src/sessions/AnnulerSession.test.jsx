@@ -125,7 +125,8 @@ describe('Annuler une session (SCRUM-32)', () => {
     expect(screen.getByText('Annulée', { selector: '.fs-badge-annulee' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Modifier la session' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Autres actions sur la session' })).toBeNull()
-    // Documents : bandeau, titre « Envois », ni ajout ni action ; envois annulés barrés ; e-mail d'annulation
+    // Documents : bandeau, titre « Envois », ni ajout ni action ; envois annulés barrés ; e-mail d'annulation : seulement
+    // dans « Suivi des envois » (SCRUM-285)
     expect((await screen.findByRole('note')).textContent)
       .toBe('Session annulée le 08/12/2026. La fiche est en lecture seule. Aucun envoi ne partira.')
     expect(await screen.findByRole('heading', { name: /^Envois · \d envois?$/ })).toBeTruthy()
@@ -135,7 +136,7 @@ describe('Annuler une session (SCRUM-32)', () => {
     expect(screen.getAllByText('Annulé')).toHaveLength(2)
     expect(screen.getByText('Convocation').closest('.te-noms').className).toContain('te-barre')
     expect(screen.getByText('Programme de la formation').closest('.te-noms').className).not.toContain('te-barre')
-    expect(screen.getByText('Annulation de la session')).toBeTruthy()
+    expect(screen.queryByText('Annulation de la session')).toBeNull()
   })
 
   it('CA6 : « Prévenir par e-mail » : trois groupes cochés, seuls les cochés sont envoyés', async () => {
