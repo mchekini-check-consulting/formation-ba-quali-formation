@@ -131,7 +131,7 @@ export function BoutonFichier({ session, attente, nomEnvoi, bibliotheque: fourni
              onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; void importer(f) }} />
       {fenetre === 'modeles' && (
         <FenetreChoixModeles bibliotheque={liste} choisis={[]} type="DOCUMENT" unique sousTitre={`Pour l’envoi « ${nomEnvoi} » · un seul document`}
-                             onAjouter={([e]) => { void choisirModele(e) }} onFermer={() => setFenetre(null)} />
+                             onAjouter={([e]) => choisirModele(e)} onFermer={() => setFenetre(null)} />
       )}
       {fenetre === 'questionnaires' && (
         <FenetreChoixQuestionnaire nomEnvoi={nomEnvoi} quiz={quiz} questionnaires={liste.filter((e) => e.type === 'QUESTIONNAIRE' && Boolean(e.quiz) === quiz)}
