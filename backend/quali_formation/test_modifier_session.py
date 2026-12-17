@@ -1,13 +1,14 @@
-"""SCRUM-36 « Modifier une session » : PUT /sessions/<id>/ (informations de l'étape 1 de la création, sans formateurs
-ni apprenants)."""
+"""SCRUM-36 « Modifier une session » : PUT /sessions/<id>/ (informations de l'étape 1 de la création ; SCRUM-294 :
+formateurs et apprenants facultatifs, remplacés en une fois)."""
 
 from datetime import date
 from decimal import Decimal
+from unittest import mock
 
 from django.test import TestCase
 
 from quali_formation.models import Apprenant, Formateur, Formation, Session
-from quali_formation.tests import connecter
+from quali_formation.tests import connecter, creer_centre
 
 
 class ModifierSessionTests(TestCase):
@@ -42,11 +43,48 @@ class ModifierSessionTests(TestCase):
         self.session.refresh_from_db()
         self.assertEqual((self.session.duree_heures, self.session.formation), (Decimal(28), self.autre_formation))
 
-    def test_formateurs_et_apprenants_inchanges_meme_si_envoyes(self):
-        reponse = self.modifier(nombre_places=5, formateurs=[], apprenants=[])
-        self.assertEqual(reponse.status_code, 200)
+    def test_formateurs_et_apprenants_absents_inchanges(self):
+        reponse = self.modifier(nombre_places=5)
+        self.assertEqual((reponse.status_code, reponse.json()['arrivees']), (200, []))
         self.assertEqual(list(self.session.formateurs.all()), [self.formateur])
         self.assertEqual(set(self.session.apprenants.all()), set(self.apprenants))
+
+    @mock.patch('quali_formation.emargement.envoyer_liens', return_value=0)
+    def test_scrum294_ca6_formateur_remplace_lien_d_emargement_au_nouveau(self, liens):
+        paul = Formateur.objects.create(organisme=self.compte.organisme, prenom='Paul', nom='Durand', email='p@exemple.fr')
+        reponse = self.modifier(formateurs=[paul.pk], apprenants=[a.pk for a in self.apprenants])
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(list(self.session.formateurs.all()), [paul])
+        liens.assert_called_once_with(self.session, [paul])
+
+    def test_scrum294_ca7_deux_apprenants_de_plus_inscrits_avec_leur_arrivee(self):
+        org = self.compte.organisme
+        nouveaux = [Apprenant.objects.create(organisme=org, prenom=p, nom=n, email=f'{p}@exemple.fr')
+                    for p, n in (('Zoé', 'Blanc'), ('Marc', 'Petit'))]
+        ids = [a.pk for a in [*self.apprenants, *nouveaux]]
+        reponse = self.modifier(nombre_places=5, formateurs=[self.formateur.pk], apprenants=ids)
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual((reponse.json()['nombre_apprenants'], reponse.json()['nombre_places']), (5, 5))
+        self.assertEqual([a['apprenant']['nom'] for a in reponse.json()['arrivees']], ['Blanc', 'Petit'])
+
+    def test_scrum294_apprenants_remplaces_meme_si_tous_changent(self):
+        zoe = Apprenant.objects.create(organisme=self.compte.organisme, prenom='Zoé', nom='Blanc', email='z@exemple.fr')
+        reponse = self.modifier(nombre_places=1, formateurs=[self.formateur.pk], apprenants=[zoe.pk])
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(list(self.session.apprenants.all()), [zoe])
+
+    def test_scrum294_ca8_aucun_formateur_aucun_apprenant_ou_trop_d_apprenants_400(self):
+        tous = [a.pk for a in self.apprenants]
+        for modif, code in (({'formateurs': [], 'apprenants': tous}, 'FORMATEUR_REQUIS'),
+                            ({'formateurs': [self.formateur.pk], 'apprenants': []}, 'APPRENANT_REQUIS'),
+                            ({'formateurs': [self.formateur.pk], 'apprenants': tous, 'nombre_places': 2}, 'TROP_APPRENANTS')):
+            reponse = self.modifier(**modif)
+            self.assertEqual((reponse.status_code, reponse.json()['code']), (400, code))
+        autre = Apprenant.objects.create(organisme=creer_centre(), prenom='Xavier', nom='Ailleurs', email='x@y.fr')
+        reponse = self.modifier(formateurs=[self.formateur.pk], apprenants=[autre.pk])
+        self.assertEqual((reponse.status_code, reponse.json()['code']), (400, 'PERSONNE_INTROUVABLE'))
+        self.assertEqual(list(self.session.formateurs.all()), [self.formateur])
+        self.assertEqual(self.session.apprenants.count(), 3)
 
     def test_passage_presentiel_a_distanciel(self):
         reponse = self.modifier(modalite='DISTANCIEL', lieu='', lien_classe_virtuelle='https://visio.exemple.fr/x')

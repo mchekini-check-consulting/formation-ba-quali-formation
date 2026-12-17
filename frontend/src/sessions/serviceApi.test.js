@@ -15,8 +15,40 @@ describe('service Sessions', () => {
     expect(url).toBe('/api/sessions/')
     expect(JSON.parse(options.body)).toEqual({
       formation: 2, date_debut: '2026-11-18', date_fin: '2026-11-20', duree_heures: '21.5',
-      modalite: 'PRESENTIEL', lieu: 'Lyon', lien_classe_virtuelle: '', cofinancee_fse: false, nombre_places: 10, formateurs: [4],
+      modalite: 'PRESENTIEL', lieu: 'Lyon', lien_classe_virtuelle: '', nombre_places: 10, formateurs: [4],
       apprenants: [1, 2],
+    }) // SCRUM-294 : plus de case FSE+ à la création
+  })
+
+  it('SCRUM-294 : brouillon : enregistré (champs vides ou invalides non envoyés), remplacé, rouvert, supprimé, créé', async () => {
+    const fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }))
+    vi.stubGlobal('fetch', fetch)
+    const s = { ...FORM, debut: '', duree: 'x', places: '0' }
+    await api.enregistrerBrouillon({ s, formateurs: [4], apprenants: [], etape: 2 })
+    expect(fetch.mock.calls[0][0]).toBe('/api/sessions/brouillons/')
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+      formation: 2, date_debut: null, date_fin: '2026-11-20', duree_heures: null, modalite: 'PRESENTIEL', lieu: 'Lyon',
+      lien_classe_virtuelle: '', nombre_places: null, etape_brouillon: 2, formateurs: [4], apprenants: [],
+    })
+    await api.enregistrerBrouillon({ s: FORM, formateurs: [], apprenants: [1], etape: 3, id: 7 })
+    expect([fetch.mock.calls[1][0], fetch.mock.calls[1][1].method, JSON.parse(fetch.mock.calls[1][1].body).nombre_places])
+      .toEqual(['/api/sessions/brouillons/7/', 'PUT', 10])
+    await api.supprimerBrouillon(7)
+    expect([fetch.mock.calls[2][0], fetch.mock.calls[2][1].method]).toEqual(['/api/sessions/brouillons/7/', 'DELETE'])
+    await api.creerSession(FORM, [4], [1], 7)
+    expect(fetch.mock.calls[3][0]).toBe('/api/sessions/brouillons/7/creer')
+    await api.listerBrouillons()
+    expect(fetch.mock.calls[4][0]).toBe('/api/sessions/brouillons/')
+  })
+
+  it('SCRUM-294 : brouillon rouvert : valeurs du formulaire, personnes et étape', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({
+      id: 7, formation: 2, date_debut: null, date_fin: null, duree_heures: null, nombre_places: null, modalite: 'DISTANCIEL',
+      lieu: '', lien_classe_virtuelle: 'https://visio', formateurs: [4], apprenants: [], etape_brouillon: null,
+    }) })))
+    expect(await api.rouvrirBrouillon(7)).toEqual({
+      s: { formation: '2', debut: '', fin: '', duree: '', places: '', modalite: 'DISTANCIEL', lieu: '', lien: 'https://visio' },
+      formateurs: [4], apprenants: [], etape: 1,
     })
   })
 

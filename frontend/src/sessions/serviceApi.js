@@ -197,13 +197,46 @@ export async function listerFormations() {
 }
 
 // s : valeurs du formulaire (chaînes), formateurs et apprenants : identifiants cochés
-export function creerSession(s, formateurs, apprenants) {
-  return appel('/sessions/', {
+// SCRUM-294 : plus de case FSE+ à la création (session non cofinancée) ; `brouillonId` : « Créer la session » depuis un
+// brouillon (POST /sessions/brouillons/<id>/creer, mêmes données et contrôles)
+export function creerSession(s, formateurs, apprenants, brouillonId = null) {
+  const chemin = brouillonId ? `${urlBrouillon(brouillonId)}creer` : '/sessions/'
+  return appel(chemin, {
     formation: Number(s.formation), date_debut: s.debut, date_fin: s.fin,
     duree_heures: s.duree.replaceAll(',', '.'), modalite: s.modalite,
     lieu: demandeLieu(s.modalite) ? s.lieu.trim() : '', lien_classe_virtuelle: demandeLien(s.modalite) ? s.lien.trim() : '',
-    cofinancee_fse: Boolean(s.fse), nombre_places: Number(s.places), formateurs, apprenants,
+    nombre_places: Number(s.places), formateurs, apprenants,
   })
+}
+
+// ---- Brouillons de session (SCRUM-294) ----
+const urlBrouillon = (id) => `/sessions/brouillons/${encodeURIComponent(id)}/`
+export const listerBrouillons = () => appel('/sessions/brouillons/')
+export const supprimerBrouillon = (id) => appel(urlBrouillon(id), null, 'DELETE')
+const vide = (texte) => (texte ?? '').trim() || null
+// « Enregistrer le brouillon » : seule la formation est obligatoire ; champ vide ou invalide -> non enregistré (vide)
+export function enregistrerBrouillon({ s, formateurs, apprenants, etape, id = null }) {
+  const duree = Number((s.duree ?? '').replaceAll(',', '.'))
+  const places = (s.places ?? '').trim()
+  const corps = {
+    formation: Number(s.formation), date_debut: vide(s.debut), date_fin: vide(s.fin), duree_heures: duree > 0 ? String(duree) : null,
+    modalite: s.modalite, lieu: demandeLieu(s.modalite) ? s.lieu.trim() : '',
+    lien_classe_virtuelle: demandeLien(s.modalite) ? s.lien.trim() : '',
+    nombre_places: /^[1-9]\d*$/.test(places) ? Number(places) : null, etape_brouillon: etape, formateurs, apprenants,
+  }
+  return id ? appel(urlBrouillon(id), corps, 'PUT') : appel('/sessions/brouillons/', corps)
+}
+// Brouillon rouvert : valeurs du formulaire, personnes cochées et étape
+export async function rouvrirBrouillon(id) {
+  const b = await appel(urlBrouillon(id))
+  return {
+    s: {
+      formation: String(b.formation), debut: b.date_debut || '', fin: b.date_fin || '',
+      duree: b.duree_heures === null ? '' : String(Number(b.duree_heures)), places: b.nombre_places ? String(b.nombre_places) : '',
+      modalite: b.modalite, lieu: b.lieu || '', lien: b.lien_classe_virtuelle || '',
+    },
+    formateurs: b.formateurs, apprenants: b.apprenants, etape: b.etape_brouillon || 1,
+  }
 }
 
 // ---- Affichage ----
@@ -244,13 +277,14 @@ export async function valeursSession(id) {
   }
 }
 
-// PUT /sessions/<id>/ : mêmes champs que la création, sans formateurs ni apprenants -> la fiche à jour
-export function modifierSession(id, s) {
+// PUT /sessions/<id>/ : mêmes champs que la création -> la fiche à jour. SCRUM-294 : `personnes` = { formateurs,
+// apprenants } (listes complètes d'identifiants) : remplacent ceux de la session ; la fiche porte alors `arrivees`
+export function modifierSession(id, s, personnes = {}) {
   return appel(`/sessions/${encodeURIComponent(id)}/`, {
     formation: Number(s.formation), date_debut: s.debut, date_fin: s.fin,
     duree_heures: s.duree.replaceAll(',', '.'), modalite: s.modalite,
     lieu: demandeLieu(s.modalite) ? s.lieu.trim() : '', lien_classe_virtuelle: demandeLien(s.modalite) ? s.lien.trim() : '',
-    cofinancee_fse: Boolean(s.fse), nombre_places: Number(s.places),
+    cofinancee_fse: Boolean(s.fse), nombre_places: Number(s.places), ...personnes,
   }, 'PUT')
 }
 

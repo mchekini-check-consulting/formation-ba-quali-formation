@@ -1031,3 +1031,14 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .te-compteur .te-pastille.oq-attente{background:var(--c-pastille-orange-fond,#FFF7ED);color:var(--c-pastille-orange,#9A3412)}
 .te-compteur .te-pastille.app-pastille-verte{background:var(--c-pastille-verte-fond,#F0FDFA);color:var(--c-pastille-verte,#115E59)}
 .su-type-email{background:#F1F5F9;color:#334155}
+/* SCRUM-294 : brouillon de session : carte de l'onglet « Brouillons » (étiquette grise, corbeille au-dessus du lien qui
+   couvre la carte) et boutons du formulaire */
+.sp-brouillon{aspect-ratio:auto;min-height:170px;border:1px dashed #CBD5E1}
+.sp-brouillon-haut{display:flex;align-items:center;justify-content:space-between}
+.sp-etiquette-brouillon{--k:#64748B;--kt:#475569}
+.sp-corbeille{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:none;color:#64748B;cursor:pointer}
+.sp-corbeille:hover,.sp-corbeille:focus-visible{background:#FEF2F2;color:#B91C1C}
+.sp-brouillon-info{margin:0;font-size:calc(13.5 * var(--px-texte));color:#475569}
+.ns-popup .pa-pied{flex-wrap:wrap;align-items:center}
+.ns-popup .pa-pied .ns-supprimer{margin-right:auto;padding:0;border:0;background:none;color:#B91C1C;font:inherit;font-size:calc(14 * var(--px-texte));font-weight:600;cursor:pointer}
+.ns-popup .pa-pied .ns-supprimer:hover,.ns-popup .pa-pied .ns-supprimer:focus-visible{text-decoration:underline;text-underline-offset:3px}

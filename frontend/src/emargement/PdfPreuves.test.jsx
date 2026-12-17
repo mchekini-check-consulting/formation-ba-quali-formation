@@ -159,13 +159,14 @@ describe('Présences sur la fiche de l’apprenant (SCRUM-271 2/2, CA9)', () => 
 })
 
 describe('Case « Cofinancée FSE+ » de la session (SCRUM-271 2/2)', () => {
-  it('envoyée à la création et à la modification', async () => {
+  it('envoyée à la modification ; plus à la création (SCRUM-294 : session créée non cofinancée)', async () => {
     const fetchMock = simuler([[/\/sessions\//, () => ok({ id: 5 })]])
     const s = { formation: '2', debut: '2026-12-07', fin: '2026-12-08', duree: '14', modalite: 'PRESENTIEL', lieu: 'Lyon', lien: '',
       places: '8', fse: true }
     await creerSession(s, [1], [2])
     await modifierSession(5, { ...s, fse: false })
+    await modifierSession(5, s)
     const corps = fetchMock.mock.calls.filter(([, o]) => o?.body).map(([, o]) => JSON.parse(o.body).cofinancee_fse)
-    expect(corps).toEqual([true, false])
+    expect(corps).toEqual([undefined, false, true])
   })
 })

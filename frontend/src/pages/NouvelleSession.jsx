@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import Modal from '../components/Modal'
+import { ConfirmerSuppressionBrouillon } from '../sessions/BrouillonSession'
+import { ETAPES_SESSION, messageBrouillon } from '../sessions/regleBrouillon'
 import {
-  creerSession, dateFr, initiales, listerApprenants, listerFormateurs, listerFormations,
+  creerSession, dateFr, enregistrerBrouillon, initiales, listerApprenants, listerFormateurs, listerFormations, rouvrirBrouillon,
 } from '../sessions/serviceApi'
 import {
   demandeLieu, demandeLien, erreurServeur, filtrerPersonnes, MODALITES_SESSION, MSG_APPRENANT, PRESENTIEL, MSG_FORMATEUR, msgTropApprenants,
@@ -17,8 +19,12 @@ import '../sessions/sessions.css'
 // Champs vides à l'ouverture, sauf la modalité (Présentiel, comme la maquette) ; le choix de la formation reprend sa durée
 // et sa modalité (modifiables).
 // Pas d'heure de début ni de fin : seules les heures d'envoi des documents sont gérées (plan d'envoi).
-const ETAPES = ['Informations', 'Formateurs', 'Apprenants']
-const VIDE = { formation: '', debut: '', fin: '', duree: '', places: '', modalite: PRESENTIEL, lieu: '', lien: '', fse: false }
+// SCRUM-294 : plus de case FSE+ (session créée non cofinancée ; la case reste dans « Modifier la session ») ;
+// « Enregistrer le brouillon » à chaque étape (seule la formation est obligatoire) ; un brouillon se rouvre à son étape
+// (/sessions/brouillons/<id>) et peut être supprimé.
+const ETAPES = ETAPES_SESSION
+const VIDE = { formation: '', debut: '', fin: '', duree: '', places: '', modalite: PRESENTIEL, lieu: '', lien: '' }
+const MSG_FORMATION_BROUILLON = 'Choisissez la formation pour enregistrer le brouillon.'
 function Champ({ id, label, erreur, children }) {
   return (
     <div className="field">
@@ -69,8 +75,8 @@ export function ListePersonnes({ titre, placeholder, personnes, choisis, onBascu
   )
 }
 
-// Indicateur des 3 étapes : étape en cours, étapes faites (coche)
-function Etapes({ etape }) {
+// Indicateur des 3 étapes : étape en cours, étapes faites (coche) ; repris par « Modifier la session » (SCRUM-294)
+export function Etapes({ etape }) {
   return (
     <ol className="ns-etapes" aria-label="Étapes">
       {ETAPES.map((nom, i) => {
@@ -91,7 +97,7 @@ function Etapes({ etape }) {
 
 // Étape 1 : informations de la session
 // Reprise par le panneau « Modifier la session » de la fiche session (SCRUM-36)
-export function EtapeInformations({ s, erreurs, saisie, formations, changer }) {
+export function EtapeInformations({ s, erreurs, saisie, formations, changer, avecFse = false }) {
   // Le choix de la formation reprend sa durée et sa modalité
   const choisirFormation = (id) => {
     const f = formations.find((x) => String(x.id) === id)
@@ -122,17 +128,21 @@ export function EtapeInformations({ s, erreurs, saisie, formations, changer }) {
       <div className="ns-grille">
         <Champ id="ns-places" label="Nombre de places" erreur={erreurs.places}><input type="number" min="1" step="1" {...saisie('places')} /></Champ>
       </div>
-      {/* SCRUM-271 (RG-E23) : emblème « Cofinancé par l'Union européenne » sur les feuilles d'émargement PDF */}
-      <label className="ns-case" htmlFor="ns-fse">
-        <input id="ns-fse" type="checkbox" checked={Boolean(s.fse)} onChange={(e) => changer({ fse: e.target.checked })} />
-        <span>Session cofinancée par le FSE+ <small>(emblème « Cofinancé par l’Union européenne » sur les feuilles d’émargement)</small></span>
-      </label>
+      {/* SCRUM-271 (RG-E23) : emblème « Cofinancé par l'Union européenne » sur les feuilles d'émargement PDF ; SCRUM-294 :
+          seulement dans « Modifier la session » */}
+      {avecFse && (
+        <label className="ns-case" htmlFor="ns-fse">
+          <input id="ns-fse" type="checkbox" checked={Boolean(s.fse)} onChange={(e) => changer({ fse: e.target.checked })} />
+          <span>Session cofinancée par le FSE+ <small>(emblème « Cofinancé par l’Union européenne » sur les feuilles d’émargement)</small></span>
+        </label>
+      )}
     </>
   )
 }
 
 function NouvelleSession() {
   const navigate = useNavigate()
+  const { id: brouillonId = null } = useParams() // SCRUM-294 : brouillon rouvert
   const [listes, setListes] = useState(null) // { formations, formateurs, apprenants }
   const [erreurChargement, setErreurChargement] = useState(null)
   const [etape, setEtape] = useState(1)
@@ -142,12 +152,16 @@ function NouvelleSession() {
   const [apprenants, setApprenants] = useState([])
   const [erreurEtape, setErreurEtape] = useState(null)
   const [envoi, setEnvoi] = useState(false)
+  const [suppression, setSuppression] = useState(false)
 
   useEffect(() => {
-    Promise.all([listerFormations(), listerFormateurs(), listerApprenants()])
-      .then(([f, fo, a]) => setListes({ formations: f, formateurs: fo, apprenants: a }))
+    Promise.all([listerFormations(), listerFormateurs(), listerApprenants(), brouillonId ? rouvrirBrouillon(brouillonId) : null])
+      .then(([f, fo, a, b]) => {
+        if (b) { setS(b.s); setFormateurs(b.formateurs); setApprenants(b.apprenants); setEtape(b.etape) }
+        setListes({ formations: f, formateurs: fo, apprenants: a })
+      })
       .catch(setErreurChargement)
-  }, [])
+  }, [brouillonId])
 
   const fermer = () => navigate('/sessions')
   // modif : { champ: valeur, ... } ; l'erreur de chaque champ modifié disparaît
@@ -178,12 +192,35 @@ function NouvelleSession() {
   const places = Number(s.places)
   const depasse = apprenants.length > places
 
+  // SCRUM-294 : seule la formation est obligatoire ; retour à la liste, onglet « Brouillons »
+  const enregistrer = async () => {
+    if (!s.formation) { setEtape(1); setErreurs({ ...erreurs, formation: MSG_FORMATION_BROUILLON }); return }
+    if (envoi) return
+    setEnvoi(true)
+    try {
+      const b = await enregistrerBrouillon({ s, formateurs, apprenants, etape, id: brouillonId })
+      void navigate('/sessions', { state: { message: messageBrouillon(b.formation_intitule), onglet: 'brouillons' } })
+    } catch (e) {
+      setEnvoi(false)
+      setErreurEtape(e.message)
+    }
+  }
+
+  // Contrôles de toutes les étapes (un brouillon rouvert à l'étape 3 peut avoir des informations incomplètes)
+  const pret = () => {
+    const e = verifierInformations(s)
+    if (Object.keys(e).length) { setErreurs(e); setEtape(1); return false }
+    if (formateurs.length === 0) { setEtape(2); setErreurEtape(MSG_FORMATEUR); return false }
+    if (apprenants.length === 0) { setErreurEtape(MSG_APPRENANT); return false }
+    return true
+  }
+
   const creer = async () => {
-    if (apprenants.length === 0) { setErreurEtape(MSG_APPRENANT); return }
+    if (!pret()) return
     if (depasse || envoi) return // blocage : le message « Trop d'apprenants » est déjà affiché
     setEnvoi(true)
     try {
-      const session = await creerSession(s, formateurs, apprenants)
+      const session = await creerSession(s, formateurs, apprenants, brouillonId)
       const message = `La session « ${session.formation_intitule} » du ${dateFr(session.date_debut)} a été créée avec le statut « Prévue ».`
       // SCRUM-169 : la fiche de la session créée s'ouvre avec la fenêtre de choix du plan d'envoi
       void navigate(`/sessions/${session.id}`, { state: { message, choixPlan: true } })
@@ -252,14 +289,25 @@ function NouvelleSession() {
         </div>
         <div className="pa-corps">{corps}</div>
         <div className="pa-pied">
+          {formulaire && brouillonId && (
+            <button type="button" className="ns-supprimer" aria-label="Supprimer le brouillon" onClick={() => setSuppression(true)}>Supprimer</button>
+          )}
           {(!formulaire || etape === 1)
             ? <button type="button" className="btn btn-line" onClick={fermer}>Annuler</button>
             : <button type="button" className="btn btn-line" onClick={() => allerA(etape - 1)}>Précédent</button>}
+          {formulaire && (
+            <button type="button" className="btn btn-line ns-brouillon" onClick={enregistrer} disabled={envoi}>Enregistrer le brouillon</button>
+          )}
           {formulaire && (etape < 3
             ? <button type="button" className="btn btn-primary" onClick={suivant}>Suivant</button>
             : <button type="button" className="btn btn-primary" onClick={creer} disabled={envoi}>Créer la session</button>)}
         </div>
       </dialog>
+      {suppression && (
+        <ConfirmerSuppressionBrouillon brouillon={{ id: brouillonId, formation_intitule: listes.formations.find((f) => String(f.id) === s.formation)?.intitule || '' }}
+                                       onAnnuler={() => setSuppression(false)}
+                                       onSupprime={() => navigate('/sessions', { state: { message: 'Brouillon supprimé.', onglet: 'brouillons' } })} />
+      )}
     </Modal>
   )
 }

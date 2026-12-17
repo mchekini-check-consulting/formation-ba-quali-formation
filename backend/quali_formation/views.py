@@ -10,6 +10,7 @@ from rest_framework.response import Response
 
 from quali_formation.annulation_session import annulation_session_service
 from quali_formation.arrivee_apprenant import arrivee_apprenant_service
+from quali_formation.brouillon_session import brouillon_session_service
 from quali_formation.destinataires_envoi import destinataires_envoi_service
 from quali_formation.documents_formation import document_formation_service
 from quali_formation.documents_session import document_session_service
@@ -56,6 +57,8 @@ from quali_formation.serializers import (
     ApprenantCreationSerializer,
     ApprenantInscritSerializer,
     ApprenantSerializer,
+    BrouillonLectureSerializer,
+    BrouillonSessionSerializer,
     CreerPlanSerializer,
     DateAPartSerializer,
     DecalerEnvoisSerializer,
@@ -284,18 +287,74 @@ def sessions_planning(request, utilisateur):
     return Response(SessionPlanningSerializer(sessions, many=True).data)
 
 
+# ---- Brouillons de session (SCRUM-294) ----
+
+@api_view(["GET", "POST"])
+@_connexion_requise
+def brouillons_session(request, utilisateur):
+    """GET /sessions/brouillons/ -> brouillons du centre ; POST -> nouveau brouillon (201) ; 400 (formation absente,
+    PERSONNE_INTROUVABLE), 404 FORMATION_INTROUVABLE."""
+    if request.method == 'POST':
+        entree = BrouillonSessionSerializer(data=request.data)
+        entree.is_valid(raise_exception=True)
+        try:
+            brouillon = brouillon_session_service.enregistrer(utilisateur, **entree.validated_data)
+        except ErreurMetier as e:
+            return _erreur(e)
+        return Response(BrouillonLectureSerializer(brouillon).data, status=status.HTTP_201_CREATED)
+    return Response(BrouillonLectureSerializer(brouillon_session_service.lister(utilisateur), many=True).data)
+
+
+@api_view(["GET", "PUT", "DELETE"])
+@_connexion_requise
+def brouillon_session(request, utilisateur, pk):
+    """GET /sessions/brouillons/<id>/ -> le brouillon ; PUT -> brouillon remplacé ; DELETE -> supprimé (204) ;
+    404 BROUILLON_INTROUVABLE."""
+    try:
+        if request.method == 'DELETE':
+            brouillon_session_service.supprimer(utilisateur, pk)
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        if request.method == 'PUT':
+            entree = BrouillonSessionSerializer(data=request.data)
+            entree.is_valid(raise_exception=True)
+            brouillon = brouillon_session_service.enregistrer(utilisateur, brouillon_id=pk, **entree.validated_data)
+        else:
+            brouillon = brouillon_session_service.trouver(utilisateur, pk)
+        return Response(BrouillonLectureSerializer(brouillon).data)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def creer_session_brouillon(request, utilisateur, pk):
+    """POST /sessions/brouillons/<id>/creer : « Créer la session » depuis un brouillon, mêmes données et contrôles que
+    POST /sessions/ (SCRUM-166) -> la session « Prévue » (201) ; 400, 404 BROUILLON_INTROUVABLE."""
+    entree = SessionCreationSerializer(data=request.data)
+    entree.is_valid(raise_exception=True)
+    try:
+        session = brouillon_session_service.creer_session(utilisateur, pk, **entree.validated_data)
+    except ErreurMetier as e:
+        return _erreur(e)
+    session = session_service.lister_sessions(utilisateur).get(pk=session.pk)
+    return Response(SessionPlanningSerializer(session).data, status=status.HTTP_201_CREATED)
+
+
 @api_view(["GET", "PUT"])
 @_connexion_requise
 def fiche_session(request, utilisateur, pk):
     """SCRUM-168 : GET /sessions/<id>/ -> en-tête de la fiche et nombres des onglets ; 401, 404 SESSION_INTROUVABLE
     (session inexistante ou d'un autre centre).
-    SCRUM-36 : PUT /sessions/<id>/ -> modification des informations (mêmes champs que la création, sans formateurs ni
-    apprenants) puis la fiche à jour ; 400 (champ, dates, PLACES_INSUFFISANTES), 401, 404."""
+    SCRUM-36 : PUT /sessions/<id>/ -> modification des informations (mêmes champs que la création) puis la fiche à
+    jour ; 400 (champ, dates, PLACES_INSUFFISANTES), 401, 404. SCRUM-294 : `formateurs` et `apprenants` facultatifs
+    (listes complètes ; 400 FORMATEUR_REQUIS, APPRENANT_REQUIS, TROP_APPRENANTS) ; la fiche porte alors `arrivees`
+    (« Que doit recevoir … ? » des apprenants ajoutés, SCRUM-199)."""
     try:
         if request.method == 'PUT':
             entree = SessionModificationSerializer(data=request.data)
             entree.is_valid(raise_exception=True)
-            session_service.modifier_session(utilisateur, pk, **entree.validated_data)
+            _, arrivees = session_service.modifier_session(utilisateur, pk, **entree.validated_data)
+            return Response({**session_service.fiche_session(utilisateur, pk), 'arrivees': arrivees})
         return Response(session_service.fiche_session(utilisateur, pk))
     except ErreurMetier as e:
         return _erreur(e)

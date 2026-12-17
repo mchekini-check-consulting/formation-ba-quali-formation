@@ -48,6 +48,9 @@ function simulerBackend(envois = ENVOIS) {
     if (url.endsWith('/sessions/5/')) return ok(FICHE)
     if (url.endsWith('/sessions/5/envois/decaler')) return ok({ envois })
     if (url.endsWith('/sessions/5/envois/')) return ok({ envois })
+    // SCRUM-294 : étapes Formateurs et Apprenants de « Modifier la session »
+    if (url.endsWith('/sessions/5/formateurs/')) return ok({ formateurs: [{ id: 1, prenom: 'Nadia', nom: 'Haddad', email: 'n@exemple.fr' }] })
+    if (url.endsWith('/sessions/5/apprenants/')) return ok({ nombre_places: 8, apprenants: [{ id: 10, prenom: 'Lucie', nom: 'Bernard', email: 'l@exemple.fr' }] })
     if (url.endsWith('/sessions/')) return ok([LIGNE])
     if (url.endsWith('/formations/')) return ok(FORMATIONS)
     return ok([])

@@ -48,6 +48,10 @@ urlpatterns = [
     path('formations/<int:pk>/sessions/', views.sessions),
     # Sessions et planning (SCRUM-25)
     path('sessions/', views.sessions_planning),
+    # Brouillons de session (SCRUM-294) : liste, enregistrement, suppression, « Créer la session »
+    path('sessions/brouillons/', views.brouillons_session),
+    path('sessions/brouillons/<int:pk>/', views.brouillon_session),
+    path('sessions/brouillons/<int:pk>/creer', views.creer_session_brouillon),
     # Fiche d'une session (SCRUM-168) : en-tête et nombres des onglets
     path('sessions/<int:pk>/', views.fiche_session),
     # Apprenants d'une session (SCRUM-179) : liste, ajout, retrait

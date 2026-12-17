@@ -37,6 +37,7 @@ function filtrer(url) {
 function afficher() {
   const fetchMock = vi.fn(async (url) => {
     if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
+    if (url.endsWith('/sessions/brouillons/')) return ok([]) // SCRUM-294
     if (url.includes('/sessions/')) return ok(filtrer(url))
     if (url.endsWith('/formations/')) return ok([{ id: 1, intitule: 'Excel avancé', duree_heures: '14.00', modalite: 'PRESENTIEL' },
       { id: 2, intitule: 'Anglais professionnel', duree_heures: null, modalite: 'MIXTE' }])
@@ -68,7 +69,7 @@ describe('Rechercher et filtrer les sessions (SCRUM-196)', () => {
   it('barre d’outils : recherche, listes commençant par « Toutes » / « Tous », pas de « Effacer les filtres » au départ', async () => {
     afficher()
     await attendreLignes(['/sessions/3', '/sessions/1', '/sessions/2'])
-    expect(onglets()).toEqual(['Toutes3', 'En cours1', 'À venir2', 'Passées1'])
+    expect(onglets()).toEqual(['Toutes3', 'En cours1', 'À venir2', 'Passées1', 'Brouillons0'])
     // Listes masquées tant qu'on n'a pas cliqué sur « Filtrer »
     expect(screen.queryByRole('combobox', { name: 'Filtrer par formation' })).toBeNull()
     ouvrirFiltres()
@@ -87,7 +88,7 @@ describe('Rechercher et filtrer les sessions (SCRUM-196)', () => {
     await attendreLignes(['/sessions/3', '/sessions/1', '/sessions/2'])
     rechercher('lefevre')
     await attendreLignes(['/sessions/3', '/sessions/1'])
-    expect(onglets()).toEqual(['Toutes2', 'En cours1', 'À venir1', 'Passées1'])
+    expect(onglets()).toEqual(['Toutes2', 'En cours1', 'À venir1', 'Passées1', 'Brouillons0'])
     fireEvent.click(screen.getByRole('tab', { name: /^Passées/ }))
     expect(lignes()).toEqual(['/sessions/4'])
   })
@@ -98,7 +99,7 @@ describe('Rechercher et filtrer les sessions (SCRUM-196)', () => {
     rechercher('EXCEL AVANCE')
     await attendreLignes(['/sessions/1', '/sessions/2'])
     rechercher('saint-etienne')
-    await waitFor(() => expect(onglets()).toEqual(['Toutes0', 'En cours0', 'À venir0', 'Passées1']))
+    await waitFor(() => expect(onglets()).toEqual(['Toutes0', 'En cours0', 'À venir0', 'Passées1', 'Brouillons0']))
     expect(fetchMock.mock.calls.some(([u]) => u.endsWith('/sessions/?recherche=saint-etienne'))).toBe(true)
   })
 
@@ -115,7 +116,7 @@ describe('Rechercher et filtrer les sessions (SCRUM-196)', () => {
     afficher()
     await attendreLignes(['/sessions/3', '/sessions/1', '/sessions/2'])
     await choisir('formateur', '2')
-    await waitFor(() => expect(onglets()).toEqual(['Toutes2', 'En cours1', 'À venir1', 'Passées0']))
+    await waitFor(() => expect(onglets()).toEqual(['Toutes2', 'En cours1', 'À venir1', 'Passées0', 'Brouillons0']))
     fireEvent.click(screen.getByRole('tab', { name: /^À venir/ }))
     expect(lignes()).toEqual(['/sessions/2'])
   })
@@ -162,7 +163,7 @@ describe('Rechercher et filtrer les sessions (SCRUM-196)', () => {
     fireEvent.click(within(calendrier).getByRole('button', { name: jourLong(`${mois}20`) }))
     expect(screen.queryByRole('dialog', { name: 'Choisir la période' })).toBeNull()
     await attendreLignes(['/sessions/3']) // seule la session en cours (2020 -> 2099) a un jour ce mois-ci
-    expect(onglets()).toEqual(['Toutes1', 'En cours1', 'À venir0', 'Passées0'])
+    expect(onglets()).toEqual(['Toutes1', 'En cours1', 'À venir0', 'Passées0', 'Brouillons0'])
     expect(fetchMock.mock.calls.some(([u]) => u.endsWith(`/sessions/?du=${mois}10&au=${mois}20`))).toBe(true)
     expect(screen.getByRole('button', { name: `Filtrer par période : Du 10/${mois.slice(5, 7)}/${mois.slice(0, 4)} au 20/${mois.slice(5, 7)}/${mois.slice(0, 4)}` })).toBeTruthy()
     await choisir('modalité', 'MIXTE')

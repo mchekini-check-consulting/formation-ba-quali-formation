@@ -3,6 +3,8 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { BandeauSessionAnnulee, FenetreAnnulerSession, MenuSession } from './AnnulationSession'
+import { ArriveesModification } from './ArriveesModification'
+import { fenetreUtile } from './regleArrivee'
 import { OngletApercu } from './OngletApercu'
 import { OngletApprenants } from './OngletApprenants'
 import { OngletEmargement } from '../emargement/OngletEmargement'
@@ -62,11 +64,15 @@ function Fiche({ id }) {
   const relire = () => ficheSession(id).then(setSession).catch(() => {})
   // SCRUM-198 : dates de la session changées et envois non partis concernés -> fenêtre « Décaler les envois »
   const [decalage, setDecalage] = useState(null)
-  async function sessionModifiee(fiche) {
+  // SCRUM-294 : apprenants ajoutés par « Modifier la session » : fenêtres « Que doit recevoir … ? » (SCRUM-199)
+  const [arrivees, setArrivees] = useState([])
+  async function sessionModifiee({ arrivees: ajoutes = [], ...fiche }) {
     const ancien = { debut: session.date_debut, fin: session.date_fin }
     const nouveau = { debut: fiche.date_debut, fin: fiche.date_fin }
     const message = `La session « ${fiche.formation_intitule} » du ${dateFr(fiche.date_debut)} a été modifiée.`
     setSession(fiche); setModification(false); setConfirmation(message)
+    setAjouts((x) => x + 1) // onglets relus : formateurs et apprenants ont pu changer
+    setArrivees(ajoutes.filter(fenetreUtile))
     if (ancien.debut === nouveau.debut && ancien.fin === nouveau.fin) return
     try {
       const { envois } = await envoisSession(id)
@@ -160,10 +166,10 @@ function Fiche({ id }) {
         {/* SCRUM-179 et 180 : après un ajout ou un retrait, l'en-tête et les nombres des onglets sont relus */}
         {onglet === 'apercu' && <OngletApercu session={session} />}
         {onglet === 'apprenants' && (
-          <OngletApprenants sessionId={id} titreSession={session.formation_intitule} onModifie={relire} lectureSeule={annulee} />
+          <OngletApprenants key={`apprenants-${ajouts}`} sessionId={id} titreSession={session.formation_intitule} onModifie={relire} lectureSeule={annulee} />
         )}
-        {onglet === 'formateurs' && <OngletFormateurs session={session} onModifie={relire} lectureSeule={annulee} />}
-        {onglet === 'entreprises' && <OngletEntreprises session={session} lectureSeule={annulee} />}
+        {onglet === 'formateurs' && <OngletFormateurs key={`formateurs-${ajouts}`} session={session} onModifie={relire} lectureSeule={annulee} />}
+        {onglet === 'entreprises' && <OngletEntreprises key={`entreprises-${ajouts}`} session={session} lectureSeule={annulee} />}
         {onglet === 'planning' && <OngletPlanning session={session} />}
         {onglet === 'emargement' && <OngletEmargement session={session} />}
         {onglet === 'documents' && (
@@ -184,6 +190,10 @@ function Fiche({ id }) {
       {modification && (
         <PanneauModifierSession session={session} onFermer={() => setModification(false)}
           onEnregistre={(fiche) => void sessionModifiee(fiche)} />
+      )}
+      {arrivees.length > 0 && (
+        <ArriveesModification session={session} arrivees={arrivees}
+          onTermine={(messages) => { setArrivees([]); if (messages.length) setConfirmation(messages.join(' ')) }} />
       )}
       {annulation && <FenetreAnnulerSession session={session} onRetour={() => setAnnulation(false)} onAnnulee={sessionAnnulee} />}
       {decalage && <FenetreDecalerEnvois session={session} ancien={decalage.ancien} nouveau={decalage.nouveau}
