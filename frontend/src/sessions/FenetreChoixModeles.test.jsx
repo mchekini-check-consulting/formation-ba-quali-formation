@@ -23,25 +23,24 @@ const FORMULAIRES = [
 ]
 const DOSSIER = {
   formation: { id: 7, intitule: 'Excel avancé' },
-  modeles: [{ id: 21, origine: 'CREE', nom: 'Support Excel', contenu: '<p>Support</p>', variables: [] }],
+  modeles: [{ id: 21, origine: 'CREE', nom: 'Support Excel', contenu: '<p>Support</p>', variables: [] },
+    { id: 22, origine: 'COPIE', type: 'CERTIFICAT', nom: 'Certificat de réalisation', contenu: '<p>Certificat</p>', variables: [] }],
 }
-const FICHIERS = [{ id: 31, nom: 'Livret d’accueil.pdf', format: 'pdf', taille: 10, date_import: '2026-12-02' }]
+const FORMULAIRES_FORMATION = { formulaires: [{ id: 50, type: 'QUESTIONNAIRE', nom: 'Satisfaction Excel', cree: false, contenu: { sections: [] } },
+  { id: 51, type: 'QUIZ', nom: 'Quiz Excel avancé', cree: true, contenu: { sections: [] } }] }
 const ok = (json, status = 200) => ({ ok: true, status, json: async () => json })
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 async function ouvrirFenetre() {
-  vi.stubGlobal('fetch', vi.fn(async (url, options = {}) => {
+  vi.stubGlobal('fetch', vi.fn(async (url) => {
     if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
     if (url.endsWith('/sessions/5/')) return ok(EXCEL)
     if (url.endsWith('/sessions/5/envois/')) return ok({ envois: [] })
     if (url.endsWith('/modeles/') && !url.includes('/formations/')) return ok({ modeles: MODELES })
     if (url.endsWith('/formations/7/modeles/')) return ok(DOSSIER)
+    if (url.endsWith('/formations/7/formulaires/')) return ok(FORMULAIRES_FORMATION)
     if (url.includes('/formulaires/?type=QUESTIONNAIRE')) return ok({ formulaires: FORMULAIRES })
-    if (url.endsWith('/sessions/5/envois/fichiers/31/copie') && options.method === 'POST') {
-      return ok({ id: 40, nom: 'Livret d’accueil.pdf', format: 'pdf', taille: 10 }, 201)
-    }
-    if (url.endsWith('/sessions/5/envois/fichiers/')) return ok({ fichiers: FICHIERS })
     if (url.endsWith('/sessions/5/entreprises/')) return ok({ entreprises: [] })
     if (url.endsWith('/sessions/5/apprenants/')) return ok({ apprenants: [] })
     if (url.endsWith('/sessions/5/formateurs/')) return ok({ formateurs: [] })
@@ -63,15 +62,16 @@ const choisis = (panneau) => {
 const ouvrirTypes = (fenetre) => fireEvent.click(within(fenetre).getByRole('button', { name: 'Documents types, 3 modèles' }))
 
 describe('Choisir dans mes modèles, onglet Documents (SCRUM-171, SCRUM-284)', () => {
-  it('accueil (284_1) : documents types, formation de la session et documents importés ; ni questionnaire ni quiz', async () => {
+  it('accueil (284_1) : documents types et, à côté, la formation de la session ; ni documents importés, ni questionnaire, ni quiz', async () => {
     const { fenetre } = await ouvrirFenetre()
     expect(within(fenetre).getByText('Onglet Documents · documents uniquement')).toBeTruthy()
     expect(within(fenetre).getByRole('heading', { name: 'Modèles communs' })).toBeTruthy()
     expect(within(fenetre).getByRole('button', { name: 'Documents types, 3 modèles' })).toBeTruthy()
     expect(within(fenetre).queryByRole('button', { name: /^Questionnaires/ })).toBeNull()
     expect(within(fenetre).queryByRole('button', { name: /^Quiz/ })).toBeNull()
-    expect(within(fenetre).getByRole('button', { name: 'Ouvrir le dossier Excel avancé, 1 document' })).toBeTruthy()
-    expect(within(fenetre).getByText('Importé le 02/12/2026')).toBeTruthy()
+    expect(within(fenetre).getByRole('button', { name: 'Ouvrir le dossier Excel avancé, 2 documents' })).toBeTruthy()
+    expect(within(fenetre).queryByText('Documents importés')).toBeNull()
+    expect(within(fenetre).getByRole('region', { name: /Formations/ }).parentElement.className).toBe('cm-accueil')
     expect(within(fenetre).getByText('Aucun modèle sélectionné')).toBeTruthy()
     expect(within(fenetre).getByRole('button', { name: 'Ajouter à l’envoi' }).disabled).toBe(true)
   })
@@ -93,25 +93,23 @@ describe('Choisir dans mes modèles, onglet Documents (SCRUM-171, SCRUM-284)', (
     expect(screen.queryByRole('dialog', { name: 'Choisir dans mes modèles' })).toBeNull()
   })
 
-  it('critère 2 : Formations › la formation liste ses documents, qui peuvent être ajoutés', async () => {
+  it('critère 2 : Formations › la formation liste ses documents (aussi ses documents types adaptés), qui peuvent être ajoutés', async () => {
     const { panneau, fenetre } = await ouvrirFenetre()
     fireEvent.click(within(fenetre).getByRole('button', { name: /^Ouvrir le dossier Excel avancé/ }))
     expect(within(within(fenetre).getByRole('navigation', { name: 'Fil d\'Ariane' })).getByText('Formations')).toBeTruthy()
-    expect(cartes(fenetre)).toEqual(['Support Excel'])
+    expect(cartes(fenetre)).toEqual(['Support Excel', 'Certificat de réalisation'])
+    expect(within(within(fenetre).getByRole('article', { name: 'Certificat de réalisation' })).getByText('Modèle de la formation')).toBeTruthy()
     fireEvent.click(within(fenetre).getByRole('checkbox', { name: 'Sélectionner Support Excel' }))
     fireEvent.click(within(fenetre).getByRole('button', { name: 'Mes modèles' })) // retour à l'accueil par le fil d'Ariane
     fireEvent.click(within(fenetre).getByRole('button', { name: 'Ajouter à l’envoi (1)' }))
     await waitFor(() => expect(choisis(panneau)).toEqual(['Support ExcelDocument']))
   })
 
-  it('critère 3 : un document importé est proposé ; ajouté, il est copié pour ce nouvel envoi', async () => {
-    const { panneau, fenetre } = await ouvrirFenetre()
-    fireEvent.click(within(fenetre).getByRole('button', { name: /^Ouvrir les documents importés/ }))
-    expect(within(fenetre).getByText('PDF importé')).toBeTruthy()
-    fireEvent.click(within(fenetre).getByRole('checkbox', { name: 'Sélectionner Livret d’accueil.pdf' }))
-    fireEvent.click(within(fenetre).getByRole('button', { name: 'Ajouter à l’envoi (1)' }))
-    await waitFor(() => expect(choisis(panneau)).toEqual(['Livret d’accueil.pdfenvoyé tel quel']))
-    expect(fetch.mock.calls.some(([u, o]) => u.endsWith('/envois/fichiers/31/copie') && o?.method === 'POST')).toBe(true)
+  it('dossier de la formation dans l’onglet Documents : ni ses questionnaires ni ses quiz (décision BA)', async () => {
+    const { fenetre } = await ouvrirFenetre()
+    fireEvent.click(within(fenetre).getByRole('button', { name: /^Ouvrir le dossier Excel avancé/ }))
+    expect(within(fenetre).queryByText('Satisfaction Excel')).toBeNull()
+    expect(within(fenetre).queryByText('Quiz Excel avancé')).toBeNull()
   })
 
   it('élément déjà dans l’étape 1 : coché, grisé, « Déjà ajouté », pas ajouté deux fois', async () => {
@@ -188,6 +186,33 @@ describe('Choisir dans mes modèles, onglets Questionnaires et Quiz (SCRUM-284)'
     fireEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner Convocation' }))
     expect(screen.getByRole('checkbox', { name: 'Sélectionner Devis' }).checked).toBe(false)
     expect(screen.getByRole('button', { name: 'Choisir' }).disabled).toBe(false)
+  })
+
+  it('Questionnaires : dossier de la formation de la session, à part des modèles communs (retour BA)', () => {
+    const avecFormation = [...BIBLIOTHEQUE,
+      { type: 'QUESTIONNAIRE', reference: '50', nom: 'Satisfaction Excel', statut: 'Modèle de la formation', dossier: 'Excel avancé', copie: true }]
+    render(<FenetreChoixModeles bibliotheque={avecFormation} choisis={[]} type="QUESTIONNAIRE" onAjouter={() => {}} onFermer={() => {}} />)
+    expect(screen.getByText('Les questionnaires propres à la formation de cette session.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le dossier Excel avancé, 1 questionnaire' }))
+    expect(cartes(document.body)).toEqual(['Satisfaction Excel'])
+    fireEvent.click(screen.getByRole('button', { name: '← Retour' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Questionnaires, 1 questionnaire' }))
+    expect(cartes(document.body)).toEqual(['Satisfaction à chaud'])
+  })
+
+  it('Quiz : la formation a ses quiz -> accueil avec la rubrique Quiz et la formation ; « Retour » revient à l’accueil', () => {
+    const avecFormation = [...BIBLIOTHEQUE,
+      { type: 'QUESTIONNAIRE', reference: '51', nom: 'Quiz Excel avancé', quiz: true, statut: 'Créé pour la formation', dossier: 'Excel avancé' }]
+    const onFermer = vi.fn()
+    render(<FenetreChoixModeles bibliotheque={avecFormation} choisis={[]} type="QUIZ" onAjouter={() => {}} onFermer={onFermer} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Quiz, 1 quiz' }))
+    expect(cartes(document.body)).toEqual(['Quiz Excel'])
+    fireEvent.click(screen.getByRole('button', { name: '← Retour' }))
+    expect(onFermer).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le dossier Excel avancé, 1 quiz' }))
+    expect(cartes(document.body)).toEqual(['Quiz Excel avancé'])
+    fireEvent.click(screen.getByRole('button', { name: 'Mes modèles' }))
+    expect(screen.getByRole('button', { name: 'Quiz, 1 quiz' })).toBeTruthy()
   })
 
   it('dossier sans modèle : message', () => {

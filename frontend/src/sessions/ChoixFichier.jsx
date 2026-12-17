@@ -3,7 +3,7 @@ import { Modal } from '../components/Modal'
 import Icone from '../components/Icone'
 import { FenetreChoixModeles } from './FenetreChoixModeles'
 import { normaliser } from './regles'
-import { chargerBibliotheque, importerUnFichier, preparerElements } from './fichierEnvoi'
+import { chargerBibliotheque, importerUnFichier } from './fichierEnvoi'
 import { ACCEPT_IMPORT } from './regleEnvoi'
 import { boutonAttente } from './reglePlanType'
 
@@ -25,8 +25,11 @@ export function FenetreChoixQuestionnaire({ nomEnvoi, questionnaires, onChoisir,
   const [choisi, setChoisi] = useState(null)
   const r = normaliser(recherche.trim())
   const retenus = questionnaires.filter((q) => !r || normaliser(q.nom).includes(r))
+  // SCRUM-284 : d'abord ceux de la formation de la session (copies ou créés pour elle)
+  const deFormation = retenus.filter((q) => q.dossier)
   const groupes = [
-    { titre: mots.mes, liste: retenus.filter((q) => !q.fourni), detail: 'Créé par votre centre' },
+    { titre: `Formation « ${deFormation[0]?.dossier} »`, liste: deFormation },
+    { titre: mots.mes, liste: retenus.filter((q) => !q.fourni && !q.dossier), detail: 'Créé par votre centre' },
     { titre: mots.origine, liste: retenus.filter((q) => q.fourni), detail: mots.detail },
   ].filter((g) => g.liste.length > 0)
   return (
@@ -44,7 +47,7 @@ export function FenetreChoixQuestionnaire({ nomEnvoi, questionnaires, onChoisir,
               {g.liste.map((q) => (
                 <label key={q.reference} className={`pt-q-choix${choisi?.reference === q.reference ? ' actif' : ''}`}>
                   <input type="radio" name="pt-questionnaire" checked={choisi?.reference === q.reference} onChange={() => setChoisi(q)} />
-                  <span><b>{q.nom}</b><span>{g.detail}</span></span>
+                  <span><b>{q.nom}</b><span>{g.detail || q.statut}</span></span>
                 </label>
               ))}
             </section>
@@ -94,15 +97,9 @@ export function BoutonFichier({ session, attente, nomEnvoi, bibliotheque: fourni
     }
     setFenetre(quoi)
   }
-  // SCRUM-284 : un document importé choisi dans « Choisir dans mes modèles » est copié pour cet envoi
-  async function choisirModele(element) {
+  function choisirModele(element) {
     setFenetre(null)
-    try {
-      const [pret] = await preparerElements(session, [element])
-      onChoisi(pret)
-    } catch (e) {
-      onErreur?.(e.message)
-    }
+    onChoisi(element)
   }
   async function importer(fichier) {
     if (!fichier) return
@@ -134,7 +131,7 @@ export function BoutonFichier({ session, attente, nomEnvoi, bibliotheque: fourni
              onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; void importer(f) }} />
       {fenetre === 'modeles' && (
         <FenetreChoixModeles bibliotheque={liste} choisis={[]} type="DOCUMENT" unique sousTitre={`Pour l’envoi « ${nomEnvoi} » · un seul document`}
-                             onAjouter={([e]) => { void choisirModele(e) }} onFermer={() => setFenetre(null)} />
+                             onAjouter={([e]) => choisirModele(e)} onFermer={() => setFenetre(null)} />
       )}
       {fenetre === 'questionnaires' && (
         <FenetreChoixQuestionnaire nomEnvoi={nomEnvoi} quiz={quiz} questionnaires={liste.filter((e) => e.type === 'QUESTIONNAIRE' && Boolean(e.quiz) === quiz)}
