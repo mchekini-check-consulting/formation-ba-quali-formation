@@ -113,7 +113,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: cbbc63d
-      qualif: ecaabf5
+      qualif: cbbc63d
       preprod: ""
       prod: ""
     containerPort: 8080
