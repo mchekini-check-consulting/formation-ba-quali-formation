@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
-import { fmt, frDate, hasProg, life, missingTiles, num, one, SECTIONS, TILES, tileDone, visibleQs } from '../formations/catalogue'
+import { fmt, frDate, hasProg, lettre, life, listeNumeros, missingTiles, num, objectifsSequence, objList, one, SECTIONS, sequencesObjectif, TILES, tileDone, visibleQs } from '../formations/catalogue'
 import Illustration from '../formations/Illustration'
 import * as service from '../formations/donnees'
 
@@ -17,18 +17,40 @@ function Valeur({ q, v }) {
   return <p className="dt-txt">{a.join(', ')}</p>
 }
 
-// Programme : la frise des séquences
+// SCRUM-110 : les objectifs avec leur lettre et les séquences qui les travaillent, « À relier » sinon
+function Objectifs({ v }) {
+  const objs = objList(v)
+  if (!objs.length) return null
+  return (
+    <ul className="dt-obj">
+      {objs.map((o, i) => {
+        const n = sequencesObjectif(i, v)
+        return (
+          <li key={o}><span className="obj-l">{lettre(i)}</span>
+            <span className="obj-tx">{o}{n.length > 0 && <small>{n.length > 1 ? 'Séquences' : 'Séquence'} {listeNumeros(n)}</small>}</span>
+            {!n.length && <span className="obj-tag no">À relier</span>}</li>
+        )
+      })}
+    </ul>
+  )
+}
+
+// Programme : la frise des séquences (SCRUM-110 : avec leurs objectifs)
 function Sequences({ v }) {
-  const m = (v.modules || []).filter((x) => (x.seq || '').trim())
+  const m = (v.modules || []).filter((x) => (x.seq || '').trim()), objs = objList(v)
   if (!m.length) return null
   const total = m.reduce((s, x) => s + num(x.duree), 0)
+  const etiquettes = (x) => {
+    const lies = objectifsSequence(x, objs)
+    return lies.length ? lies.map((k) => <span className="obj-tag" key={k}>{lettre(k)} · {objs[k]}</span>) : <span className="obj-tag no">Aucun objectif relié</span>
+  }
   return <>
     <ol className="dt-tl">
       {m.map((x, i) => (
-        <li key={`${x.seq}-${x.duree}-${x.objectif}`}><span className="tl-n">{i + 1}</span>
+        <li key={`${x.seq}-${x.duree}-${i}` /* NOSONAR : séquences sans identifiant, affichées dans l'ordre */}><span className="tl-n">{i + 1}</span>
           <div className="tl-b">
             <div className="tl-h"><b>{x.seq}</b><span className="tl-d"><Icone nom="clock" taille={13} />{x.duree || '—'} h</span>{x.modalite && <span className="tl-m">{x.modalite}</span>}</div>
-            {x.objectif && <p className="tl-o"><Icone nom="target" taille={14} /><span>{x.objectif}</span></p>}
+            <div className="obj-tags">{etiquettes(x)}</div>
             {x.contenu && <p>{x.contenu}</p>}
             <div className="tl-meta">
               {x.activites && <span><b>Activités :</b> {x.activites}</span>}
@@ -79,10 +101,8 @@ function FormationDetail() {
     const ok = tileDone(t, v, f)
     let corps = null
     if (t.id === 'programme') corps = <Sequences v={v} />
-    else if (t.id === 'objectifs') {
-      const o = String(v.objectifs || '').split(/[\n;]/).map((x) => x.trim()).filter(Boolean)
-      if (o.length) corps = <ul className="dt-obj">{o.map((x) => <li key={x}><Icone nom="check" taille={15} epaisseur={2.6} /><span>{x[0].toUpperCase() + x.slice(1)}</span></li>)}</ul>
-    } else {
+    else if (t.id === 'objectifs') corps = <Objectifs v={v} />
+    else {
       const lignes = visibleQs(t, v, f).filter((q) => q.k !== 'unite' && q.k !== 'taxe' && one(v[q.k]).length)
       if (lignes.length) corps = lignes.map((q) => <div className="dt-row" key={q.k}><span className="dt-k">{q.label.replace(/\?$/, '').trimEnd()}</span><Valeur q={q} v={v} /></div>)
     }

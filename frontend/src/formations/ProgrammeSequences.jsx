@@ -1,22 +1,43 @@
 import Icone from '../components/Icone'
-import { filled, fmt, modaliteSequence, modDone, num, objList, SEQ_EVAL, SEQ_MODES } from './catalogue'
+import { controlesObjectifs, filled, fmt, lettre, modaliteSequence, modDone, num, objectifsSequence, objList, SEQ_EVAL, SEQ_MODES } from './catalogue'
 
 const R = <span className="req">*</span>
 
+// SCRUM-110 (RG-110-7) : « CONTRÔLES DU PROGRAMME », orange et non bloquants, ou un message vert si tout va bien
+function ControlesProgramme({ form }) {
+  const mods = form.values.modules || [], c = controlesObjectifs(form.values)
+  const total = mods.reduce((a, m) => a + num(m.duree), 0), duree = num(form.duree)
+  const bilan = `${mods.length} séquence(s) · ${fmt(total)} h${duree ? ` sur ${fmt(duree)} h` : ''}.`
+  const alertes = []
+  // RG21 : avertissement si le total ne correspond pas à la durée de la formation
+  if (duree && Math.abs(total - duree) > 0.01) alertes.push(`${bilan} Le total ne correspond pas à la durée de la formation.`)
+  if (c.aucunObjectif) alertes.push('Aucun objectif pédagogique saisi.')
+  c.objectifsSansSequence.forEach((l) => alertes.push(`L'objectif ${l} n'est travaillé dans aucune séquence.`))
+  c.sequencesSansObjectif.forEach((n) => alertes.push(`La séquence ${n} n'est reliée à aucun objectif.`))
+  return (
+    <div className="seq-ctl">
+      <h4>Contrôles du programme</h4>
+      {alertes.length
+        ? alertes.map((a) => <p className="seq-al warn" key={a}><Icone nom="alert" taille={16} />{a}</p>)
+        : <p className="seq-al ok"><Icone nom="check" taille={16} epaisseur={3} />{bilan} Tous les objectifs sont reliés au programme.</p>}
+    </div>
+  )
+}
+
 // Séquences du programme dans l'assistant (RG16 à RG22). progErr : les champs obligatoires vides passent en rouge.
+// SCRUM-110 : chaque séquence coche 0, 1 ou plusieurs objectifs de la formation (m.objectifs : libellés).
 function ProgrammeSequences({ q, form, progErr, onChange }) {
   const mods = form.values.modules || [], objs = objList(form.values)
-  const total = mods.reduce((a, m) => a + num(m.duree), 0), duree = num(form.duree)
-  // RG21 : avertissement (non bloquant) si le total ne correspond pas à la durée de la formation
-  const ecart = duree && total && Math.abs(total - duree) > 0.01
-  let etatDuree = null
-  if (ecart) etatDuree = <span className="warnt">Le total ne correspond pas à la durée de la formation</span>
-  else if (duree && total) etatDuree = <span className="okt"><Icone nom="check" taille={14} epaisseur={3} /> La durée correspond</span>
 
   const maj = (i, champ, valeur) => onChange(mods.map((m, j) => (j === i ? { ...m, [champ]: valeur } : m)))
+  // RG-110-6 : cocher ou décocher un objectif (les objectifs restent dans l'ordre des lettres)
+  const cocher = (i, k, coche) => {
+    const actuels = objectifsSequence(mods[i], objs)
+    maj(i, 'objectifs', objs.filter((_, j) => (j === k ? coche : actuels.includes(j))))
+  }
   // RG20 : la modalité proposée suit celle de la formation
   const ajouter = () => {
-    onChange([...mods, { seq: '', objectif: '', contenu: '', duree: '', modalite: modaliteSequence(form.modalite), activites: '', supports: '', evalseq: '' }])
+    onChange([...mods, { seq: '', objectifs: [], contenu: '', duree: '', modalite: modaliteSequence(form.modalite), activites: '', supports: '', evalseq: '' }])
     setTimeout(() => { const champs = document.querySelectorAll('[data-mf="seq"]'); const d = champs[champs.length - 1]; if (d) { d.focus(); d.scrollIntoView?.({ block: 'center' }) } }, 0)
   }
   const supprimer = (i) => onChange(mods.filter((_, j) => j !== i))
@@ -35,9 +56,9 @@ function ProgrammeSequences({ q, form, progErr, onChange }) {
       <span className="ql">{q.label}</span>
       <span className="help">{q.help}</span>
       <div className="mods">
-        {mods.length === 0 && <p className="seq-empty">Aucune séquence pour le moment. Ajoutez la première séquence de votre programme.</p>}
+        {mods.length === 0 && <p className="seq-empty">Aucune séquence pour l'instant.</p>}
         {mods.map((m, i) => {
-          const fait = modDone(m)
+          const fait = modDone(m), lies = objectifsSequence(m, objs)
           const champ = (k, props = {}) => <input className={`inp${err(m, k)}`} data-mf={k} value={m[k] || ''} onChange={(e) => maj(i, k, e.target.value)} {...props} />
           return (
             <div className={`seq ${fait ? 'ok' : ''}`} id={`seq-${i}`} key={i /* NOSONAR : séquence modifiable sans identifiant, la position est la seule clé stable pendant la saisie */}>
@@ -47,13 +68,26 @@ function ProgrammeSequences({ q, form, progErr, onChange }) {
                 <span className="seq-h">{m.duree ? `${fmt(num(m.duree))} h` : ''}</span>
                 <button type="button" className="ms-btn del" aria-label={`Supprimer la séquence ${i + 1}`} onClick={() => supprimer(i)}><Icone nom="trash" taille={16} /></button>
               </div>
-              {/* RG18 : titre, durée, objectif, modalité, contenu, méthodes obligatoires ; supports et évaluation facultatifs */}
+              {/* SCRUM-110 : étiquettes des objectifs reliés */}
+              <div className="obj-tags">
+                {lies.length
+                  ? lies.map((k) => <span className="obj-tag" key={k}>{lettre(k)} · {objs[k]}</span>)
+                  : <span className="obj-tag no">Aucun objectif relié</span>}
+              </div>
+              {/* RG18 : titre, durée, modalité, contenu, méthodes obligatoires ; supports et évaluation facultatifs */}
               <div className="seq-grid">
                 <label className="c2"><span className="lt">Titre de la séquence {R}</span>{champ('seq', { placeholder: 'Ex. : Recueillir les besoins' })}</label>
                 <label><span className="lt">Durée (heures) {R}</span>{champ('duree', { inputMode: 'decimal', placeholder: 'Ex. : 3,5' })}</label>
-                {/* RG19 : l'objectif visé se choisit parmi les objectifs du bloc Objectifs */}
-                <label className="c2"><span className="lt">Objectif visé {R}</span>
-                  {objs.length ? liste(i, 'objectif', objs, m.objectif, 'Choisir un objectif…') : champ('objectif', { placeholder: 'Remplissez d’abord le bloc Objectifs' })}</label>
+                {/* RG-110-6 : 0, 1 ou plusieurs objectifs, facultatif */}
+                <fieldset className="c3 obj-choix">
+                  <legend>Objectif(s) de la formation travaillé(s)</legend>
+                  <p>Facultatif, mais une séquence sans objectif sera signalée.</p>
+                  {objs.length
+                    ? objs.map((o, k) => (
+                      <label className="obj-cb" key={o}><input type="checkbox" checked={lies.includes(k)} onChange={(e) => cocher(i, k, e.target.checked)} /><span>{lettre(k)} · {o}</span></label>
+                    ))
+                    : <p>Ajoutez d'abord des objectifs à la formation pour pouvoir les relier à cette séquence.</p>}
+                </fieldset>
                 <label><span className="lt">Modalité {R}</span>{liste(i, 'modalite', SEQ_MODES, m.modalite, 'Choisir…')}</label>
                 <label className="c3"><span className="lt">Contenu abordé {R}</span>
                   <textarea className={`inp${err(m, 'contenu')}`} rows={2} data-mf="contenu" value={m.contenu || ''} placeholder="Les notions et points traités dans la séquence" onChange={(e) => maj(i, 'contenu', e.target.value)} /></label>
@@ -65,11 +99,7 @@ function ProgrammeSequences({ q, form, progErr, onChange }) {
           )
         })}
         <button type="button" className="btn btn-outline seq-add" onClick={ajouter}><Icone nom="plus" taille={16} epaisseur={2.4} />Ajouter une séquence</button>
-        <div className="seq-sum">
-          <span><b>{mods.length}</b> séquence{mods.length > 1 ? 's' : ''}</span>
-          <span>Total : <b>{fmt(total)} h</b>{duree ? ` sur ${fmt(duree)} h prévues` : ''}</span>
-          {etatDuree}
-        </div>
+        <ControlesProgramme form={form} />
       </div>
     </div>
   )

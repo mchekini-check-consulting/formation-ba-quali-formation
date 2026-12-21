@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
 import { pluriel, SECTIONS, TILES, visibleQs } from './catalogue'
+import ObjectifsPedagogiques from './ObjectifsPedagogiques'
 import ProgrammeSequences from './ProgrammeSequences'
 
 // Zone de texte qui grandit avec son contenu (comme dans la maquette)
@@ -96,7 +97,8 @@ const BLOCS_CONTENU = TILES.map((t, i) => i).filter((i) => TILES[i].id !== 'prog
 
 // Assistant : une pop-up par bloc, avec les 3 parties en étapes (renderWiz de la maquette)
 // index : bloc affiché ; onAller(i) : changer de bloc ; onFermer : terminer ; progErr : champs du programme en rouge
-function AssistantBloc({ form, index, onValeur, onAller, onFermer, progErr, onSequences }) {
+// onObjectifs(objectifs, modules) : bloc Objectifs (SCRUM-110), les séquences suivent les objectifs modifiés ou supprimés
+function AssistantBloc({ form, index, onValeur, onAller, onFermer, progErr, onSequences, onObjectifs }) {
   const [liste, setListe] = useState(null) // clé de la question à choix multiples ouverte
   const t = TILES[index], vals = form.values
   // Le programme a sa propre pop-up : titre « Programme », sans les étapes des 3 parties
@@ -124,12 +126,13 @@ function AssistantBloc({ form, index, onValeur, onAller, onFermer, progErr, onSe
         </div>
         <div className="wiz-body">
           <div className="wcard">
-            <h3>{t.id === 'programme' ? 'Créer un programme' : t.title}</h3>
+            <h3>{({ programme: 'Créer un programme', objectifs: 'Objectifs pédagogiques' })[t.id] || t.title}</h3>
             <p className="hint">{t.hint}</p>
             {visibleQs(t, vals, form).map((q) => {
               const id = `w-${q.k}`
               if (q.kind === 'chips') return <ChoixMultiples key={q.k} q={q} id={id} valeur={vals[q.k]} onChange={(v) => onValeur(q.k, v)} ouvert={liste === q.k} onOuvrir={() => setListe(q.k)} onFermer={() => setListe(null)} />
               if (q.kind === 'modules') return <ProgrammeSequences key={q.k} q={q} form={form} progErr={progErr} onChange={onSequences} />
+              if (q.kind === 'objectifs') return <ObjectifsPedagogiques key={q.k} form={form} onChange={onObjectifs} />
               return <Question key={q.k} q={q} id={id} valeur={vals[q.k]} onChange={(v) => onValeur(q.k, v)} />
             })}
           </div>
