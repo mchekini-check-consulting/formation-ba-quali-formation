@@ -29,6 +29,7 @@ from quali_formation.models import (
     Session,
     TypeModele,
 )
+from quali_formation.objectifs import lettre
 from quali_formation.services import (
     ErreurMetier,
     ModeleIntrouvable,
@@ -50,8 +51,9 @@ PREFIXES = {TypeModele.PROGRAMME: 'PRG', TypeModele.CGV: 'CGV', TypeModele.CONVE
 # du 30/11/2026 : générables même sans apprenant)
 PAR_SESSION = {TypeModele.PROGRAMME, TypeModele.CGV, TypeModele.EMARGEMENT}
 SANS_APPRENANT = {TypeModele.PROGRAMME, TypeModele.CGV, TypeModele.CONTRAT_SOUS_TRAITANCE}
-# Variables dont la valeur est déjà du HTML (non échappée) : le tableau d'émargement
-VARIABLES_HTML = {'emargement_tableau'}
+# Variables dont la valeur est déjà du HTML (non échappée) : le tableau d'émargement ; SCRUM-110 : le programme détaillé
+# et la liste des objectifs
+VARIABLES_HTML = {'emargement_tableau', 'formation_programme_detaille', 'formation_objectifs_liste'}
 PARAGRAPHE_VARIABLE = re.compile(r'<p(?:\s[^>]*)?>\s*\{\{\s*([A-Za-z0-9_]+)\s*\}\}\s*</p>')
 JOURS = ('lun.', 'mar.', 'mer.', 'jeu.', 'ven.')
 CHAMP_ORGANISME = 'utilisateur.organisme_id'
@@ -208,6 +210,55 @@ def tableau_emargement(session, apprenants):
             f'<tr>{demi_journees}</tr></thead><tbody>{lignes}</tbody></table>')
 
 
+VIDE = '–'  # RG-110-13 : champ facultatif vide, séquence sans objectif
+# Colonnes du programme détaillé et leur largeur (le PDF les ferait toutes égales : « N° » serrerait « Séquence »)
+ENTETE_PROGRAMME = ''.join(f'<th width="{largeur}%">{titre}</th>' for titre, largeur in (
+    ('N°', 5), ('Séquence', 30), ('Durée', 11), ('Modalité', 14), ('Méthodes et activités', 18), ('Objectifs', 9),
+    ('Évaluation', 13)))
+
+
+def _saisi_html(texte):
+    """Texte saisi dans une séquence, échappé (RG-110-13 : « – » s'il est vide), retours à la ligne gardés."""
+    texte = (texte or '').strip()
+    return html.escape(texte).replace('\n', '<br>') if texte else VIDE
+
+
+def _ligne_programme(numero, sequence, rang):
+    lettres = ', '.join(lettre(p) for p in sorted(rang[lien.objectif_id] for lien in sequence.liens_objectifs.all()))
+    titre = f'<b>{html.escape(sequence.titre)}</b>'
+    if (sequence.contenu or '').strip():
+        titre += f'<br>{_saisi_html(sequence.contenu)}'
+    return (f'<tr><td>{numero}</td><td>{titre}</td><td>{heures_fr(sequence.duree_heures) or VIDE}</td>'
+            f'<td>{html.escape(sequence.get_modalite_display() or "") or VIDE}</td>'
+            f'<td>{_saisi_html(sequence.methodes_activites)}</td><td>{lettres or VIDE}</td>'
+            f'<td>{_saisi_html(sequence.evaluation)}</td></tr>')
+
+
+def tableau_programme(formation):
+    """SCRUM-110 (RG-110-11, RG-110-13) : {{formation_programme_detaille}}, une ligne par séquence dans l'ordre (N°,
+    titre et contenu, durée, modalité, méthodes, lettres des objectifs, évaluation), puis le total ; '' sans séquence.
+    Tout texte saisi est échappé ; l'en-tête se répète sur chaque page du PDF (repeat)."""
+    sequences = list(formation.sequences.all())
+    if not sequences:
+        return ''
+    rang = {o.pk: i for i, o in enumerate(formation.objectifs.all())}
+    lignes = ''.join(_ligne_programme(n, s, rang) for n, s in enumerate(sequences, start=1))
+    total = sum((s.duree_heures or 0 for s in sequences), Decimal(0))
+    return (f'<table class="programme" repeat="1"><thead><tr>{ENTETE_PROGRAMME}</tr></thead>'
+            f'<tbody>{lignes}<tr class="total"><td colspan="7">{len(sequences)} séquence(s) · {nombre_fr(total)} h au '
+            'total</td></tr></tbody></table>')
+
+
+def liste_objectifs(formation):
+    """SCRUM-110 (RG-110-12) : {{formation_objectifs_liste}}, « A. Rédiger une user story », un objectif par ligne ;
+    '' sans objectif."""
+    objectifs = list(formation.objectifs.all())
+    if not objectifs:
+        return ''
+    lignes = ''.join(f'<li><b>{lettre(i)}.</b> {html.escape(o.libelle)}</li>' for i, o in enumerate(objectifs))
+    return f'<ul class="objectifs">{lignes}</ul>'
+
+
 # ---- Valeurs des variables (dictionnaire de données, colonne « Source ») ----
 
 @dataclass
@@ -264,6 +315,8 @@ def _valeurs_formation(f):
         'formation_financements': _texte(v.get('financements')),
         'formation_indicateurs': _joindre(_texte(v.get('resultats_mesures')), _texte(v.get('resultats_plan'))),
         'formation_date_maj': date_fr(timezone.localtime(f.date_mise_a_jour)) if f.date_mise_a_jour else '',
+        # SCRUM-110 : programme détaillé et objectifs avec leur lettre (HTML, voir VARIABLES_HTML)
+        'formation_programme_detaille': tableau_programme(f), 'formation_objectifs_liste': liste_objectifs(f),
     }
 
 
@@ -390,6 +443,13 @@ table.emargement { width: 100%; border-collapse: collapse; margin: 6pt 0; font-s
 table.emargement th, table.emargement td { border: 1px solid #6B7280; padding: 3pt; text-align: center; }
 table.emargement td { height: 26pt; }
 table.emargement tbody td:first-child { text-align: left; }
+table.programme { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 9pt; }
+table.programme th, table.programme td { border: 1px solid #D1D5DB; padding: 3pt; text-align: left; vertical-align: top; }
+table.programme th { background-color: #F3F4F6; }
+table.programme tr { page-break-inside: avoid; }
+table.programme tr.total td { font-weight: bold; }
+ul.objectifs { margin: 3pt 0; }
+ul.objectifs li { margin: 1pt 0; }
 '''
 
 

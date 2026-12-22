@@ -70,7 +70,8 @@ class AccordEffectifTests(SimpleTestCase):
 
     def remplir(self, contenu, nombre):
         session = SimpleNamespace(
-            formation=SimpleNamespace(valeurs={}, sequences=SimpleNamespace(all=list), intitule='', duree_heures=None,
+            formation=SimpleNamespace(valeurs={}, sequences=SimpleNamespace(all=list), objectifs=SimpleNamespace(all=list),
+                                      intitule='', duree_heures=None,
                                       get_modalite_display=lambda: '', date_mise_a_jour=None),
             modalite='PRESENTIEL', date_debut=None, date_fin=None, heure_debut=None, heure_fin=None, lieu='',
             lien_classe_virtuelle='', formateurs=SimpleNamespace(all=list), jours=None)
