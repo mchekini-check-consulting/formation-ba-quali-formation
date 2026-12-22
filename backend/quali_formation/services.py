@@ -201,9 +201,30 @@ def _verifier_intitule_unique(formation, donnees, utilisateur):
 
 
 def _etat_objectifs(formation):
-    """SCRUM-110 : objectifs et liens enregistrés, au format de _objectifs_demandes (pour voir s'ils changent)."""
+    """SCRUM-110 : objectifs et liens enregistrés, au format de _objectifs_demandes (pour voir s'ils changent) ;
+    None pour une nouvelle formation."""
+    if formation is None:
+        return None
     objectifs, par_sequence = regles_objectifs.lus(formation)
     return [o.libelle for o in objectifs], par_sequence
+
+
+def _nouvelle_formation(utilisateur):
+    """Une nouvelle formation appartient au compte qui la crée ; centre et auteur : ceux du compte connecté, jamais des
+    valeurs saisies."""
+    formation = Formation(proprietaire=utilisateur)
+    if utilisateur is not None:
+        formation.organisme = utilisateur.organisme.raison_sociale if utilisateur.organisme else ''
+        formation.preparee_par = utilisateur.nom_complet
+    return formation
+
+
+def _historiser_enregistrement(formation, avant, apres, utilisateur):
+    """Création ou modification ; SCRUM-110 (RG-110-10) : une ligne de plus si les objectifs ou les liens des séquences
+    ont changé (`avant` : None pour une création)."""
+    _historiser(formation, Action.CREATION if avant is None else Action.MODIFICATION, utilisateur)
+    if avant is not None and avant != apres:
+        _historiser(formation, Action.OBJECTIFS, utilisateur)
 
 
 def _historiser(formation, action, utilisateur):
@@ -266,13 +287,9 @@ class FormationService:
 
         with transaction.atomic():
             nouvelle = formation is None
-            avant = None if nouvelle else _etat_objectifs(formation)
+            avant = _etat_objectifs(formation)
             if nouvelle:
-                formation = Formation(proprietaire=utilisateur)
-                if utilisateur is not None:
-                    # Centre et auteur de la formation : ceux du compte connecté, jamais des valeurs saisies
-                    formation.organisme = utilisateur.organisme.raison_sociale if utilisateur.organisme else ''
-                    formation.preparee_par = utilisateur.nom_complet
+                formation = _nouvelle_formation(utilisateur)
             else:
                 formation.version += 1  # RG04
             for champ, valeur in donnees.items():
@@ -284,10 +301,7 @@ class FormationService:
             else:
                 formation.save()
             regles_objectifs.remplacer(formation, libelles, _remplacer_sequences(formation, sequences), liens)
-            _historiser(formation, Action.CREATION if nouvelle else Action.MODIFICATION, utilisateur)
-            # RG-110-10 : objectifs ajoutés, modifiés ou supprimés, ou séquences reliées autrement
-            if avant is not None and avant != (libelles, liens):
-                _historiser(formation, Action.OBJECTIFS, utilisateur)
+            _historiser_enregistrement(formation, avant, (libelles, liens), utilisateur)
         return formation
 
 

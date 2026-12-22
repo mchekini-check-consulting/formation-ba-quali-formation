@@ -141,6 +141,21 @@ function texteChampsARemplir(n) {
     : <><b>{n} champ reste à remplir.</b> Il est signalé avec un cadre en pointillés.</>
 }
 
+// SCRUM-110 (RG-110-8) : ce que liste la pop-up « Valider » : les blocs manquants (sans Objectifs, ni Programme tant
+// qu'il n'est pas créé), puis « Aucun objectif », « Aucune séquence » et les objectifs ou séquences à relier
+function aCompleter(form, miss) {
+  const objectifs = manquesObjectifs(form.values), sansProgramme = !hasProg(form)
+  const aucuneSequence = sansProgramme ? [{ cible: 'programme', texte: 'Aucune séquence dans le programme' }] : []
+  return {
+    blocs: miss.filter((t) => t.id !== 'objectifs' && !(t.id === 'programme' && sansProgramme)),
+    lignes: [...objectifs.filter((x) => x.cible === 'objectifs'), ...aucuneSequence, ...objectifs.filter((x) => x.cible !== 'objectifs')],
+    nbObjectifs: objectifs.length,
+  }
+}
+
+// SCRUM-20 : tout est rempli sauf le programme (et rien à relier) : pop-up dédiée
+const seulLeProgrammeManque = (form, miss, nbObjectifs) => !hasProg(form) && miss.every((t) => t.id === 'programme') && nbObjectifs === 0
+
 // RG13 à RG15 : message affiché après la validation (SCRUM-110 : ou des objectifs et séquences à relier)
 function messageValidation(f, nbManquants, nbObjectifs, edit) {
   if (nbManquants) return `« ${f.title} » est enregistrée comme incomplète : ${nbManquants} ${pluriel(nbManquants, 'bloc')} à compléter pour Qualiopi.`
@@ -173,8 +188,7 @@ function FormationForm() {
   const edit = !!form.id, vals = form.values
   const miss = missingTiles(form), doneN = TILES.length - miss.length, pct = Math.round((doneN / TILES.length) * 100)
   // SCRUM-110 (RG-110-8) : la pop-up « Valider » liste aussi les objectifs et séquences à relier
-  const manquesObj = manquesObjectifs(vals)
-  const blocsAValider = miss.filter((t) => t.id !== 'objectifs' && !(t.id === 'programme' && !hasProg(form)))
+  const aValider = aCompleter(form, miss), incomplet = miss.length > 0 || aValider.nbObjectifs > 0
   const maj = (champs) => setForm((f) => ({ ...f, ...champs }))
   const majValeur = (k, v) => setForm((f) => ({ ...f, values: { ...f.values, [k]: v } }))
 
@@ -209,12 +223,12 @@ function FormationForm() {
     void persister('brouillon', (f) => `« ${f.title} » est enregistrée en brouillon.`)
   }
   // RG13 à RG15 : validée si tout est complet, sinon pop-up puis « Incomplète selon Qualiopi »
-  const terminerValidation = () => void persister(miss.length || manquesObj.length ? 'incomplete' : 'validee', (f) => messageValidation(f, miss.length, manquesObj.length, edit))
+  const terminerValidation = () => void persister(incomplet ? 'incomplete' : 'validee', (f) => messageValidation(f, miss.length, aValider.nbObjectifs, edit))
   const valider = () => {
     if (!baseOk()) { setErreurBase(true); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
     // SCRUM-20 : seul le programme manque, pop-up dédiée ; sinon la liste de ce qui manque (blocs, objectifs, séquences)
-    if (!hasProg(form) && miss.every((t) => t.id === 'programme') && !manquesObj.length) setDialogue({ type: 'sansProgramme' })
-    else if (miss.length || manquesObj.length) setDialogue({ type: 'valider' })
+    if (seulLeProgrammeManque(form, miss, aValider.nbObjectifs)) setDialogue({ type: 'sansProgramme' })
+    else if (incomplet) setDialogue({ type: 'valider' })
     else terminerValidation()
   }
   const creerProgramme = () => { setDialogue(null); ouvrirBloc(TILES.findIndex((t) => t.id === 'programme')) }
@@ -347,14 +361,12 @@ function FormationForm() {
             <div className="dw-alert" role="alert"><Icone nom="info" taille={20} /><span>Si vous validez maintenant, la formation sera enregistrée avec le statut <b>« Incomplète selon Qualiopi »</b>.</span></div>
             <p className="dw-lead">À compléter — cliquez sur une ligne pour la corriger :</p>
             <ul className="misslist one">
-              {blocsAValider.map((t) => (
+              {aValider.blocs.map((t) => (
                 <li key={t.id}><button type="button" className="mi" onClick={() => { setDialogue(null); ouvrirBloc(TILES.indexOf(t)) }}>
                   <span className="mi-ic"><Icone nom={t.id} taille={18} /></span><span className="mi-t">{nomBloc(t)}</span><span className="mi-go">Remplir <Icone nom="arrow" taille={14} epaisseur={2.4} /></span>
                 </button></li>
               ))}
-              {[...(manquesObj[0]?.cible === 'objectifs' ? [manquesObj[0]] : []),
-                ...(hasProg(form) ? [] : [{ cible: 'programme', texte: 'Aucune séquence dans le programme' }]),
-                ...manquesObj.filter((x) => x.cible !== 'objectifs')].map((x) => (
+              {aValider.lignes.map((x) => (
                 <li key={x.texte}><button type="button" className="mi" onClick={() => { setDialogue(null); ouvrirBloc(TILES.findIndex((t) => t.id === x.cible)) }}>
                   <span className="mi-ic"><Icone nom="alert" taille={18} /></span><span className="mi-t">{x.texte}</span><span className="mi-go">Compléter <Icone nom="arrow" taille={14} epaisseur={2.4} /></span>
                 </button></li>

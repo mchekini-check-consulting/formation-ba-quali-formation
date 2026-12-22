@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Icone from '../components/Icone'
 import { lettre, listeNumeros, memeObjectif, objectifsSequence, objList, sequencesObjectif, VERBE_FLOU } from './catalogue'
 
@@ -17,6 +17,10 @@ function ObjectifsPedagogiques({ form, onChange }) {
   const [saisie, setSaisie] = useState('')
   const [edition, setEdition] = useState(null) // { i, texte }
   const [message, setMessage] = useState(null) // { warn, texte }
+  // Le champ de modification prend le curseur quand on clique sur le crayon
+  const champEdition = useRef(null)
+  const ligneEditee = edition?.i
+  useEffect(() => { if (ligneEditee !== undefined) champEdition.current?.focus() }, [ligneEditee])
 
   // Les séquences gardent leurs objectifs par libellé : `remap(i)` donne le nouveau libellé (ou null : lien retiré)
   const enregistrer = (nouveaux, remap) => onChange(nouveaux, mods.map((m) => ({
@@ -60,7 +64,7 @@ function ObjectifsPedagogiques({ form, onChange }) {
             <li className="obj-ligne" key={o}>
               <span className="obj-l">{lettre(i)}</span>
               {edition?.i === i ? <>
-                <input className="inp" aria-label={`Modifier l’objectif ${lettre(i)}`} autoFocus value={edition.texte} onChange={(e) => setEdition({ i, texte: e.target.value })}
+                <input className="inp" aria-label={`Modifier l’objectif ${lettre(i)}`} ref={champEdition} value={edition.texte} onChange={(e) => setEdition({ i, texte: e.target.value })}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); validerEdition() } if (e.key === 'Escape') { e.stopPropagation(); setEdition(null) } }} />
                 <button type="button" className="btn btn-primary btn-sm" onClick={validerEdition}>Enregistrer</button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdition(null)}>Annuler</button>
