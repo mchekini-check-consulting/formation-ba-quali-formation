@@ -28,6 +28,8 @@ VALEURS_COMPLETES = {
     'tarif': '1 200', 'unite': 'Par apprenant', 'taxe': 'HT', 'financements': ['OPCO'],
     'ref_handicap': 'Yanis Morel', 'amenagements': ['Rythme aménagé'], 'locaux': 'PMR',
     'positionnement': ['Test de niveau'], 'eval_pendant': ['Quiz'], 'evaluation': ['QCM'], 'criteres': '70 %',
+    # SCRUM-296 : bloc « Reconnaissance et document remis » (part à distance demandée hors Présentiel)
+    'reconnaissance': 'ATTESTATION', 'nature_action': 'Action de formation', 'part_distance': '3 h sur 7 h',
     'document': 'Attestation de réalisation', 'satisfaction': ['À chaud (fin de formation)'],
     'resultats_plan': 'Questionnaire à chaud',
 }

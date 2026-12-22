@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
-import { fmt, frDate, hasProg, lettre, life, listeNumeros, missingTiles, num, objectifsSequence, objList, one, SECTIONS, sequencesObjectif, TILES, tileDone, visibleQs } from '../formations/catalogue'
+import { fmt, frDate, hasProg, lettre, life, listeNumeros, missingTiles, num, objectifsSequence, objList, one, SECTIONS, sequencesObjectif, texteReconnaissance, TILES, tileDone, visibleQs } from '../formations/catalogue'
 import Illustration from '../formations/Illustration'
 import * as service from '../formations/donnees'
 
@@ -65,6 +65,18 @@ function Sequences({ v }) {
   </>
 }
 
+// SCRUM-296 (RG9) : libellés (pas les codes) ; le type de reconnaissance avec son code et son certificateur (RG10)
+function Reconnaissance({ v, f }) {
+  const lignes = [
+    ['Type de reconnaissance', texteReconnaissance(v)],
+    ["Nature de l'action", one(v.nature_action)[0]],
+    ['Part à distance', f.modalite === 'Présentiel' ? '' : one(v.part_distance)[0]],
+    ['Document remis', one(v.document)[0]],
+  ].filter(([, x]) => x)
+  if (!lignes.length) return null
+  return lignes.map(([k, x]) => <div className="dt-row" key={k}><span className="dt-k">{k}</span><p className="dt-txt">{x}</p></div>)
+}
+
 function FormationDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -102,6 +114,7 @@ function FormationDetail() {
     let corps = null
     if (t.id === 'programme') corps = <Sequences v={v} />
     else if (t.id === 'objectifs') corps = <Objectifs v={v} />
+    else if (t.id === 'suivi') corps = <Reconnaissance v={v} f={f} />
     else {
       const lignes = visibleQs(t, v, f).filter((q) => q.k !== 'unite' && q.k !== 'taxe' && one(v[q.k]).length)
       if (lignes.length) corps = lignes.map((q) => <div className="dt-row" key={q.k}><span className="dt-k">{q.label.replace(/\?$/, '').trimEnd()}</span><Valeur q={q} v={v} /></div>)

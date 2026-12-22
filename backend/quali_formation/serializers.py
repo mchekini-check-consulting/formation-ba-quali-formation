@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from rest_framework import serializers
 
 from quali_formation import objectifs as regles_objectifs
-from quali_formation.blocs import blocs_manquants
+from quali_formation.blocs import blocs_manquants, manques_reconnaissance
 from quali_formation.models import (
     Apprenant,
     Entreprise,
@@ -109,12 +109,14 @@ class FormationSerializer(serializers.ModelSerializer):
     preparee_par = serializers.SerializerMethodField()
     objectifs = serializers.SerializerMethodField()
     alertes_objectifs = serializers.SerializerMethodField()
+    manques_reconnaissance = serializers.SerializerMethodField()
 
     class Meta:
         model = Formation
         fields = ('id', 'reference', 'version', 'intitule', 'duree_heures', 'modalite', 'statut', 'publication',
                   'organisme', 'preparee_par', 'valeurs', 'autres_informations', 'date_creation', 'date_mise_a_jour',
-                  'sequences', 'sessions', 'blocs_manquants', 'objectifs', 'alertes_objectifs')
+                  'sequences', 'sessions', 'blocs_manquants', 'objectifs', 'alertes_objectifs',
+                  'manques_reconnaissance')
 
     def get_organisme(self, formation):
         centre = formation.proprietaire.organisme if formation.proprietaire else None
@@ -137,6 +139,10 @@ class FormationSerializer(serializers.ModelSerializer):
 
     def get_alertes_objectifs(self, formation):
         return regles_objectifs.alertes_objectifs(formation)
+
+    def get_manques_reconnaissance(self, formation):
+        # SCRUM-296 (RG8) : le détail du bloc « Reconnaissance et document remis » pour la pop-up « Valider »
+        return manques_reconnaissance(formation.valeurs, formation.modalite)
 
 
 class FormationEcritureSerializer(serializers.Serializer):

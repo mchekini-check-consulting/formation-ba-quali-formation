@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { controlesObjectifs, hasProg, isPub, lettre, manquesObjectifs, missingTiles, modaliteSequence, objectifsSequence, objList, TILES, tileDone } from './catalogue'
+import { controlesObjectifs, hasProg, isPub, lettre, manquesObjectifs, manquesReconnaissance, missingTiles, modaliteSequence, nettoyerReconnaissance, objectifsSequence, objList, sousTitreReconnaissance, texteReconnaissance, TILES, tileDone } from './catalogue'
 import { seed } from './demo'
 
 const tuile = (id) => TILES.find((t) => t.id === id)
@@ -87,5 +87,52 @@ describe('catalogue des blocs Qualiopi', () => {
   it('détecte l’absence de programme (RG32)', () => {
     expect(hasProg(exemple('Sauveteur'))).toBe(false)
     expect(hasProg(exemple('Excel'))).toBe(true)
+  })
+})
+
+// SCRUM-296 : mêmes règles que blocs.py et documents_session.py (test_reconnaissance.py)
+describe('Reconnaissance et document remis', () => {
+  const t = tuile('suivi'), presentiel = { modalite: 'Présentiel' }, mixte = { modalite: 'Mixte' }
+  const base = { reconnaissance: 'ATTESTATION', nature_action: 'Action de formation', document: 'Attestation de réalisation' }
+  const rncp = { ...base, reconnaissance: 'RNCP', reconnaissance_code: 'RNCP35123', certificateur: 'Ministère du Travail' }
+
+  it('titre et questions dans l’ordre de RG1', () => {
+    expect(t.title).toBe('Reconnaissance et document remis')
+    expect(t.q.map((q) => q.k)).toEqual(['reconnaissance', 'reconnaissance_code', 'certificateur', 'reconnaissance_autre', 'nature_action', 'part_distance', 'document'])
+  })
+
+  it('complet selon les questions visibles (RG2 à RG6)', () => {
+    expect(tileDone(t, base, presentiel)).toBe(true)
+    expect(tileDone(t, base, mixte)).toBe(false)
+    expect(tileDone(t, { ...base, part_distance: '40 %' }, mixte)).toBe(true)
+    for (const type of ['RNCP', 'RS', 'BLOC']) {
+      expect(tileDone(t, { ...rncp, reconnaissance: type }, presentiel)).toBe(true)
+      expect(tileDone(t, { ...rncp, reconnaissance: type, certificateur: '' }, presentiel)).toBe(false)
+    }
+    expect(tileDone(t, { ...base, reconnaissance: 'AUTRE' }, presentiel)).toBe(false)
+    expect(sousTitreReconnaissance(rncp, presentiel)).toBe('Certification enregistrée au RNCP')
+    expect(sousTitreReconnaissance({ ...rncp, reconnaissance_code: '' }, presentiel)).toBe('À compléter')
+  })
+
+  it('détail de la pop-up « Valider » (RG8)', () => {
+    expect(manquesReconnaissance({}, mixte)).toEqual(['Type de reconnaissance non renseigné', "Nature de l'action non renseignée", 'Part à distance non renseignée'])
+    expect(manquesReconnaissance({ ...base, reconnaissance: 'RS' }, presentiel)).toEqual(['Code de la fiche (RNCP / RS) non renseigné', 'Certificateur non renseigné'])
+    expect(manquesReconnaissance({ ...base, reconnaissance: 'AUTRE' }, presentiel)).toEqual(['Type de reconnaissance « Autre » à préciser'])
+    expect(manquesReconnaissance({ ...rncp, document: '' }, presentiel)).toEqual([])
+  })
+
+  it('vide les réponses qui ne servent plus (RG3, RG5)', () => {
+    const v = { ...rncp, reconnaissance: 'AUTRE', reconnaissance_autre: 'Interne', part_distance: '3 h' }
+    expect(nettoyerReconnaissance(v, presentiel)).toEqual({ ...base, reconnaissance: 'AUTRE', reconnaissance_autre: 'Interne' })
+    expect(nettoyerReconnaissance(base, presentiel)).toBe(base)
+  })
+
+  it('« Certification visée » des documents (RG10)', () => {
+    expect(texteReconnaissance(rncp)).toBe('Certification enregistrée au RNCP – RNCP35123, certificateur : Ministère du Travail')
+    expect(texteReconnaissance({ reconnaissance: 'BLOC', reconnaissance_code: 'RNCP1BC01' })).toBe('Bloc de compétences – RNCP1BC01')
+    expect(texteReconnaissance({ reconnaissance: 'CQP' })).toBe('Certificat de qualification professionnelle (CQP)')
+    expect(texteReconnaissance({ reconnaissance: 'AUTRE', reconnaissance_autre: ' Certificat interne ' })).toBe('Certificat interne')
+    expect(texteReconnaissance({ reconnaissance: 'AUTRE' })).toBe('')
+    expect(texteReconnaissance({})).toBe('')
   })
 })

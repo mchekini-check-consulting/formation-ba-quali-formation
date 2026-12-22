@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
-import { pluriel, SECTIONS, TILES, visibleQs } from './catalogue'
+import { pluriel, qFilled, SECTIONS, TILES, visibleQs } from './catalogue'
 import ObjectifsPedagogiques from './ObjectifsPedagogiques'
 import ProgrammeSequences from './ProgrammeSequences'
+import BlocReconnaissance from './Reconnaissance'
 
 // Zone de texte qui grandit avec son contenu (comme dans la maquette)
 function ZoneTexte(props) {
@@ -92,6 +93,9 @@ function Question({ q, id, valeur, onChange }) {
   return <div className="q"><label htmlFor={id}>{q.label}</label>{q.help && <span className="help">{q.help}</span>}{ctl}</div>
 }
 
+// SCRUM-296 (RG7) : réponses visibles encore vides d'un bloc avec « Enregistrer »
+const nbManques = (t, vals, form) => (t.enregistrer ? visibleQs(t, vals, form).filter((q) => !qFilled(q, vals)).length : 0)
+
 // Index (dans TILES) des blocs de « Contenu de la formation », dans l'ordre d'affichage
 const BLOCS_CONTENU = TILES.map((t, i) => i).filter((i) => TILES[i].id !== 'programme')
 
@@ -100,12 +104,15 @@ const BLOCS_CONTENU = TILES.map((t, i) => i).filter((i) => TILES[i].id !== 'prog
 // onObjectifs(objectifs, modules) : bloc Objectifs (SCRUM-110), les séquences suivent les objectifs modifiés ou supprimés
 function AssistantBloc({ form, index, onValeur, onAller, onFermer, progErr, onSequences, onObjectifs }) {
   const [liste, setListe] = useState(null) // clé de la question à choix multiples ouverte
-  const t = TILES[index], vals = form.values
+  const [signale, setSignale] = useState(false) // SCRUM-296 (RG7) : « Enregistrer » cliqué avec des réponses manquantes
+  const t = TILES[index], vals = form.values, manques = nbManques(t, vals, form)
   // Le programme a sa propre pop-up : titre « Programme », sans les étapes des 3 parties
   const programme = t.id === 'programme'
   // Pagination : les 12 blocs de « Contenu de la formation » (le programme a son propre bouton)
   const pos = BLOCS_CONTENU.indexOf(index), n = BLOCS_CONTENU.length
-  const aller = (i) => { setListe(null); onAller(i) }
+  const aller = (i) => { setListe(null); setSignale(false); onAller(i) }
+  // RG7 : jamais bloquant ; s'il manque des réponses, elles passent en rouge et la pop-up reste ouverte
+  const enregistrer = () => { if (manques) setSignale(true); else onFermer() }
   // Échap ferme d'abord la liste ouverte, puis l'assistant
   const fermer = () => { if (liste) setListe(null); else onFermer() }
 
@@ -128,7 +135,8 @@ function AssistantBloc({ form, index, onValeur, onAller, onFermer, progErr, onSe
           <div className="wcard">
             <h3>{({ programme: 'Créer un programme', objectifs: 'Objectifs pédagogiques' })[t.id] || t.title}</h3>
             <p className="hint">{t.hint}</p>
-            {visibleQs(t, vals, form).map((q) => {
+            {t.id === 'suivi' && <BlocReconnaissance form={form} onValeur={onValeur} signale={signale} />}
+            {t.id !== 'suivi' && visibleQs(t, vals, form).map((q) => {
               const id = `w-${q.k}`
               if (q.kind === 'chips') return <ChoixMultiples key={q.k} q={q} id={id} valeur={vals[q.k]} onChange={(v) => onValeur(q.k, v)} ouvert={liste === q.k} onOuvrir={() => setListe(q.k)} onFermer={() => setListe(null)} />
               if (q.kind === 'modules') return <ProgrammeSequences key={q.k} q={q} form={form} progErr={progErr} onChange={onSequences} />
@@ -138,10 +146,13 @@ function AssistantBloc({ form, index, onValeur, onAller, onFermer, progErr, onSe
           </div>
         </div>
         <div className="wiz-foot">
-          <span className="note">Vos réponses sont gardées automatiquement.</span>
+          {signale && manques > 0
+            ? <output className="note err">Enregistré. Il reste {manques} information(s) à compléter.</output>
+            : <span className="note">Vos réponses sont gardées automatiquement.</span>}
           <div className="r">
             {!programme && <span className="note">Champ {pos + 1} sur {n}</span>}
             {!programme && pos > 0 && <button type="button" className="btn btn-line" onClick={() => aller(BLOCS_CONTENU[pos - 1])}>← Précédent</button>}
+            {t.enregistrer && <button type="button" className="btn btn-outline" onClick={enregistrer}>Enregistrer</button>}
             {!programme && pos < n - 1
               ? <button type="button" className="btn btn-primary" onClick={() => aller(BLOCS_CONTENU[pos + 1])}>Suivant →</button>
               : <button type="button" className="btn btn-primary" onClick={onFermer}>Terminer</button>}

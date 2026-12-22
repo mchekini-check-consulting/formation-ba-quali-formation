@@ -4,12 +4,13 @@ import { PageEnChargement } from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { ConfirmDialog, Modal } from '../components/Modal'
 import { useToast } from '../components/toastContext'
-import { filled, fmt, frDate, hasProg, manquesObjectifs, MOD_LBL, MOD_REQ, MODALITES, missingTiles, num, pluriel, SECTIONS, STATUS, TILES, tileDone, visibleQs } from '../formations/catalogue'
+import { filled, fmt, frDate, hasProg, manquesObjectifs, manquesReconnaissance, MOD_LBL, MOD_REQ, MODALITES, missingTiles, NATURE_DEFAUT, nettoyerReconnaissance, num, pluriel, SECTIONS, sousTitreReconnaissance, STATUS, TILES, tileDone, visibleQs } from '../formations/catalogue'
 import { compteConnecte } from '../compte/serviceCompte'
 import AssistantBloc from '../formations/AssistantBloc'
 import * as service from '../formations/donnees'
 
-const NOUVELLE = { id: null, ref: '', title: '', duree: '', modalite: 'Présentiel', organisme: '', prepare: '', version: 1, statut: 'brouillon', values: {}, others: [], sess: [] }
+// SCRUM-296 (RG4) : « Action de formation » cochée par défaut
+const NOUVELLE = { id: null, ref: '', title: '', duree: '', modalite: 'Présentiel', organisme: '', prepare: '', version: 1, statut: 'brouillon', values: { nature_action: NATURE_DEFAUT }, others: [], sess: [] }
 const copie = (x) => structuredClone(x)
 
 // Nouvelle formation : organisme = centre du compte connecté, « Préparée par » = son prénom et son nom
@@ -190,7 +191,9 @@ function FormationForm() {
   // SCRUM-110 (RG-110-8) : la pop-up « Valider » liste aussi les objectifs et séquences à relier
   const aValider = aCompleter(form, miss), incomplet = miss.length > 0 || aValider.nbObjectifs > 0
   const maj = (champs) => setForm((f) => ({ ...f, ...champs }))
-  const majValeur = (k, v) => setForm((f) => ({ ...f, values: { ...f.values, [k]: v } }))
+  // SCRUM-296 (RG3, RG5) : changer de type de reconnaissance ou de modalité vide les réponses qui ne servent plus
+  const majValeur = (k, v) => setForm((f) => ({ ...f, values: nettoyerReconnaissance({ ...f.values, [k]: v }, f) }))
+  const majModalite = (modalite) => setForm((f) => ({ ...f, modalite, values: nettoyerReconnaissance(f.values, { ...f, modalite }) }))
 
   // ---------- Assistant ----------
   const ouvrirBloc = (i) => { setProgErr(false); setAssistant(i) }
@@ -280,7 +283,7 @@ function FormationForm() {
           <div className="field" style={{ gridColumn: 'span 2', minWidth: 0 }}>
             <span className="lbl" id="l-mod">Modalité <span className="req">*</span></span>
             <div className="radios" role="radiogroup" aria-labelledby="l-mod">
-              {MODALITES.map((m) => <label className="radio" key={m}><input type="radio" name="modalite" value={m} checked={form.modalite === m} onChange={() => maj({ modalite: m })} />{m}</label>)}
+              {MODALITES.map((m) => <label className="radio" key={m}><input type="radio" name="modalite" value={m} checked={form.modalite === m} onChange={() => majModalite(m)} />{m}</label>)}
             </div>
           </div>
         </div>
@@ -303,9 +306,11 @@ function FormationForm() {
               <div className="tiles">
                 {ts.map((t) => {
                   const done = tileDone(t, vals, form), pv = done ? apercu(t, vals, form) : ''
+                  // SCRUM-296 (RG6) : « À compléter » ou le type de reconnaissance choisi
+                  const sous = t.id === 'suivi' ? sousTitreReconnaissance(vals, form) : ''
                   return (
                     <button type="button" key={t.id} data-tile={t.id} className={`tile acc${t.sec} ${done ? 'done' : ''} ${!done && signaler ? 'flag' : ''}`} aria-label={`${t.title} : ${done ? 'complété' : 'à remplir'}`} title={pv || undefined} onClick={() => ouvrirBloc(TILES.indexOf(t))}>
-                      <span className="ti"><Icone nom={t.id} taille={22} /></span><span className="tn">{t.title}</span>
+                      <span className="ti"><Icone nom={t.id} taille={22} /></span><span className="tn">{t.title}{sous && <small>{sous}</small>}</span>
                       {done && <span className="tick" aria-hidden="true"><Icone nom="check" taille={12} epaisseur={3.4} /></span>}
                     </button>
                   )
@@ -361,11 +366,17 @@ function FormationForm() {
             <div className="dw-alert" role="alert"><Icone nom="info" taille={20} /><span>Si vous validez maintenant, la formation sera enregistrée avec le statut <b>« Incomplète selon Qualiopi »</b>.</span></div>
             <p className="dw-lead">À compléter — cliquez sur une ligne pour la corriger :</p>
             <ul className="misslist one">
-              {aValider.blocs.map((t) => (
+              {aValider.blocs.map((t) => [
                 <li key={t.id}><button type="button" className="mi" onClick={() => { setDialogue(null); ouvrirBloc(TILES.indexOf(t)) }}>
                   <span className="mi-ic"><Icone nom={t.id} taille={18} /></span><span className="mi-t">{nomBloc(t)}</span><span className="mi-go">Remplir <Icone nom="arrow" taille={14} epaisseur={2.4} /></span>
-                </button></li>
-              ))}
+                </button></li>,
+                // SCRUM-296 (RG8) : sous le bloc « Reconnaissance et document remis », le détail de ce qui manque
+                ...(t.id === 'suivi' ? manquesReconnaissance(vals, form) : []).map((texte) => (
+                  <li key={texte}><button type="button" className="mi" onClick={() => { setDialogue(null); ouvrirBloc(TILES.indexOf(t)) }}>
+                    <span className="mi-ic"><Icone nom="alert" taille={18} /></span><span className="mi-t">{texte}</span><span className="mi-go">Compléter <Icone nom="arrow" taille={14} epaisseur={2.4} /></span>
+                  </button></li>
+                )),
+              ])}
               {aValider.lignes.map((x) => (
                 <li key={x.texte}><button type="button" className="mi" onClick={() => { setDialogue(null); ouvrirBloc(TILES.findIndex((t) => t.id === x.cible)) }}>
                   <span className="mi-ic"><Icone nom="alert" taille={18} /></span><span className="mi-t">{x.texte}</span><span className="mi-go">Compléter <Icone nom="arrow" taille={14} epaisseur={2.4} /></span>

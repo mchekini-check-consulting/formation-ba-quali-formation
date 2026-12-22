@@ -19,6 +19,7 @@ from django.db import transaction
 from django.utils import timezone
 from xhtml2pdf import pisa
 
+from quali_formation.blocs import CERTIFICATIONS, RECONNAISSANCES
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.models import (
     DocumentGenere,
@@ -296,6 +297,20 @@ def _valeurs_organisme(o):
     }
 
 
+def texte_reconnaissance(valeurs):
+    """SCRUM-296 (RG10) : « Certification visée » : le libellé du type ; pour une certification, « {libellé} – {code},
+    certificateur : {certificateur} » ; pour « Autre », le texte saisi ; vide si non renseigné."""
+    type_reconnaissance = (valeurs or {}).get('reconnaissance')
+    if type_reconnaissance == 'AUTRE':
+        return _texte(valeurs.get('reconnaissance_autre'))
+    libelle = RECONNAISSANCES.get(type_reconnaissance, '')
+    if type_reconnaissance not in CERTIFICATIONS:
+        return libelle
+    certificateur = _texte(valeurs.get('certificateur'))
+    return _joindre(_joindre(libelle, _texte(valeurs.get('reconnaissance_code')), separateur=' – '),
+                    certificateur and f'certificateur : {certificateur}', separateur=', ')
+
+
 def _valeurs_formation(f):
     v = f.valeurs or {}
     programme = '; '.join(_joindre(s.titre, heures_fr(s.duree_heures) and f'({heures_fr(s.duree_heures)})', separateur=' ')
@@ -317,6 +332,9 @@ def _valeurs_formation(f):
         'formation_date_maj': date_fr(timezone.localtime(f.date_mise_a_jour)) if f.date_mise_a_jour else '',
         # SCRUM-110 : programme détaillé et objectifs avec leur lettre (HTML, voir VARIABLES_HTML)
         'formation_programme_detaille': tableau_programme(f), 'formation_objectifs_liste': liste_objectifs(f),
+        # SCRUM-296 (RG10) : bloc « Reconnaissance et document remis »
+        'formation_certification': texte_reconnaissance(v), 'formation_nature': _texte(v.get('nature_action')),
+        'formation_part_distance': _texte(v.get('part_distance')),
     }
 
 
