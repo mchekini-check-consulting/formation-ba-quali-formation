@@ -21,7 +21,7 @@ test('reconnaissance RNCP en Mixte : bloc, fiche et documents de la session', as
   const tuile = page.getByRole('button', { name: /^Reconnaissance et document remis :/ })
   await expect(tuile).toContainText('À compléter')
   await tuile.click()
-  await expect(page.getByRole('radio', { name: /^Action de formation/ })).toBeChecked()
+  await expect(page.getByRole('radio', { name: /^Action de formation\s+Le cas/ })).toBeChecked()
   await page.getByRole('radio', { name: /Certification enregistrée au RNCP/ }).check()
   await page.getByLabel('Document remis en fin de formation').selectOption('Attestation de réalisation')
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
@@ -53,9 +53,10 @@ test('reconnaissance RNCP en Mixte : bloc, fiche et documents de la session', as
 
   // CA7 : programme et contrat d'une session de cette formation
   const apprenant = await creer(page.request, '/apprenants/', { prenom: 'Camille', nom: 'Dupont', email: emailUnique('apprenant'), statut: 'INDEPENDANT' })
+  const formateur = await creer(page.request, '/formateurs/', { prenom: 'Nadia', nom: 'Benali', email: emailUnique('formatrice') })
   const session = await creer(page.request, '/sessions/', {
     formation: formation.id, date_debut: '2027-01-12', date_fin: '2027-01-12', duree_heures: '7', modalite: 'MIXTE',
-    lieu: 'Lyon', nombre_places: 8, apprenants: [apprenant.id],
+    lieu: 'Lyon', lien_classe_virtuelle: 'https://visio.exemple.fr/ba', nombre_places: 8, formateurs: [formateur.id], apprenants: [apprenant.id],
   })
   for (const type of ['PROGRAMME', 'CONTRAT']) {
     expect((await creer(page.request, `/sessions/${session.id}/documents/${type}/generer`)).nombre).toBe(1)
