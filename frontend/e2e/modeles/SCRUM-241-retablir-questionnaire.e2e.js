@@ -15,6 +15,9 @@ async function personnaliser(page, texte) {
 }
 
 test('rétablir « Satisfaction à chaud » depuis la carte puis depuis la page', async ({ page }) => {
+  // Parcours long (une trentaine d'étapes) : avec deux parcours en même temps, il dépasse parfois les 30 s par défaut
+  // et s'arrête au milieu ; test.slow() lui donne trois fois plus de temps
+  test.slow()
   await creerCompteParApi(page.request)
   await creerFormationBrouillon(page, 'BA')
   await page.goto('/bibliotheque/questionnaires/origine-SATISFACTION_CHAUD')
