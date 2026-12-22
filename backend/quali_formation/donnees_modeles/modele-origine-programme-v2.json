@@ -1,0 +1,22 @@
+{
+  "modele": {
+    "type": "PROGRAMME",
+    "nom": "Programme de la formation",
+    "version": 2,
+    "contenu_html": "<div class=\"eh\"><span class=\"logo-ph\">LOGO</span><span>{{org_nom}}<br>{{org_adresse}}<br>SIRET {{org_siret}} · NDA {{org_nda}}</span></div><h1>PROGRAMME DE FORMATION</h1><p style=\"text-align:center\"><b>{{formation_intitule}}</b><br>Mis à jour le {{formation_date_maj}}</p>\n<h3>Public visé</h3><p>{{formation_public}}</p>\n<h3>Prérequis</h3><p>{{formation_prerequis}}</p>\n<h3>Objectifs pédagogiques</h3><p>À l'issue de la formation, le stagiaire sera capable de :</p><p>{{formation_objectifs_liste}}</p>\n<h3>Durée et modalités</h3><ul><li>Durée : {{formation_duree}}</li><li>Modalité : {{formation_modalite}}</li><li><em class=\"cond\">Si distanciel ou mixte :</em> part à distance : {{formation_part_distance}} ; assistance : {{formation_assistance_distance}}</li><li>Nature de l'action (art. L6313-1 du Code du travail) : {{formation_nature}}</li></ul>\n<h3>Contenu de la formation</h3><p>{{formation_programme_detaille}}</p>\n<h3>Méthodes et moyens pédagogiques</h3><p>{{formation_moyens}}</p>\n<h3>Encadrement</h3><p>Formation animée par un formateur qualifié dans le domaine : {{session_formateur}}, {{formateur_qualites}}.</p>\n<h3>Suivi et évaluation</h3><ul><li>Positionnement à l'entrée : questionnaire d'analyse du besoin et de positionnement.</li><li>Suivi de l'assiduité : feuille d'émargement signée par demi-journée.</li><li>Évaluation des acquis : {{formation_evaluation}}</li><li>Évaluation de la satisfaction : questionnaire en fin de formation.</li><li>Sanction : attestation de fin de formation. Certification visée : {{formation_certification}}</li></ul>\n<h3>Délais d'accès</h3><p>{{formation_delai_acces}}</p>\n<h3>Tarif et financements</h3><p>Tarif : {{formation_tarif}}. Financements mobilisables : {{formation_financements}}</p>\n<h3>Indicateurs de résultats</h3><p>{{formation_indicateurs}}</p>\n<h3>Accessibilité</h3><p>Nos formations sont accessibles aux personnes en situation de handicap. Pour étudier les adaptations possibles, contactez notre référent handicap : {{org_referent_handicap}}.</p>\n<h3>Contacts</h3><p>{{org_contact_stagiaires}} · {{org_telephone}} · {{org_email}}</p>"
+  },
+  "variables": [
+    {
+      "categorie": "Formation",
+      "code": "formation_programme_detaille",
+      "libelle": "Programme détaillé (tableau des séquences)",
+      "exemple": "(tableau : une ligne par séquence avec contenu, durée, modalité, méthodes, objectifs et évaluation)"
+    },
+    {
+      "categorie": "Formation",
+      "code": "formation_objectifs_liste",
+      "libelle": "Objectifs (liste avec lettres)",
+      "exemple": "A. Rédiger une user story · B. Prioriser le backlog"
+    }
+  ]
+}

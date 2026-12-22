@@ -48,8 +48,9 @@ class NouveauxModelesOrigineTests(TestCase):
         self.assertTrue(all(m['statut'] == 'ORIGINE' for m in modeles))
 
     def test_ca2_textes_charges_tels_quels_depuis_le_fichier(self):
-        # SCRUM-267 : la feuille d'émargement a son nouveau modèle d'origine (test_modele_feuille_emargement.py)
-        for modele in [m for m in NOUVEAUX if m['type'] != 'EMARGEMENT']:
+        # SCRUM-267 : la feuille d'émargement a son nouveau modèle d'origine (test_modele_feuille_emargement.py) ;
+        # SCRUM-110 : le programme est en version 2 (test_programme_document.py)
+        for modele in [m for m in NOUVEAUX if m['type'] not in ('EMARGEMENT', 'PROGRAMME')]:
             with self.subTest(modele['type']):
                 origine = ModeleOrigine.objects.get(type=modele['type'])
                 self.assertEqual((origine.contenu, origine.version), (modele['contenu_html'], modele['version']))
@@ -96,8 +97,10 @@ class NouvellesVariablesTests(TestCase):
 
     def test_ca4_les_6_nouvelles_variables_formation_a_la_fin_de_la_categorie(self):
         formation = [v['code'] for v in self.variables if v['categorie'] == 'Formation']
-        self.assertEqual(formation[-6:], ['formation_public', 'formation_delai_acces', 'formation_tarif',
-                                          'formation_financements', 'formation_indicateurs', 'formation_date_maj'])
+        # Puis les 2 variables du programme détaillé (SCRUM-110, 0061)
+        self.assertEqual(formation[-8:], ['formation_public', 'formation_delai_acces', 'formation_tarif',
+                                          'formation_financements', 'formation_indicateurs', 'formation_date_maj',
+                                          'formation_programme_detaille', 'formation_objectifs_liste'])
         self.assertEqual(formation[0], 'formation_intitule')
 
     def test_tableau_d_emargement_a_la_fin_de_la_categorie_session_rg10(self):
@@ -120,9 +123,10 @@ class NouvellesVariablesTests(TestCase):
 
     def test_migration_rejouee_deux_fois_sans_doublon(self):
         # Base telle qu'à l'époque de cette migration : sans les variables de la demi-journée (SCRUM-267, ajoutées après)
-        # ni les initiales de l'organisme (feuille d'émargement, 0055)
+        # ni les initiales de l'organisme (feuille d'émargement, 0055), ni les variables du programme détaillé (0061)
         Variable.objects.filter(code__startswith='demi_journee_').delete()
         Variable.objects.filter(code='org_initiales').delete()
+        Variable.objects.filter(code__in=['formation_programme_detaille', 'formation_objectifs_liste']).delete()
         avant = (ModeleOrigine.objects.count(), Variable.objects.count(),
                  list(Variable.objects.order_by('code').values_list('code', 'ordre')))
         MIGRATION.charger(apps, None)
