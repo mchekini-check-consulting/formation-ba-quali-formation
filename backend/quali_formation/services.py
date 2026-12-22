@@ -21,7 +21,7 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException
 
 from quali_formation import objectifs as regles_objectifs
-from quali_formation.blocs import blocs_manquants
+from quali_formation.blocs import blocs_manquants, nettoyer_reconnaissance
 from quali_formation.comparaison import meme_document
 from quali_formation.formulaire_import import (
     MAX_LIGNES_EXCEL,
@@ -278,6 +278,8 @@ class FormationService:
         # SCRUM-110 : objectifs un par un ; le texte du bloc Objectifs est recalculé (documents, questionnaires)
         libelles, liens = _objectifs_demandes(donnees, sequences)
         donnees['valeurs'] = {**donnees['valeurs'], 'objectifs': regles_objectifs.texte(libelles)}
+        # SCRUM-296 (RG3, RG5) : réponses du bloc « Reconnaissance » qui ne servent plus retirées, code en majuscules
+        donnees['valeurs'] = nettoyer_reconnaissance(donnees['valeurs'], donnees['modalite'])
         alerte = regles_objectifs.alertes(libelles, liens)
 
         statut = _statut_demande(donnees, len(sequences), action, forcer,

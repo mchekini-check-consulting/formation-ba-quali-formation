@@ -16,6 +16,8 @@ function fullValues(extra) {
     tarif: '1 200', unite: 'Par apprenant', taxe: 'HT', financements: ['OPCO', 'Entreprise'],
     ref_handicap: 'Yanis Morel', amenagements: ['Supports adaptés', 'Rythme aménagé'], locaux: 'Locaux accessibles PMR ; supports disponibles en gros caractères.',
     positionnement: ['Questionnaire de positionnement'], eval_pendant: ['Exercices', 'Cas pratiques'], evaluation: ['QCM', 'Mise en situation'], criteres: '70 % de bonnes réponses au QCM final',
+    // SCRUM-296 : la part à distance ne compte que hors Présentiel
+    reconnaissance: 'ATTESTATION', nature_action: 'Action de formation', part_distance: '40 % de la durée en classe virtuelle',
     document: 'Attestation de réalisation', satisfaction: ['À chaud (fin de formation)', 'À froid (3 mois après)'],
     resultats_mesures: 'Satisfaction 2025 : 4,6/5 — 38 répondants — questionnaire à chaud',
     ...extra,
@@ -56,6 +58,8 @@ export function seed() {
       positionnement: ['Questionnaire de positionnement', 'Entretien préalable'],
       eval_pendant: ['Quiz', 'Exercices', 'Cas pratiques'], evaluation: ['QCM', 'Étude de cas', 'Projet', 'Soutenance du dossier BA devant le formateur'],
       criteres: 'Au moins 70 % au QCM final et un dossier BA validé sur la grille de compétences',
+      reconnaissance: 'RNCP', reconnaissance_code: 'RNCP35123', certificateur: 'Ministère du Travail', nature_action: 'Action de formation',
+      part_distance: '14 h sur 35 h (classes virtuelles)',
       document: 'Certificat de réalisation', satisfaction: ['À chaud (fin de formation)', 'À froid (3 mois après)', "Auprès de l'entreprise"],
       resultats_plan: 'Questionnaire à chaud dès la 1re session (février 2027). Taux de satisfaction et de réussite publiés après 3 sessions.',
     }, others: [{ titre: 'Outils utilisés', contenu: 'Jira, Confluence, draw.io (comptes fournis pendant la formation).' }] }),

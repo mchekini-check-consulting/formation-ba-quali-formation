@@ -68,8 +68,9 @@ describe('Formulaire de création / modification', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
     expect(await screen.findByRole('heading', { name: 'Il manque des informations pour Qualiopi' })).toBeTruthy()
     expect(screen.getByText('Vous pouvez compléter la formation maintenant, ou la valider quand même.')).toBeTruthy()
-    // 11 blocs, puis SCRUM-110 : « Aucun objectif pédagogique saisi » et « Aucune séquence dans le programme »
-    expect(within(screen.getByRole('dialog')).getAllByRole('listitem')).toHaveLength(13)
+    // 11 blocs (SCRUM-296 : avec « Type de reconnaissance non renseigné » sous le bloc « Reconnaissance et document
+    // remis »), puis SCRUM-110 : « Aucun objectif pédagogique saisi » et « Aucune séquence dans le programme »
+    expect(within(screen.getByRole('dialog')).getAllByRole('listitem')).toHaveLength(14)
     fireEvent.click(screen.getByRole('button', { name: 'Valider quand même' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/formations'))
     expect((await derniere()).statut).toBe('incomplete')

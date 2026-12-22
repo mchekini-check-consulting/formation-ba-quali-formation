@@ -555,6 +555,21 @@ button.db-card{cursor:pointer;transition:box-shadow .2s,transform .2s}button.db-
 .choice.round .box{border-radius:50%}
 .choice[aria-pressed="true"]{border-color:var(--brand);background:var(--brand-soft)}
 .choice[aria-pressed="true"] .box{background:var(--brand);border-color:var(--brand)}
+/* SCRUM-296 : choix unique en cartes (2 colonnes), encadré du code et du certificateur, message de « Enregistrer » */
+.cartes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.carte{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;row-gap:2px;align-items:start;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer}
+.carte input{margin:3px 0 0;accent-color:var(--brand)}
+.carte b{font-weight:600;font-size:calc(14 * var(--px-texte))}
+.carte small{grid-column:2;color:var(--ink-3);font-size:calc(13 * var(--px-texte))}
+.carte.on{border-color:var(--brand);background:var(--brand-soft)}
+.carte:has(input:focus-visible){outline:2px solid var(--brand);outline-offset:2px}
+.cartes.err .carte{border-color:var(--danger)}
+.mention{padding:6px 10px;border-radius:8px;background:var(--muted-soft);color:var(--ink-3);font-size:calc(13 * var(--px-texte))}
+.encadre{display:grid;gap:12px;padding:12px 14px;border-radius:12px;background:var(--muted-soft);margin-top:-8px}
+.encadre.deux{grid-template-columns:repeat(2,minmax(0,1fr))}
+.encadre .field{display:flex;flex-direction:column;gap:6px}
+.note.err{color:var(--danger);font-weight:600}
+.tile .tn small{display:block;font-weight:500;font-size:calc(13 * var(--px-texte));color:var(--ink-3)}
 .big{height:54px;font-size:calc(14.5 * var(--px-texte));border-width:2px;max-width:520px}
 textarea.inp{height:auto;padding:8px 12px;line-height:1.55;resize:vertical;border-width:1px;font-size:calc(14 * var(--px-texte))}
 .money{display:flex;max-width:320px;border:2px solid var(--line-strong);border-radius:12px;overflow:hidden;background:var(--surface)}
@@ -681,6 +696,7 @@ textarea.inp{height:auto;padding:8px 12px;line-height:1.55;resize:vertical;borde
   .steps li:not(.now) .sl{display:none}.steps li.now .bar{display:none}.steps .bar{min-width:10px}
   .wiz-foot{padding:10px 16px}.wiz-foot>.note{display:none}.wiz-foot .r{width:100%;justify-content:flex-end}
   .wiz-foot .r .note{margin-right:auto}
+  .wiz-foot>.note.err{display:block}.cartes,.encadre.deux{grid-template-columns:1fr}
 }
 @media (max-width:860px){
   .row{grid-template-columns:1fr auto;grid-template-areas:"t s" "p p" "n a"}
