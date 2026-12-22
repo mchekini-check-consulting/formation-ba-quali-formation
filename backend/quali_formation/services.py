@@ -20,6 +20,7 @@ from django.db.models.functions import Concat, Lower
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
+from quali_formation import objectifs as regles_objectifs
 from quali_formation.blocs import blocs_manquants
 from quali_formation.comparaison import meme_document
 from quali_formation.formulaire_import import (
@@ -97,24 +98,73 @@ def _prochaine_reference():
 
 
 def _remplacer_sequences(formation, sequences):
+    """Les séquences enregistrées, dans l'ordre (pour y relier les objectifs, SCRUM-110)."""
     formation.sequences.all().delete()
     Sequence.objects.bulk_create(
         Sequence(formation=formation, ordre=i, **s) for i, s in enumerate(sequences)
     )
+    return list(Sequence.objects.filter(formation=formation).order_by('ordre', 'id'))
 
 
-def _statut_demande(donnees, nb_sequences, action, forcer):
-    """Statut visé par l'enregistrement : Brouillon (RG02), ou Validée / Incomplète (RG01, RG13 à RG15)."""
+def _libelles_demandes(demandes):
+    """SCRUM-110 : objectifs envoyés par l'écran ; RG-110-3 : vides ignorés, doublon refusé."""
+    libelles = []
+    for libelle in (x.strip() for x in demandes):
+        if not libelle:
+            continue
+        if any(regles_objectifs.meme_objectif(libelle, o) for o in libelles):
+            raise ErreurMetier('OBJECTIF_EXISTANT', 'Cet objectif existe déjà.', objectif=libelle)
+        libelles.append(libelle)
+    return libelles
+
+
+def _positions_demandees(numero, lettres, libelles):
+    """Les objectifs cochés d'une séquence (lettres) ; lettre inconnue : 400."""
+    positions = set()
+    for lettre in lettres:
+        p = regles_objectifs.position(lettre)
+        if p is None or p >= len(libelles):
+            raise ErreurMetier('OBJECTIF_INCONNU', f'La séquence {numero} est reliée à un objectif qui n’existe pas ({lettre}).')
+        positions.add(p)
+    return sorted(positions)
+
+
+def _objectifs_demandes(donnees, sequences):
+    """SCRUM-110 : (libellés des objectifs dans l'ordre, positions des objectifs de chaque séquence). Sans liste
+    `objectifs` (ancien format), ils sont repris du texte du bloc Objectifs ; une séquence sans `objectifs` est reliée à
+    l'objectif égal à son « Objectif visé ». Retire `objectifs` des données de la formation et des séquences."""
+    demandes = donnees.pop('objectifs', None)
+    if demandes is None:
+        libelles = regles_objectifs.decouper(donnees['valeurs'].get('objectifs'))
+    else:
+        libelles = _libelles_demandes(demandes)
+    liens = []
+    for numero, sequence in enumerate(sequences, start=1):
+        lettres = sequence.pop('objectifs', None)
+        if lettres is None:
+            vise = str(sequence.get('objectif_vise') or '').strip().rstrip('.')
+            liens.append([i for i, o in enumerate(libelles) if vise and regles_objectifs.meme_objectif(o, vise)][:1])
+        else:
+            liens.append(_positions_demandees(numero, lettres, libelles))
+    return libelles, liens
+
+
+def _statut_demande(donnees, nb_sequences, action, forcer, manques_objectifs=()):
+    """Statut visé par l'enregistrement : Brouillon (RG02), ou Validée / Incomplète (RG01, RG13 à RG15). SCRUM-110
+    (RG-110-8) : les contrôles des objectifs et du programme comptent comme des manques."""
     if action != 'valider':
         return Statut.BROUILLON
     duree = donnees.get('duree_heures')
     if duree is None or duree <= 0 or not donnees.get('modalite'):
         raise ErreurMetier('BASE_INCOMPLETE', "Renseignez l'intitulé et une durée supérieure à 0.")
     manque = blocs_manquants(donnees['valeurs'], donnees['modalite'], nb_sequences)
-    if manque and not forcer:
-        raise ErreurMetier('BLOCS_MANQUANTS', f'{len(manque)} bloc(s) ne sont pas remplis.', 409,
-                           blocs=[b.id for b in manque])
-    return Statut.INCOMPLETE if manque else Statut.VALIDEE
+    incomplete = bool(manque or manques_objectifs)
+    if incomplete and not forcer:
+        message = (f'{len(manque)} bloc(s) ne sont pas remplis.' if manque
+                   else 'Des objectifs ou des séquences ne sont pas reliés.')
+        raise ErreurMetier('BLOCS_MANQUANTS', message, 409, blocs=[b.id for b in manque],
+                           objectifs=list(manques_objectifs))
+    return Statut.INCOMPLETE if incomplete else Statut.VALIDEE
 
 
 def formations_visibles(utilisateur):
@@ -148,6 +198,33 @@ def _verifier_intitule_unique(formation, donnees, utilisateur):
     cherche = _meme_intitule(donnees['intitule'])
     if any(_meme_intitule(i) == cherche for i in autres.values_list('intitule', flat=True)):
         raise ErreurMetier('INTITULE_EXISTANT', 'Une formation portant le même nom existe déjà.', 409)
+
+
+def _etat_objectifs(formation):
+    """SCRUM-110 : objectifs et liens enregistrés, au format de _objectifs_demandes (pour voir s'ils changent) ;
+    None pour une nouvelle formation."""
+    if formation is None:
+        return None
+    objectifs, par_sequence = regles_objectifs.lus(formation)
+    return [o.libelle for o in objectifs], par_sequence
+
+
+def _nouvelle_formation(utilisateur):
+    """Une nouvelle formation appartient au compte qui la crée ; centre et auteur : ceux du compte connecté, jamais des
+    valeurs saisies."""
+    formation = Formation(proprietaire=utilisateur)
+    if utilisateur is not None:
+        formation.organisme = utilisateur.organisme.raison_sociale if utilisateur.organisme else ''
+        formation.preparee_par = utilisateur.nom_complet
+    return formation
+
+
+def _historiser_enregistrement(formation, avant, apres, utilisateur):
+    """Création ou modification ; SCRUM-110 (RG-110-10) : une ligne de plus si les objectifs ou les liens des séquences
+    ont changé (`avant` : None pour une création)."""
+    _historiser(formation, Action.CREATION if avant is None else Action.MODIFICATION, utilisateur)
+    if avant is not None and avant != apres:
+        _historiser(formation, Action.OBJECTIFS, utilisateur)
 
 
 def _historiser(formation, action, utilisateur):
@@ -198,19 +275,21 @@ class FormationService:
         if not donnees['intitule'].strip():
             raise ErreurMetier('INTITULE_REQUIS', "L'intitulé est obligatoire.")
         sequences = donnees.pop('sequences')
+        # SCRUM-110 : objectifs un par un ; le texte du bloc Objectifs est recalculé (documents, questionnaires)
+        libelles, liens = _objectifs_demandes(donnees, sequences)
+        donnees['valeurs'] = {**donnees['valeurs'], 'objectifs': regles_objectifs.texte(libelles)}
+        alerte = regles_objectifs.alertes(libelles, liens)
 
-        statut = _statut_demande(donnees, len(sequences), action, forcer)
+        statut = _statut_demande(donnees, len(sequences), action, forcer,
+                                 regles_objectifs.manques_validation(alerte, len(sequences)))
         if not doublon_accepte:
             _verifier_intitule_unique(formation, donnees, utilisateur)
 
         with transaction.atomic():
             nouvelle = formation is None
+            avant = _etat_objectifs(formation)
             if nouvelle:
-                formation = Formation(proprietaire=utilisateur)
-                if utilisateur is not None:
-                    # Centre et auteur de la formation : ceux du compte connecté, jamais des valeurs saisies
-                    formation.organisme = utilisateur.organisme.raison_sociale if utilisateur.organisme else ''
-                    formation.preparee_par = utilisateur.nom_complet
+                formation = _nouvelle_formation(utilisateur)
             else:
                 formation.version += 1  # RG04
             for champ, valeur in donnees.items():
@@ -221,8 +300,8 @@ class FormationService:
                 _enregistrer_avec_reference(formation)
             else:
                 formation.save()
-            _remplacer_sequences(formation, sequences)
-            _historiser(formation, Action.CREATION if nouvelle else Action.MODIFICATION, utilisateur)
+            regles_objectifs.remplacer(formation, libelles, _remplacer_sequences(formation, sequences), liens)
+            _historiser_enregistrement(formation, avant, (libelles, liens), utilisateur)
         return formation
 
 

@@ -21,7 +21,7 @@ ANNEE = timezone.localdate().year
 # Réponses qui rendent les 12 blocs (hors programme) complets
 VALEURS_COMPLETES = {
     'public': ['Managers'], 'besoin': 'Animer une équipe', 'prerequis': 'Aucun',
-    'objectifs': 'Fixer des objectifs ; déléguer',
+    'objectifs': 'Fixer des objectifs',  # SCRUM-110 : relié à la séquence SEQUENCE (sinon Incomplète)
     'methodes': ['Exposés'], 'materiel': ['Salle équipée'], 'supports': ['Support de cours'],
     'formateurs': ['Thomas Martin'], 'assistance_dist': 'support@centre.fr',
     'acces': ['Formulaire'], 'delai': '15 jours', 'lieu': 'Lyon', 'contact': 'Camille',

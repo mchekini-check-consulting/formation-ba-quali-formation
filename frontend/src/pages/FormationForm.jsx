@@ -4,7 +4,7 @@ import { PageEnChargement } from '../components/ErreurChargement'
 import Icone from '../components/Icone'
 import { ConfirmDialog, Modal } from '../components/Modal'
 import { useToast } from '../components/toastContext'
-import { filled, fmt, frDate, hasProg, MOD_LBL, MOD_REQ, MODALITES, missingTiles, num, pluriel, SECTIONS, STATUS, TILES, tileDone, visibleQs } from '../formations/catalogue'
+import { filled, fmt, frDate, hasProg, manquesObjectifs, MOD_LBL, MOD_REQ, MODALITES, missingTiles, num, pluriel, SECTIONS, STATUS, TILES, tileDone, visibleQs } from '../formations/catalogue'
 import { compteConnecte } from '../compte/serviceCompte'
 import AssistantBloc from '../formations/AssistantBloc'
 import * as service from '../formations/donnees'
@@ -141,9 +141,25 @@ function texteChampsARemplir(n) {
     : <><b>{n} champ reste à remplir.</b> Il est signalé avec un cadre en pointillés.</>
 }
 
-// RG13 à RG15 : message affiché après la validation
-function messageValidation(f, nbManquants, edit) {
+// SCRUM-110 (RG-110-8) : ce que liste la pop-up « Valider » : les blocs manquants (sans Objectifs, ni Programme tant
+// qu'il n'est pas créé), puis « Aucun objectif », « Aucune séquence » et les objectifs ou séquences à relier
+function aCompleter(form, miss) {
+  const objectifs = manquesObjectifs(form.values), sansProgramme = !hasProg(form)
+  const aucuneSequence = sansProgramme ? [{ cible: 'programme', texte: 'Aucune séquence dans le programme' }] : []
+  return {
+    blocs: miss.filter((t) => t.id !== 'objectifs' && !(t.id === 'programme' && sansProgramme)),
+    lignes: [...objectifs.filter((x) => x.cible === 'objectifs'), ...aucuneSequence, ...objectifs.filter((x) => x.cible !== 'objectifs')],
+    nbObjectifs: objectifs.length,
+  }
+}
+
+// SCRUM-20 : tout est rempli sauf le programme (et rien à relier) : pop-up dédiée
+const seulLeProgrammeManque = (form, miss, nbObjectifs) => !hasProg(form) && miss.every((t) => t.id === 'programme') && nbObjectifs === 0
+
+// RG13 à RG15 : message affiché après la validation (SCRUM-110 : ou des objectifs et séquences à relier)
+function messageValidation(f, nbManquants, nbObjectifs, edit) {
   if (nbManquants) return `« ${f.title} » est enregistrée comme incomplète : ${nbManquants} ${pluriel(nbManquants, 'bloc')} à compléter pour Qualiopi.`
+  if (nbObjectifs) return `« ${f.title} » est enregistrée comme incomplète : des objectifs et des séquences sont à relier pour Qualiopi.`
   return edit ? `« ${f.title} » a été modifiée et validée.` : `« ${f.title} » est validée : toutes les informations Qualiopi sont renseignées.`
 }
 
@@ -171,6 +187,8 @@ function FormationForm() {
 
   const edit = !!form.id, vals = form.values
   const miss = missingTiles(form), doneN = TILES.length - miss.length, pct = Math.round((doneN / TILES.length) * 100)
+  // SCRUM-110 (RG-110-8) : la pop-up « Valider » liste aussi les objectifs et séquences à relier
+  const aValider = aCompleter(form, miss), incomplet = miss.length > 0 || aValider.nbObjectifs > 0
   const maj = (champs) => setForm((f) => ({ ...f, ...champs }))
   const majValeur = (k, v) => setForm((f) => ({ ...f, values: { ...f.values, [k]: v } }))
 
@@ -205,12 +223,12 @@ function FormationForm() {
     void persister('brouillon', (f) => `« ${f.title} » est enregistrée en brouillon.`)
   }
   // RG13 à RG15 : validée si tout est complet, sinon pop-up puis « Incomplète selon Qualiopi »
-  const terminerValidation = () => void persister(miss.length ? 'incomplete' : 'validee', (f) => messageValidation(f, miss.length, edit))
+  const terminerValidation = () => void persister(incomplet ? 'incomplete' : 'validee', (f) => messageValidation(f, miss.length, aValider.nbObjectifs, edit))
   const valider = () => {
     if (!baseOk()) { setErreurBase(true); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
-    // SCRUM-20 : seul le programme manque, pop-up dédiée ; sinon la liste des blocs manquants
-    if (!hasProg(form) && miss.every((t) => t.id === 'programme')) setDialogue({ type: 'sansProgramme' })
-    else if (miss.length) setDialogue({ type: 'valider' })
+    // SCRUM-20 : seul le programme manque, pop-up dédiée ; sinon la liste de ce qui manque (blocs, objectifs, séquences)
+    if (seulLeProgrammeManque(form, miss, aValider.nbObjectifs)) setDialogue({ type: 'sansProgramme' })
+    else if (incomplet) setDialogue({ type: 'valider' })
     else terminerValidation()
   }
   const creerProgramme = () => { setDialogue(null); ouvrirBloc(TILES.findIndex((t) => t.id === 'programme')) }
@@ -328,22 +346,29 @@ function FormationForm() {
 
       {assistant !== null && !dialogue && (
         <AssistantBloc form={form} index={assistant} progErr={progErr} onValeur={majValeur} onAller={allerBloc} onFermer={fermerAssistant}
-          onSequences={(modules) => majValeur('modules', modules)} />
+          onSequences={(modules) => majValeur('modules', modules)}
+          onObjectifs={(objectifs, modules) => setForm((f) => ({ ...f, values: { ...f.values, objectifs, modules } }))} />
       )}
 
       {dialogue?.type === 'autre' && <AutreInfoDialog onAnnuler={() => setDialogue(null)} onAjouter={(o) => { maj({ others: [...form.others, o] }); setDialogue(null) }} />}
 
-      {/* RG14 : liste des blocs manquants, « Compléter » ou « Valider quand même » */}
+      {/* RG14 : liste de ce qui manque, « Compléter » ou « Valider quand même » ; SCRUM-110 (RG-110-8) : objectifs et
+          séquences à relier, « Aucune séquence dans le programme » à la place du bloc Programme */}
       {dialogue?.type === 'valider' && (
         <Modal onFermer={() => setDialogue(null)} classeFond="ov-valid">
           <dialog open className="dialog dlg-warn" aria-modal="true" aria-labelledby="dv">
-            <div className="dw-head"><span className="dw-ic"><Icone nom="alert" taille={24} /></span><div><h2 id="dv">Votre formation n’est pas complète</h2><p>{miss.length} bloc{miss.length > 1 ? 's ne sont pas remplis' : ' n’est pas rempli'}.</p></div></div>
-            <div className="dw-alert" role="alert"><Icone nom="info" taille={20} /><span><b>Attention :</b> si vous validez maintenant, cette formation ne contiendra pas toutes les informations demandées lors de l’audit Qualiopi. Elle sera enregistrée avec le statut <b>« Incomplète »</b>.</span></div>
-            <p className="dw-lead">Blocs à compléter — cliquez sur un bloc pour le remplir :</p>
-            <ul className="misslist">
-              {miss.map((t) => (
+            <div className="dw-head"><span className="dw-ic"><Icone nom="alert" taille={24} /></span><div><h2 id="dv">Il manque des informations pour Qualiopi</h2><p>Vous pouvez compléter la formation maintenant, ou la valider quand même.</p></div></div>
+            <div className="dw-alert" role="alert"><Icone nom="info" taille={20} /><span>Si vous validez maintenant, la formation sera enregistrée avec le statut <b>« Incomplète selon Qualiopi »</b>.</span></div>
+            <p className="dw-lead">À compléter — cliquez sur une ligne pour la corriger :</p>
+            <ul className="misslist one">
+              {aValider.blocs.map((t) => (
                 <li key={t.id}><button type="button" className="mi" onClick={() => { setDialogue(null); ouvrirBloc(TILES.indexOf(t)) }}>
                   <span className="mi-ic"><Icone nom={t.id} taille={18} /></span><span className="mi-t">{nomBloc(t)}</span><span className="mi-go">Remplir <Icone nom="arrow" taille={14} epaisseur={2.4} /></span>
+                </button></li>
+              ))}
+              {aValider.lignes.map((x) => (
+                <li key={x.texte}><button type="button" className="mi" onClick={() => { setDialogue(null); ouvrirBloc(TILES.findIndex((t) => t.id === x.cible)) }}>
+                  <span className="mi-ic"><Icone nom="alert" taille={18} /></span><span className="mi-t">{x.texte}</span><span className="mi-go">Compléter <Icone nom="arrow" taille={14} epaisseur={2.4} /></span>
                 </button></li>
               ))}
             </ul>

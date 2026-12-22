@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 
 from rest_framework import serializers
 
+from quali_formation import objectifs as regles_objectifs
 from quali_formation.blocs import blocs_manquants
 from quali_formation.models import (
     Apprenant,
@@ -42,14 +43,34 @@ class ItemSerializer(serializers.ModelSerializer):
         return value or None
 
 
+class ObjectifsSequenceField(serializers.Field):
+    """SCRUM-110 (RG-110-6) : les objectifs d'une séquence par leurs lettres, ex. ["A", "C"] ; facultatif. Les lettres
+    sont contrôlées à l'enregistrement (FormationService.enregistrer), qui connaît la liste des objectifs."""
+
+    def __init__(self, **kwargs):
+        super().__init__(source='*', required=False, **kwargs)
+
+    def to_representation(self, sequence):
+        rang = {o.pk: i for i, o in enumerate(sequence.formation.objectifs.all())}
+        return [regles_objectifs.lettre(p) for p in sorted(rang[lien.objectif_id] for lien in sequence.liens_objectifs.all())]
+
+    def to_internal_value(self, data):
+        if not isinstance(data, list) or not all(isinstance(x, str) for x in data):
+            raise serializers.ValidationError('Liste de lettres attendue, par exemple ["A", "C"].')
+        return {'objectifs': data}
+
+
 class SequenceSerializer(serializers.ModelSerializer):
-    """RG18 : titre, durée, objectif, modalité, contenu, méthodes obligatoires ; supports et évaluation facultatifs."""
+    """RG18 : titre, durée, modalité, contenu, méthodes obligatoires ; supports et évaluation facultatifs. SCRUM-110 :
+    `objectifs` (lettres) remplace « Objectif visé », gardé facultatif pour les anciennes données."""
 
     duree_heures = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=0)
+    objectifs = ObjectifsSequenceField()
 
     class Meta:
         model = Sequence
-        fields = ('titre', 'duree_heures', 'objectif_vise', 'modalite', 'contenu', 'methodes_activites', 'supports', 'evaluation')
+        fields = ('titre', 'duree_heures', 'objectif_vise', 'objectifs', 'modalite', 'contenu', 'methodes_activites',
+                  'supports', 'evaluation')
         extra_kwargs: ClassVar = {'supports': {'required': False}, 'evaluation': {'required': False}}
 
 
@@ -66,8 +87,18 @@ class AutreInformationSerializer(serializers.Serializer):
     contenu = serializers.CharField(allow_blank=True, required=False, default='')
 
 
+class ObjectifSerializer(serializers.Serializer):
+    """SCRUM-110 : un objectif de la formation, sa lettre (RG-110-2) et les numéros des séquences qui le travaillent."""
+
+    id = serializers.IntegerField()
+    lettre = serializers.CharField()
+    libelle = serializers.CharField()
+    sequences = serializers.ListField(child=serializers.IntegerField())
+
+
 class FormationSerializer(serializers.ModelSerializer):
-    """Lecture : la formation avec son programme, ses sessions et les blocs Qualiopi manquants."""
+    """Lecture : la formation avec son programme, ses sessions, les blocs Qualiopi manquants et (SCRUM-110) ses objectifs
+    et les contrôles du programme."""
 
     sequences = SequenceSerializer(many=True, read_only=True)
     sessions = SessionSerializer(many=True, read_only=True)
@@ -76,12 +107,14 @@ class FormationSerializer(serializers.ModelSerializer):
     # enregistrées avec les anciennes valeurs du prototype ; à défaut de compte, la valeur enregistrée.
     organisme = serializers.SerializerMethodField()
     preparee_par = serializers.SerializerMethodField()
+    objectifs = serializers.SerializerMethodField()
+    alertes_objectifs = serializers.SerializerMethodField()
 
     class Meta:
         model = Formation
         fields = ('id', 'reference', 'version', 'intitule', 'duree_heures', 'modalite', 'statut', 'publication',
                   'organisme', 'preparee_par', 'valeurs', 'autres_informations', 'date_creation', 'date_mise_a_jour',
-                  'sequences', 'sessions', 'blocs_manquants')
+                  'sequences', 'sessions', 'blocs_manquants', 'objectifs', 'alertes_objectifs')
 
     def get_organisme(self, formation):
         centre = formation.proprietaire.organisme if formation.proprietaire else None
@@ -94,6 +127,16 @@ class FormationSerializer(serializers.ModelSerializer):
 
     def get_blocs_manquants(self, formation):
         return [b.id for b in blocs_manquants(formation.valeurs, formation.modalite, formation.sequences.count())]
+
+    def get_objectifs(self, formation):
+        objectifs, par_sequence = regles_objectifs.lus(formation)
+        return ObjectifSerializer([
+            {'id': o.pk, 'lettre': regles_objectifs.lettre(i), 'libelle': o.libelle,
+             'sequences': [n for n, positions in enumerate(par_sequence, start=1) if i in positions]}
+            for i, o in enumerate(objectifs)], many=True).data
+
+    def get_alertes_objectifs(self, formation):
+        return regles_objectifs.alertes_objectifs(formation)
 
 
 class FormationEcritureSerializer(serializers.Serializer):
@@ -109,6 +152,9 @@ class FormationEcritureSerializer(serializers.Serializer):
     valeurs = serializers.DictField(required=False, default=dict)
     autres_informations = AutreInformationSerializer(many=True, required=False, default=list)
     sequences = SequenceSerializer(many=True, required=False, default=list)
+    # SCRUM-110 : libellés des objectifs dans l'ordre (A, B, C…) ; absent : repris du texte `valeurs['objectifs']`
+    objectifs = serializers.ListField(child=serializers.CharField(max_length=500, allow_blank=True, trim_whitespace=True),
+                                      required=False)
 
 
 # ---- Sessions et planning (SCRUM-25) ----

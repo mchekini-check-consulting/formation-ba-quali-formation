@@ -75,7 +75,8 @@ class Sequence(models.Model):
     ordre = models.PositiveIntegerField(default=0)
     titre = models.CharField(max_length=255)
     duree_heures = models.DecimalField(max_digits=7, decimal_places=2)
-    objectif_vise = models.CharField(max_length=500)
+    # SCRUM-110 : plus saisi (remplacé par les liens vers les objectifs, SequenceObjectif) ; gardé pour les anciennes données
+    objectif_vise = models.CharField(max_length=500, blank=True, default='')
     modalite = models.CharField(max_length=25, choices=Modalite.choices)
     contenu = models.TextField()
     methodes_activites = models.TextField()
@@ -87,6 +88,32 @@ class Sequence(models.Model):
 
     def __str__(self):
         return self.titre
+
+
+class FormationObjectif(models.Model):
+    """Un objectif de la formation (SCRUM-110). La lettre n'est pas stockée : elle vient de l'ordre (RG-110-2)."""
+
+    formation = models.ForeignKey(Formation, on_delete=models.CASCADE, related_name='objectifs')
+    ordre = models.PositiveIntegerField(default=0)
+    libelle = models.CharField(max_length=500)
+
+    class Meta:
+        db_table = 'formation_objectif'
+        ordering = ('ordre', 'id')
+
+    def __str__(self):
+        return self.libelle
+
+
+class SequenceObjectif(models.Model):
+    """Lien entre une séquence et un objectif (SCRUM-110). Facultatif, plusieurs objectifs possibles (RG-110-6)."""
+
+    sequence = models.ForeignKey(Sequence, on_delete=models.CASCADE, related_name='liens_objectifs')
+    objectif = models.ForeignKey(FormationObjectif, on_delete=models.CASCADE, related_name='liens_sequences')
+
+    class Meta:
+        db_table = 'formation_sequence_objectif'
+        constraints = (models.UniqueConstraint(fields=('sequence', 'objectif'), name='sequence_objectif_unique'),)
 
 
 # SCRUM-206 : objet et texte standard des e-mails d'envoi (texte de la SCRUM-175) ; crochets remplacés à l'envoi
@@ -375,6 +402,7 @@ class FormationHistorique(models.Model):
         ARCHIVAGE = 'ARCHIVAGE', 'Archivage'
         RESTAURATION = 'RESTAURATION', 'Restauration'
         SUPPRESSION = 'SUPPRESSION', 'Suppression'
+        OBJECTIFS = 'OBJECTIFS', 'Objectifs et programme'  # SCRUM-110 (RG-110-10)
 
     formation = models.ForeignKey(Formation, on_delete=models.SET_NULL, null=True, blank=True, related_name='historique')
     reference = models.CharField(max_length=12)

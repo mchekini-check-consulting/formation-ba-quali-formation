@@ -141,7 +141,7 @@ def _lire(formation):
 
 def _formations(utilisateur):
     # Seulement les formations du compte connecté
-    return formations_visibles(utilisateur).prefetch_related('sequences', 'sessions')
+    return formations_visibles(utilisateur).prefetch_related('sequences__liens_objectifs', 'sessions', 'objectifs')
 
 
 def _trouver(utilisateur, pk):

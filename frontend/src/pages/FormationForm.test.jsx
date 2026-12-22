@@ -66,21 +66,42 @@ describe('Formulaire de création / modification', () => {
     saisir('Intitulé de la formation', 'Excel débutant')
     saisir('Durée (en heures)', '7')
     fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
-    expect(await screen.findByRole('heading', { name: 'Votre formation n’est pas complète' })).toBeTruthy()
-    expect(screen.getByText('13 blocs ne sont pas remplis.')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Il manque des informations pour Qualiopi' })).toBeTruthy()
+    expect(screen.getByText('Vous pouvez compléter la formation maintenant, ou la valider quand même.')).toBeTruthy()
+    // 11 blocs, puis SCRUM-110 : « Aucun objectif pédagogique saisi » et « Aucune séquence dans le programme »
+    expect(within(screen.getByRole('dialog')).getAllByRole('listitem')).toHaveLength(13)
     fireEvent.click(screen.getByRole('button', { name: 'Valider quand même' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/formations'))
     expect((await derniere()).statut).toBe('incomplete')
   })
 
-  it('la liste des blocs manquants signale « Programme non créé » (SCRUM-20)', async () => {
+  it('la liste signale « Aucun objectif pédagogique saisi » et « Aucune séquence dans le programme » (SCRUM-110)', async () => {
     await ouvrir('/formations/nouvelle')
     saisir('Intitulé de la formation', 'Excel débutant')
     saisir('Durée (en heures)', '7')
     fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
-    const blocs = within(await screen.findByRole('dialog')).getAllByRole('button', { name: /Remplir/ }).map((b) => b.querySelector('.mi-t').textContent)
-    expect(blocs).toContain('Programme non créé')
-    expect(blocs).not.toContain('Programme')
+    const lignes = within(await screen.findByRole('dialog')).getAllByRole('listitem').map((li) => li.querySelector('.mi-t').textContent)
+    expect(lignes.slice(-2)).toEqual(['Aucun objectif pédagogique saisi', 'Aucune séquence dans le programme'])
+    expect(lignes).not.toContain('Programme')
+    expect(lignes).not.toContain('Objectifs')
+    // « Compléter » ouvre le bloc concerné
+    fireEvent.click(screen.getByRole('button', { name: /Aucun objectif pédagogique saisi/ }))
+    expect(await screen.findByRole('heading', { level: 3, name: 'Objectifs pédagogiques' })).toBeTruthy()
+  })
+
+  it('signale les objectifs et séquences non reliés, puis enregistre « Incomplète » (SCRUM-110, RG-110-8)', async () => {
+    // « Excel avancé » (n° 2) est complète : on ajoute un objectif relié à aucune séquence
+    const f = await service.obtenirFormation(2)
+    await service.enregistrerFormation({ ...f, values: { ...f.values, objectifs: ['Créer un tableau croisé', 'Automatiser un rapport'], modules: [{ ...f.values.modules[0], objectifs: ['Créer un tableau croisé'] }, ...f.values.modules.slice(1).map((m) => ({ ...m, objectifs: [] }))] } }, 'validee')
+    const router = await ouvrir('/formations/2/modifier')
+    fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
+    const dialogue = await screen.findByRole('dialog')
+    const lignes = within(dialogue).getAllByRole('listitem').map((li) => li.querySelector('.mi-t').textContent)
+    expect(lignes[0]).toBe('L’objectif B n’est travaillé dans aucune séquence')
+    expect(lignes.slice(1).every((l) => /^La séquence \d+ n’est reliée à aucun objectif$/.test(l))).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Valider quand même' }))
+    await waitFor(() => expect(router.state.location.pathname).not.toBe('/formations/2/modifier'))
+    expect((await service.obtenirFormation(2)).statut).toBe('incomplete')
   })
 
   describe('tout est rempli sauf le programme (SCRUM-20)', () => {
@@ -93,7 +114,7 @@ describe('Formulaire de création / modification', () => {
       const router = await ouvrir('/formations/2/modifier')
       fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
       expect(await screen.findByRole('heading', { name: 'Le programme n’est pas encore créé' })).toBeTruthy()
-      expect(screen.queryByRole('heading', { name: 'Votre formation n’est pas complète' })).toBeNull()
+      expect(screen.queryByRole('heading', { name: 'Il manque des informations pour Qualiopi' })).toBeNull()
       return router
     }
 
@@ -222,12 +243,12 @@ describe('Formulaire de création / modification', () => {
     expect(screen.getByText('Champ 1 sur 12')).toBeTruthy()
     expect(screen.queryByRole('button', { name: '← Précédent' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Suivant →' }))
-    expect(screen.getByRole('heading', { level: 3, name: 'Objectifs' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 3, name: 'Objectifs pédagogiques' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Suivant →' }))
     expect(screen.getByRole('heading', { level: 3, name: 'Méthodes et moyens' })).toBeTruthy()
     expect(screen.getByText('Champ 3 sur 12')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '← Précédent' }))
-    expect(screen.getByRole('heading', { level: 3, name: 'Objectifs' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 3, name: 'Objectifs pédagogiques' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Évaluation et suivi/ }))
     expect(screen.getByText('Champ 8 sur 12')).toBeTruthy()
     for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Suivant →' }))

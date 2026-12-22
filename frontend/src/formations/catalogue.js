@@ -11,7 +11,8 @@ export const TILES = [
     { k: 'besoin', kind: 'area', label: 'Quel besoin professionnel la formation aide-t-elle à résoudre ?', ph: 'Ex. : managers nouvellement nommés qui doivent animer une équipe' },
     { k: 'prerequis', kind: 'area', label: 'Quels sont les prérequis ?', help: 'Écrivez « Aucun » s’il n’y en a pas.', ph: "Ex. : avoir suivi le niveau 1, ou 1 an d'expérience en encadrement" }] },
   { id: 'objectifs', title: 'Objectifs', hint: 'Ce que le stagiaire saura faire à la fin.', sec: 0, q: [
-    { k: 'objectifs', kind: 'area', label: 'Quels sont les objectifs opérationnels ?', help: 'Des actions observables et évaluables : identifier, appliquer, réaliser, analyser…', ph: "À l'issue de la formation, le stagiaire sera capable de…" }] },
+    // SCRUM-110 : objectifs ajoutés un par un (values.objectifs : liste de libellés ; l'ancien texte libre est encore lu)
+    { k: 'objectifs', kind: 'objectifs', label: 'Objectifs pédagogiques' }] },
   { id: 'programme', title: 'Programme', hint: 'Le déroulé de la formation, séquence par séquence. Chaque séquence est reliée à un objectif.', sec: 0, wide: true, q: [
     { k: 'modules', kind: 'modules', label: 'Séquences du programme', help: 'Les champs marqués * sont obligatoires pour chaque séquence.' }] },
   { id: 'methodes', title: 'Méthodes et moyens', hint: 'Comment vous formez et avec quels outils.', sec: 0, q: [
@@ -59,15 +60,62 @@ export const STATUS = { brouillon: ['Brouillon', 'st-brouillon'], incomplete: ['
 
 export const filled = (v) => Array.isArray(v) ? v.some((x) => String(x ?? '').trim() !== '') : String(v ?? '').trim() !== ''
 
-// RG18 : champs obligatoires d'une séquence
-export const MOD_REQ = ['seq', 'objectif', 'contenu', 'duree', 'modalite', 'activites']
-export const MOD_LBL = { seq: 'Titre de la séquence', duree: 'Durée', objectif: 'Objectif visé', modalite: 'Modalité', contenu: 'Contenu abordé', activites: 'Méthodes et activités' }
+// RG18 : champs obligatoires d'une séquence (SCRUM-110, RG-110-6 : les objectifs ne le sont plus)
+export const MOD_REQ = ['seq', 'contenu', 'duree', 'modalite', 'activites']
+export const MOD_LBL = { seq: 'Titre de la séquence', duree: 'Durée', modalite: 'Modalité', contenu: 'Contenu abordé', activites: 'Méthodes et activités' }
 export const modDone = (m) => MOD_REQ.every((k) => filled(m[k]))
 export const SEQ_MODES = ['Présentiel', 'Distanciel synchrone (classe virtuelle)', 'Distanciel asynchrone (e-learning)']
 export const SEQ_EVAL = ['Quiz', 'Exercice', 'Cas pratique', 'Mise en situation', 'Pas d’évaluation pour cette séquence']
 
-// RG19 : la liste des objectifs saisis dans le bloc Objectifs (un par ligne ou séparés par « ; »)
-export const objList = (v) => String(v.objectifs || '').split(/[\n;]/).map((x) => x.trim().replace(/\.$/, '')).filter(Boolean).map((x) => x[0].toUpperCase() + x.slice(1))
+// Les objectifs de la formation, dans l'ordre (SCRUM-110 : liste ; avant : texte, un par ligne ou séparés par « ; »)
+export const objList = (v) => (Array.isArray(v.objectifs)
+  ? v.objectifs.map((x) => String(x ?? '').trim()).filter(Boolean)
+  : String(v.objectifs || '').split(/[\n;]/).map((x) => x.trim().replace(/\.$/, '')).filter(Boolean).map((x) => x[0].toUpperCase() + x.slice(1)))
+
+// ---- SCRUM-110 : objectifs reliés au programme ----
+
+// RG-110-2 : lettre selon la position (A… Z, puis AA, AB…)
+export function lettre(i) {
+  let s = '', n = i + 1
+  while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26) }
+  return s
+}
+// RG-110-3 : majuscules et espaces en trop ignorés
+const normal = (x) => String(x ?? '').trim().split(/\s+/).join(' ').toLowerCase()
+export const memeObjectif = (a, b) => normal(a) === normal(b)
+// RG-110-5 : verbes difficiles à évaluer (conseil, non bloquant)
+export const VERBE_FLOU = /^(connaître|connaitre|comprendre|savoir)(\s|$)/i
+
+// Positions des objectifs d'une séquence : m.objectifs (libellés cochés), sinon l'ancien « Objectif visé »
+export function objectifsSequence(m, objs) {
+  if (Array.isArray(m.objectifs)) return objs.map((o, i) => (m.objectifs.some((x) => memeObjectif(x, o)) ? i : -1)).filter((i) => i >= 0)
+  const vise = String(m.objectif || '').trim().replace(/\.$/, '')
+  const i = vise ? objs.findIndex((o) => memeObjectif(o, vise)) : -1
+  return i >= 0 ? [i] : []
+}
+// Les séquences (numéros à partir de 1) qui travaillent l'objectif i
+export const sequencesObjectif = (i, v) => (v.modules || []).map((m, j) => (objectifsSequence(m, objList(v)).includes(i) ? j + 1 : 0)).filter(Boolean)
+// « 1 », « 1 et 3 », « 1, 2, 3 »
+export const listeNumeros = (n) => (n.length > 2 ? n.join(', ') : n.join(' et '))
+
+// RG-110-7 : contrôles du programme (même calcul que alertes() du backend, quali_formation/objectifs.py)
+export function controlesObjectifs(v) {
+  const objs = objList(v), liens = (v.modules || []).map((m) => objectifsSequence(m, objs))
+  return {
+    aucunObjectif: objs.length === 0,
+    objectifsSansSequence: objs.map((_, i) => i).filter((i) => !liens.some((l) => l.includes(i))).map(lettre),
+    sequencesSansObjectif: liens.map((l, j) => (l.length ? 0 : j + 1)).filter(Boolean),
+  }
+}
+// RG-110-8 : lignes de la pop-up « Valider » (comme le prototype et manques_validation() du backend) ;
+// `cible` : le bloc à ouvrir pour corriger
+export function manquesObjectifs(v) {
+  const c = controlesObjectifs(v), nbSeq = (v.modules || []).length, manques = []
+  if (c.aucunObjectif) manques.push({ cible: 'objectifs', texte: 'Aucun objectif pédagogique saisi' })
+  if (nbSeq) c.objectifsSansSequence.forEach((l) => manques.push({ cible: 'programme', texte: `L’objectif ${l} n’est travaillé dans aucune séquence` }))
+  if (!c.aucunObjectif) c.sequencesSansObjectif.forEach((n) => manques.push({ cible: 'programme', texte: `La séquence ${n} n’est reliée à aucun objectif` }))
+  return manques
+}
 
 // RG20 : modalité proposée pour une nouvelle séquence
 export const modaliteSequence = (modaliteFormation) => modaliteFormation === 'Distanciel' ? SEQ_MODES[1] : SEQ_MODES[0]
@@ -76,6 +124,7 @@ export const visibleQs = (t, v, f) => t.q.filter((q) => !q.showIf || q.showIf(v,
 
 export function qFilled(q, v) {
   if (q.kind === 'modules') { const m = v.modules || []; return m.length > 0 && m.every(modDone) }
+  if (q.kind === 'objectifs') return objList(v).length > 0 // RG-110-9 : au moins 1 objectif
   return filled(v[q.k])
 }
 
