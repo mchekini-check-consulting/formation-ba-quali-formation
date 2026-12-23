@@ -6,7 +6,8 @@ import ErreurChargement from '../components/ErreurChargement'
 import { EnTetePage } from '../components/EnTetePage'
 import { BoutonPresences } from '../emargement/PresencesApprenant'
 import OngletEntreprises from '../entreprises/OngletEntreprises'
-import { messageFichiersNonEnregistres } from '../formateurs/formateurs'
+import { TitreACompleter } from '../formateurs/FenetreTitreFormateur'
+import { messageFichiersNonEnregistres, sansTitre } from '../formateurs/formateurs'
 import '../formateurs/formateurs.css'
 import Icone from '../components/Icone'
 import { PanneauPartiePrenante } from '../sessions/PartiesPrenantes'
@@ -130,7 +131,8 @@ function Apprenants({ total, onTotal }) {
 }
 
 // Onglet Formateurs (SCRUM-119) : carte « Formateurs · N » (N : tous les formateurs du centre), « + Nouveau formateur »,
-// recherche par nom ou e-mail et une ligne par formateur (bulle, prénom et nom, e-mail, nombre de sessions)
+// recherche par nom ou e-mail et une ligne par formateur (bulle, prénom et nom, e-mail, nombre de sessions) ;
+// SCRUM-298 : titre ou qualité sous l'e-mail, sinon « Titre à compléter » et « Compléter »
 function Formateurs() {
   const [formateurs, setFormateurs] = useState(null)
   const [total, setTotal] = useState(null)
@@ -166,6 +168,8 @@ function Formateurs() {
     if (recherche) setRecherche('')
     else void charger('')
   }
+  // SCRUM-298 (RG4) : le titre complété remplace la ligne du formateur
+  const remplacer = (maj) => setFormateurs((liste) => liste.map((f) => (f.id === maj.id ? { ...f, ...maj } : f)))
   const lignes = formateurs && nouveau !== null
     ? [...formateurs.filter((f) => f.id === nouveau), ...formateurs.filter((f) => f.id !== nouveau)]
     : formateurs
@@ -202,7 +206,10 @@ function Formateurs() {
               <li key={f.id} className={`app-ligne frm-ligne${f.id === nouveau ? ' app-ligne-nouvelle' : ''}`}
                   aria-current={f.id === nouveau ? 'true' : undefined}>
                 <span className={classeBulle(f.id)} aria-hidden="true">{initiales(f)}</span>
-                <span className="app-col-nom"><b>{f.prenom} {f.nom}</b><small>{f.email}</small></span>
+                <span className="app-col-nom"><b>{f.prenom} {f.nom}</b><small>{f.email}</small>
+                  {!sansTitre(f) && <small className="frm-titre" title={f.specialites}>{f.specialites}</small>}</span>
+                {/* SCRUM-298 (RG3, RG5) : sans titre, pastille et « Compléter » */}
+                <span className="app-col frm-col-titre">{sansTitre(f) && <TitreACompleter formateur={f} onComplete={remplacer} />}</span>
                 <span className="app-col app-sessions">{texteSessions(f.nombre_sessions)}</span>
               </li>
             ))}

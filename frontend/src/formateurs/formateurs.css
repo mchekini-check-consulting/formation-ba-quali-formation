@@ -30,10 +30,17 @@
 .frm-retirer:focus-visible{outline:3px solid var(--c-actif-fond)}
 @media (max-width:560px){.frm-statuts{grid-template-columns:1fr}}
 
-/* Liste des formateurs : bulle, prénom et nom avec l'e-mail dessous, nombre de sessions */
-.app-ligne.frm-ligne{grid-template-columns:40px minmax(0,1fr) auto}
-@media (max-width:900px){.app-ligne.frm-ligne>.app-sessions{grid-column:3;grid-row:1}}
+/* Liste des formateurs : bulle, prénom et nom avec l'e-mail (SCRUM-298 : et le titre) dessous, « Titre à compléter »,
+   nombre de sessions */
+.app-ligne.frm-ligne{grid-template-columns:40px minmax(0,1fr) auto auto}
+@media (max-width:900px){.app-ligne.frm-ligne>.app-sessions{grid-column:4;grid-row:1}.app-ligne.frm-ligne>.frm-col-titre{grid-column:2/-1}}
 .app-bandeau-alerte{display:flex;align-items:flex-start;gap:10px;margin:0 0 16px;padding:12px 16px;border:1px solid var(--c-erreur-bordure,#FCA5A5);
   border-radius:12px;background:var(--c-erreur-fond,#FEF2F2);color:var(--c-erreur-texte,#991B1B);font-weight:600;font-size:calc(14 * var(--px-texte))}
 .app-bandeau-alerte>span{flex:1}
 .app-bandeau-alerte button{display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:50%;background:none;color:inherit;cursor:pointer}
+
+/* SCRUM-298 : formateur sans titre : pastille orange « Titre à compléter » et lien « Compléter » ; titre sous l'e-mail */
+.frm-pastille-titre{display:inline-flex;align-items:center;gap:5px;background:var(--c-pastille-orange-fond);color:var(--c-pastille-orange)}
+.frm-a-completer{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
+.frm-completer{padding:0;border:0;background:none;color:var(--c-principale,var(--brand-text));font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.frm-completer:focus-visible{outline:3px solid var(--c-actif-fond);outline-offset:2px}

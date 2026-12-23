@@ -5,7 +5,8 @@ import Modal from '../components/Modal'
 import { ConfirmerRetrait, MenuLigne } from './OngletApprenants'
 import PanneauFormateur from '../formateurs/PanneauFormateur'
 import { LienFormateur } from '../emargement/LienFormateur'
-import { messageFichiersNonEnregistres } from '../formateurs/formateurs'
+import { PastilleTitre, TitreACompleter } from '../formateurs/FenetreTitreFormateur'
+import { alerteTitres, messageFichiersNonEnregistres, sansTitre } from '../formateurs/formateurs'
 import { detailFormateur, filtrerFormateurs, intervient, periodeIntervention } from './regleFiche'
 import {
   ajouterFormateursSession, formateursSession, initiales, listerFormateurs, retirerFormateurSession,
@@ -114,6 +115,7 @@ export function PanneauAjout({ titreSession, sousTitre, affectes, onFermer, onAj
                       <label>
                         <span className={`ns-avatar oa-av oa-av${p.id % 6}`} aria-hidden="true">{initiales(p)}</span>
                         <span className="ns-nom"><b>{nomComplet(p)}</b><span>{detailFormateur(p)}</span></span>
+                        {sansTitre(p) && <PastilleTitre />}
                         <input type="checkbox" checked={choisis.includes(p.id)} onChange={() => basculer(p.id)} />
                       </label>
                     </li>
@@ -194,6 +196,9 @@ export function OngletFormateurs({ session, onModifie, lectureSeule = false, ajo
   }
   const { dates } = intervient(session)
   const periode = periodeIntervention(session)
+  // SCRUM-298 (RG7) : alerte non bloquante s'il manque des titres (pas pour une session annulée)
+  const alerte = lectureSeule ? null : alerteTitres(formateurs)
+  const remplacer = (maj) => setFormateurs((liste) => liste.map((f) => (f.id === maj.id ? { ...f, ...maj } : f)))
   return (
     <section className="ap-onglet" aria-labelledby="of-titre">
       <div className="ap-tete">
@@ -208,6 +213,9 @@ export function OngletFormateurs({ session, onModifie, lectureSeule = false, ajo
         )}
       </div>
       {message && <p className="oa-message" role="alert">{message}</p>}
+      {alerte && (
+        <div className="dw-alert of-alerte-titre" role="status"><Icone nom="alert" taille={20} /><span><b>{alerte.gras}</b>{alerte.suite}</span></div>
+      )}
       <ul className="of-liste" aria-label="Formateurs de la session">
         {formateurs.map((f) => (
           <li key={f.id} className="of-ligne">
@@ -216,6 +224,8 @@ export function OngletFormateurs({ session, onModifie, lectureSeule = false, ajo
               <span className="ap-textes"><b className="of-nom">{nomComplet(f).trim() || '—'}</b><span>{f.email || '—'}</span></span>
               <span className="of-intervient"><Icone nom="cal" taille={13} epaisseur={2.4} /><span className="ap-cache">Intervient : </span>{periode}</span>
             </div>
+            {/* SCRUM-298 (RG7) : pastille et « Compléter » (session annulée : la pastille seule) */}
+            {sansTitre(f) && (lectureSeule ? <PastilleTitre /> : <TitreACompleter formateur={f} onComplete={remplacer} />)}
             {/* « Renvoyer le lien », « Copier le lien » (émargement, gardés), un petit trait, puis « ⋯ » */}
             {/* SCRUM-32 : session annulée : ni lien d'émargement, ni retrait */}
             {!lectureSeule && (

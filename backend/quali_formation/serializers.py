@@ -268,10 +268,21 @@ class ApprenantCreationSerializer(PersonneCreationSerializer):
 MSG_NDA = 'Le NDA doit contenir 11 chiffres'
 
 
+MSG_TITRE_FORMATEUR = 'Indiquez le titre ou la qualité du formateur.'
+
+
+def _titre_formateur():
+    """SCRUM-298 (RG1, RG2) : « Titre ou qualité » (champ `specialites`), obligatoire, 255 caractères au plus, espaces
+    de début et de fin retirés."""
+    return serializers.CharField(max_length=255, trim_whitespace=True, error_messages={
+        'blank': MSG_TITRE_FORMATEUR, 'required': MSG_TITRE_FORMATEUR, 'null': MSG_TITRE_FORMATEUR})
+
+
 class FormateurCreationSerializer(PersonneCreationSerializer):
     """Écriture d'un formateur (SCRUM-26, complétée par SCRUM-119) : statut et NDA facultatifs ; le NDA, s'il est
-    renseigné, a 11 chiffres (espaces ignorés)."""
+    renseigné, a 11 chiffres (espaces ignorés). SCRUM-298 : titre ou qualité obligatoire."""
 
+    specialites = _titre_formateur()
     statut = serializers.ChoiceField(choices=Formateur.Statut.choices, required=False, allow_blank=True, default='')
     numero_nda = serializers.CharField(max_length=30, required=False, allow_blank=True, default='')
 
@@ -280,6 +291,12 @@ class FormateurCreationSerializer(PersonneCreationSerializer):
         if chiffres and not re.fullmatch(r'\d{11}', chiffres):
             raise serializers.ValidationError(MSG_NDA)
         return chiffres
+
+
+class TitreFormateurSerializer(serializers.Serializer):
+    """SCRUM-298 (RG4) : PATCH /formateurs/<id>/ : seulement le titre ou la qualité (les autres clés sont ignorées)."""
+
+    specialites = _titre_formateur()
 
 
 MSG_OBLIGATOIRE = 'Champ obligatoire'
@@ -404,11 +421,11 @@ class ApprenantInscritSerializer(serializers.ModelSerializer):
 
 
 class FormateurAffecteSerializer(serializers.ModelSerializer):
-    """SCRUM-180 : un formateur de la session (onglet Formateurs)."""
+    """SCRUM-180 : un formateur de la session (onglet Formateurs) ; SCRUM-298 : avec son titre ou sa qualité."""
 
     class Meta:
         model = Formateur
-        fields = ('id', 'prenom', 'nom', 'email', 'entreprise', 'statut')
+        fields = ('id', 'prenom', 'nom', 'email', 'entreprise', 'statut', 'specialites')
 
 
 class AjoutFormateursSerializer(serializers.Serializer):

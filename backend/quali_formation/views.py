@@ -78,6 +78,7 @@ from quali_formation.serializers import (
     SessionModificationSerializer,
     SessionPlanningSerializer,
     SessionSerializer,
+    TitreFormateurSerializer,
 )
 from quali_formation.services import (
     GARDER_SIGNATURE,
@@ -765,6 +766,20 @@ def formateurs(request, utilisateur):
     filtres = {'recherche': request.query_params.get('recherche', '')} if request.method == 'GET' else {}
     return _personnes(request, utilisateur, session_service.lister_formateurs, session_service.creer_formateur,
                       FormateurSerializer, FormateurCreationSerializer, **filtres)
+
+
+@api_view(["PATCH"])
+@_connexion_requise
+def formateur(request, utilisateur, pk):
+    """SCRUM-298 (RG4, RG9) : PATCH /formateurs/<id>/ {specialites} -> 200 le formateur ; les autres clés sont
+    ignorées ; 400 titre vide ou trop long, 401, 404 FORMATEUR_INTROUVABLE (absent ou d'un autre centre)."""
+    entree = TitreFormateurSerializer(data=request.data)
+    entree.is_valid(raise_exception=True)
+    try:
+        formateur_modifie = session_service.modifier_titre_formateur(utilisateur, pk, entree.validated_data['specialites'])
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response(FormateurSerializer(formateur_modifie).data)
 
 
 @api_view(["POST"])

@@ -128,7 +128,7 @@ class CreationFichesTests(TestCase):
         return self.poster('/apprenants/', prenom='Claire', nom='Martin', email=email, statut='PARTICULIER')
 
     def formateur(self, email):
-        return self.poster('/formateurs/', prenom='Marc', nom='Garnier', email=email)
+        return self.poster('/formateurs/', prenom='Marc', nom='Garnier', email=email, specialites='Formateur bureautique')
 
     def entreprise(self, **emails):
         return self.poster('/entreprises/', raison_sociale='SOCIETE DURAND', siret='389 456 123 00034',

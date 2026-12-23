@@ -95,6 +95,8 @@ urlpatterns = [
     path('sessions/<int:pk>/documents/<str:type_modele>/generer', views.generer_documents_session),
     path('sessions/<int:pk>/documents/<int:document>/pdf', views.pdf_document_session),
     path('formateurs/', views.formateurs),
+    # SCRUM-298 : PATCH /formateurs/<id>/ : titre ou qualité du formateur (seul champ modifiable pour l'instant)
+    path('formateurs/<int:pk>/', views.formateur),
     path('formateurs/<int:pk>/documents/', views.formateur_documents),
     path('apprenants/', views.apprenants),
     # Entreprises clientes du centre (SCRUM-112)

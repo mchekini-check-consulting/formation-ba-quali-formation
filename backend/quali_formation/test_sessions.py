@@ -201,13 +201,14 @@ class CreationFormateurTests(TestCase):
         self.compte = connecter(self.client)
 
     def poster(self, **corps):
+        corps = {'specialites': 'Consultante RH', **corps}  # SCRUM-298 : titre obligatoire
         return self.client.post('/formateurs/', corps, content_type='application/json')
 
     def test_cree_un_formateur_nettoye(self):
         reponse = self.poster(prenom=' Camille ', nom=' Leroy ', email='camille.leroy@exemple.fr')
         self.assertEqual(reponse.status_code, 201)
         self.assertEqual(reponse.json(), {'id': reponse.json()['id'], 'prenom': 'Camille', 'nom': 'Leroy',
-                                          'email': 'camille.leroy@exemple.fr', 'specialites': '', 'entreprise': '',
+                                          'email': 'camille.leroy@exemple.fr', 'specialites': 'Consultante RH', 'entreprise': '',
                                           'statut': '', 'numero_nda': '', 'nombre_sessions': 0})
         # Il est proposé à l'étape 2 de « Nouvelle session »
         self.assertIn('camille.leroy@exemple.fr', [f['email'] for f in self.client.get('/formateurs/').json()])
