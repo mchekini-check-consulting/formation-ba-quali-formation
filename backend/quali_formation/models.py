@@ -428,6 +428,7 @@ class TypeModele(models.TextChoices):
 
     PROGRAMME = 'PROGRAMME', 'Programme de la formation'
     CGV = 'CGV', 'Conditions générales de vente'
+    REGLEMENT = 'REGLEMENT', 'Règlement intérieur'  # SCRUM-297 : document d'information, sans signature
     CONVENTION = 'CONVENTION', 'Convention de formation'
     CONTRAT = 'CONTRAT', 'Contrat de formation'
     CONVOCATION = 'CONVOCATION', 'Convocation'

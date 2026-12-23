@@ -14,6 +14,7 @@ const SOURCES = { FORMATION: 'Modèle de la formation', GENERIQUE: 'Document typ
 // Documents d'un type au pluriel, avec l'accord de « généré » (fenêtre « Générer à nouveau ? »)
 const PLURIELS = {
   PROGRAMME: 'programmes déjà générés', CGV: 'CGV déjà générées', // SCRUM-245
+  REGLEMENT: 'règlements intérieurs déjà générés', // SCRUM-297
   CONVENTION: 'conventions déjà générées', CONTRAT: 'contrats déjà générés',
   CONVOCATION: 'convocations déjà générées', CONTRAT_SOUS_TRAITANCE: 'contrats de sous-traitance déjà générés', // RG-M01
   EMARGEMENT: 'feuilles d’émargement déjà générées',

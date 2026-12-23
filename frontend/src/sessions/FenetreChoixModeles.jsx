@@ -11,6 +11,7 @@ import { cleElement } from './regleEnvoi'
 // Éléments déjà dans l'étape 1 : cochés, grisés, « Déjà ajouté » (décision BA). « Ajouter à l’envoi » (désactivé sans
 // case cochée) rend les éléments cochés à `onAjouter` ; « Annuler » et la croix ferment sans rien ajouter.
 // SCRUM-202 : `unique` (fichier d'une ligne du plan type) : un seul élément peut être coché, bouton « Choisir ».
+// SCRUM-297 (RG7) : `conseille` : le document type conseillé pour cette ligne du plan type, étiquette « Conseillé ».
 // SCRUM-284 (maquettes 284_1 à 284_5) : même affichage que la Bibliothèque (rubriques, cartes avec miniature, navigation
 // par dossier avec « ← Retour » et fil d'Ariane « Mes modèles › … », « Sélectionner » sur chaque carte), limité au `type`
 // de l'onglet : DOCUMENT (documents types, documents de la formation de la session), QUESTIONNAIRE
@@ -80,13 +81,14 @@ function repere(e) {
 const texteSelection = (etat) => ({ deja: 'Déjà ajouté', coche: 'Sélectionné' }[etat] || 'Sélectionner')
 
 // Carte d'un modèle : miniature, nom, statut, puis la case « Sélectionner » / « Sélectionné » / « Déjà ajouté »
-function CarteChoix({ element: e, etat, onBasculer }) {
+function CarteChoix({ element: e, etat, onBasculer, conseille }) {
   return (
     <article className={`mod-modele cm-carte${etat ? ` cm-carte-${etat}` : ''}`} aria-label={e.nom}>
       <Miniature element={e} />
       <div className="mod-modele-corps">
         <span className={`mod-modele-nom mod-type-${repere(e)}`}>{e.nom}</span>
         {e.statut && <span className="mod-statut-pastille">{e.statut}</span>}
+        {conseille && <span className="mod-statut-pastille mod-conseille">Conseillé</span>}
         {/* Critère 13 (RG-S01) : seuls les documents qui ont une signature */}
         {e.aSigner && <span className="mod-statut-pastille mod-a-signer">À signer</span>}
         <label className="cm-selection">
@@ -138,7 +140,7 @@ function Accueil({ type, elements, onOuvrir }) {
 
 // Dossier ouvert : « ← Retour » (vers l'accueil ; sans accueil, `onAccueil` nul : ferme la fenêtre), fil d'Ariane
 // « Mes modèles › … », puis ses cartes
-function Dossier({ dossier, elements, etat, onBasculer, onAccueil, onFermer }) {
+function Dossier({ dossier, elements, etat, onBasculer, onAccueil, onFermer, conseille }) {
   const ouvert = DOSSIERS[dossier]
   const deFormation = dossier === 'formation'
   const titre = deFormation ? (elements.find(estDeFormation)?.dossier || 'Formation de la session') : ouvert.titre
@@ -161,7 +163,8 @@ function Dossier({ dossier, elements, etat, onBasculer, onAccueil, onFermer }) {
         : (
           <div className="mod-grille cm-grille">
             {affiches.map((e) => (
-              <CarteChoix key={cleElement(e)} element={e} etat={etat(e)} onBasculer={() => onBasculer(e)} />
+              <CarteChoix key={cleElement(e)} element={e} etat={etat(e)} onBasculer={() => onBasculer(e)}
+                          conseille={Boolean(conseille) && !estDeFormation(e) && e.reference === conseille} />
             ))}
           </div>
         )}
@@ -179,7 +182,7 @@ function texteBouton(unique, n) {
   return n ? `Ajouter à l’envoi (${n})` : 'Ajouter à l’envoi'
 }
 
-export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer, type = 'DOCUMENT', unique = false, sousTitre = null }) {
+export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer, type = 'DOCUMENT', unique = false, sousTitre = null, conseille = null }) {
   const elements = bibliotheque.filter(DU_TYPE[type])
   // Onglet Quiz sans quiz propre à la formation : pas d'accueil, directement les quiz (maquette 284_5)
   const accueil = type !== 'QUIZ' || elements.some(estDeFormation)
@@ -208,7 +211,7 @@ export function FenetreChoixModeles({ bibliotheque, choisis, onAjouter, onFermer
         </div>
         <div className="cm-corps">
           {dossier
-            ? <Dossier dossier={dossier} elements={elements} etat={etat} onBasculer={basculer}
+            ? <Dossier dossier={dossier} elements={elements} etat={etat} onBasculer={basculer} conseille={conseille}
                        onAccueil={accueil ? () => setDossier(null) : null} onFermer={onFermer} />
             : <Accueil type={type} elements={elements} onOuvrir={setDossier} />}
         </div>

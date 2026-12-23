@@ -62,9 +62,13 @@ export function FenetreChoixQuestionnaire({ nomEnvoi, questionnaires, onChoisir,
   )
 }
 
+// SCRUM-297 (RG7) : document type conseillé pour une ligne du plan type (code de la ligne -> type du document)
+const CONSEILLES = { REGLEMENT: 'REGLEMENT' }
+
 // Bouton « + Ajouter le document » (menu) ou « + Choisir un questionnaire » ; `onChoisi(element)` ; `onErreur(message)`
 // (fichier refusé, Bibliothèque illisible). `bibliotheque` : éléments déjà chargés, sinon chargés à la première ouverture.
-export function BoutonFichier({ session, attente, nomEnvoi, bibliotheque: fournie = null, onChoisi, onErreur, classe = '' }) {
+// `codePlan` : code de la ligne du plan type (étiquette « Conseillé » dans « Choisir dans mes modèles »).
+export function BoutonFichier({ session, attente, nomEnvoi, codePlan = null, bibliotheque: fournie = null, onChoisi, onErreur, classe = '' }) {
   const [menu, setMenu] = useState(false)
   const [fenetre, setFenetre] = useState(null) // 'modeles' ou 'questionnaires'
   const [bibliotheque, setBibliotheque] = useState(fournie)
@@ -131,6 +135,7 @@ export function BoutonFichier({ session, attente, nomEnvoi, bibliotheque: fourni
              onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; void importer(f) }} />
       {fenetre === 'modeles' && (
         <FenetreChoixModeles bibliotheque={liste} choisis={[]} type="DOCUMENT" unique sousTitre={`Pour l’envoi « ${nomEnvoi} » · un seul document`}
+                             conseille={CONSEILLES[codePlan] || null}
                              onAjouter={([e]) => choisirModele(e)} onFermer={() => setFenetre(null)} />
       )}
       {fenetre === 'questionnaires' && (
