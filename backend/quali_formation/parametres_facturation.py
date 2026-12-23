@@ -57,6 +57,15 @@ def _montant(montant):
     return texte.removesuffix('.00')
 
 
+CHOIX_INVALIDE = 'Choisissez une valeur de la liste.'
+
+
+def _trop_long(champ):
+    """Règle « texte trop long » d'un champ, d'après la taille de la colonne."""
+    longueur = _longueur(champ)
+    return champ, lambda v: len(v) > longueur, 'TROP_LONG', f'{longueur} caractères maximum'
+
+
 # Contrôles des champs saisis, dans l'ordre : (champ, refusé si…, code, message) ; un message par champ au plus.
 # Mêmes contrôles et mêmes messages que le prototype ; l'erreur ne reprend jamais la valeur saisie (RG8)
 REGLES = (
@@ -68,13 +77,14 @@ REGLES = (
      'Le BIC a 8 ou 11 caractères.'),
     ('tva_intracommunautaire', lambda v: v and not re.fullmatch(r'FR[0-9A-Z]{2}\d{9}', v), 'TVA_INVALIDE',
      'Format attendu : FR + 2 caractères + 9 chiffres.'),
-    *((champ, lambda v, champ=champ: len(v) > _longueur(champ), 'TROP_LONG', f'{_longueur(champ)} caractères maximum')
-      for champ in ('capital_social', 'rcs', 'penalites_retard')),
-    ('forme_juridique', lambda v: v and v not in Organisme.FormeJuridique.values, 'CHOIX_INVALIDE', 'Choisissez une valeur de la liste.'),
+    _trop_long('capital_social'),
+    _trop_long('rcs'),
+    _trop_long('penalites_retard'),
+    ('forme_juridique', lambda v: v and v not in Organisme.FormeJuridique.values, 'CHOIX_INVALIDE', CHOIX_INVALIDE),
     ('affichage_montants', lambda v: v not in Organisme.AffichageMontants.values, 'CHOIX_INVALIDE',
-     'Choisissez une valeur de la liste.'),
+     CHOIX_INVALIDE),
     ('delai_paiement', lambda v: v not in Organisme.DelaiPaiement.values, 'CHOIX_INVALIDE',
-     'Choisissez une valeur de la liste.'),
+     CHOIX_INVALIDE),
 )
 
 

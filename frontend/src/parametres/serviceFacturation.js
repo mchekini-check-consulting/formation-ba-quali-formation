@@ -38,9 +38,9 @@ export const lireEtatFacturation = () => appeler('etat/')
 
 // IBAN : format puis clé (modulo 97), comme le serveur
 export function ibanValide(valeur) {
-  const iban = valeur.replace(/\s/g, '').toUpperCase()
+  const iban = valeur.replaceAll(/\s/g, '').toUpperCase()
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban)) return false
-  const chiffres = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55))
+  const chiffres = (iban.slice(4) + iban.slice(0, 4)).replaceAll(/[A-Z]/g, (c) => String(c.codePointAt(0) - 55))
   let reste = 0
   for (const c of chiffres) reste = (reste * 10 + Number(c)) % 97
   return reste === 1
@@ -49,7 +49,7 @@ export function ibanValide(valeur) {
 // Mêmes contrôles et mêmes messages que le serveur : les erreurs sont signalées avant tout envoi
 export function erreursFacturation(p) {
   const erreurs = {}
-  const compact = (v) => (v || '').replace(/\s/g, '').toUpperCase()
+  const compact = (v) => (v || '').replaceAll(/\s/g, '').toUpperCase()
   if (!p.rcs.trim()) erreurs.rcs = 'Indiquez le RCS.'
   if (!p.iban.trim()) erreurs.iban = 'Indiquez l’IBAN.'
   else if (!ibanValide(p.iban)) erreurs.iban = 'IBAN invalide : vérifiez les chiffres.'
@@ -58,7 +58,7 @@ export function erreursFacturation(p) {
   if (compact(p.tva_intracommunautaire) && !/^FR[0-9A-Z]{2}\d{9}$/.test(compact(p.tva_intracommunautaire))) {
     erreurs.tva_intracommunautaire = 'Format attendu : FR + 2 caractères + 9 chiffres.'
   }
-  const indemnite = Number(String(p.indemnite_recouvrement).replace(',', '.').replace(/\s/g, ''))
+  const indemnite = Number(String(p.indemnite_recouvrement).replace(',', '.').replaceAll(/\s/g, ''))
   if (String(p.indemnite_recouvrement).trim() === '' || !Number.isFinite(indemnite) || indemnite < 0) {
     erreurs.indemnite_recouvrement = 'Indiquez un montant positif ou nul.'
   }

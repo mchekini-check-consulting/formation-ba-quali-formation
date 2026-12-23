@@ -40,7 +40,7 @@ function useEtats() {
       .catch(() => { if (actif) setConnecte(false) })
     lireEtatFacturation()
       .then((e) => { if (actif) setFacturation(Boolean(e?.complet)) })
-      .catch(() => {}) // état inconnu : « Modifier → »
+      .catch(() => { /* état inconnu : « Modifier → » */ })
     return () => { actif = false }
   }, [])
   return (rubrique) => {
