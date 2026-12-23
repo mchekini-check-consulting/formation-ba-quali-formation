@@ -25,7 +25,7 @@ function EtatYousign() {
     return <p className="sig-yousign sig-yousign-ok"><span className="sig-point" aria-hidden="true" />Yousign connecté · {environnement}</p>
   }
   return (
-    <p className="sig-yousign"><span className="sig-point" aria-hidden="true" />Yousign n’est pas encore connecté. <Link to="/parametres">Paramètres</Link></p>
+    <p className="sig-yousign"><span className="sig-point" aria-hidden="true" />Yousign n’est pas encore connecté. <Link to="/parametres/signature-electronique">Paramètres</Link></p>
   )
 }
 

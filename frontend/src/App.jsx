@@ -91,7 +91,9 @@ export const routes = [
       // Anciennes adresses /modeles/... : renvoi vers la même page de la Bibliothèque
       { path: '/modeles/*', element: <AncienneAdresseModeles /> },
       // Fonctionnalités du menu ou du profil pas encore développées (SCRUM-19)
-      { path: '/parametres', element: <Parametres /> }, // SCRUM-248 : connexion à Yousign
+      // Paramètres en rubriques (SCRUM-303) : /parametres ouvre « Identité du centre »
+      { path: '/parametres', element: <Parametres /> },
+      { path: '/parametres/:rubrique', element: <Parametres /> },
       { path: '/bientot-disponible/:code', element: <BientotDisponible /> },
       // Écran d'exemple de l'équipe (GET / POST /items)
       { path: '/items', element: <Items /> },
