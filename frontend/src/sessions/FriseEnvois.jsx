@@ -86,7 +86,7 @@ function QuoiEnvoi({ envoi, etat, incomplet, reponses, session, onOuvrir, onDest
     return (
       <p className="fe-quoi fe-quoi-attente">
         <b>{envoi.nom_plan}</b>
-        <BoutonFichier session={session} attente={attenteDe(envoi)} nomEnvoi={envoi.nom_plan} onErreur={onMessage} onChoisi={onChoisi} />
+        <BoutonFichier session={session} attente={attenteDe(envoi)} nomEnvoi={envoi.nom_plan} codePlan={envoi.code_plan} onErreur={onMessage} onChoisi={onChoisi} />
       </p>
     )
   }

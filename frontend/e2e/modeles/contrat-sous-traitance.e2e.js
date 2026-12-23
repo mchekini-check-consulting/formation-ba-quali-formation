@@ -14,7 +14,7 @@ test('contrat de sous-traitance à signer ; feuille d’émargement sans signatu
   await page.goto('/bibliotheque/documents-types')
 
   // CA10 : le contrat de sous-traitance est dans les Documents types, la feuille d'émargement y reste
-  await expect(page.locator('article.mod-modele')).toHaveCount(9)
+  await expect(page.locator('article.mod-modele')).toHaveCount(10) // SCRUM-297 : + le règlement intérieur
   await expect(page.getByRole('article', { name: 'Contrat de sous-traitance' })).toBeVisible()
   await expect(page.getByRole('article', { name: 'Feuille d\'émargement' })).toBeVisible()
 

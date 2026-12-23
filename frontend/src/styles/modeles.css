@@ -167,7 +167,7 @@
 .mod-type-convention,.mod-type-contrat,.mod-type-contrat_sous_traitance{--repere:#9333EA}
 .mod-type-convocation{--repere:#0284C7}
 /* SCRUM-245 (maquette SCRUM-245-1) */
-.mod-type-programme,.mod-type-cgv{--repere:#0284C7}
+.mod-type-programme,.mod-type-cgv,.mod-type-reglement{--repere:#0284C7}
 .mod-type-emargement,.mod-type-certificat{--repere:#9333EA}
 .mod-type-attestation{--repere:#DB2777}
 /* Statuts (RG4) : gris « Modèle d'origine », bleu « Personnalisé », vert « Mon document » */
@@ -453,6 +453,7 @@
 .sig-champ select{font:inherit;font-weight:400;padding:6px 8px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink)}
 .sig-avertissement{margin:0;padding:8px 10px;border-radius:8px;background:#FFF7ED;color:#9A3412;font-size:calc(14 * var(--px-texte))}
 .mod-a-signer{background:#E0F2FE;color:#0369A1}
+.mod-conseille{background:var(--brand-soft);color:var(--brand-text)} /* SCRUM-297 : « Conseillé » */
 .doc-sigz{margin-top:26px;padding-top:12px;border-top:1px dashed #cbd5e1;user-select:none}
 .doc-sigz-h{margin:0 0 10px;font-size:calc(12 * var(--px-texte));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#64748b}
 .doc-sigz-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
