@@ -19,9 +19,19 @@ ETIQUETTES = ('[Prénom]', '[Documents]', '[Formation]', '[Début]', '[Fin]', '[
 LONGUEUR_OBJET = Organisme._meta.get_field('objet_email').max_length
 
 
-def _texte(donnees, champ):
+def texte_saisi(donnees, champ):
+    """Valeur texte d'un champ du formulaire, sans espaces autour ; '' si absente ou si ce n'est pas du texte. Aussi
+    utilisée par les paramètres de facturation (SCRUM-299)."""
     valeur = donnees.get(champ) if isinstance(donnees, dict) else None
     return valeur.strip() if isinstance(valeur, str) else ''
+
+
+def centre_du_gestionnaire(utilisateur):
+    """Centre du compte connecté, s'il en est le gestionnaire ; 403 RESERVE_GESTIONNAIRE sinon. Aussi utilisé par les
+    paramètres de facturation (SCRUM-299)."""
+    if utilisateur.role != Utilisateur.Role.GESTIONNAIRE or utilisateur.organisme is None:
+        raise ErreurMetier('RESERVE_GESTIONNAIRE', 'Seul le gestionnaire du centre peut modifier ces paramètres.', 403)
+    return utilisateur.organisme
 
 
 def _erreur_email(email):
@@ -53,13 +63,6 @@ def _erreurs(valeurs):
 
 class ParametresEmailsService:
     @staticmethod
-    def _centre(utilisateur):
-        """Centre du compte connecté, s'il en est le gestionnaire ; 403 RESERVE_GESTIONNAIRE sinon."""
-        if utilisateur.role != Utilisateur.Role.GESTIONNAIRE or utilisateur.organisme is None:
-            raise ErreurMetier('RESERVE_GESTIONNAIRE', 'Seul le gestionnaire du centre peut modifier ces paramètres.', 403)
-        return utilisateur.organisme
-
-    @staticmethod
     def donnees(organisme):
         """{email_envoi, objet_email, texte_email, standard: {objet_email, texte_email}, etiquettes} : le texte standard sert
         au bouton « Rétablir le texte d'origine »."""
@@ -78,13 +81,13 @@ class ParametresEmailsService:
 
     def lire(self, utilisateur):
         """GET /organisme/emails/ : paramètres du centre (critère 1 : adresse vide, objet et texte standard au départ)."""
-        return self.donnees(self._centre(utilisateur))
+        return self.donnees(centre_du_gestionnaire(utilisateur))
 
     def enregistrer(self, utilisateur, donnees):
         """PUT /organisme/emails/ {email_envoi, objet_email, texte_email} : 400 (liste « erreurs ») si une information est
         invalide, rien n'est enregistré (critère 2)."""
-        organisme = self._centre(utilisateur)
-        valeurs = {champ: _texte(donnees, champ) for champ in ('email_envoi', 'objet_email', 'texte_email')}
+        organisme = centre_du_gestionnaire(utilisateur)
+        valeurs = {champ: texte_saisi(donnees, champ) for champ in ('email_envoi', 'objet_email', 'texte_email')}
         erreurs = _erreurs(valeurs)
         if erreurs:
             raise DonneesInvalides(erreurs)

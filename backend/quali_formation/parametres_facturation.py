@@ -6,8 +6,9 @@ journalisés : ni les messages d'erreur ni les exceptions ne reprennent leur val
 import re
 from decimal import Decimal, InvalidOperation
 
-from quali_formation.models import Organisme, Utilisateur
-from quali_formation.services import DonneesInvalides, ErreurMetier, _erreur_champ
+from quali_formation.models import Organisme
+from quali_formation.parametres_emails import centre_du_gestionnaire, texte_saisi
+from quali_formation.services import DonneesInvalides, _erreur_champ
 
 PENALITES_PAR_DEFAUT = '3 fois le taux d’intérêt légal'
 # Texte repris par la variable de document prix_taux_tva (documents_session.py)
@@ -16,18 +17,11 @@ REGIME_TVA_20 = 'TVA 20 %'
 
 TEXTES = ('forme_juridique', 'capital_social', 'rcs', 'tva_intracommunautaire', 'iban', 'bic', 'affichage_montants',
           'delai_paiement', 'penalites_retard')
-CHOIX = {'forme_juridique': Organisme.FormeJuridique, 'affichage_montants': Organisme.AffichageMontants,
-         'delai_paiement': Organisme.DelaiPaiement}
 INDEMNITE_MAX = Decimal('999999.99')  # DecimalField(8, 2)
 
 
 def _longueur(champ):
     return Organisme._meta.get_field(champ).max_length
-
-
-def _texte(donnees, champ):
-    valeur = donnees.get(champ) if isinstance(donnees, dict) else None
-    return valeur.strip() if isinstance(valeur, str) else ''
 
 
 def _compact(valeur):
@@ -63,28 +57,34 @@ def _montant(montant):
     return texte.removesuffix('.00')
 
 
+# Contrôles des champs saisis, dans l'ordre : (champ, refusé si…, code, message) ; un message par champ au plus.
+# Mêmes contrôles et mêmes messages que le prototype ; l'erreur ne reprend jamais la valeur saisie (RG8)
+REGLES = (
+    ('rcs', lambda v: not v, 'CHAMP_REQUIS', 'Indiquez le RCS.'),
+    ('iban', lambda v: not v, 'CHAMP_REQUIS', 'Indiquez l’IBAN.'),
+    ('iban', lambda v: not iban_valide(v), 'IBAN_INVALIDE', 'IBAN invalide : vérifiez les chiffres.'),
+    ('bic', lambda v: not v, 'CHAMP_REQUIS', 'Indiquez le BIC.'),
+    ('bic', lambda v: not re.fullmatch(r'[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?', v), 'BIC_INVALIDE',
+     'Le BIC a 8 ou 11 caractères.'),
+    ('tva_intracommunautaire', lambda v: v and not re.fullmatch(r'FR[0-9A-Z]{2}\d{9}', v), 'TVA_INVALIDE',
+     'Format attendu : FR + 2 caractères + 9 chiffres.'),
+    *((champ, lambda v, champ=champ: len(v) > _longueur(champ), 'TROP_LONG', f'{_longueur(champ)} caractères maximum')
+      for champ in ('capital_social', 'rcs', 'penalites_retard')),
+    ('forme_juridique', lambda v: v and v not in Organisme.FormeJuridique.values, 'CHOIX_INVALIDE', 'Choisissez une valeur de la liste.'),
+    ('affichage_montants', lambda v: v not in Organisme.AffichageMontants.values, 'CHOIX_INVALIDE',
+     'Choisissez une valeur de la liste.'),
+    ('delai_paiement', lambda v: v not in Organisme.DelaiPaiement.values, 'CHOIX_INVALIDE',
+     'Choisissez une valeur de la liste.'),
+)
+
+
 def _erreurs(valeurs, indemnite):
-    """Mêmes contrôles et mêmes messages que le prototype ; un message par champ."""
-    erreurs = []
-    if not valeurs['rcs']:
-        erreurs.append(_erreur_champ('rcs', 'CHAMP_REQUIS', 'Indiquez le RCS.'))
-    if not valeurs['iban']:
-        erreurs.append(_erreur_champ('iban', 'CHAMP_REQUIS', 'Indiquez l’IBAN.'))
-    elif not iban_valide(valeurs['iban']):
-        erreurs.append(_erreur_champ('iban', 'IBAN_INVALIDE', 'IBAN invalide : vérifiez les chiffres.'))
-    if not valeurs['bic']:
-        erreurs.append(_erreur_champ('bic', 'CHAMP_REQUIS', 'Indiquez le BIC.'))
-    elif not re.fullmatch(r'[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?', valeurs['bic']):
-        erreurs.append(_erreur_champ('bic', 'BIC_INVALIDE', 'Le BIC a 8 ou 11 caractères.'))
-    if valeurs['tva_intracommunautaire'] and not re.fullmatch(r'FR[0-9A-Z]{2}\d{9}', valeurs['tva_intracommunautaire']):
-        erreurs.append(_erreur_champ('tva_intracommunautaire', 'TVA_INVALIDE',
-                                     'Format attendu : FR + 2 caractères + 9 chiffres.'))
-    for champ in ('capital_social', 'rcs', 'penalites_retard'):
-        if len(valeurs[champ]) > _longueur(champ):
-            erreurs.append(_erreur_champ(champ, 'TROP_LONG', f'{_longueur(champ)} caractères maximum'))
-    for champ, choix in CHOIX.items():
-        if valeurs[champ] not in choix.values and not (champ == 'forme_juridique' and valeurs[champ] == ''):
-            erreurs.append(_erreur_champ(champ, 'CHOIX_INVALIDE', 'Choisissez une valeur de la liste.'))
+    """Première règle refusée de chaque champ, puis l'indemnité (nombre ≥ 0)."""
+    erreurs, signales = [], set()
+    for champ, refuse, code, message in REGLES:
+        if champ not in signales and refuse(valeurs[champ]):
+            signales.add(champ)
+            erreurs.append(_erreur_champ(champ, code, message))
     if indemnite is None:
         erreurs.append(_erreur_champ('indemnite_recouvrement', 'MONTANT_INVALIDE', 'Indiquez un montant positif ou nul.'))
     return erreurs
@@ -96,13 +96,6 @@ def facturation_complete(organisme):
 
 
 class ParametresFacturationService:
-    @staticmethod
-    def _centre(utilisateur):
-        """Centre du compte connecté, s'il en est le gestionnaire ; 403 RESERVE_GESTIONNAIRE sinon (RG8)."""
-        if utilisateur.role != Utilisateur.Role.GESTIONNAIRE or utilisateur.organisme is None:
-            raise ErreurMetier('RESERVE_GESTIONNAIRE', 'Seul le gestionnaire du centre peut modifier ces paramètres.', 403)
-        return utilisateur.organisme
-
     @staticmethod
     def donnees(organisme):
         """Tous les paramètres, plus complet et siren (9 premiers chiffres du SIRET, lecture seule). Pénalités vides :
@@ -123,13 +116,13 @@ class ParametresFacturationService:
 
     def lire(self, utilisateur):
         """GET /organisme/facturation/ : paramètres du centre."""
-        return self.donnees(self._centre(utilisateur))
+        return self.donnees(centre_du_gestionnaire(utilisateur))
 
     def enregistrer(self, utilisateur, donnees):
         """PUT /organisme/facturation/ : 400 (liste « erreurs ») si une information est invalide, rien n'est enregistré.
         regime_tva est calculé depuis exonere_tva."""
-        organisme = self._centre(utilisateur)
-        valeurs = {champ: _texte(donnees, champ) for champ in TEXTES}
+        organisme = centre_du_gestionnaire(utilisateur)
+        valeurs = {champ: texte_saisi(donnees, champ) for champ in TEXTES}
         for champ in ('iban', 'bic', 'tva_intracommunautaire'):
             valeurs[champ] = _compact(valeurs[champ])
         valeurs['penalites_retard'] = valeurs['penalites_retard'] or PENALITES_PAR_DEFAUT
