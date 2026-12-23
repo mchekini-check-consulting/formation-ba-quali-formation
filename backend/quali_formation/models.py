@@ -1,4 +1,5 @@
 from datetime import time
+from decimal import Decimal
 
 from django.db import models
 
@@ -173,6 +174,37 @@ class Organisme(models.Model):
     emargement_matin_fin = models.TimeField(default=time(12, 30))
     emargement_apres_midi_debut = models.TimeField(default=time(13, 30))
     emargement_apres_midi_fin = models.TimeField(default=time(17, 0))
+
+    # SCRUM-299 : paramètres de facturation (Paramètres › Facturation), réservés au gestionnaire. IBAN et BIC enregistrés
+    # sans espaces et en majuscules ; regime_tva (plus haut) est calculé depuis exonere_tva à l'enregistrement
+    class FormeJuridique(models.TextChoices):
+        SARL = 'SARL', 'SARL'
+        SAS = 'SAS', 'SAS'
+        SASU = 'SASU', 'SASU'
+        EURL = 'EURL', 'EURL'
+        EI = 'EI', 'EI'
+        ASSOCIATION = 'ASSOCIATION', 'Association'
+        AUTRE = 'AUTRE', 'Autre'
+
+    class AffichageMontants(models.TextChoices):
+        TTC = 'TTC', 'En TTC'
+        HT = 'HT', 'En HT'
+
+    class DelaiPaiement(models.TextChoices):
+        TRENTE_JOURS = '30', '30 jours'
+        QUARANTE_CINQ_JOURS = '45', '45 jours'
+        RECEPTION = 'RECEPTION', 'À réception'
+
+    forme_juridique = models.CharField(max_length=20, choices=FormeJuridique.choices, blank=True, default='')
+    capital_social = models.CharField(max_length=30, blank=True, default='')
+    rcs = models.CharField(max_length=100, blank=True, default='')
+    tva_intracommunautaire = models.CharField(max_length=20, blank=True, default='')
+    iban = models.CharField(max_length=34, blank=True, default='')
+    bic = models.CharField(max_length=11, blank=True, default='')
+    exonere_tva = models.BooleanField(default=True)
+    affichage_montants = models.CharField(max_length=3, choices=AffichageMontants.choices, default=AffichageMontants.TTC)
+    delai_paiement = models.CharField(max_length=10, choices=DelaiPaiement.choices, default=DelaiPaiement.TRENTE_JOURS)
+    indemnite_recouvrement = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal(40))
 
     class Meta:
         db_table = 'organisme'
