@@ -27,7 +27,7 @@ test('règlement intérieur : carte des documents types, « Conseillé » dans l
   await creerFormationBrouillon(page, 'Initiation au métier de Business Analyst')
   const [formation] = await (await page.request.get('/api/formations/')).json()
   const apprenant = await creer(page.request, '/apprenants/', { prenom: 'Paul', nom: 'Garnier', email: emailUnique('paul'), statut: 'PARTICULIER' })
-  const formateur = await creer(page.request, '/formateurs/', { prenom: 'Nadia', nom: 'Benali', email: emailUnique('nadia') })
+  const formateur = await creer(page.request, '/formateurs/', { specialites: 'Formateur certifié', prenom: 'Nadia', nom: 'Benali', email: emailUnique('nadia') })
   const session = await creer(page.request, '/sessions/', { formation: formation.id, date_debut: '2030-03-18', date_fin: '2030-03-19',
     duree_heures: '14', modalite: 'PRESENTIEL', lieu: 'Lyon', nombre_places: 8, formateurs: [formateur.id], apprenants: [apprenant.id] })
 
