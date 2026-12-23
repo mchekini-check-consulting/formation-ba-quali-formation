@@ -7,8 +7,8 @@ from quali_formation.services import modele_service
 from quali_formation.tests import connecter, connecter_existant
 
 Statut = ModeleGenerique.Statut
-TYPES = ['PROGRAMME', 'CGV', 'CONVENTION', 'CONTRAT', 'CONVOCATION', 'CONTRAT_SOUS_TRAITANCE', 'EMARGEMENT', 'ATTESTATION',
-         'CERTIFICAT']  # SCRUM-245, RG-M01
+TYPES = ['PROGRAMME', 'CGV', 'REGLEMENT', 'CONVENTION', 'CONTRAT', 'CONVOCATION', 'CONTRAT_SOUS_TRAITANCE', 'EMARGEMENT',
+         'ATTESTATION', 'CERTIFICAT']  # SCRUM-245, RG-M01, SCRUM-297
 
 
 class ConsulterModelesGeneriquesTests(TestCase):

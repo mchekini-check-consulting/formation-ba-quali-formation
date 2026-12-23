@@ -44,14 +44,15 @@ BLOC_CONDITIONNEL = re.compile(
 BALISES = re.compile(r'<[^>]+>')
 RETOUR_LIGNE = re.compile(r'<br\s*/?>')
 RETOUR_LIGNE_FINAL = re.compile(r'<br\s*/?>\s*$')  # le passage conditionnel commence une nouvelle ligne
-PREFIXES = {TypeModele.PROGRAMME: 'PRG', TypeModele.CGV: 'CGV', TypeModele.CONVENTION: 'CONV',
+PREFIXES = {TypeModele.PROGRAMME: 'PRG', TypeModele.CGV: 'CGV', TypeModele.REGLEMENT: 'RI', TypeModele.CONVENTION: 'CONV',
             TypeModele.CONTRAT: 'CTR', TypeModele.CONVOCATION: 'CVC', TypeModele.CONTRAT_SOUS_TRAITANCE: 'CST',
             TypeModele.EMARGEMENT: 'EMG',
             TypeModele.ATTESTATION: 'ATT', TypeModele.CERTIFICAT: 'CRT'}
 # SCRUM-245 : un seul document pour toute la session ; programme et CGV ne dépendent pas des apprenants (décision BA
 # du 30/11/2026 : générables même sans apprenant)
-PAR_SESSION = {TypeModele.PROGRAMME, TypeModele.CGV, TypeModele.EMARGEMENT}
-SANS_APPRENANT = {TypeModele.PROGRAMME, TypeModele.CGV, TypeModele.CONTRAT_SOUS_TRAITANCE}
+# SCRUM-297 : le règlement intérieur aussi (même contenu pour tous, décision BA du 22/12/2026)
+PAR_SESSION = {TypeModele.PROGRAMME, TypeModele.CGV, TypeModele.REGLEMENT, TypeModele.EMARGEMENT}
+SANS_APPRENANT = {TypeModele.PROGRAMME, TypeModele.CGV, TypeModele.REGLEMENT, TypeModele.CONTRAT_SOUS_TRAITANCE}
 # Variables dont la valeur est déjà du HTML (non échappée) : le tableau d'émargement ; SCRUM-110 : le programme détaillé
 # et la liste des objectifs
 VARIABLES_HTML = {'emargement_tableau', 'formation_programme_detaille', 'formation_objectifs_liste'}
