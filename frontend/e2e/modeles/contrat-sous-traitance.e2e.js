@@ -53,8 +53,8 @@ test('session : un contrat de sous-traitance pour le formateur externe seulement
   await creerCompteParApi(page.request)
   await creerFormationBrouillon(page, 'Excel intermédiaire')
   const [formation] = await (await page.request.get('/api/formations/')).json()
-  const salariee = await creer(page.request, '/formateurs/', { prenom: 'Claire', nom: 'Martin', email: emailUnique('salariee'), statut: 'SALARIE' })
-  const externe = await creer(page.request, '/formateurs/', { prenom: 'Nadia', nom: 'Benali', email: emailUnique('externe'),
+  const salariee = await creer(page.request, '/formateurs/', { specialites: 'Formateur certifié', prenom: 'Claire', nom: 'Martin', email: emailUnique('salariee'), statut: 'SALARIE' })
+  const externe = await creer(page.request, '/formateurs/', { specialites: 'Formateur certifié', prenom: 'Nadia', nom: 'Benali', email: emailUnique('externe'),
     statut: 'SOUS_TRAITANT', numero_nda: '11755555555' })
   const apprenant = await creer(page.request, '/apprenants/', { prenom: 'Camille', nom: 'Dupont', email: emailUnique('apprenant'), statut: 'INDEPENDANT' })
   const session = await creer(page.request, '/sessions/', {

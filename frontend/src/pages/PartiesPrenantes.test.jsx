@@ -28,6 +28,8 @@ function remplir({ prenom = 'Camille', nom = 'Leroy', email = 'camille.leroy@exe
   saisir('Prénom', prenom)
   saisir('Nom', nom)
   saisir('E-mail', email)
+  // Formateur : titre ou qualité obligatoire depuis SCRUM-298
+  if (screen.queryByLabelText(/^Titre ou qualité/)) saisir('Titre ou qualité', 'Consultante RH')
   // Apprenant : statut obligatoire depuis SCRUM-112
   const statut = screen.queryByRole('combobox', { name: /^Statut/ })
   if (statut) fireEvent.change(statut, { target: { value: 'PARTICULIER' } })
@@ -39,7 +41,7 @@ function remplir({ prenom = 'Camille', nom = 'Leroy', email = 'camille.leroy@exe
 const IDENTITE = { prenom: 'Camille', nom: 'Leroy', email: 'camille.leroy@exemple.fr' }
 describe.each([
   { us: 'SCRUM-26', type: 'formateur', titre: 'Nouveau formateur', chemin: '/formateurs/', le: null, id: 'frm',
-    corps: { ...IDENTITE, statut: '', numero_nda: '' } },
+    corps: { ...IDENTITE, statut: '', numero_nda: '', specialites: 'Consultante RH' } }, // SCRUM-298 : titre ou qualité
   { us: 'SCRUM-27', type: 'apprenant', titre: 'Nouvel apprenant', chemin: '/apprenants/', le: null, id: 'app',
     corps: { ...IDENTITE, telephone: '', statut: 'PARTICULIER', entreprise_id: null, poste: '' } },
 ])('$titre ($us)', ({ type, titre, chemin, le, id, corps }) => {

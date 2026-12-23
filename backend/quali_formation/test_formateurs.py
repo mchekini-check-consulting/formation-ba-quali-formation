@@ -35,7 +35,8 @@ class FormateursTests(TestCase):
         return reponse.json()
 
     def poster(self, **corps):
-        corps = {'prenom': 'Marc', 'nom': 'Garnier', 'email': 'marc.garnier@exemple.fr', **corps}
+        corps = {'prenom': 'Marc', 'nom': 'Garnier', 'email': 'marc.garnier@exemple.fr',
+                 'specialites': 'Formateur bureautique', **corps}  # SCRUM-298 : titre obligatoire
         return self.client.post('/formateurs/', corps, content_type='application/json')
 
     # ---- CA1 : triés par nom, avec e-mail et nombre de sessions ----

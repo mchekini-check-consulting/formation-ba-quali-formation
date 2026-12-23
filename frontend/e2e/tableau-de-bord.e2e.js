@@ -45,7 +45,7 @@ test('tableau de bord : période, graphique, Qualiopi et actions ; rien ne débo
   // Une session de 10 places, 1 inscrit, qui finit aujourd'hui : 10 %, « Nouveau » (rien le mois dernier), provisoire
   await creerFormationBrouillon(page, 'Excel intermédiaire')
   const [formation] = await (await page.request.get('/api/formations/')).json()
-  const formateur = await creer(page.request, '/formateurs/', { prenom: 'Nadia', nom: 'Benali', email: emailUnique('nadia') })
+  const formateur = await creer(page.request, '/formateurs/', { specialites: 'Formateur certifié', prenom: 'Nadia', nom: 'Benali', email: emailUnique('nadia') })
   const apprenant = await creer(page.request, '/apprenants/', { prenom: 'Paul', nom: 'Garnier', email: emailUnique('paul'), statut: 'PARTICULIER' })
   const session = await creer(page.request, '/sessions/', { formation: formation.id, date_debut: aujourdHui(), date_fin: aujourdHui(), duree_heures: '7',
     modalite: 'PRESENTIEL', lieu: 'Lyon', nombre_places: 10, formateurs: [formateur.id], apprenants: [apprenant.id] })

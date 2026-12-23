@@ -691,13 +691,26 @@ class SessionService:
                 message="La société {utilisateur.organisme.raison_sociale} a créé le formateur "
                         "n° {resultat.id} : création réussie",
                 message_echec="La société {utilisateur.organisme.raison_sociale} n'a pas pu créer de formateur")
-    def creer_formateur(self, utilisateur, prenom, nom, email, entreprise='', statut='', numero_nda=''):
+    def creer_formateur(self, utilisateur, prenom, nom, email, entreprise='', statut='', numero_nda='', specialites=''):
         """Enregistre un formateur du centre (SCRUM-26) ; il est ensuite proposé à l'étape 2 de « Nouvelle session ».
-        SCRUM-119 : statut facultatif ; le NDA n'est gardé que pour un sous-traitant."""
+        SCRUM-119 : statut facultatif ; le NDA n'est gardé que pour un sous-traitant. SCRUM-298 : titre ou qualité
+        (`specialites`, obligatoire à la saisie)."""
         if statut != Formateur.Statut.SOUS_TRAITANT:
             numero_nda = ''
         return Formateur.objects.create(organisme=_organisme_requis(utilisateur), prenom=prenom, nom=nom,
-                                        email=email, entreprise=entreprise, statut=statut, numero_nda=numero_nda)
+                                        email=email, entreprise=entreprise, statut=statut, numero_nda=numero_nda,
+                                        specialites=specialites)
+
+    def modifier_titre_formateur(self, utilisateur, formateur_id, specialites):
+        """SCRUM-298 (RG4, RG9) : complète le titre ou la qualité d'un formateur du centre ; 404 FORMATEUR_INTROUVABLE
+        s'il est absent ou d'un autre centre. Les documents déjà générés ne changent pas (RG8)."""
+        formateur = (Formateur.objects.filter(pk=formateur_id, organisme_id=utilisateur.organisme_id).first()
+                     if utilisateur.organisme_id else None)
+        if formateur is None:
+            raise ErreurMetier('FORMATEUR_INTROUVABLE', 'Formateur introuvable', 404)
+        formateur.specialites = specialites
+        formateur.save(update_fields=['specialites'])
+        return formateur
 
     def ajouter_document(self, utilisateur, formateur_id, type_document, fichier):
         """SCRUM-119 : enregistre un document (CV ou diplôme) d'un formateur du centre, appelé pour chaque fichier

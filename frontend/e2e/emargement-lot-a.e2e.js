@@ -21,7 +21,7 @@ test('lancer la demi-journée : signature du formateur, QR code, page de l’app
     apres_midi_debut: '00:00', apres_midi_fin: '23:59' }, 'put')
   await creerFormationBrouillon(page, 'Excel intermédiaire')
   const [formation] = await (await page.request.get('/api/formations/')).json()
-  const formateur = await creer(page.request, '/formateurs/', { prenom: 'Nadia', nom: 'Benali', email: emailUnique('nadia') })
+  const formateur = await creer(page.request, '/formateurs/', { specialites: 'Formateur certifié', prenom: 'Nadia', nom: 'Benali', email: emailUnique('nadia') })
   const apprenant = await creer(page.request, '/apprenants/', { prenom: 'Paul', nom: 'Garnier', email: emailUnique('paul'), statut: 'PARTICULIER' })
   const jour = aujourdHui()
   const session = await creer(page.request, '/sessions/', { formation: formation.id, date_debut: jour, date_fin: jour,

@@ -15,7 +15,7 @@ test('ajouter la signature au contrat d’une formation, puis l’envoyer', asyn
   await creerFormationBrouillon(page, 'Excel avancé')
   const [formation] = await (await page.request.get('/api/formations/')).json()
   const paul = await creer(page.request, '/apprenants/', { prenom: 'Paul', nom: 'Garnier', email: emailUnique('paul'), statut: 'PARTICULIER' })
-  const claire = await creer(page.request, '/formateurs/', { prenom: 'Claire', nom: 'Martin', email: emailUnique('claire') })
+  const claire = await creer(page.request, '/formateurs/', { specialites: 'Formateur certifié', prenom: 'Claire', nom: 'Martin', email: emailUnique('claire') })
   await creer(page.request, '/sessions/', { formation: formation.id, formateurs: [claire.id], date_debut: '2027-01-12',
     date_fin: '2027-01-13', duree_heures: '14', modalite: 'PRESENTIEL', lieu: 'Lyon', nombre_places: 8, apprenants: [paul.id] })
   // Copie du contrat pour la formation, faite avant toute signature

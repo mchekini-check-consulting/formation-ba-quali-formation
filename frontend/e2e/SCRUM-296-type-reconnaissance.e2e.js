@@ -53,7 +53,7 @@ test('reconnaissance RNCP en Mixte : bloc, fiche et documents de la session', as
 
   // CA7 : programme et contrat d'une session de cette formation
   const apprenant = await creer(page.request, '/apprenants/', { prenom: 'Camille', nom: 'Dupont', email: emailUnique('apprenant'), statut: 'INDEPENDANT' })
-  const formateur = await creer(page.request, '/formateurs/', { prenom: 'Nadia', nom: 'Benali', email: emailUnique('formatrice') })
+  const formateur = await creer(page.request, '/formateurs/', { specialites: 'Formateur certifié', prenom: 'Nadia', nom: 'Benali', email: emailUnique('formatrice') })
   const session = await creer(page.request, '/sessions/', {
     formation: formation.id, date_debut: '2027-01-12', date_fin: '2027-01-12', duree_heures: '7', modalite: 'MIXTE',
     lieu: 'Lyon', lien_classe_virtuelle: 'https://visio.exemple.fr/ba', nombre_places: 8, formateurs: [formateur.id], apprenants: [apprenant.id],
