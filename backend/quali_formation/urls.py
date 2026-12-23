@@ -106,6 +106,8 @@ urlpatterns = [
     path('organisme/', views.organisme),
     path('organisme/emails/', views.parametres_emails),  # SCRUM-206 : e-mails d'envoi du centre (Paramètres)
     path('organisme/emails/etat/', views.etat_parametres_emails),  # SCRUM-206 : adresse renseignée ? (onglet Documents)
+    path('organisme/facturation/', views.parametres_facturation),  # SCRUM-299 : paramètres de facturation (Paramètres)
+    path('organisme/facturation/etat/', views.etat_parametres_facturation),  # SCRUM-299 : IBAN, BIC et RCS remplis ?
     path('reponses/<str:lien>/', views.reponse_questionnaire),  # SCRUM-204 : page publique de réponse, sans connexion
     # Recherche d'une entreprise par SIRET (service partagé : SCRUM-221, puis SCRUM-113)
     path('entreprises/<siret:siret>/', views.entreprise),

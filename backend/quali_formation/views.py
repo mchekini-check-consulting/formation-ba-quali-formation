@@ -45,6 +45,7 @@ from quali_formation.logging.middleware import DEJA_ECRIT
 from quali_formation.models import Utilisateur
 from quali_formation.notifications import notification_service
 from quali_formation.parametres_emails import parametres_emails_service
+from quali_formation.parametres_facturation import parametres_facturation_service
 from quali_formation.plan_type import plan_type_service
 from quali_formation.questionnaires_session import questionnaires_session_service
 from quali_formation.reponses import reponse_service
@@ -1411,6 +1412,33 @@ def etat_parametres_emails(request, utilisateur):
     """GET /organisme/emails/etat/ : {adresse_renseignee, gestionnaire}, pour tout compte du centre (onglet Documents,
     SCRUM-206 critère 6) ; 401 NON_CONNECTE."""
     return Response(parametres_emails_service.etat(utilisateur))
+
+
+# ---- Paramètres : facturation du centre (SCRUM-299) ----
+
+@api_view(["GET", "PUT"])
+@_connexion_requise
+def parametres_facturation(request, utilisateur):
+    """GET /organisme/facturation/ : identité légale, banque, TVA, affichage des montants, valeurs par défaut, complet et
+    siren ; PUT : 200 paramètres enregistrés, 400 information invalide (liste « erreurs », rien n'est enregistré).
+    403 RESERVE_GESTIONNAIRE pour un compte qui n'est pas gestionnaire du centre ; 401 NON_CONNECTE. Pas de log métier :
+    l'IBAN et le BIC n'apparaissent jamais dans les journaux."""
+    try:
+        if request.method == "PUT":
+            return Response(parametres_facturation_service.enregistrer(utilisateur, request.data))
+        return Response(parametres_facturation_service.lire(utilisateur))
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def etat_parametres_facturation(request, utilisateur):
+    """GET /organisme/facturation/etat/ : {complet} (IBAN, BIC et RCS remplis), pour tout compte du centre (tuile des
+    Paramètres ; SCRUM-290 : envoi d'une facture) ; 401 NON_CONNECTE."""
+    return Response(parametres_facturation_service.etat(utilisateur))
 
 
 # ---- Signature électronique : connexion à Yousign (SCRUM-248) ----

@@ -1,11 +1,12 @@
 import { CarteEmargement } from '../emargement/CarteEmargement'
 import { CarteEmails } from './CarteEmails'
+import { CarteFacturation } from './CarteFacturation'
 import { CarteYousign } from './CarteYousign'
 import { CarteProfil } from './CarteProfil'
 
 // SCRUM-303 : rubriques de la page Paramètres, dans l'ordre des tuiles de l'accueil (maquette SCRUM-303).
-// Une rubrique sans `composant` affiche la carte « Bientôt disponible » : les US suivantes (SCRUM-299 Facturation,
-// SCRUM-304 Identité, Contacts, Conditions de vente) n'ont qu'à brancher leur composant et l'état de leur tuile.
+// Une rubrique sans `composant` affiche la carte « Bientôt disponible » : les US suivantes (SCRUM-304 Identité,
+// Contacts, Conditions de vente) n'ont qu'à brancher leur composant et l'état de leur tuile.
 // `motsCles` : mots trouvés par la recherche de l'accueil, en plus du titre et de la description.
 // `gestionnaire` : rubrique réservée au gestionnaire du centre, tuile cachée pour les autres comptes.
 export const GROUPES = ['Organisme', 'Fonctionnement', 'Intégrations', 'Mon compte']
@@ -19,10 +20,11 @@ export const RUBRIQUES = [
     description: 'Représentant légal, coordonnées, référent handicap',
     motsCles: ['téléphone', 'e-mail', 'fonction', 'contact des stagiaires', 'qualiopi'],
     phrase: 'Les personnes et adresses à indiquer dans vos documents (exigences Qualiopi : référent handicap, contact des stagiaires).' },
-  { id: 'facturation', groupe: 'Organisme', libelle: 'Facturation', icone: 'tarif',
+  { id: 'facturation', groupe: 'Organisme', libelle: 'Facturation', icone: 'tarif', gestionnaire: true,
     description: 'Identité légale, banque, TVA, affichage des montants',
-    motsCles: ['iban', 'bic', 'rcs', 'facture', 'numérotation', 'échéance', 'pénalités', 'ht', 'ttc'],
-    phrase: 'Identité légale, banque, TVA et valeurs par défaut de vos factures.' },
+    motsCles: ['iban', 'bic', 'rcs', 'facture', 'numérotation', 'échéance', 'pénalités', 'ht', 'ttc', 'tva', 'capital',
+      'forme juridique', 'banque', 'délai', 'indemnité'],
+    phrase: 'Identité légale, banque, TVA et valeurs par défaut de vos factures.', composant: CarteFacturation },
   { id: 'conditions-de-vente', groupe: 'Organisme', libelle: 'Conditions de vente', icone: 'doc',
     description: 'Annulation, dédit, abandon, médiateur, tribunal',
     motsCles: ['cgv', 'conditions générales', 'contrat', 'remboursement'],

@@ -6,6 +6,7 @@ import { compteConnecte } from '../compte/serviceCompte'
 import { EnTetePage } from '../components/EnTetePage'
 import Icone from '../components/Icone'
 import { adresseRubrique, correspond, GROUPES, RUBRIQUES, texteACompleter } from './rubriques'
+import { lireEtatFacturation } from './serviceFacturation'
 import { lireConnexionYousign } from './serviceYousign'
 
 // État en bas d'une tuile (SCRUM-303) : à compléter (orange), complet ou connecté (vert), « Bientôt » (violet),
@@ -28,20 +29,27 @@ function CarteBientot({ icone }) {
   )
 }
 
-// États connus dans cette US : la connexion à Yousign et « Mon profil » (Bientôt)
+// États connus : la connexion à Yousign, la facturation complète (SCRUM-299 : IBAN, BIC et RCS) et « Mon profil » (Bientôt)
 function useEtats() {
   const [connecte, setConnecte] = useState(null) // null : connexion pas encore lue
+  const [facturation, setFacturation] = useState(null) // null : état pas encore lu
   useEffect(() => {
     let actif = true
     lireConnexionYousign()
       .then((c) => { if (actif) setConnecte(Boolean(c?.connecte)) })
       .catch(() => { if (actif) setConnecte(false) })
+    lireEtatFacturation()
+      .then((e) => { if (actif) setFacturation(Boolean(e?.complet)) })
+      .catch(() => {}) // état inconnu : « Modifier → »
     return () => { actif = false }
   }, [])
   return (rubrique) => {
     if (rubrique.bientot) return { type: 'bientot' }
     if (rubrique.id === 'signature-electronique' && connecte !== null) {
       return connecte ? { type: 'ok', texte: 'Connecté' } : { type: 'a-completer', texte: 'Non connecté' }
+    }
+    if (rubrique.id === 'facturation' && facturation !== null) {
+      return facturation ? { type: 'ok', texte: 'Complet' } : { type: 'a-completer', texte: 'IBAN, BIC ou RCS à compléter' }
     }
     return null
   }
@@ -107,7 +115,8 @@ function Rubrique({ rubrique }) {
 }
 
 // Page Paramètres (menu de gauche et menu du profil, SCRUM-303) : accueil en tuiles sur /parametres, une adresse par
-// rubrique ; une rubrique inconnue revient à l'accueil. « E-mails » est réservée au gestionnaire (SCRUM-206).
+// rubrique ; une rubrique inconnue revient à l'accueil. « E-mails » (SCRUM-206) et « Facturation » (SCRUM-299) sont
+// réservées au gestionnaire.
 function Parametres() {
   const { rubrique: id } = useParams()
   const [gestionnaire, setGestionnaire] = useState(null) // null : compte pas encore lu

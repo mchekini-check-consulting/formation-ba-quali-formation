@@ -14,9 +14,10 @@ const CONNEXION = { connecte: true, environnement: 'Sandbox', adresse_api: 'http
 const ok = (json, status = 200) => ({ ok: status < 400, status, json: async () => json })
 
 function simulerBackend({ connexion = CONNEXION, test = { statut: 'REUSSI', motif: null, date: '2026-12-02T14:05:00Z' },
-  lecture = null, role } = {}) {
+  lecture = null, role, facturation = ok({ complet: false }) } = {}) {
   const fetchMock = vi.fn(async (url, options = {}) => {
     if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr', role })
+    if (url.endsWith('/organisme/facturation/etat/')) return facturation
     if (url.endsWith('/yousign/test') && options.method === 'POST') return typeof test === 'function' ? test() : ok(test)
     if (url.endsWith('/yousign/')) return lecture || ok(connexion)
     return ok([])
@@ -227,12 +228,36 @@ describe('Paramètres : accueil en tuiles et rubriques (SCRUM-303)', () => {
     expect(router.state.location.pathname).toBe('/parametres')
   })
 
-  it('un compte qui n’est pas gestionnaire ne voit pas la tuile E-mails', async () => {
+  it('un compte qui n’est pas gestionnaire ne voit pas les tuiles E-mails et Facturation (SCRUM-299)', async () => {
     const { fetchMock } = ouvrir('/parametres', { role: 'UTILISATEUR' })
     await screen.findByRole('link', { name: /^Émargement/ })
     await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => u.endsWith('/auth/moi'))).toBe(true))
     expect(screen.queryByRole('link', { name: /^E-mails/ })).toBeNull()
     expect(titresTuiles()).not.toContain('E-mails')
+    expect(titresTuiles()).not.toContain('Facturation')
+    fireEvent.change(recherche(), { target: { value: 'iban' } })
+    expect(titresTuiles()).toEqual([])
+  })
+
+  it('un compte qui n’est pas gestionnaire qui ouvre /parametres/facturation revient à l’accueil', async () => {
+    const { router } = ouvrir('/parametres/facturation', { role: 'UTILISATEUR' })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/parametres'))
+    expect(await screen.findByRole('searchbox', { name: 'Rechercher un réglage' })).toBeTruthy()
+  })
+
+  it('tuile Facturation (SCRUM-299) : « ● IBAN, BIC ou RCS à compléter » puis « ✓ Complet »', async () => {
+    ouvrir('/parametres', { role: 'GESTIONNAIRE' })
+    await waitFor(() => expect(tuile('Facturation').textContent).toContain('● IBAN, BIC ou RCS à compléter'))
+    expect(tuile('Facturation').querySelector('.par-etat-alerte')).toBeTruthy()
+    cleanup()
+    ouvrir('/parametres', { role: 'GESTIONNAIRE', facturation: ok({ complet: true }) })
+    await waitFor(() => expect(tuile('Facturation').textContent).toContain('✓ Complet'))
+    expect(tuile('Facturation').querySelector('.par-etat-ok')).toBeTruthy()
+    cleanup()
+    ouvrir('/parametres', { role: 'GESTIONNAIRE', facturation: ok({}, 500) })
+    await screen.findByRole('link', { name: /^Facturation/ })
+    await waitFor(() => expect(tuile('Signature électronique').textContent).toContain('✓ Connecté'))
+    expect(tuile('Facturation').textContent).toContain('Modifier →') // état inconnu
   })
 
   it('tuile Signature électronique : « ✓ Connecté » ou « ● Non connecté »', async () => {
@@ -249,9 +274,9 @@ describe('Paramètres : accueil en tuiles et rubriques (SCRUM-303)', () => {
   })
 
   it('rubriques à venir et Mon profil : titre, phrase et carte « Bientôt »', async () => {
-    ouvrir('/parametres/facturation')
-    const rubrique = await screen.findByRole('region', { name: 'Facturation' })
-    expect(within(rubrique).getByText('Identité légale, banque, TVA et valeurs par défaut de vos factures.')).toBeTruthy()
+    ouvrir('/parametres/identite')
+    const rubrique = await screen.findByRole('region', { name: 'Identité du centre' })
+    expect(within(rubrique).getByText('Ces informations apparaissent dans vos conventions, convocations, attestations et factures.')).toBeTruthy()
     expect(within(rubrique).getByRole('heading', { level: 3, name: 'Bientôt disponible' })).toBeTruthy()
     cleanup()
     ouvrir('/parametres/profil')
