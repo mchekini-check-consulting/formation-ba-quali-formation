@@ -1165,3 +1165,91 @@ class LienEmargement(models.Model):
 
     def __str__(self):
         return f'Lien {self.pk}'
+
+
+class Facture(models.Model):
+    """SCRUM-287 : facture d'une session (onglet Facturation). Le client est figé à la création (nom, adresse, SIREN) ;
+    le numéro FAC-AAAA-NNNN est attribué à l'envoi (SCRUM-290). « Payée en partie », « payée » et « en retard » ne sont
+    pas stockés : ils se calculent à partir des paiements et de l'échéance (facturation.py)."""
+
+    class TypeClient(models.TextChoices):
+        ENTREPRISE = 'ENTREPRISE', 'Entreprise'
+        PARTICULIER = 'PARTICULIER', 'Particulier'
+        OPCO = 'OPCO', 'OPCO'
+        FRANCE_TRAVAIL = 'FRANCE_TRAVAIL', 'France Travail'
+        CPF = 'CPF', 'CPF'
+
+    class Statut(models.TextChoices):
+        CREEE = 'CREEE', 'Créée'
+        ENVOYEE = 'ENVOYEE', 'Envoyée'
+        ANNULEE = 'ANNULEE', 'Annulée'
+
+    organisme = models.ForeignKey(Organisme, on_delete=models.CASCADE, related_name='factures')
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='factures')
+    type_client = models.CharField(max_length=20, choices=TypeClient.choices)
+    entreprise = models.ForeignKey(Entreprise, on_delete=models.SET_NULL, null=True, blank=True, related_name='factures')
+    apprenant = models.ForeignKey(Apprenant, on_delete=models.SET_NULL, null=True, blank=True, related_name='factures')
+    client_nom = models.CharField(max_length=255)
+    client_adresse = models.CharField(max_length=500, blank=True, default='')
+    client_siren = models.CharField(max_length=9, blank=True, default='')
+    numero = models.CharField(max_length=20, null=True, blank=True)
+    statut = models.CharField(max_length=10, choices=Statut.choices, default=Statut.CREEE)
+    date_creation = models.DateTimeField(auto_now_add=True)
+    date_envoi = models.DateField(null=True, blank=True)
+    date_echeance = models.DateField(null=True, blank=True)
+    date_relance = models.DateField(null=True, blank=True)
+    total_ht = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    total_tva = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    total_ttc = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
+    class Meta:
+        db_table = 'facture'
+        ordering = ('-date_creation', '-id')
+        constraints = (models.UniqueConstraint(fields=('organisme', 'numero'), name='un_numero_de_facture_par_organisme'),)
+
+    def __str__(self):
+        return self.numero or f'Facture {self.pk}'
+
+
+class LigneFacture(models.Model):
+    """SCRUM-287 : un apprenant facturé (heures prévues et réalisées, n° de dossier OPCO, montant HT)."""
+
+    facture = models.ForeignKey(Facture, on_delete=models.CASCADE, related_name='lignes')
+    apprenant = models.ForeignKey(Apprenant, on_delete=models.PROTECT, related_name='lignes_facture')
+    heures_prevues = models.DecimalField(max_digits=7, decimal_places=2, default=0)
+    heures_realisees = models.DecimalField(max_digits=7, decimal_places=2, default=0)
+    numero_dossier_opco = models.CharField(max_length=100, blank=True, default='')
+    montant_ht = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
+    class Meta:
+        db_table = 'ligne_facture'
+        ordering = ('id',)
+
+    def __str__(self):
+        return f'Ligne {self.pk}'
+
+
+class Paiement(models.Model):
+    """SCRUM-287 : un paiement reçu pour une facture (saisi par l'encaissement, SCRUM-292)."""
+
+    class Moyen(models.TextChoices):
+        VIREMENT = 'VIREMENT', 'Virement'
+        CHEQUE = 'CHEQUE', 'Chèque'
+        CARTE = 'CARTE', 'Carte bancaire'
+        CPF = 'CPF', 'CPF'
+        FRANCE_TRAVAIL = 'FRANCE_TRAVAIL', 'France Travail'
+        OPCO = 'OPCO', 'OPCO'
+        ESPECES = 'ESPECES', 'Espèces'
+
+    facture = models.ForeignKey(Facture, on_delete=models.CASCADE, related_name='paiements')
+    montant = models.DecimalField(max_digits=10, decimal_places=2)
+    date = models.DateField()
+    moyen = models.CharField(max_length=20, choices=Moyen.choices)
+    reference = models.CharField(max_length=100, blank=True, default='')
+
+    class Meta:
+        db_table = 'paiement'
+        ordering = ('date', 'id')
+
+    def __str__(self):
+        return f'Paiement {self.pk}'

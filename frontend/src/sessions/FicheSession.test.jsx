@@ -65,12 +65,12 @@ describe('Fiche d’une session (SCRUM-168)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/sessions/5'))
   })
 
-  it('CA2 (maquette L3) : en-tête (titre, dates, modalité et lieu, inscrits, formateurs, entreprises) ; 10 onglets sans nombre, dans l’ordre', async () => {
+  it('CA2 (maquette L3) : en-tête (titre, dates, modalité et lieu, inscrits, formateurs, entreprises) ; 11 onglets sans nombre, dans l’ordre (SCRUM-287 : Facturation en dernier)', async () => {
     afficher('/sessions/5')
     await screen.findByRole('heading', { level: 1, name: 'Excel avancé' })
     expect(infosBandeau()).toEqual(['Du 03/12/2026 au 05/12/2026', 'Présentiel · Lyon', '3 / 8 inscrits', 'Nadia Haddad', 'Atelier Leroy, Société Durand'])
     expect(onglets()).toEqual(['Aperçu', 'Apprenants', 'Formateurs', 'Entreprises', 'Planning', 'Émargement',
-      'Documents', 'Questionnaires', 'Quiz', 'Suivi des envois'])
+      'Documents', 'Questionnaires', 'Quiz', 'Suivi des envois', 'Facturation'])
     expect(screen.getByRole('tablist', { name: 'Session' })).toBeTruthy()
     expect(actif()).toEqual(['Aperçu'])
     expect(screen.getByRole('button', { name: /Modifier la session/ })).toBeTruthy()

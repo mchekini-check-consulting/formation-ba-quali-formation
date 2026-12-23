@@ -1,0 +1,53 @@
+/* SCRUM-287 : onglet « Facturation » de la fiche session (prototype : .hkpis, .hk, .hrow) ; tailles du logiciel */
+.fa-onglet{display:flex;flex-direction:column;gap:16px;min-width:0}
+.fa-tete{display:flex;align-items:center;gap:12px}
+.fa-tete h2{margin:0;font-size:calc(18 * var(--px-texte));font-weight:700;color:var(--ink)}
+.fa-tete .btn{margin-left:auto}
+/* Trois cartes côte à côte : un bouton chacune, la carte du filtre est entourée */
+.fa-cartes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.fa-carte{display:flex;align-items:center;gap:14px;padding:16px 18px;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.fa-carte:hover{border-color:#94A3B8}
+.fa-carte.on{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand) inset}
+.fa-carte:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.fa-carte-ic{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:10px}
+.fa-carte-a-facturer .fa-carte-ic{background:#FDF6E7;color:#B7791F}
+.fa-carte-en-attente .fa-carte-ic{background:#EEF6F8;color:#0E4A5C}
+.fa-carte-encaisse .fa-carte-ic{background:#ECFDF3;color:#15803D}
+.fa-carte-texte{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fa-carte-titre{font-size:calc(14 * var(--px-texte));color:var(--ink-3)}
+.fa-unite{margin-left:4px;padding:1px 6px;border-radius:6px;background:#F1F5F9;color:#475569;font-size:calc(12 * var(--px-texte));font-weight:700}
+.fa-carte-montant{font-size:calc(22 * var(--px-texte));font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.fa-carte-retard{font-size:calc(13 * var(--px-texte));font-weight:600;color:#B91C1C}
+.fa-carte-detail{font-size:calc(13 * var(--px-texte));color:var(--ink-3)}
+/* Liste des factures (lignes comme l'onglet Suivi des envois) */
+.fa-liste{padding:0;overflow:hidden}
+.fa-filtre{margin:0;padding:12px 18px;border-bottom:1px solid #F1F5F9;font-size:calc(14 * var(--px-texte));color:var(--ink-3)}
+.fa-tout{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--brand);cursor:pointer}
+.fa-tout:hover{text-decoration:underline}
+.fa-aucune{margin:0;padding:30px 18px;text-align:center;color:#94A3B8}
+.fa-table{width:100%;border-collapse:collapse;font-size:calc(14 * var(--px-texte))}
+.fa-table th{padding:10px 18px;text-align:left;font-size:calc(12 * var(--px-texte));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#64748B;border-bottom:1px solid #F1F5F9}
+.fa-table td{padding:12px 18px;border-top:1px solid #F1F5F9;vertical-align:middle}
+.fa-ligne:hover td{background:#F8FAFC}
+.fa-client{display:flex;align-items:center;gap:12px}
+.fa-client b{display:block;font-weight:600;color:var(--ink)}
+.fa-client small,.fa-statut small{display:block;margin-top:2px;font-size:calc(13 * var(--px-texte));color:#94A3B8}
+.fa-initiales{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:#F1F5F9;color:#475569;font-size:calc(12 * var(--px-texte));font-weight:700}
+.fa-table .fa-montant{text-align:right;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+.fa-statut b{font-weight:600}
+.fa-statut-creee b{color:#475569}
+.fa-statut-envoyee b{color:#0E4A5C}
+.fa-statut-en_retard b{color:#B91C1C}
+.fa-statut-payee_partie b{color:#1D4ED8}
+.fa-statut-payee b{color:#15803D}
+.fa-table .fa-actions{text-align:right;white-space:nowrap}
+.fa-actions .btn{vertical-align:middle}
+/* Boutons d'action : même largeur, couleur selon l'étape */
+.fa-action{min-width:130px;justify-content:center;border:1px solid transparent;font-weight:600}
+.fa-action-ardoise{background:#F1F5F9;color:#334155;border-color:#E2E8F0}
+.fa-action-petrole{background:#EEF6F8;color:#0E4A5C;border-color:#D6E6EC}
+.fa-action-rouge{background:#FEF2F2;color:#B91C1C;border-color:#FECACA}
+.fa-action-vert{background:#ECFDF3;color:#15803D;border-color:#BBF7D0}
+.fa-plus{margin-left:8px;min-width:36px;padding:0 10px}
+.fa-actions .btn:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+@media (max-width:900px){.fa-cartes{grid-template-columns:1fr}}

@@ -40,6 +40,7 @@ from quali_formation.entreprises import (
 from quali_formation.envois import envoi_service
 from quali_formation.envois_automatiques import envoyer_maintenant, renvoyer
 from quali_formation.etat_presence import etat_presence_service
+from quali_formation.facturation import facturation_service
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.logging.middleware import DEJA_ECRIT
 from quali_formation.models import Utilisateur
@@ -1412,6 +1413,19 @@ def etat_parametres_emails(request, utilisateur):
     """GET /organisme/emails/etat/ : {adresse_renseignee, gestionnaire}, pour tout compte du centre (onglet Documents,
     SCRUM-206 critère 6) ; 401 NON_CONNECTE."""
     return Response(parametres_emails_service.etat(utilisateur))
+
+
+# ---- Onglet Facturation de la session (SCRUM-287) ----
+
+@api_view(["GET"])
+@_connexion_requise
+def facturation_session(request, utilisateur, pk):
+    """GET /sessions/<id>/facturation/ : affichage HT ou TTC, cartes « À facturer », « En attente de paiement »,
+    « Encaissé » et factures de la session ; 401, 404 SESSION_INTROUVABLE (session d'un autre centre)."""
+    try:
+        return Response(facturation_service.onglet(utilisateur, pk))
+    except ErreurMetier as e:
+        return _erreur(e)
 
 
 # ---- Paramètres : facturation du centre (SCRUM-299) ----

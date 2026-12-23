@@ -15,6 +15,7 @@ export const ONGLETS_FICHE = [
   { cle: 'questionnaires', titre: 'Questionnaires' },
   { cle: 'quiz', titre: 'Quiz' },
   { cle: 'suivi-envois', titre: 'Suivi des envois' },
+  { cle: 'facturation', titre: 'Facturation' }, // SCRUM-287 : après « Suivi des envois »
 ]
 
 // « Du 03/12/2026 au 05/12/2026 · Présentiel · Lyon » ; « … · Distanciel » pour une session à distance

@@ -13,7 +13,7 @@ export const MESSAGE_ERREUR_SERVEUR = 'Une erreur est survenue. Rechargez la pag
 
 // `methode` : 'DELETE' pour un retrait (sans corps) ; sinon POST si `corps` est donné, GET sinon. `corps` FormData :
 // envoi d'un fichier (SCRUM-205), sans en-tête JSON
-async function appel(chemin, corps, methode) {
+export async function appel(chemin, corps, methode) {
   let options = { credentials: 'include' }
   if (corps instanceof FormData) options = { method: 'POST', credentials: 'include', body: corps }
   else if (corps) options = { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) }
