@@ -1,0 +1,36 @@
+/* SCRUM-303 : page Paramètres (maquette SCRUM-303) : accueil en tuiles rangées par groupe, puis une page par rubrique */
+.par-recherche{display:block;width:440px;max-width:100%;height:40px;margin:20px 0 4px;padding:0 14px;border:1px solid #CBD5E1;border-radius:10px;font:inherit;font-size:calc(14 * var(--px-texte));background:var(--carte);color:var(--texte)}
+.par-recherche:focus-visible{outline:3px solid var(--vert);outline-offset:1px}
+.par-aucun{margin:16px 0 0}
+.par-groupe{margin-top:20px}
+.par-groupe-titre{margin:0 0 10px;font-size:calc(12 * var(--px-texte));font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--menu-discret)}
+.par-tuiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.par-tuiles li{display:flex}
+/* Toute la tuile est un lien ; au survol : bordure verte et légère ombre */
+.par-tuile{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px;background:var(--carte);border:1px solid var(--bordure);border-radius:var(--rayon);box-shadow:var(--sh-card);color:var(--texte-2);text-decoration:none;transition:border-color .15s,box-shadow .15s}
+.par-tuile:hover{border-color:var(--vert);box-shadow:var(--sh-card-hover)}
+.par-tuile:focus-visible{outline:3px solid var(--vert);outline-offset:2px}
+.par-tuile-ic{display:grid;place-items:center;width:40px;height:40px;margin-bottom:4px;border-radius:12px;background:var(--vert-doux);color:var(--vert)}
+.par-tuile-titre{font-size:calc(15 * var(--px-texte));font-weight:700;color:var(--texte)}
+.par-tuile-desc{font-size:calc(13 * var(--px-texte));color:var(--texte-3)}
+/* État en bas de la tuile : orange à compléter, vert complet ou connecté, violet « Bientôt » (.nav-badge), gris sinon */
+.par-etat{margin-top:auto;padding-top:8px;font-size:calc(13 * var(--px-texte));font-weight:600;color:var(--menu-discret)}
+.par-etat.nav-badge{margin-left:0;padding-top:0}
+.par-etat-alerte{color:#C2410C}
+.par-etat-ok{color:var(--ok)}
+/* Page d'une rubrique : fil d'Ariane, titre, phrase d'explication, puis les cartes */
+.par-ariane{display:flex;align-items:center;gap:8px;margin:20px 0 12px;font-size:calc(14 * var(--px-texte));color:var(--texte-3)}
+.par-ariane a{color:var(--vert);font-weight:600;text-decoration:none}
+.par-ariane a:hover{text-decoration:underline}
+.par-ariane [aria-current="page"]{color:var(--texte-2)}
+.par-rubrique{min-width:0;display:flex;flex-direction:column;gap:16px}
+.par-rubrique-tete{display:flex;flex-direction:column;gap:4px}
+.par-rubrique-tete h2{margin:0;font-size:calc(18 * var(--px-texte));font-weight:700;color:var(--texte)}
+.par-rubrique-tete p{margin:0}
+.par-rubrique .par-carte+.par-carte{margin-top:0}
+.par-bientot h3{font-size:calc(17 * var(--px-texte));font-weight:700;margin:0}
+.par-profil{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--texte-2)}
+.par-profil .nav-badge{margin-left:0}
+@media (max-width:1100px){.par-tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.par-tuiles{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.par-tuile{transition:none}}

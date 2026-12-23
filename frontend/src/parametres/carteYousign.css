@@ -1,7 +1,7 @@
 /* SCRUM-248 : page Paramètres, carte « Signature électronique (Yousign) » (maquette : .ysg) */
 /* Les trois cartes (E-mails, Signature électronique, Émargement) : même cadre, mêmes marges, même largeur */
 .par-carte{display:flex;flex-direction:column;gap:14px;padding:16px;min-width:0}
-.par-carte h2{font-size:calc(16 * var(--px-texte));font-weight:700;margin:0}
+.par-carte h2,.par-carte-tete h3{font-size:calc(16 * var(--px-texte));font-weight:700;margin:0}
 .par-carte-tete{display:flex;flex-direction:column;gap:4px}
 .par-carte-tete p{margin:0}
 /* Une ligne par information : libellé à gauche (gris foncé, gras), valeur à droite, fin trait entre les lignes */
@@ -37,6 +37,7 @@
 /* Carte « Émargement » (RG-E34, maquette ep-sec) : trois sous-parties séparées par un fin trait */
 .par-sec{display:flex;flex-direction:column;gap:12px;padding-top:16px;border-top:1px solid var(--line)}
 .par-sec h3{margin:0;font-size:calc(13 * var(--px-texte));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.par-carte>.par-sec:first-of-type{border-top:0;padding-top:0}
 .par-sec>.par-hint{margin:-6px 0 0}
 .par-grille{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 20px}
 .par-grille-2{grid-template-columns:repeat(2,minmax(0,1fr));max-width:760px}

@@ -1,94 +1,135 @@
 import { useEffect, useState } from 'react'
+import { Link, Navigate, useParams } from 'react-router-dom'
 import './carteYousign.css'
+import './parametres.css'
+import { compteConnecte } from '../compte/serviceCompte'
 import { EnTetePage } from '../components/EnTetePage'
-import { CarteEmails } from './CarteEmails'
-import { CarteEmargement } from '../emargement/CarteEmargement'
-import { lireConnexionYousign, resultatDuTest, testerConnexionYousign } from './serviceYousign'
+import Icone from '../components/Icone'
+import { adresseRubrique, correspond, GROUPES, RUBRIQUES, texteACompleter } from './rubriques'
+import { lireConnexionYousign } from './serviceYousign'
 
-// Une ligne par information, libellé à gauche et valeur à droite, séparées par un fin trait (maquette) ;
-// « Dernier test » : résultat et date du test (CA4)
-function DetailsConnexion({ connexion, test }) {
-  const connecte = connexion.connecte
+// État en bas d'une tuile (SCRUM-303) : à compléter (orange), complet ou connecté (vert), « Bientôt » (violet),
+// sinon « Modifier → » (gris)
+export function EtatTuile({ etat }) {
+  if (etat?.type === 'a-completer') return <span className="par-etat par-etat-alerte">● {texteACompleter(etat)}</span>
+  if (etat?.type === 'ok') return <span className="par-etat par-etat-ok">✓ {etat.texte}</span>
+  if (etat?.type === 'bientot') return <span className="nav-badge par-etat">Bientôt</span>
+  return <span className="par-etat">Modifier →</span>
+}
+
+// Rubrique pas encore développée : la carte « Bientôt disponible »
+function CarteBientot({ icone }) {
   return (
-    <dl className="par-ysg">
-      <dt>Connexion</dt>
-      <dd><span className={`pill ${connecte ? 'par-ok' : 'par-ko'}`}>{connecte ? 'Connecté' : 'Non connecté'}</span></dd>
-      <dt>Environnement</dt>
-      <dd>
-        {connexion.environnement === 'Production' ? <b>Production</b> : (
-          <><b>Sandbox (test)</b><br />
-            <span className="par-hint">Données de test uniquement : les signatures n’ont pas de valeur légale.</span></>
-        )}
-      </dd>
-      <dt>Clé API</dt>
-      <dd>
-        Enregistrée sur le serveur, dans la variable <code>YOUSIGN_API_KEY</code>.<br />
-        <span className="par-hint">Elle n’est jamais saisie ni affichée dans l’application, et jamais mise dans le code ni dans Git.</span>
-      </dd>
-      <dt>Adresse de l’API</dt>
-      <dd>{connexion.adresse_api ? <code>{connexion.adresse_api}</code> : 'Non renseignée'}</dd>
-      <dt>Dernier test</dt>
-      <dd role="status">{test ? resultatDuTest(test) : 'Pas encore testé'}</dd>
-    </dl>
+    <div className="card bientot par-bientot">
+      <span className="bientot-ic" aria-hidden="true"><Icone nom={icone} taille={26} /></span>
+      <h3>Bientôt disponible</h3>
+      <p className="sub">Cette rubrique est en cours de préparation. Elle sera disponible dans une prochaine version.</p>
+    </div>
   )
 }
 
-// SCRUM-248 : carte « Signature électronique (Yousign) » (maquette : prototype-bibliotheque, menu Paramètres).
-// La clé reste sur le serveur : l'écran n'affiche que son nom de variable. Pas de webhook (décision métier).
-function CarteYousign() {
-  const [connexion, setConnexion] = useState(null)
-  const [erreur, setErreur] = useState('')
-  const [test, setTest] = useState(null)
-  const [enCours, setEnCours] = useState(false)
-
+// États connus dans cette US : la connexion à Yousign et « Mon profil » (Bientôt)
+function useEtats() {
+  const [connecte, setConnecte] = useState(null) // null : connexion pas encore lue
   useEffect(() => {
     let actif = true
     lireConnexionYousign()
-      .then((c) => { if (actif) setConnexion(c) })
-      .catch((e) => { if (actif) setErreur(e.message) })
+      .then((c) => { if (actif) setConnecte(Boolean(c?.connecte)) })
+      .catch(() => { if (actif) setConnecte(false) })
     return () => { actif = false }
   }, [])
-
-  async function tester() {
-    setEnCours(true)
-    setErreur('')
-    try {
-      const resultat = await testerConnexionYousign()
-      setTest(resultat)
-      setConnexion((c) => ({ ...c, connecte: resultat.statut === 'REUSSI' }))
-    } catch (e) {
-      setErreur(e.message)
-    } finally {
-      setEnCours(false)
+  return (rubrique) => {
+    if (rubrique.bientot) return { type: 'bientot' }
+    if (rubrique.id === 'signature-electronique' && connecte !== null) {
+      return connecte ? { type: 'ok', texte: 'Connecté' } : { type: 'a-completer', texte: 'Non connecté' }
     }
+    return null
   }
+}
 
+// Accueil : recherche et tuiles rangées par groupe ; la recherche filtre pendant la frappe, les groupes vides sont cachés
+function Accueil({ rubriques }) {
+  const [recherche, setRecherche] = useState('')
+  const etatDe = useEtats()
+  const trouvees = rubriques.filter((r) => correspond(r, recherche))
   return (
-    <section className="card par-carte" aria-labelledby="par-yousign">
-      <div className="par-carte-tete">
-        <h2 id="par-yousign">Signature électronique (Yousign)</h2>
-        <p className="par-hint">Informations de connexion à Yousign. Rien n’est à saisir ici.</p>
-      </div>
-      {connexion && <DetailsConnexion connexion={connexion} test={test} />}
-      {erreur && <p className="par-erreur" role="alert">{erreur}</p>}
-      <div className="par-actions par-actions-gauche">
-        <button type="button" className="btn btn-line" onClick={() => { void tester() }} disabled={enCours || !connexion}>
-          {enCours ? 'Test en cours…' : 'Tester la connexion'}
-        </button>
-      </div>
-    </section>
+    <>
+      <input type="search" className="par-recherche" value={recherche} onChange={(e) => setRecherche(e.target.value)}
+             placeholder="Rechercher un réglage (ex. IBAN, retard, logo)…" aria-label="Rechercher un réglage" />
+      {trouvees.length === 0 && <p className="par-hint par-aucun" role="status">Aucun réglage ne correspond à « {recherche.trim()} ».</p>}
+      {GROUPES.map((groupe) => {
+        const tuiles = trouvees.filter((r) => r.groupe === groupe)
+        if (tuiles.length === 0) return null
+        const titre = `par-groupe-${sansEspaces(groupe)}`
+        return (
+          <section key={groupe} className="par-groupe" aria-labelledby={titre}>
+            <h2 id={titre} className="par-groupe-titre">{groupe}</h2>
+            <ul className="par-tuiles">
+              {tuiles.map((r) => (
+                <li key={r.id}>
+                  <Link className="par-tuile" to={adresseRubrique(r.id)}>
+                    <span className="par-tuile-ic" aria-hidden="true"><Icone nom={r.icone} taille={20} /></span>
+                    <b className="par-tuile-titre">{r.libelle}</b>
+                    <span className="par-tuile-desc">{r.description}</span>
+                    <EtatTuile etat={etatDe(r)} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      })}
+    </>
   )
 }
 
-// Page Paramètres (bas du menu et menu du profil) : e-mails d'envoi du centre (SCRUM-206, gestionnaire seulement),
-// puis la connexion à Yousign
+const sansEspaces = (texte) => texte.toLowerCase().replace(/\s+/g, '-')
+
+// Page d'une rubrique : fil d'Ariane, titre, phrase d'explication, puis le contenu
+function Rubrique({ rubrique }) {
+  const Contenu = rubrique.composant
+  return (
+    <>
+      <nav className="par-ariane" aria-label="Fil d’Ariane">
+        <Link to="/parametres">← Paramètres</Link>
+        <span aria-hidden="true">›</span>
+        <span aria-current="page">{rubrique.libelle}</span>
+      </nav>
+      <section className="par-rubrique" aria-labelledby="par-rubrique-titre">
+        <div className="par-rubrique-tete">
+          <h2 id="par-rubrique-titre">{rubrique.libelle}</h2>
+          <p className="par-hint">{rubrique.phrase}</p>
+        </div>
+        {Contenu ? <Contenu /> : <CarteBientot icone={rubrique.icone} />}
+      </section>
+    </>
+  )
+}
+
+// Page Paramètres (menu de gauche et menu du profil, SCRUM-303) : accueil en tuiles sur /parametres, une adresse par
+// rubrique ; une rubrique inconnue revient à l'accueil. « E-mails » est réservée au gestionnaire (SCRUM-206).
 function Parametres() {
+  const { rubrique: id } = useParams()
+  const [gestionnaire, setGestionnaire] = useState(null) // null : compte pas encore lu
+
+  useEffect(() => {
+    let actif = true
+    compteConnecte().then((compte) => { if (actif) setGestionnaire(compte?.role === 'GESTIONNAIRE') })
+    return () => { actif = false }
+  }, [])
+
+  const rubrique = id && RUBRIQUES.find((r) => r.id === id)
+  if (id && (!rubrique || (rubrique.gestionnaire && gestionnaire === false))) return <Navigate to="/parametres" replace />
+
   return (
     <div className="wrap">
       <EnTetePage titre="Paramètres" />
-      <CarteEmails />
-      <CarteYousign />
-      <CarteEmargement />
+      {rubrique ? <Rubrique rubrique={rubrique} /> : (
+        <>
+          <p className="sub page-sous-titre">Les réglages de votre centre de formation.</p>
+          <Accueil rubriques={RUBRIQUES.filter((r) => !r.gestionnaire || gestionnaire)} />
+        </>
+      )}
     </div>
   )
 }

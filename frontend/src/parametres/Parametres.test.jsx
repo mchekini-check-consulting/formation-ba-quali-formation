@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
+import { EtatTuile } from './Parametres'
+import { texteACompleter } from './rubriques'
 import { dateDuTest, motifEchec, resultatDuTest } from './serviceYousign'
 
 // SCRUM-248 « Connecter l'application à Yousign (sandbox) » : page Paramètres, carte « Signature électronique
@@ -12,9 +14,9 @@ const CONNEXION = { connecte: true, environnement: 'Sandbox', adresse_api: 'http
 const ok = (json, status = 200) => ({ ok: status < 400, status, json: async () => json })
 
 function simulerBackend({ connexion = CONNEXION, test = { statut: 'REUSSI', motif: null, date: '2026-12-02T14:05:00Z' },
-  lecture = null } = {}) {
+  lecture = null, role } = {}) {
   const fetchMock = vi.fn(async (url, options = {}) => {
-    if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
+    if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr', role })
     if (url.endsWith('/yousign/test') && options.method === 'POST') return typeof test === 'function' ? test() : ok(test)
     if (url.endsWith('/yousign/')) return lecture || ok(connexion)
     return ok([])
@@ -26,7 +28,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 async function afficher(options) {
   const fetchMock = simulerBackend(options)
-  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/parametres'] })} />)
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/parametres/signature-electronique'] })} />)
   const carte = await screen.findByRole('region', { name: 'Signature électronique (Yousign)' })
   await within(carte).findByText('Connexion')
   return { carte, fetchMock }
@@ -90,7 +92,7 @@ describe('Paramètres : connexion à Yousign (SCRUM-248)', () => {
       if (url.endsWith('/auth/moi')) return ok({ id: 1, email: 'camille@organisme.fr' })
       throw new TypeError('réseau')
     }))
-    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/parametres'] })} />)
+    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/parametres/signature-electronique'] })} />)
     // SCRUM-263 : la carte Émargement affiche aussi son propre message
     expect((await screen.findAllByRole('alert')).map((a) => a.textContent))
       .toContain('Le serveur ne répond pas : vérifiez que le backend est lancé.')
@@ -99,7 +101,7 @@ describe('Paramètres : connexion à Yousign (SCRUM-248)', () => {
 
   it('lecture refusée sans message : message par défaut', async () => {
     simulerBackend({ lecture: { ok: false, status: 500, json: async () => { throw new Error('vide') } } })
-    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/parametres'] })} />)
+    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/parametres/signature-electronique'] })} />)
     expect((await screen.findByRole('alert')).textContent).toBe('La connexion à Yousign n’a pas pu être lue. Réessayez.')
   })
 
@@ -137,11 +139,148 @@ describe('Paramètres : présentation des cartes', () => {
   })
 
   it('les trois cartes (E-mails, Signature électronique, Émargement) ont le même cadre', async () => {
-    await afficher()
-    // « E-mails » n'est affichée qu'au gestionnaire (SCRUM-206) : même classe dans son code
-    const cartes = ['Signature électronique (Yousign)', 'Émargement'].map((nom) => screen.getByRole('region', { name: nom }))
-    cartes.forEach((c) => expect(c.className).toBe('card par-carte'))
-    expect(readFileSync(resolve(process.cwd(), 'src/parametres/CarteEmails.jsx'), 'utf-8')).toContain('<section className="card par-carte"')
+    const { carte } = await afficher()
+    expect(carte.className).toBe('card par-carte')
+    // Une rubrique par carte (SCRUM-303) ; « E-mails » n'est affichée qu'au gestionnaire (SCRUM-206) : même classe
+    for (const fichier of ['src/parametres/CarteEmails.jsx', 'src/emargement/CarteEmargement.jsx']) {
+      expect(readFileSync(resolve(process.cwd(), fichier), 'utf-8')).toContain('<section className="card par-carte">')
+    }
     expect(regle('.par-carte')).toContain('padding:16px')
   })
 })
+
+// SCRUM-303 : page Paramètres en tuiles (maquette SCRUM-303)
+describe('Paramètres : accueil en tuiles et rubriques (SCRUM-303)', () => {
+  function ouvrir(adresse, options) {
+    const fetchMock = simulerBackend(options)
+    const router = createMemoryRouter(routes, { initialEntries: [adresse] })
+    render(<RouterProvider router={router} />)
+    return { router, fetchMock }
+  }
+  const recherche = () => screen.getByRole('searchbox', { name: 'Rechercher un réglage' })
+  const tuile = (nom) => screen.getByRole('link', { name: new RegExp(`^${nom}`) })
+  const titresTuiles = () => [...document.querySelectorAll('.par-tuile-titre')].map((t) => t.textContent)
+
+  it('/parametres : sous-titre, recherche et 4 groupes de tuiles', async () => {
+    const { router } = ouvrir('/parametres', { role: 'GESTIONNAIRE' })
+    await screen.findByRole('link', { name: /^E-mails/ })
+    expect(router.state.location.pathname).toBe('/parametres')
+    expect(screen.getByRole('heading', { level: 1, name: 'Paramètres' })).toBeTruthy()
+    expect(screen.getByText('Les réglages de votre centre de formation.')).toBeTruthy()
+    expect(recherche().getAttribute('placeholder')).toBe('Rechercher un réglage (ex. IBAN, retard, logo)…')
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent))
+      .toEqual(['Organisme', 'Fonctionnement', 'Intégrations', 'Mon compte'])
+    expect(within(screen.getByRole('region', { name: 'Organisme' })).getAllByRole('link').map((a) => a.getAttribute('href')))
+      .toEqual(['/parametres/identite', '/parametres/contacts', '/parametres/facturation', '/parametres/conditions-de-vente'])
+    expect(titresTuiles()).toEqual(['Identité du centre', 'Contacts et référents', 'Facturation', 'Conditions de vente',
+      'E-mails', 'Émargement', 'Signature électronique', 'Mon profil'])
+    const emargement = tuile('Émargement')
+    expect(emargement.textContent).toBe('ÉmargementRetards, rappels, horaires par défautModifier →')
+    expect(emargement.querySelector('.par-tuile-ic svg')).toBeTruthy()
+    expect(tuile('Identité du centre').textContent).toContain('Raison sociale, SIRET, adresse, NDA, logo')
+    expect(tuile('Mon profil').querySelector('.nav-badge').textContent).toBe('Bientôt')
+    expect(screen.queryByRole('navigation', { name: 'Fil d’Ariane' })).toBeNull()
+  })
+
+  it('la recherche filtre pendant la frappe, sans majuscules ni accents ; groupes vides cachés ; aucun résultat', async () => {
+    ouvrir('/parametres', { role: 'GESTIONNAIRE' })
+    await screen.findByRole('link', { name: /^E-mails/ })
+    fireEvent.change(recherche(), { target: { value: 'retard' } })
+    expect(titresTuiles()).toEqual(['Émargement'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Fonctionnement'])
+    fireEvent.change(recherche(), { target: { value: 'LOGO' } })
+    expect(titresTuiles()).toEqual(['Identité du centre'])
+    fireEvent.change(recherche(), { target: { value: 'Yousign' } })
+    expect(titresTuiles()).toEqual(['Signature électronique'])
+    fireEvent.change(recherche(), { target: { value: 'emarg' } })
+    expect(titresTuiles()).toEqual(['Émargement'])
+    fireEvent.change(recherche(), { target: { value: 'iban' } })
+    expect(titresTuiles()).toEqual(['Facturation'])
+    fireEvent.change(recherche(), { target: { value: 'zzz' } })
+    expect(titresTuiles()).toEqual([])
+    expect(screen.getByRole('status').textContent).toBe('Aucun réglage ne correspond à « zzz ».')
+    expect(screen.queryAllByRole('heading', { level: 2 })).toEqual([])
+    fireEvent.change(recherche(), { target: { value: '' } })
+    expect(titresTuiles()).toHaveLength(8)
+  })
+
+  it('un clic sur la tuile Émargement ouvre sa rubrique avec le fil d’Ariane ; « ← Paramètres » revient à l’accueil', async () => {
+    const { router } = ouvrir('/parametres')
+    fireEvent.click(await screen.findByRole('link', { name: /^Émargement/ }))
+    const rubrique = await screen.findByRole('region', { name: 'Émargement' })
+    expect(router.state.location.pathname).toBe('/parametres/emargement')
+    const ariane = screen.getByRole('navigation', { name: 'Fil d’Ariane' })
+    expect(ariane.textContent).toBe('← Paramètres›Émargement')
+    expect(within(ariane).getByText('Émargement').getAttribute('aria-current')).toBe('page')
+    expect(within(rubrique).getByRole('heading', { level: 2, name: 'Émargement' })).toBeTruthy()
+    expect(within(rubrique).getByText(/^Ces réglages valent pour toutes les sessions\./)).toBeTruthy()
+    expect(await within(rubrique).findByLabelText('Retard à partir de')).toBeTruthy()
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    fireEvent.click(within(ariane).getByRole('link', { name: '← Paramètres' }))
+    expect(await screen.findByRole('searchbox', { name: 'Rechercher un réglage' })).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/parametres')
+  })
+
+  it('une rubrique inconnue revient à l’accueil', async () => {
+    const { router } = ouvrir('/parametres/inconnu')
+    expect(await screen.findByRole('searchbox', { name: 'Rechercher un réglage' })).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/parametres')
+  })
+
+  it('un compte qui n’est pas gestionnaire ne voit pas la tuile E-mails', async () => {
+    const { fetchMock } = ouvrir('/parametres', { role: 'UTILISATEUR' })
+    await screen.findByRole('link', { name: /^Émargement/ })
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => u.endsWith('/auth/moi'))).toBe(true))
+    expect(screen.queryByRole('link', { name: /^E-mails/ })).toBeNull()
+    expect(titresTuiles()).not.toContain('E-mails')
+  })
+
+  it('tuile Signature électronique : « ✓ Connecté » ou « ● Non connecté »', async () => {
+    ouvrir('/parametres')
+    await waitFor(() => expect(tuile('Signature électronique').textContent).toContain('✓ Connecté'))
+    expect(tuile('Signature électronique').querySelector('.par-etat-ok')).toBeTruthy()
+    cleanup()
+    ouvrir('/parametres', { connexion: { ...CONNEXION, connecte: false } })
+    await waitFor(() => expect(tuile('Signature électronique').textContent).toContain('● Non connecté'))
+    expect(tuile('Signature électronique').querySelector('.par-etat-alerte')).toBeTruthy()
+    cleanup()
+    ouvrir('/parametres', { lecture: ok({ code: 'ERREUR' }, 500) })
+    await waitFor(() => expect(tuile('Signature électronique').textContent).toContain('● Non connecté'))
+  })
+
+  it('rubriques à venir et Mon profil : titre, phrase et carte « Bientôt »', async () => {
+    ouvrir('/parametres/facturation')
+    const rubrique = await screen.findByRole('region', { name: 'Facturation' })
+    expect(within(rubrique).getByText('Identité légale, banque, TVA et valeurs par défaut de vos factures.')).toBeTruthy()
+    expect(within(rubrique).getByRole('heading', { level: 3, name: 'Bientôt disponible' })).toBeTruthy()
+    cleanup()
+    ouvrir('/parametres/profil')
+    const profil = await screen.findByRole('region', { name: 'Mon profil' })
+    expect(within(profil).getByText('Vos informations personnelles de connexion.')).toBeTruthy()
+    expect(within(profil).getByText(/La modification du profil et du mot de passe arrive dans une prochaine version\./)).toBeTruthy()
+    expect(within(profil).getByText('Bientôt').className).toBe('nav-badge')
+  })
+
+  it('états prêts pour les prochaines US : à compléter, complet, Bientôt, Modifier', () => {
+    const { container, rerender } = render(<EtatTuile etat={{ type: 'a-completer', nombre: 2 }} />)
+    expect(container.textContent).toBe('● 2 informations à compléter')
+    rerender(<EtatTuile etat={{ type: 'a-completer', nombre: 1 }} />)
+    expect(container.textContent).toBe('● 1 information à compléter')
+    rerender(<EtatTuile etat={{ type: 'ok', texte: 'Complet' }} />)
+    expect(container.textContent).toBe('✓ Complet')
+    rerender(<EtatTuile etat={{ type: 'bientot' }} />)
+    expect(container.textContent).toBe('Bientôt')
+    rerender(<EtatTuile etat={null} />)
+    expect(container.textContent).toBe('Modifier →')
+    expect(texteACompleter({ nombre: 3 })).toBe('3 informations à compléter')
+  })
+
+  it('tuiles : 4 par ligne, moins sur petit écran ; bordure verte au survol ; recherche assez large pour son texte d’exemple', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/parametres/parametres.css'), 'utf-8')
+    expect(css).toContain('.par-tuiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))')
+    expect(css).toContain('@media (max-width:1100px){.par-tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}}')
+    expect(css).toContain('.par-tuile:hover{border-color:var(--vert);box-shadow:var(--sh-card-hover)}')
+    expect(css).toMatch(/\.par-recherche\{display:block;width:440px/)
+  })
+})
+

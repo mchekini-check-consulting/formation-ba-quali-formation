@@ -87,7 +87,7 @@ test('lancer la demi-journée : signature du formateur, QR code, page de l’app
 
 test('Paramètres › Émargement : valeurs par défaut et enregistrement', async ({ page }) => {
   await creerCompteParApi(page.request)
-  await page.goto('/parametres')
+  await page.goto('/parametres/emargement') // SCRUM-303 : une adresse par rubrique
   const carte = page.getByRole('region', { name: 'Émargement' })
   await expect(carte.getByLabel('Retard à partir de')).toHaveValue('15')
   await carte.getByLabel('Retard à partir de').selectOption('30')
