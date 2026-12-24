@@ -589,29 +589,51 @@ class DocumentSessionService:
     @log_metier("service", champs=[CHAMP_ORGANISME, "session.id", "type_modele", "resultat.nombre"],
                 message="Document de session généré", message_echec="Erreur de génération PDF")
     def _generer(self, utilisateur, session, type_modele, origine, destinataires):
-        contenu, source = self.modele_a_utiliser(utilisateur, session, origine)
+        modele = self.modele_a_utiliser(utilisateur, session, origine)
         maintenant = timezone.now()
         with transaction.atomic():
             DocumentGenere.objects.filter(session=session, type=type_modele).delete()
-            for apprenant, entreprise, concernes, formateur in destinataires:
-                # Document de toute la session (SCRUM-245) : l'intitulé de la formation (décision BA du 30/11/2026)
-                if apprenant is not None or formateur is not None:
-                    personne = apprenant or formateur
-                    destinataire = _personne(personne.prenom, personne.nom)
-                else:
-                    destinataire = entreprise.raison_sociale if entreprise is not None else session.formation.intitule
-                document = DocumentGenere.objects.create(
-                    session=session, type=type_modele, source=source, apprenant=apprenant, entreprise=entreprise,
-                    destinataire=destinataire, contenu='', date_generation=maintenant)
-                document.numero = f'{PREFIXES[type_modele]}-{maintenant.year}-{document.pk:04d}'
-                contexte = Contexte(session=session, organisme=utilisateur.organisme, apprenant=apprenant,
-                                    entreprise=entreprise, apprenants=concernes, formateur=formateur,
-                                    numero=document.numero,
-                                    date_generation=timezone.localdate(maintenant))
-                document.contenu = remplir(contenu, contexte)
-                document.fichier = pdf_depuis_html(document.contenu, f'{origine.nom} {document.numero}')
-                document.save(update_fields=['numero', 'contenu', 'fichier'])
-        return {'type': type_modele, 'source': source, 'nombre': len(destinataires)}
+            for destinataire in destinataires:
+                self._creer_document(utilisateur, session, origine, modele, maintenant, destinataire)
+        return {'type': type_modele, 'source': modele[1], 'nombre': len(destinataires)}
+
+    @staticmethod
+    def _creer_document(utilisateur, session, origine, modele, maintenant, destinataire):
+        """Un document rempli et son PDF, figés (RG22). `modele` : (contenu, source) ; `destinataire` : (apprenant,
+        entreprise, apprenants concernés, formateur)."""
+        contenu, source = modele
+        apprenant, entreprise, concernes, formateur = destinataire
+        # Document de toute la session (SCRUM-245) : l'intitulé de la formation (décision BA du 30/11/2026)
+        if apprenant is not None or formateur is not None:
+            personne = apprenant or formateur
+            nom = _personne(personne.prenom, personne.nom)
+        else:
+            nom = entreprise.raison_sociale if entreprise is not None else session.formation.intitule
+        document = DocumentGenere.objects.create(
+            session=session, type=origine.type, source=source, apprenant=apprenant, entreprise=entreprise,
+            destinataire=nom, contenu='', date_generation=maintenant)
+        document.numero = f'{PREFIXES[origine.type]}-{maintenant.year}-{document.pk:04d}'
+        contexte = Contexte(session=session, organisme=utilisateur.organisme, apprenant=apprenant,
+                            entreprise=entreprise, apprenants=concernes, formateur=formateur,
+                            numero=document.numero,
+                            date_generation=timezone.localdate(maintenant))
+        document.contenu = remplir(contenu, contexte)
+        document.fichier = pdf_depuis_html(document.contenu, f'{origine.nom} {document.numero}')
+        document.save(update_fields=['numero', 'contenu', 'fichier'])
+        return document
+
+    def certificat(self, utilisateur, session, apprenant):
+        """SCRUM-290 : PDF du certificat de réalisation d'un apprenant (pièce jointe d'une facture) : le plus récent,
+        sinon généré pour lui seul (les documents déjà générés ne changent pas)."""
+        document = (DocumentGenere.objects.filter(session=session, type=TypeModele.CERTIFICAT, apprenant=apprenant,
+                                                  fichier__isnull=False).order_by('-date_generation', '-id').first())
+        if document is None:
+            origine = self._type(TypeModele.CERTIFICAT)
+            apprenants = list(session.apprenants.select_related('entreprise_cliente').order_by('nom', 'prenom', 'id'))
+            document = self._creer_document(utilisateur, session, origine,
+                                            self.modele_a_utiliser(utilisateur, session, origine), timezone.now(),
+                                            (apprenant, apprenant.entreprise_cliente, apprenants, None))
+        return bytes(document.fichier)
 
     def pdf(self, utilisateur, session_id, document_id):
         """Le PDF figé d'un document (organisme connecté seulement, 404 sinon) : (octets, nom du fichier)."""

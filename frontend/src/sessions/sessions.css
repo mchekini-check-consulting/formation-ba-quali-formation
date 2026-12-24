@@ -1032,5 +1032,6 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .te-compteur .te-pastille.oq-attente{background:var(--c-pastille-orange-fond,#FFF7ED);color:var(--c-pastille-orange,#9A3412)}
 .te-compteur .te-pastille.app-pastille-verte{background:var(--c-pastille-verte-fond,#F0FDFA);color:var(--c-pastille-verte,#115E59)}
 .su-type-email{background:#F1F5F9;color:#334155}
+.su-type-facture{background:#FDF6E7;color:#9A6414}
 /* SCRUM-298 (RG7) : alerte « titre ou qualité vide » au-dessus de la liste des formateurs de la session */
 .of-alerte-titre{margin:12px 0 0}

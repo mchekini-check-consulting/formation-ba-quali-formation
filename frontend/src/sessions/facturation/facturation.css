@@ -20,7 +20,7 @@
 .fa-carte-retard{font-size:calc(13 * var(--px-texte));font-weight:600;color:#B91C1C}
 .fa-carte-detail{font-size:calc(13 * var(--px-texte));color:var(--ink-3)}
 /* Liste des factures (lignes comme l'onglet Suivi des envois) */
-.fa-liste{padding:0;overflow:hidden}
+.fa-liste{padding:0;overflow:visible}  /* SCRUM-290 : le menu ⋯ dépasse du cadre */
 .fa-filtre{margin:0;padding:12px 18px;border-bottom:1px solid #F1F5F9;font-size:calc(14 * var(--px-texte));color:var(--ink-3)}
 .fa-tout{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--brand);cursor:pointer}
 .fa-tout:hover{text-decoration:underline}
@@ -101,3 +101,16 @@
 .fa-fermer:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .fa-document-zone{display:flex;justify-content:center;padding:18px;border-radius:12px;background:#E9EDF1}
 .fa-document{width:100%;max-width:794px;height:min(70vh,1123px);border:0;background:#FFFFFF;box-shadow:0 6px 18px rgba(15,23,42,.12)}
+/* SCRUM-290 : bandeau « émargement pas clôturé », menu ⋯, fenêtre d'envoi */
+.fa-bandeau{display:flex;gap:8px;margin:0;padding:10px 14px;border:1px solid #FED7AA;border-radius:12px;background:#FFF7ED;color:#9A3412;font-size:calc(14 * var(--px-texte))}
+.fa-autres{position:relative;display:inline-block}
+.fa-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:5;min-width:210px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 12px 30px rgba(15,23,42,.15);text-align:left}
+.fa-menu button{display:block;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.fa-menu button:hover,.fa-menu button:focus-visible{background:var(--surface-2)}
+.fa-message{height:auto;min-height:140px;padding:8px 12px;line-height:1.5;resize:vertical}
+.fa-pieces{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0;min-width:0}
+.fa-pieces legend{margin-bottom:6px;padding:0;font-size:calc(14 * var(--px-texte));font-weight:600;color:var(--ink-2)}
+.fa-piece{display:flex;align-items:center;gap:8px;font-size:calc(14 * var(--px-texte));color:var(--ink)}
+.fa-piece input{width:16px;height:16px;accent-color:var(--brand)}
+.fa-piece small{color:var(--ink-3)}
+.fa-blocage{padding:10px 14px;border-radius:10px;background:#FFF7ED}

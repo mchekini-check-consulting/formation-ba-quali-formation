@@ -7,10 +7,12 @@ const TYPES = {
   QUESTIONNAIRE: { cle: 'questionnaire', libelle: 'Questionnaire', icone: 'questionnaire' },
   QUIZ: { cle: 'quiz', libelle: 'Quiz', icone: 'quiz' },
   EMAIL: { cle: 'email', libelle: 'E-mail', icone: 'enveloppe' }, // e-mail « Annulation de la session »
+  FACTURE: { cle: 'facture', libelle: 'Facture', icone: 'tarif' }, // SCRUM-290 : facture envoyée par e-mail
 }
-const ORDRE = ['DOCUMENT', 'QUESTIONNAIRE', 'QUIZ']
+const ORDRE = ['DOCUMENT', 'QUESTIONNAIRE', 'QUIZ', 'FACTURE']
 
 function typeElement(el) {
+  if (el.type === 'FACTURE') return 'FACTURE'
   if (el.type !== 'QUESTIONNAIRE') return 'DOCUMENT' // document type, document de la formation ou fichier importé
   return el.quiz ? 'QUIZ' : 'QUESTIONNAIRE'
 }

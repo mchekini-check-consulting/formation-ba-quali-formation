@@ -7,8 +7,9 @@ import { lireFacture, PASTILLES, telechargerFacture, titreFacture } from './serv
 
 // SCRUM-289 : fenêtre d'une facture : numéro (ou brouillon), pastille de l'état, aperçu du document et « Télécharger ».
 // L'aperçu est le HTML du serveur, affiché dans une iframe isolée (sandbox : ni script ni accès à la page). Les autres
-// boutons du pied (modifier, envoyer, encaisser, relancer, avoir) arrivent avec SCRUM-290 à 293.
-export function FenetreFacture({ facture: resume, onFermer }) {
+// boutons du pied (modifier, encaisser, relancer, avoir) arrivent avec SCRUM-291 à 293. SCRUM-290 : « ✉ Envoyer par
+// e-mail » pour une facture « Créée ».
+export function FenetreFacture({ facture: resume, onFermer, onEnvoyer }) {
   const [facture, setFacture] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [enCours, setEnCours] = useState(false)
@@ -50,7 +51,11 @@ export function FenetreFacture({ facture: resume, onFermer }) {
           {facture && <iframe className="fa-document" title={`Aperçu de la ${titreFacture(facture).toLowerCase()}`} sandbox="" srcDoc={facture.apercu_html} />}
         </div>
         <div className="foot">
-          <button type="button" className="btn btn-primary" disabled={enCours} onClick={() => { void telecharger() }}>
+          {affichee.etat === 'CREEE' && onEnvoyer && (
+            <button type="button" className="btn btn-primary" onClick={() => onEnvoyer(affichee)}>✉ Envoyer par e-mail</button>
+          )}
+          <button type="button" className={`btn ${affichee.etat === 'CREEE' && onEnvoyer ? 'btn-line' : 'btn-primary'}`} disabled={enCours}
+                  onClick={() => { void telecharger() }}>
             <Icone nom="telecharger" taille={16} /> {enCours ? 'Téléchargement…' : 'Télécharger'}
           </button>
         </div>

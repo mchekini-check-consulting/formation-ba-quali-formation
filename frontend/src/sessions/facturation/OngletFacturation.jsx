@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ErreurChargement from '../../components/ErreurChargement'
 import { useToast } from '../../components/toastContext'
 import Icone from '../../components/Icone'
+import { FenetreEnvoiFacture } from './FenetreEnvoiFacture'
 import { FenetreFacture } from './FenetreFacture'
 import { FenetreNouvelleFacture } from './FenetreNouvelleFacture'
 import {
@@ -28,6 +29,34 @@ function Carte({ carte, contenu, active, onClic }) {
   )
 }
 
+// « ⋯ » : pour une facture « Créée », menu « ✉ Envoyer par e-mail » (SCRUM-290 ; Modifier et Supprimer : SCRUM-293) ;
+// pour les autres, les actions viendront avec SCRUM-291 à 293 (callback)
+function AutresActions({ facture: f, actions }) {
+  const [ouvert, setOuvert] = useState(false)
+  const zone = useRef(null)
+  useEffect(() => {
+    if (!ouvert) return undefined
+    const dehors = (e) => { if (!zone.current?.contains(e.target)) setOuvert(false) }
+    document.addEventListener('mousedown', dehors)
+    return () => document.removeEventListener('mousedown', dehors)
+  }, [ouvert])
+  const cliquer = () => (f.etat === 'CREEE' ? setOuvert((o) => !o) : actions.onAutresActions?.(f))
+  return (
+    <span className="fa-autres" ref={zone}>
+      <button type="button" className="btn btn-line fa-plus" aria-label={`Autres actions pour la facture de ${f.client_nom}`}
+              aria-haspopup={f.etat === 'CREEE' ? 'menu' : undefined} aria-expanded={f.etat === 'CREEE' ? ouvert : undefined}
+              onClick={cliquer}>⋯</button>
+      {ouvert && (
+        <div className="fa-menu" role="menu" onKeyDown={(e) => { if (e.key === 'Escape') setOuvert(false) }}>
+          <button type="button" role="menuitem" autoFocus onClick={() => { setOuvert(false); actions.onEnvoyer(f) }}>
+            ✉ Envoyer par e-mail
+          </button>
+        </div>
+      )}
+    </span>
+  )
+}
+
 // Une facture : client (initiales, nom, salariés), montant, statut, bouton d'action et « ⋯ » (sauf payée)
 function LigneFacture({ facture: f, affichage, actions }) {
   const statut = statutFacture(f)
@@ -49,10 +78,7 @@ function LigneFacture({ facture: f, affichage, actions }) {
       <td className="fa-actions">
         <button type="button" className={`btn fa-action fa-action-${action.ton}`} aria-label={action.label}
                 onClick={() => agir?.(f)}>{action.texte}</button>
-        {f.etat !== 'PAYEE' && (
-          <button type="button" className="btn btn-line fa-plus" aria-label={`Autres actions pour la facture de ${f.client_nom}`}
-                  onClick={() => actions.onAutresActions?.(f)}>⋯</button>
-        )}
+        {f.etat !== 'PAYEE' && <AutresActions facture={f} actions={actions} />}
       </td>
     </tr>
   )
@@ -62,13 +88,15 @@ function LigneFacture({ facture: f, affichage, actions }) {
 // filtrent la liste des factures, puis la liste. Les actions (autres actions SCRUM-290 à 293, encaisser et relancer
 // SCRUM-292) sont des callbacks branchés par ces US. SCRUM-288 : « + Créer une facture » ouvre la fenêtre « Nouvelle
 // facture » ; après la création, l'onglet est relu et un toast s'affiche. SCRUM-289 : « Créée » et « ✓ Payée » ouvrent
-// la fenêtre de la facture (aperçu, « Télécharger »).
+// la fenêtre de la facture (aperçu, « Télécharger »). SCRUM-290 : bandeau tant que l'émargement n'est pas clôturé ;
+// « ✉ Envoyer par e-mail » (menu ⋯ ou fenêtre de la facture) ; après l'envoi, l'onglet est relu et un toast s'affiche.
 export function OngletFacturation({ session, onEncaisser, onRelancer, onAutresActions }) {
   const [donnees, setDonnees] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [filtre, setFiltre] = useState(null)
   const [creation, setCreation] = useState(false)
   const [ouverte, setOuverte] = useState(null) // SCRUM-289 : facture affichée dans sa fenêtre
+  const [envoi, setEnvoi] = useState(null) // SCRUM-290 : facture à envoyer par e-mail
   const [version, setVersion] = useState(0)
   const toast = useToast()
 
@@ -86,6 +114,13 @@ export function OngletFacturation({ session, onEncaisser, onRelancer, onAutresAc
     toast(`Facture créée pour ${client}`)
   }
 
+  const envoyer = (facture) => { setOuverte(null); setEnvoi(facture) }
+  const envoyee = (resultat) => {
+    toast(`Facture ${resultat.numero} envoyée par e-mail à ${envoi.client_nom}`)
+    setEnvoi(null)
+    setVersion((v) => v + 1)
+  }
+
   if (erreur) return <ErreurChargement erreur={erreur} />
   if (donnees === null) return <p className="chargement">Chargement de la facturation…</p>
 
@@ -93,7 +128,7 @@ export function OngletFacturation({ session, onEncaisser, onRelancer, onAutresAc
   const factures = facturesFiltrees(donnees.factures, filtre)
   const creer = donnees.a_facturer.nombre_apprenants > 0 && !donnees.session_annulee
   const titreFiltre = CARTES.find((c) => c.cle === filtre)?.titre
-  const actions = { onOuvrir: setOuverte, onEncaisser, onRelancer, onAutresActions }
+  const actions = { onOuvrir: setOuverte, onEnvoyer: envoyer, onEncaisser, onRelancer, onAutresActions }
   return (
     <section className="fa-onglet" aria-labelledby="fa-titre">
       <div className="fa-tete">
@@ -104,6 +139,12 @@ export function OngletFacturation({ session, onEncaisser, onRelancer, onAutresAc
           </button>
         )}
       </div>
+      {!donnees.emargement_cloture && donnees.factures.length > 0 && (
+        <p className="fa-bandeau" role="status">
+          ⚠ <span><b>L’émargement de la session n’est pas clôturé.</b> Vous pouvez créer les factures, mais pas les envoyer tant que
+            les heures ne sont pas définitives.</span>
+        </p>
+      )}
       <div className="fa-cartes">
         {CARTES.map((c) => (
           <Carte key={c.cle} carte={c} contenu={cartes[c.cle]} active={filtre === c.cle}
@@ -133,7 +174,8 @@ export function OngletFacturation({ session, onEncaisser, onRelancer, onAutresAc
         )}
       </div>
       {creation && <FenetreNouvelleFacture sessionId={session.id} onFermer={() => setCreation(false)} onCreee={creee} />}
-      {ouverte && <FenetreFacture facture={ouverte} onFermer={() => setOuverte(null)} />}
+      {ouverte && <FenetreFacture facture={ouverte} onFermer={() => setOuverte(null)} onEnvoyer={envoyer} />}
+      {envoi && <FenetreEnvoiFacture facture={envoi} sessionId={session.id} onFermer={() => setEnvoi(null)} onEnvoyee={envoyee} />}
     </section>
   )
 }

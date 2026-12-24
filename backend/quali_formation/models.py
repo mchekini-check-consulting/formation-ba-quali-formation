@@ -767,6 +767,7 @@ class EnvoiElement(models.Model):
         DOCUMENT = 'DOCUMENT', 'Document'
         QUESTIONNAIRE = 'QUESTIONNAIRE', 'Questionnaire'
         FICHIER = 'FICHIER', 'Fichier importé'  # SCRUM-205 : `reference` = identifiant du fichier
+        FACTURE = 'FACTURE', 'Facture'  # SCRUM-290 : `reference` = identifiant de la facture envoyée
 
     envoi = models.ForeignKey(Envoi, on_delete=models.CASCADE, related_name='elements')
     type = models.CharField(max_length=13, choices=Type.choices)
