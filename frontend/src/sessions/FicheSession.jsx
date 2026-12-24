@@ -15,6 +15,7 @@ import { maintenantParis } from './regleEnvoi'
 import { messagePlanCree } from './reglePlanType'
 import { OngletQuestionnaires } from './OngletQuestionnaires'
 import { OngletSuivi } from './OngletSuivi'
+import { OngletFacturation } from './facturation/OngletFacturation'
 import { OngletEntreprises } from './OngletEntreprises'
 import { OngletFormateurs } from './OngletFormateurs'
 import { OngletPlanning } from './OngletPlanning'
@@ -174,6 +175,7 @@ function Fiche({ id }) {
         {onglet === 'quiz' && <OngletQuestionnaires key={`quiz-${ajouts}`} session={session} onChoisirPlan={choisirPlan} quiz />}
         {/* SCRUM-285 : suivi de tous les envois, en consultation seule */}
         {onglet === 'suivi-envois' && <OngletSuivi key={`suivi-${ajouts}`} session={session} />}
+        {onglet === 'facturation' && <OngletFacturation session={session} />}
       </div>
       {/* SCRUM-36 : la fiche renvoyée par l'enregistrement remplace l'ancienne : en-tête, nombre de jours de l'onglet
           Planning et planning à jour sans recharger la page */}
