@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import ErreurChargement from '../../components/ErreurChargement'
 import { useToast } from '../../components/toastContext'
 import Icone from '../../components/Icone'
+import { FenetreFacture } from './FenetreFacture'
 import { FenetreNouvelleFacture } from './FenetreNouvelleFacture'
 import {
   actionFacture, CARTES, contenuCartes, detailClient, facturationSession, facturesFiltrees, initiales, montantLigne,
@@ -58,14 +59,16 @@ function LigneFacture({ facture: f, affichage, actions }) {
 }
 
 // SCRUM-287 : onglet « Facturation » de la fiche session : 3 cartes (À facturer, En attente de paiement, Encaissé) qui
-// filtrent la liste des factures, puis la liste. Les actions (ouvrir SCRUM-289, autres actions SCRUM-290 à 293,
-// encaisser et relancer SCRUM-292) sont des callbacks branchés par ces US. SCRUM-288 : « + Créer une facture » ouvre la
-// fenêtre « Nouvelle facture » ; après la création, l'onglet est relu et un toast s'affiche.
-export function OngletFacturation({ session, onOuvrir, onEncaisser, onRelancer, onAutresActions }) {
+// filtrent la liste des factures, puis la liste. Les actions (autres actions SCRUM-290 à 293, encaisser et relancer
+// SCRUM-292) sont des callbacks branchés par ces US. SCRUM-288 : « + Créer une facture » ouvre la fenêtre « Nouvelle
+// facture » ; après la création, l'onglet est relu et un toast s'affiche. SCRUM-289 : « Créée » et « ✓ Payée » ouvrent
+// la fenêtre de la facture (aperçu, « Télécharger »).
+export function OngletFacturation({ session, onEncaisser, onRelancer, onAutresActions }) {
   const [donnees, setDonnees] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [filtre, setFiltre] = useState(null)
   const [creation, setCreation] = useState(false)
+  const [ouverte, setOuverte] = useState(null) // SCRUM-289 : facture affichée dans sa fenêtre
   const [version, setVersion] = useState(0)
   const toast = useToast()
 
@@ -90,7 +93,7 @@ export function OngletFacturation({ session, onOuvrir, onEncaisser, onRelancer, 
   const factures = facturesFiltrees(donnees.factures, filtre)
   const creer = donnees.a_facturer.nombre_apprenants > 0 && !donnees.session_annulee
   const titreFiltre = CARTES.find((c) => c.cle === filtre)?.titre
-  const actions = { onOuvrir, onEncaisser, onRelancer, onAutresActions }
+  const actions = { onOuvrir: setOuverte, onEncaisser, onRelancer, onAutresActions }
   return (
     <section className="fa-onglet" aria-labelledby="fa-titre">
       <div className="fa-tete">
@@ -130,6 +133,7 @@ export function OngletFacturation({ session, onOuvrir, onEncaisser, onRelancer, 
         )}
       </div>
       {creation && <FenetreNouvelleFacture sessionId={session.id} onFermer={() => setCreation(false)} onCreee={creee} />}
+      {ouverte && <FenetreFacture facture={ouverte} onFermer={() => setOuverte(null)} />}
     </section>
   )
 }

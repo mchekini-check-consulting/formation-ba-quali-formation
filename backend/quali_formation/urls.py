@@ -95,6 +95,8 @@ urlpatterns = [
     path('sessions/<int:pk>/facturation/', views.facturation_session),  # SCRUM-287 : onglet Facturation
     path('sessions/<int:pk>/factures/', views.creer_facture),  # SCRUM-288 : « Nouvelle facture »
     path('sessions/<int:pk>/factures/preparation/', views.preparation_facture),  # SCRUM-288 : fenêtre pré-remplie
+    path('factures/<int:pk>/', views.facture),  # SCRUM-289 : fenêtre de la facture (aperçu)
+    path('factures/<int:pk>/pdf/', views.pdf_facture),  # SCRUM-289 : PDF à télécharger
     path('sessions/<int:pk>/documents/<str:type_modele>/generer', views.generer_documents_session),
     path('sessions/<int:pk>/documents/<int:document>/pdf', views.pdf_document_session),
     path('formateurs/', views.formateurs),

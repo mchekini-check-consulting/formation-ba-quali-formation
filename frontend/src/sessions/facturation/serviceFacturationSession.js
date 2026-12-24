@@ -183,3 +183,39 @@ export function corpsFacture(client, form) {
     })),
   }
 }
+
+// ---- SCRUM-289 : fenêtre d'une facture ----
+
+// GET /factures/<id>/ -> { id, numero, etat, statut, client_nom, montant_ht, montant_ttc, total_tva, lignes, apercu_html }
+export const lireFacture = (id) => appel(`/factures/${encodeURIComponent(id)}/`)
+
+// Pastille de l'en-tête : libellé et couleur selon l'état
+export const PASTILLES = {
+  CREEE: ['Créée', 'ardoise'], ENVOYEE: ['Envoyée', 'petrole'], EN_RETARD: ['En retard', 'rouge'],
+  PAYEE_PARTIE: ['Payée en partie', 'petrole'], PAYEE: ['Payée', 'vert'],
+}
+
+export const titreFacture = (f) => (f.numero ? `Facture ${f.numero}` : 'Facture (brouillon)')
+export const adressePdf = (id) => `${apiBase()}/factures/${encodeURIComponent(id)}/pdf/`
+
+// « Télécharger » : le PDF, lu avec le cookie de connexion (jamais de lien public), enregistré sous « Facture … .pdf »
+export async function telechargerFacture(f) {
+  let reponse
+  try {
+    reponse = await fetch(adressePdf(f.id), { credentials: 'include' })
+  } catch {
+    throw new ErreurSession('RESEAU', 'Le serveur ne répond pas : vérifiez que le backend est lancé.')
+  }
+  if (!reponse.ok) {
+    const json = await reponse.json().catch(() => null)
+    throw new ErreurSession(json?.code || 'SERVEUR', json?.detail || 'La facture n’a pas pu être téléchargée. Réessayez.')
+  }
+  const adresse = URL.createObjectURL(await reponse.blob())
+  const lien = document.createElement('a')
+  lien.href = adresse
+  lien.download = `${f.numero ? `Facture ${f.numero}` : 'Facture brouillon'}.pdf`
+  document.body.append(lien)
+  lien.click()
+  lien.remove()
+  setTimeout(() => URL.revokeObjectURL(adresse), 1000)
+}

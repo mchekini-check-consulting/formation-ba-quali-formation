@@ -1218,6 +1218,8 @@ class Facture(models.Model):
     delai_paiement = models.CharField(max_length=10, choices=Organisme.DelaiPaiement.choices,
                                       default=Organisme.DelaiPaiement.TRENTE_JOURS)
     cree_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    # SCRUM-289 : PDF figé à l'envoi (SCRUM-290) ; vide tant que la facture est un brouillon (généré à la demande)
+    fichier_pdf = models.BinaryField(null=True, blank=True)
 
     class Meta:
         db_table = 'facture'

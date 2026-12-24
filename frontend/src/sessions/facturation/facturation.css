@@ -87,3 +87,17 @@
 .fa-auto,.fa-fenetre .fa-auto{margin:0;padding:10px 14px;border-radius:10px;background:#F0FDF4;color:#166534;font-size:calc(14 * var(--px-texte))}
 .fa-lien{align-self:flex-start;border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--brand);text-decoration:underline;cursor:pointer}
 @media (max-width:640px){.fa-colonnes,.fa-adresse{grid-template-columns:1fr}.fa-salarie-ligne{grid-template-columns:18px minmax(0,1fr)}}
+/* SCRUM-289 : fenêtre d'une facture : en-tête (titre, pastille, ×), aperçu du document sur fond gris, pied */
+.fa-fenetre-facture{max-width:900px}
+.fa-facture-tete{display:flex;align-items:center;gap:12px}
+.fa-facture-tete h2{margin:0}
+.fa-etat-facture{padding:3px 10px;border-radius:999px;font-size:calc(13 * var(--px-texte));font-weight:600}
+.fa-etat-facture-ardoise{background:#F1F5F9;color:#334155}
+.fa-etat-facture-petrole{background:#EEF6F8;color:#0E4A5C}
+.fa-etat-facture-rouge{background:#FEF2F2;color:#B91C1C}
+.fa-etat-facture-vert{background:#ECFDF3;color:#15803D}
+.fa-fermer{margin-left:auto;display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:8px;background:none;color:var(--ink-3);cursor:pointer}
+.fa-fermer:hover{background:var(--surface-2)}
+.fa-fermer:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.fa-document-zone{display:flex;justify-content:center;padding:18px;border-radius:12px;background:#E9EDF1}
+.fa-document{width:100%;max-width:794px;height:min(70vh,1123px);border:0;background:#FFFFFF;box-shadow:0 6px 18px rgba(15,23,42,.12)}

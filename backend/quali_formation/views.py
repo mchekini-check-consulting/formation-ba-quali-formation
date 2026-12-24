@@ -41,6 +41,7 @@ from quali_formation.envois import envoi_service
 from quali_formation.envois_automatiques import envoyer_maintenant, renvoyer
 from quali_formation.etat_presence import etat_presence_service
 from quali_formation.facturation import creation_facture_service, facturation_service
+from quali_formation.facture_pdf import facture_service
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.logging.middleware import DEJA_ECRIT
 from quali_formation.models import DossierOpco, Utilisateur
@@ -1269,6 +1270,14 @@ def generer_documents_session(request, utilisateur, pk, type_modele):
     return Response(resultat, status=status.HTTP_201_CREATED)
 
 
+def _fichier_prive(contenu, type_mime, nom, telecharger=True):
+    """Fichier avec des données personnelles : téléchargé (ou affiché) sous son nom, jamais mis en cache."""
+    reponse = HttpResponse(contenu, content_type=type_mime)
+    reponse['Content-Disposition'] = content_disposition_header(telecharger, nom)
+    reponse['Cache-Control'] = 'no-store'
+    return reponse
+
+
 @api_view(["GET"])
 @_connexion_requise
 def pdf_document_session(request, utilisateur, pk, document):
@@ -1278,10 +1287,7 @@ def pdf_document_session(request, utilisateur, pk, document):
         fichier, nom = document_session_service.pdf(utilisateur, pk, document)
     except ErreurMetier as e:
         return _erreur(e)
-    reponse = HttpResponse(fichier, content_type=PDF_MIME)
-    reponse['Content-Disposition'] = content_disposition_header(True, nom)
-    reponse['Cache-Control'] = 'no-store'
-    return reponse
+    return _fichier_prive(fichier, PDF_MIME, nom)
 
 
 @api_view(["GET"])
@@ -1453,6 +1459,31 @@ def creer_facture(request, utilisateur, pk):
         return _formulaire_invalide(e)
     except ErreurMetier as e:
         return _erreur(e)
+
+
+# ---- Fenêtre d'une facture (SCRUM-289) ----
+
+@api_view(["GET"])
+@_connexion_requise
+def facture(request, utilisateur, pk):
+    """GET /factures/<id>/ : numéro, état, client, totaux, lignes et aperçu du document ; 401, 404 FACTURE_INTROUVABLE
+    (facture d'un autre centre)."""
+    try:
+        return Response(facture_service.lire(utilisateur, pk))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def pdf_facture(request, utilisateur, pk):
+    """GET /factures/<id>/pdf/ : le PDF (figé s'il a été envoyé, sinon le brouillon du moment), à télécharger ; 401,
+    404. Données personnelles : jamais de lien public ni de mise en cache."""
+    try:
+        contenu, nom = facture_service.pdf(utilisateur, pk)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return _fichier_prive(contenu, PDF_MIME, nom)
 
 
 # ---- Paramètres : facturation du centre (SCRUM-299) ----
@@ -1771,10 +1802,7 @@ def etat_presence(request, utilisateur, pk, format_fichier):
         contenu, nom = etat_presence_service.fichier(utilisateur, pk, format_fichier)
     except ErreurMetier as e:
         return _erreur(e)
-    reponse = HttpResponse(contenu, content_type=PDF_MIME if format_fichier == 'pdf' else XLSX_MIME)
-    reponse['Content-Disposition'] = content_disposition_header(True, nom)
-    reponse['Cache-Control'] = 'no-store'
-    return reponse
+    return _fichier_prive(contenu, PDF_MIME if format_fichier == 'pdf' else XLSX_MIME, nom)
 
 
 def _fichier_feuille(utilisateur, pk, feuille, quoi):
@@ -1782,10 +1810,7 @@ def _fichier_feuille(utilisateur, pk, feuille, quoi):
         contenu, nom = emargement_service.fichier(utilisateur, pk, feuille, quoi)
     except ErreurMetier as e:
         return _erreur(e)
-    reponse = HttpResponse(contenu, content_type=PDF_MIME)
-    reponse['Content-Disposition'] = content_disposition_header(quoi == 'preuves', nom)
-    reponse['Cache-Control'] = 'no-store'
-    return reponse
+    return _fichier_prive(contenu, PDF_MIME, nom, telecharger=quoi == 'preuves')
 
 
 @api_view(["GET"])

@@ -47,7 +47,7 @@ function simuler(donnees = DONNEES) {
 // Onglet seul, avec les actions simulées
 async function afficher(donnees = DONNEES) {
   simuler(donnees)
-  const actions = { onOuvrir: vi.fn(), onEncaisser: vi.fn(), onRelancer: vi.fn(), onAutresActions: vi.fn() }
+  const actions = { onEncaisser: vi.fn(), onRelancer: vi.fn(), onAutresActions: vi.fn() }
   render(<OngletFacturation session={{ id: 5 }} {...actions} />)
   await screen.findByRole('heading', { level: 2, name: 'Facturation' })
   return actions
@@ -122,9 +122,6 @@ describe('onglet « Facturation » (SCRUM-287)', () => {
     expect(actions.onEncaisser).toHaveBeenCalledWith(FACTURES[1])
     fireEvent.click(screen.getByRole('button', { name: 'Relancer la facture de Retard SARL' }))
     expect(actions.onRelancer).toHaveBeenCalledWith(FACTURES[2])
-    fireEvent.click(screen.getByRole('button', { name: 'Créée : ouvrir la facture de Brouillon SAS' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Payée : ouvrir la facture de Léa Martin' }))
-    expect(actions.onOuvrir).toHaveBeenCalledTimes(2)
     fireEvent.click(screen.getByRole('button', { name: 'Autres actions pour la facture de Cap Conseil' }))
     expect(actions.onAutresActions).toHaveBeenCalledWith(FACTURES[1])
   })
