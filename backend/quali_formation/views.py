@@ -47,6 +47,7 @@ from quali_formation.logging.log_metier import log_metier
 from quali_formation.logging.middleware import DEJA_ECRIT
 from quali_formation.models import DossierOpco, Utilisateur
 from quali_formation.notifications import notification_service
+from quali_formation.paiements import paiement_service
 from quali_formation.parametres_emails import parametres_emails_service
 from quali_formation.parametres_facturation import parametres_facturation_service
 from quali_formation.plan_type import plan_type_service
@@ -1510,6 +1511,32 @@ def envoyer_facture(request, utilisateur, pk):
         return Response(envoi_facture_service.envoyer(utilisateur, pk, request.data))
     except DonneesInvalides as e:
         return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+# ---- Encaisser un paiement et relancer (SCRUM-292) ----
+
+@api_view(["POST"])
+@_connexion_requise
+def paiements_facture(request, utilisateur, pk):
+    """POST /factures/<id>/paiements/ {montant, date, moyen, reference} : {reste_ttc, etat} ; 400 information invalide
+    (liste « erreurs », rien n'est enregistré), 401, 404."""
+    try:
+        return Response(paiement_service.enregistrer(utilisateur, pk, request.data), status=status.HTTP_201_CREATED)
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def relancer_facture(request, utilisateur, pk):
+    """POST /factures/<id>/relancer/ : e-mail de rappel ; {date_relance} ; 400 adresse du client, 401, 404, 409 pas en
+    retard, 502 e-mail refusé (date de relance inchangée)."""
+    try:
+        return Response(paiement_service.relancer(utilisateur, pk))
     except ErreurMetier as e:
         return _erreur(e)
 

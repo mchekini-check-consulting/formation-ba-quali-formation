@@ -1260,7 +1260,7 @@ class Paiement(models.Model):
         VIREMENT = 'VIREMENT', 'Virement'
         CHEQUE = 'CHEQUE', 'Chèque'
         CARTE = 'CARTE', 'Carte bancaire'
-        CPF = 'CPF', 'CPF'
+        CPF = 'CPF', 'CPF (Caisse des Dépôts)'
         FRANCE_TRAVAIL = 'FRANCE_TRAVAIL', 'France Travail'
         OPCO = 'OPCO', 'OPCO'
         ESPECES = 'ESPECES', 'Espèces'
@@ -1270,6 +1270,8 @@ class Paiement(models.Model):
     date = models.DateField()
     moyen = models.CharField(max_length=20, choices=Moyen.choices)
     reference = models.CharField(max_length=100, blank=True, default='')
+    # SCRUM-292 : qui a enregistré le paiement
+    enregistre_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
 
     class Meta:
         db_table = 'paiement'

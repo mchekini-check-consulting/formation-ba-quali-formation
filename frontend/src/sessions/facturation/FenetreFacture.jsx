@@ -3,13 +3,62 @@ import ErreurChargement from '../../components/ErreurChargement'
 import Icone from '../../components/Icone'
 import { Modal } from '../../components/Modal'
 import { useToast } from '../../components/toastContext'
-import { lireFacture, PASTILLES, telechargerFacture, titreFacture } from './serviceFacturationSession'
+import { dateFr } from '../serviceApi'
+import {
+  euros, lireFacture, PASTILLES, peutEtreRelancee, telechargerFacture, titreFacture,
+} from './serviceFacturationSession'
+
+// SCRUM-292 : « Paiements reçus » : une ligne par paiement, puis le reste à payer (orange) ou « Facture soldée » (vert)
+function PaiementsRecus({ facture }) {
+  if (!facture.paiements?.length) return null
+  const solde = Number(facture.reste_ttc) === 0
+  return (
+    <section className="fa-paiements" aria-labelledby="fa-paiements-titre">
+      <h3 id="fa-paiements-titre">Paiements reçus</h3>
+      <ul>
+        {facture.paiements.map((p) => (
+          <li key={`${p.date}-${p.moyen}-${p.montant}-${p.reference}`}>
+            <span>{dateFr(p.date)} · {p.moyen_libelle}{p.reference && <small> · {p.reference}</small>}</span><b>{euros(p.montant)}</b>
+          </li>
+        ))}
+        <li className="fa-paiements-reste">
+          <span>{solde ? 'Facture soldée' : 'Reste à payer'}</span>
+          <b className={solde ? 'fa-solde' : 'fa-reste-du'}>{solde ? `✓ ${euros(facture.montant_ttc)}` : euros(facture.reste_ttc)}</b>
+        </li>
+      </ul>
+    </section>
+  )
+}
+
+// Pied selon l'état : Créée : envoyer ; envoyée, en retard ou payée en partie : relancer (échéance passée) et enregistrer un
+// paiement ; payée : télécharger seulement (« Annuler par un avoir » : SCRUM-293)
+function Pied({ facture, enCours, onTelecharger, actions }) {
+  const { onEnvoyer, onEncaisser, onRelancer } = actions
+  const ouverte = ['ENVOYEE', 'EN_RETARD', 'PAYEE_PARTIE'].includes(facture.etat)
+  const envoyer = facture.etat === 'CREEE' && onEnvoyer
+  return (
+    <div className="foot fa-pied">
+      <button type="button" className={`btn ${envoyer || (ouverte && onEncaisser) ? 'btn-line' : 'btn-primary'}`} disabled={enCours}
+              onClick={onTelecharger}>
+        <Icone nom="telecharger" taille={16} /> {enCours ? 'Téléchargement…' : 'Télécharger'}
+      </button>
+      {ouverte && onRelancer && peutEtreRelancee(facture) && (
+        <button type="button" className="btn btn-line" onClick={() => onRelancer(facture)}>🔔 Relancer</button>
+      )}
+      <span className="fa-pied-espace" />
+      {envoyer && <button type="button" className="btn btn-primary" onClick={() => onEnvoyer(facture)}>✉ Envoyer par e-mail</button>}
+      {ouverte && onEncaisser && (
+        <button type="button" className="btn btn-primary" onClick={() => onEncaisser(facture)}>Enregistrer un paiement</button>
+      )}
+    </div>
+  )
+}
 
 // SCRUM-289 : fenêtre d'une facture : numéro (ou brouillon), pastille de l'état, aperçu du document et « Télécharger ».
 // L'aperçu est le HTML du serveur, affiché dans une iframe isolée (sandbox : ni script ni accès à la page). Les autres
-// boutons du pied (modifier, encaisser, relancer, avoir) arrivent avec SCRUM-291 à 293. SCRUM-290 : « ✉ Envoyer par
-// e-mail » pour une facture « Créée ».
-export function FenetreFacture({ facture: resume, onFermer, onEnvoyer }) {
+// boutons du pied (modifier, avoir) arrivent avec SCRUM-291 et 293. SCRUM-290 : « ✉ Envoyer par e-mail » pour une
+// facture « Créée ». SCRUM-292 : « Paiements reçus », « Relancer » et « Enregistrer un paiement ».
+export function FenetreFacture({ facture: resume, onFermer, onEnvoyer, onEncaisser, onRelancer }) {
   const [facture, setFacture] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [enCours, setEnCours] = useState(false)
@@ -50,15 +99,8 @@ export function FenetreFacture({ facture: resume, onFermer, onEnvoyer }) {
           {!erreur && !facture && <p className="chargement">Chargement de la facture…</p>}
           {facture && <iframe className="fa-document" title={`Aperçu de la ${titreFacture(facture).toLowerCase()}`} sandbox="" srcDoc={facture.apercu_html} />}
         </div>
-        <div className="foot">
-          {affichee.etat === 'CREEE' && onEnvoyer && (
-            <button type="button" className="btn btn-primary" onClick={() => onEnvoyer(affichee)}>✉ Envoyer par e-mail</button>
-          )}
-          <button type="button" className={`btn ${affichee.etat === 'CREEE' && onEnvoyer ? 'btn-line' : 'btn-primary'}`} disabled={enCours}
-                  onClick={() => { void telecharger() }}>
-            <Icone nom="telecharger" taille={16} /> {enCours ? 'Téléchargement…' : 'Télécharger'}
-          </button>
-        </div>
+        {facture && <PaiementsRecus facture={facture} />}
+        <Pied facture={affichee} enCours={enCours} onTelecharger={() => { void telecharger() }} actions={{ onEnvoyer, onEncaisser, onRelancer }} />
       </dialog>
     </Modal>
   )
