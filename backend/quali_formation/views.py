@@ -40,10 +40,10 @@ from quali_formation.entreprises import (
 from quali_formation.envois import envoi_service
 from quali_formation.envois_automatiques import envoyer_maintenant, renvoyer
 from quali_formation.etat_presence import etat_presence_service
-from quali_formation.facturation import facturation_service
+from quali_formation.facturation import creation_facture_service, facturation_service
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.logging.middleware import DEJA_ECRIT
-from quali_formation.models import Utilisateur
+from quali_formation.models import DossierOpco, Utilisateur
 from quali_formation.notifications import notification_service
 from quali_formation.parametres_emails import parametres_emails_service
 from quali_formation.parametres_facturation import parametres_facturation_service
@@ -305,9 +305,12 @@ def fiche_session(request, utilisateur, pk):
 
 
 def _inscrits(session, apprenants):
-    """SCRUM-179 : réponse de l'onglet Apprenants (nombre de places et apprenants inscrits)."""
+    """SCRUM-179 : réponse de l'onglet Apprenants (nombre de places et apprenants inscrits). SCRUM-288 : n° de dossier
+    OPCO de chaque salarié pour cette session ('' s'il n'en a pas)."""
+    dossiers = dict(DossierOpco.objects.filter(session=session).values_list('apprenant_id', 'numero'))
     return {'nombre_places': session.nombre_places,
-            'apprenants': ApprenantInscritSerializer(apprenants, many=True).data}
+            'apprenants': [{**a, 'dossier_opco': dossiers.get(a['id'], '')}
+                           for a in ApprenantInscritSerializer(apprenants, many=True).data]}
 
 
 @api_view(["GET", "POST"])
@@ -1424,6 +1427,30 @@ def facturation_session(request, utilisateur, pk):
     « Encaissé » et factures de la session ; 401, 404 SESSION_INTROUVABLE (session d'un autre centre)."""
     try:
         return Response(facturation_service.onglet(utilisateur, pk))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def preparation_facture(request, utilisateur, pk):
+    """GET /sessions/<id>/factures/preparation/ : fenêtre « Nouvelle facture » (SCRUM-288) : dates, durée, prix par
+    apprenant, échéance par défaut, OPCO et clients à facturer ; 401, 404 SESSION_INTROUVABLE."""
+    try:
+        return Response(creation_facture_service.preparer(utilisateur, pk))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def creer_facture(request, utilisateur, pk):
+    """POST /sessions/<id>/factures/ (SCRUM-288) : 201 la facture « Créée » ; 400 information invalide (liste
+    « erreurs », rien n'est créé) ; 401, 404 SESSION_INTROUVABLE."""
+    try:
+        return Response(creation_facture_service.creer(utilisateur, pk, request.data), status=status.HTTP_201_CREATED)
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
     except ErreurMetier as e:
         return _erreur(e)
 

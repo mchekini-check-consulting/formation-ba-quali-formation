@@ -51,3 +51,39 @@
 .fa-plus{margin-left:8px;min-width:36px;padding:0 10px}
 .fa-actions .btn:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 @media (max-width:900px){.fa-cartes{grid-template-columns:1fr}}
+/* SCRUM-288 : fenêtre « Nouvelle facture » (fenêtres et champs du logiciel ; messages orange) */
+.fa-fenetre{max-width:760px}
+.fa-corps{display:flex;flex-direction:column;gap:14px}
+.fa-colonnes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.fa-champ{display:flex;flex-direction:column;gap:6px;min-width:0}
+.fa-champ label,.fa-libelle{font-size:calc(14 * var(--px-texte));font-weight:600;color:var(--ink-2)}
+.fa-libelle small{font-weight:400;color:#94A3B8}
+.fa-champ input[readonly]{background:var(--surface-2);color:var(--ink-3)}
+.fa-aide{font-size:calc(13 * var(--px-texte));color:var(--ink-3)}
+.fa-avert,.fa-fenetre .fa-avert{margin:0;font-size:calc(13 * var(--px-texte));font-weight:600;color:var(--alerte)}
+.inp.fa-err{border:2px solid #F59E0B;background:#FFFBEB}
+.fa-suffixe{display:flex;align-items:center;gap:6px}
+.fa-suffixe .inp{flex:1}
+.fa-suffixe>span{color:var(--ink-3);font-weight:600}
+.fa-adresse{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.8fr) minmax(0,1.2fr);gap:8px}
+.fa-salaries{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:12px}
+.fa-salarie{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-top:1px solid var(--line)}
+.fa-salarie:first-child{border-top:0}
+.fa-salarie.off .fa-salarie-nom b{color:#94A3B8}
+.fa-salarie .fa-avert{margin-left:28px}
+.fa-salarie-ligne{display:grid;grid-template-columns:18px minmax(0,1fr) minmax(0,170px) 120px;align-items:center;gap:10px}
+.fa-salarie-ligne input[type="checkbox"]{width:16px;height:16px;accent-color:var(--brand)}
+.fa-salarie-nom{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fa-heures{display:flex;align-items:center;gap:6px}
+.fa-heures .inp{width:72px}
+.fa-heures small,.fa-dossier small{font-size:calc(13 * var(--px-texte));color:var(--ink-3)}
+.fa-dossier{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fa-dossier span{font-weight:600;overflow-wrap:anywhere}
+.fa-montant-ligne .inp{text-align:right}
+.fa-total{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:10px;background:var(--surface-2)}
+.fa-total small{color:var(--ink-3)}
+.fa-total-nombre{display:block}
+.fa-total b{font-size:calc(17 * var(--px-texte));color:var(--brand-text)}
+.fa-auto,.fa-fenetre .fa-auto{margin:0;padding:10px 14px;border-radius:10px;background:#F0FDF4;color:#166534;font-size:calc(14 * var(--px-texte))}
+.fa-lien{align-self:flex-start;border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--brand);text-decoration:underline;cursor:pointer}
+@media (max-width:640px){.fa-colonnes,.fa-adresse{grid-template-columns:1fr}.fa-salarie-ligne{grid-template-columns:18px minmax(0,1fr)}}

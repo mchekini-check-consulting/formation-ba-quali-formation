@@ -1,15 +1,29 @@
-"""SCRUM-287 « Onglet Facturation » (couche service) : prix d'un apprenant (réutilisé par la création d'une facture,
-SCRUM-288), cartes « À facturer », « En attente de paiement », « Encaissé » et liste des factures de la session.
-Les montants sont des Decimal arrondis au centime, renvoyés en texte (« 1050.00 ») ; l'écran les met en forme."""
+"""SCRUM-287 « Onglet Facturation » (couche service) : prix d'un apprenant, cartes « À facturer », « En attente de
+paiement », « Encaissé » et liste des factures de la session. SCRUM-288 : fenêtre « Nouvelle facture » (préparation et
+création). Les montants sont des Decimal arrondis au centime, renvoyés en texte (« 1050.00 ») ; l'écran les met en
+forme."""
 
 import re
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
+from django.db import transaction
 from django.utils import timezone
 
 from quali_formation.emargement import organisme_de
-from quali_formation.models import Facture
-from quali_formation.services import session_service
+from quali_formation.emargement_heures import heures_de_la_session
+from quali_formation.models import (
+    Apprenant,
+    DocumentGenere,
+    DossierOpco,
+    Entreprise,
+    Facture,
+    LigneFacture,
+    ModificationFacture,
+    Organisme,
+    TypeModele,
+)
+from quali_formation.services import DonneesInvalides, _erreur_champ, session_service
 
 CENTIME = Decimal('0.01')
 TAUX_TVA = Decimal('1.2')
@@ -131,3 +145,286 @@ class FacturationService:
 
 
 facturation_service = FacturationService()
+
+
+# ---- SCRUM-288 : fenêtre « Nouvelle facture » ----
+
+OPCOS = ('OPCO Atlas', 'OPCO Akto', 'OPCO EP', 'OPCO 2i', 'OPCO Constructys', 'OPCO Mobilités', 'OPCO Ocapiat',
+         'OPCO Santé', 'OPCO Uniformation', 'OPCO Afdas', 'OPCO Commerce')
+TVA = Decimal('0.2')
+SESSION_ANNULEE = 'La session est annulée : on ne peut plus créer de facture.'
+ADRESSE_OBLIGATOIRE = 'Indiquez l’adresse de l’apprenant : elle est obligatoire sur la facture.'
+DOSSIER_OBLIGATOIRE = 'Complétez le n° de dossier OPCO.'
+
+
+def _heures(minutes):
+    """Minutes -> heures décimales (90 -> 1.50)."""
+    return _arrondi(Decimal(minutes) / 60)
+
+
+def duree_prevue(session):
+    """Durée de la session, sinon la somme des demi-journées de l'émargement, sinon celle de la formation."""
+    if session.duree_heures:
+        return _arrondi(session.duree_heures)
+    minutes = sum((datetime.combine(f.date, f.heure_fin) - datetime.combine(f.date, f.heure_debut)).seconds // 60
+                  for f in session.feuilles_emargement.all())
+    return _heures(minutes) if minutes else _arrondi(session.formation.duree_heures or ZERO)
+
+
+def _numero_document(session, type_modele, **client):
+    """N° du document le plus récent de ce type, généré pour ce client dans cette session ; '' sinon."""
+    document = (DocumentGenere.objects.filter(session=session, type=type_modele, numero__isnull=False, **client)
+                .order_by('-date_generation', '-id').first())
+    return document.numero if document else ''
+
+
+def adresse_entreprise(entreprise):
+    """Adresse de facturation, sinon « adresse, code postal ville »."""
+    ville = ' '.join(filter(None, (entreprise.code_postal, entreprise.ville)))
+    return entreprise.adresse_facturation or ', '.join(filter(None, (entreprise.adresse, ville)))
+
+
+def adresse_apprenant(apprenant):
+    ville = ' '.join(filter(None, (apprenant.code_postal, apprenant.ville)))
+    return ', '.join(filter(None, (apprenant.adresse, ville)))
+
+
+def _deja_factures(session):
+    """Apprenants qui ont une ligne dans une facture non annulée de la session."""
+    return set(LigneFacture.objects.filter(facture__session=session).exclude(facture__statut=Facture.Statut.ANNULEE)
+               .values_list('apprenant_id', flat=True))
+
+
+def _salarie(session, apprenant, dossiers):
+    """Un apprenant à facturer : heures de l'émargement (prévues, suivies arrondies au quart d'heure), dossier OPCO,
+    adresse et n° de contrat (pour « Facturer un salarié à titre personnel »)."""
+    heures = heures_de_la_session(session, apprenant)
+    return {'id': apprenant.pk, 'nom': f'{apprenant.prenom} {apprenant.nom}',
+            'heures_prevues': _texte(_heures(heures['prevues'])),
+            'heures_realisees': _texte(_heures(heures['suivies_arrondies'])),
+            'numero_dossier_opco': dossiers.get(apprenant.pk, ''),
+            'adresse': apprenant.adresse, 'code_postal': apprenant.code_postal, 'ville': apprenant.ville,
+            'numero_contrat': _numero_document(session, TypeModele.CONTRAT, apprenant=apprenant)}
+
+
+def _client_entreprise(session, entreprise, salaries):
+    return {'type': Facture.TypeClient.ENTREPRISE, 'id': entreprise.pk, 'nom': entreprise.raison_sociale,
+            'adresse': adresse_entreprise(entreprise), 'siren': entreprise.siret[:9], 'financeur': entreprise.opco,
+            'numero_convention': _numero_document(session, TypeModele.CONVENTION, entreprise=entreprise),
+            'salaries': salaries}
+
+
+def _clients(session):
+    """Entreprises qui ont au moins un salarié à facturer (par raison sociale), puis les particuliers."""
+    deja = _deja_factures(session)
+    dossiers = dict(DossierOpco.objects.filter(session=session).values_list('apprenant_id', 'numero'))
+    restants = [a for a in session_service._inscrits(session) if a.pk not in deja]
+    entreprises = sorted({a.entreprise_cliente for a in restants if a.entreprise_cliente_id},
+                         key=lambda e: (e.raison_sociale.lower(), e.pk))
+    clients = [_client_entreprise(session, e, [_salarie(session, a, dossiers) for a in restants
+                                               if a.entreprise_cliente_id == e.pk])
+               for e in entreprises]
+    for a in restants:
+        if not a.entreprise_cliente_id:
+            salarie = _salarie(session, a, dossiers)
+            clients.append({'type': Facture.TypeClient.PARTICULIER, 'id': a.pk, 'nom': salarie['nom'], 'siren': '',
+                            'financeur': '', 'adresse': adresse_apprenant(a),
+                            'numero_convention': salarie['numero_contrat'], 'salaries': [salarie]})
+    return clients
+
+
+def _decimal(valeur):
+    """Nombre saisi (1.5, « 1,5 ») -> Decimal ≥ 0 arrondi au centime ; None s'il n'est pas valable."""
+    if isinstance(valeur, bool) or valeur is None:
+        return None
+    try:
+        nombre = Decimal(str(valeur).strip().replace(',', '.'))
+    except InvalidOperation:
+        return None
+    return _arrondi(nombre) if nombre.is_finite() and nombre >= 0 else None
+
+
+def _date(valeur, defaut):
+    try:
+        return date.fromisoformat(valeur) if valeur else defaut
+    except (TypeError, ValueError):
+        return None
+
+
+def _texte_saisi(donnees, champ):
+    valeur = donnees.get(champ)
+    return valeur.strip() if isinstance(valeur, str) else ''
+
+
+class CreationFacture:
+    """Une demande de création : lecture des données, contrôles (une erreur par champ), puis enregistrement."""
+
+    def __init__(self, utilisateur, session, donnees):
+        self.utilisateur, self.session, self.erreurs = utilisateur, session, []
+        self.organisme = utilisateur.organisme
+        self.donnees = donnees if isinstance(donnees, dict) else {}
+        client = self.donnees.get('client') if isinstance(self.donnees.get('client'), dict) else {}
+        self.type_client, self.client_id = client.get('type'), client.get('id')
+        self.entreprise = self.apprenant = None
+        self.financeur = ''
+        self.lignes = []
+
+    def erreur(self, champ, code, message):
+        self.erreurs.append(_erreur_champ(champ, code, message))
+
+    def _client(self):
+        """Entreprise du centre, ou apprenant de la session (particulier, ou salarié facturé à titre personnel)."""
+        if self.type_client == Facture.TypeClient.ENTREPRISE:
+            self.entreprise = Entreprise.objects.filter(pk=self.client_id, organisme=self.organisme).first()
+            self.financeur = _texte_saisi(self.donnees, 'financeur')
+            if self.financeur and self.financeur not in OPCOS:
+                self.erreur('financeur', 'CHOIX_INVALIDE', 'Choisissez un OPCO de la liste.')
+        elif self.type_client == Facture.TypeClient.PARTICULIER:
+            self.apprenant = self.session.apprenants.filter(pk=self.client_id).first()
+        if not (self.entreprise or self.apprenant):
+            self.erreur('client', 'CLIENT_INTROUVABLE', 'Choisissez un client de la liste.')
+
+    def _montants(self):
+        """Durée et prix de la fenêtre : des nombres ≥ 0."""
+        self.duree = _decimal(self.donnees.get('duree_prevue_heures'))
+        if self.duree is None:
+            self.erreur('duree_prevue_heures', 'NOMBRE_INVALIDE', 'Indiquez une durée positive ou nulle.')
+        self.prix = _decimal(self.donnees.get('prix_unitaire_ht'))
+        if self.prix is None:
+            self.erreur('prix_unitaire_ht', 'MONTANT_INVALIDE', 'Indiquez un prix positif ou nul.')
+
+    def _entete(self):
+        """Dates, échéance et adresse d'un particulier."""
+        d = self.donnees
+        self.debut = _date(d.get('date_debut'), self.session.date_debut)
+        self.fin = _date(d.get('date_fin'), self.session.date_fin)
+        if self.debut is None or self.fin is None or self.fin < self.debut:
+            self.erreur('date_fin', 'DATES_INVALIDES', 'Vérifiez les dates de début et de fin de la formation.')
+        self.delai = d.get('delai_paiement') or self.organisme.delai_paiement
+        if self.delai not in Organisme.DelaiPaiement.values:
+            self.erreur('delai_paiement', 'CHOIX_INVALIDE', 'Choisissez une échéance de la liste.')
+        adresse = d.get('adresse') if isinstance(d.get('adresse'), dict) else {}
+        self.adresse = {'adresse': _texte_saisi(adresse, 'adresse')[:255],
+                        'code_postal': _texte_saisi(adresse, 'code_postal')[:10],
+                        'ville': _texte_saisi(adresse, 'ville')[:255]}
+        if self.apprenant and not all(self.adresse.values()):
+            self.erreur('adresse', 'ADRESSE_OBLIGATOIRE', ADRESSE_OBLIGATOIRE)
+
+    def _peut_facturer(self, apprenant, deja):
+        """L'apprenant est de la session, sans facture, et c'est bien un salarié de l'entreprise (ou le particulier)."""
+        if apprenant is None or apprenant.pk in deja:
+            return False
+        if self.entreprise:
+            return apprenant.entreprise_cliente_id == self.entreprise.pk
+        return apprenant.pk == self.apprenant.pk
+
+    def _ligne(self, brute, inscrits, deja):
+        """Une ligne : apprenant, heures entre 0 et la durée, montant ≥ 0, n° de dossier si le financeur est un OPCO."""
+        apprenant = inscrits.get(brute.get('apprenant')) if isinstance(brute, dict) else None
+        cle = f'lignes.{apprenant.pk if apprenant else "?"}'
+        if not self._peut_facturer(apprenant, deja):
+            self.erreur(f'{cle}.apprenant', 'APPRENANT_NON_FACTURABLE',
+                        'Cet apprenant n’est pas à facturer dans cette facture (déjà facturé ou d’un autre client).')
+            return None
+        heures, montant = _decimal(brute.get('heures_realisees')), _decimal(brute.get('montant_ht'))
+        if heures is None or (self.duree is not None and heures > self.duree):
+            self.erreur(f'{cle}.heures_realisees', 'HEURES_INVALIDES',
+                        'Les heures réalisées doivent être entre 0 et la durée prévue.')
+        if montant is None:
+            self.erreur(f'{cle}.montant_ht', 'MONTANT_INVALIDE', 'Indiquez un montant positif ou nul.')
+        dossier = _texte_saisi(brute, 'numero_dossier_opco')[:100] if self.entreprise else ''
+        if self.financeur and not dossier:
+            self.erreur(f'{cle}.numero_dossier_opco', 'DOSSIER_OPCO_REQUIS', DOSSIER_OBLIGATOIRE)
+        return {'apprenant': apprenant, 'heures': heures, 'montant': montant, 'dossier': dossier}
+
+    def _lignes(self):
+        lignes = self.donnees.get('lignes') if isinstance(self.donnees.get('lignes'), list) else []
+        if not lignes:
+            self.erreur('lignes', 'AUCUNE_LIGNE', 'Cochez au moins un salarié.')
+        inscrits = {a.pk: a for a in self.session.apprenants.all()}
+        deja = _deja_factures(self.session)
+        self.lignes = [ligne for ligne in (self._ligne(b, inscrits, deja) for b in lignes) if ligne]
+
+    def verifier(self):
+        if self.session.statut == self.session.Statut.ANNULEE:
+            raise DonneesInvalides([_erreur_champ('session', 'SESSION_ANNULEE', SESSION_ANNULEE)])
+        self._client()
+        self._montants()
+        self._entete()
+        if self.entreprise or self.apprenant:
+            self._lignes()
+        if self.erreurs:
+            raise DonneesInvalides(self.erreurs)
+
+    def _figer_client(self):
+        """Nom, adresse et SIREN recopiés dans la facture ; adresse du particulier, OPCO de l'entreprise enregistrés."""
+        if self.entreprise:
+            if self.financeur and self.entreprise.opco != self.financeur:
+                Entreprise.objects.filter(pk=self.entreprise.pk).update(opco=self.financeur)
+            return (Facture.TypeClient.ENTREPRISE, self.entreprise.raison_sociale, adresse_entreprise(self.entreprise),
+                    self.entreprise.siret[:9])
+        Apprenant.objects.filter(pk=self.apprenant.pk).update(**self.adresse)
+        nom = f'{self.apprenant.prenom} {self.apprenant.nom}'
+        ville = f"{self.adresse['code_postal']} {self.adresse['ville']}"
+        return Facture.TypeClient.PARTICULIER, nom, f"{self.adresse['adresse']}, {ville}", ''
+
+    def _tracer(self, ligne, champ, calcule, saisi):
+        """Toute valeur saisie différente du calcul est tracée (qui, quand, ancienne et nouvelle valeur)."""
+        if calcule != saisi:
+            ModificationFacture.objects.create(ligne=ligne, champ=champ, ancienne_valeur=calcule, nouvelle_valeur=saisi,
+                                               utilisateur=self.utilisateur)
+
+    def _ajouter_ligne(self, facture, ligne, prix_calcule):
+        apprenant = ligne['apprenant']
+        heures_calculees = _heures(heures_de_la_session(self.session, apprenant)['suivies_arrondies'])
+        creee = LigneFacture.objects.create(
+            facture=facture, apprenant=apprenant, heures_prevues=self.duree, heures_realisees=ligne['heures'],
+            numero_dossier_opco=ligne['dossier'], montant_ht=ligne['montant'], heures_calculees=heures_calculees,
+            montant_calcule=prix_calcule)
+        self._tracer(creee, ModificationFacture.Champ.HEURES, heures_calculees, ligne['heures'])
+        self._tracer(creee, ModificationFacture.Champ.MONTANT, prix_calcule, ligne['montant'])
+        if ligne['dossier']:
+            DossierOpco.objects.update_or_create(session=self.session, apprenant=apprenant,
+                                                 defaults={'numero': ligne['dossier']})
+
+    @transaction.atomic
+    def enregistrer(self):
+        type_client, nom, adresse, siren = self._figer_client()
+        total_ht = sum((ligne['montant'] for ligne in self.lignes), ZERO)
+        total_tva = ZERO if self.organisme.exonere_tva else _arrondi(total_ht * TVA)
+        facture = Facture.objects.create(
+            organisme=self.organisme, session=self.session, type_client=type_client, entreprise=self.entreprise,
+            apprenant=self.apprenant, client_nom=nom, client_adresse=adresse[:500], client_siren=siren,
+            numero_convention=_texte_saisi(self.donnees, 'numero_convention')[:30], financeur=self.financeur,
+            date_debut_formation=self.debut, date_fin_formation=self.fin, duree_prevue_heures=self.duree,
+            prix_unitaire_ht=self.prix, delai_paiement=self.delai, cree_par=self.utilisateur,
+            total_ht=total_ht, total_tva=total_tva, total_ttc=total_ht + total_tva)
+        prix_calcule = prix_par_apprenant(self.session, self.organisme)
+        for ligne in self.lignes:
+            self._ajouter_ligne(facture, ligne, prix_calcule)
+        return facture
+
+
+class CreationFactureService:
+    def preparer(self, utilisateur, session_id):
+        """GET /sessions/<id>/factures/preparation/ : valeurs pré-remplies de la fenêtre « Nouvelle facture »."""
+        session = session_service._session_du_centre(utilisateur, session_id)
+        organisme = utilisateur.organisme
+        return {'session': {'date_debut': session.date_debut, 'date_fin': session.date_fin,
+                            'duree_prevue_heures': _texte(duree_prevue(session)),
+                            'prix_par_apprenant': _texte(prix_par_apprenant(session, organisme))},
+                'delai_paiement': organisme.delai_paiement, 'exonere_tva': organisme.exonere_tva,
+                'opcos': list(OPCOS), 'clients': _clients(session)}
+
+    def creer(self, utilisateur, session_id, donnees):
+        """POST /sessions/<id>/factures/ : facture « Créée » (sans numéro), une ligne par salarié ; 400 (liste
+        « erreurs ») si une information est invalide, rien n'est créé."""
+        session = session_service._session_du_centre(utilisateur, session_id)
+        creation = CreationFacture(utilisateur, session, donnees)
+        creation.verifier()
+        facture = creation.enregistrer()
+        return _facture(Facture.objects.prefetch_related('lignes__apprenant', 'paiements').get(pk=facture.pk),
+                        timezone.localdate())
+
+
+creation_facture_service = CreationFactureService()

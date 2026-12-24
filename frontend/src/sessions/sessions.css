@@ -338,6 +338,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .ap-textes{display:flex;flex-direction:column;min-width:0}
 .ap-textes b{font-size:calc(14.5 * var(--px-texte));font-weight:700;color:#0F172A;overflow-wrap:anywhere}
 .ap-textes span{font-size:calc(13 * var(--px-texte));color:#64748B;overflow-wrap:anywhere}
+.ap-textes .ap-dossier{color:#0E4A5C;font-weight:600}
 /* Carré d'initiales : couleur stable tirée de l'identifiant, parmi les 6 dégradés de la charte */
 .ap-initiales{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;color:#FFFFFF;font-size:calc(13 * var(--px-texte));font-weight:800;letter-spacing:.02em}
 .ap-deg0{background:linear-gradient(135deg,#059669,#06B6D4);box-shadow:0 6px 14px rgba(5,150,105,.3)}
