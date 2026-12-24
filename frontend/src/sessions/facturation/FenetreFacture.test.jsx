@@ -115,3 +115,47 @@ describe('fenêtre d’une facture (SCRUM-289)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
+
+describe('fenêtre d’une facture : paiements reçus et pied (SCRUM-292)', () => {
+  const PAIEMENT = { date: '2026-12-10', moyen: 'VIREMENT', moyen_libelle: 'Virement', montant: '400.00', reference: 'VIR-9' }
+  const envoyee = (extra) => ({ ...DETAIL, statut: 'ENVOYEE', numero: 'FAC-2026-0041', montant_ttc: '1000.00', reste_ttc: '1000.00',
+    date_echeance: '2099-01-01', paiements: [], ...extra })
+  async function afficher(detail, actions = {}) {
+    simuler(detail)
+    const props = { onEnvoyer: vi.fn(), onEncaisser: vi.fn(), onRelancer: vi.fn(), ...actions }
+    render(<ToastProvider><FenetreFacture facture={{ ...RESUME, ...detail }} onFermer={() => {}} {...props} /></ToastProvider>)
+    const fenetre = screen.getByRole('dialog')
+    await within(fenetre).findByTitle(/^Aperçu de la facture/)
+    return { fenetre, props, boutons: () => within(fenetre).getAllByRole('button').map((b) => b.textContent.trim()).slice(1) }
+  }
+
+  it('payée en partie et échue : paiements reçus, reste à payer en orange, « Relancer » et « Enregistrer un paiement »', async () => {
+    const detail = envoyee({ etat: 'PAYEE_PARTIE', reste_ttc: '600.00', date_echeance: '2026-12-01', paiements: [PAIEMENT] })
+    const { fenetre, props, boutons } = await afficher(detail)
+    const historique = within(fenetre).getByRole('region', { name: 'Paiements reçus' })
+    expect([...historique.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['10/12/2026 · Virement · VIR-9400,00 €', 'Reste à payer600,00 €'])
+    expect(historique.querySelector('.fa-reste-du').textContent).toBe('600,00 €')
+    expect(boutons()).toEqual(['Télécharger', '🔔 Relancer', 'Enregistrer un paiement'])
+    fireEvent.click(within(fenetre).getByRole('button', { name: '🔔 Relancer' }))
+    expect(props.onRelancer).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }))
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Enregistrer un paiement' }))
+    expect(props.onEncaisser).toHaveBeenCalledWith(expect.objectContaining({ id: 7, reste_ttc: '600.00' }))
+  })
+
+  it('envoyée, pas échue : pas de « Relancer », pas d’historique ; payée : « Facture soldée » et « Télécharger » seulement', async () => {
+    const { fenetre, boutons } = await afficher(envoyee({ etat: 'ENVOYEE' }))
+    expect(boutons()).toEqual(['Télécharger', 'Enregistrer un paiement'])
+    expect(within(fenetre).queryByRole('region', { name: 'Paiements reçus' })).toBeNull()
+    cleanup()
+    const payee = await afficher(envoyee({ etat: 'PAYEE', reste_ttc: '0.00', paiements: [{ ...PAIEMENT, montant: '1000.00', reference: '' }] }))
+    const historique = within(payee.fenetre).getByRole('region', { name: 'Paiements reçus' })
+    expect(historique.querySelector('.fa-paiements-reste').textContent).toBe('Facture soldée✓ 1 000,00 €')
+    expect(historique.querySelector('.fa-solde')).toBeTruthy()
+    expect(payee.boutons()).toEqual(['Télécharger'])
+  })
+
+  it('créée : « Télécharger » et « ✉ Envoyer par e-mail »', async () => {
+    const { boutons } = await afficher({ ...DETAIL, paiements: [] })
+    expect(boutons()).toEqual(['Télécharger', '✉ Envoyer par e-mail'])
+  })
+})

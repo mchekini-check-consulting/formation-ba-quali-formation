@@ -249,8 +249,12 @@ class FactureService:
                    'heures_prevues': str(ligne.heures_prevues), 'heures_realisees': str(ligne.heures_realisees),
                    'numero_dossier_opco': ligne.numero_dossier_opco, 'montant_ht': str(ligne.montant_ht)}
                   for ligne in facture.lignes.all()]
+        # SCRUM-292 : paiements reçus, dans l'ordre des dates (le reste à payer est dans le résumé : reste_ttc)
+        paiements = [{'date': p.date, 'moyen': p.moyen, 'moyen_libelle': p.get_moyen_display(), 'montant': str(p.montant),
+                      'reference': p.reference} for p in sorted(facture.paiements.all(), key=lambda p: (p.date, p.pk))]
         return {**resume_facture(facture, timezone.localdate()), 'statut': facture.statut,
-                'total_tva': str(facture.total_tva), 'lignes': lignes, 'apercu_html': apercu_html(facture)}
+                'total_tva': str(facture.total_tva), 'lignes': lignes, 'paiements': paiements,
+                'apercu_html': apercu_html(facture)}
 
     def pdf(self, utilisateur, facture_id):
         """GET /factures/<id>/pdf/ : (contenu, nom du fichier)."""

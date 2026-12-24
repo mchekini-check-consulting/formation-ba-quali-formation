@@ -5,9 +5,10 @@ import Icone from '../../components/Icone'
 import { FenetreEnvoiFacture } from './FenetreEnvoiFacture'
 import { FenetreFacture } from './FenetreFacture'
 import { FenetreNouvelleFacture } from './FenetreNouvelleFacture'
+import { FenetrePaiement } from './FenetrePaiement'
 import {
-  actionFacture, CARTES, contenuCartes, detailClient, facturationSession, facturesFiltrees, initiales, montantLigne,
-  statutFacture,
+  actionFacture, CARTES, contenuCartes, detailClient, euros, facturationSession, facturesFiltrees, initiales, montantLigne,
+  relancerFacture, statutFacture,
 } from './serviceFacturationSession'
 import './facturation.css'
 
@@ -29,8 +30,14 @@ function Carte({ carte, contenu, active, onClic }) {
   )
 }
 
-// « ⋯ » : pour une facture « Créée », menu « ✉ Envoyer par e-mail » (SCRUM-290 ; Modifier et Supprimer : SCRUM-293) ;
-// pour les autres, les actions viendront avec SCRUM-291 à 293 (callback)
+// Entrées du menu « ⋯ » selon l'état : « Créée » : envoyer (SCRUM-290 ; Modifier et Supprimer : SCRUM-293) ; envoyée,
+// en retard ou payée en partie : voir la facture (prototype) et, en retard ou payée en partie, enregistrer un paiement
+// (SCRUM-292)
+const VOIR = ['voir', 'Voir la facture']
+const PAYER = ['encaisser', 'Enregistrer un paiement']
+const MENUS = { CREEE: [['envoyer', '✉ Envoyer par e-mail']], ENVOYEE: [VOIR], EN_RETARD: [VOIR, PAYER], PAYEE_PARTIE: [VOIR, PAYER] }
+
+// « ⋯ » : le menu de l'état de la facture ; sans menu, les actions viendront avec SCRUM-291 et 293 (callback)
 function AutresActions({ facture: f, actions }) {
   const [ouvert, setOuvert] = useState(false)
   const zone = useRef(null)
@@ -40,17 +47,20 @@ function AutresActions({ facture: f, actions }) {
     document.addEventListener('mousedown', dehors)
     return () => document.removeEventListener('mousedown', dehors)
   }, [ouvert])
-  const cliquer = () => (f.etat === 'CREEE' ? setOuvert((o) => !o) : actions.onAutresActions?.(f))
+  const menu = MENUS[f.etat]
+  const agir = { voir: actions.onOuvrir, envoyer: actions.onEnvoyer, encaisser: actions.onEncaisser }
+  const cliquer = () => (menu ? setOuvert((o) => !o) : actions.onAutresActions?.(f))
   return (
     <span className="fa-autres" ref={zone}>
       <button type="button" className="btn btn-line fa-plus" aria-label={`Autres actions pour la facture de ${f.client_nom}`}
-              aria-haspopup={f.etat === 'CREEE' ? 'menu' : undefined} aria-expanded={f.etat === 'CREEE' ? ouvert : undefined}
-              onClick={cliquer}>⋯</button>
+              aria-haspopup={menu ? 'menu' : undefined} aria-expanded={menu ? ouvert : undefined} onClick={cliquer}>⋯</button>
       {ouvert && (
         <div className="fa-menu" role="menu" onKeyDown={(e) => { if (e.key === 'Escape') setOuvert(false) }}>
-          <button type="button" role="menuitem" autoFocus onClick={() => { setOuvert(false); actions.onEnvoyer(f) }}>
-            ✉ Envoyer par e-mail
-          </button>
+          {menu.map(([cle, texte], i) => (
+            <button key={cle} type="button" role="menuitem" autoFocus={i === 0} onClick={() => { setOuvert(false); agir[cle](f) }}>
+              {texte}
+            </button>
+          ))}
         </div>
       )}
     </span>
@@ -85,18 +95,21 @@ function LigneFacture({ facture: f, affichage, actions }) {
 }
 
 // SCRUM-287 : onglet « Facturation » de la fiche session : 3 cartes (À facturer, En attente de paiement, Encaissé) qui
-// filtrent la liste des factures, puis la liste. Les actions (autres actions SCRUM-290 à 293, encaisser et relancer
-// SCRUM-292) sont des callbacks branchés par ces US. SCRUM-288 : « + Créer une facture » ouvre la fenêtre « Nouvelle
+// filtrent la liste des factures, puis la liste. Les autres actions (SCRUM-291 et 293) sont des callbacks branchés par
+// ces US. SCRUM-288 : « + Créer une facture » ouvre la fenêtre « Nouvelle
 // facture » ; après la création, l'onglet est relu et un toast s'affiche. SCRUM-289 : « Créée » et « ✓ Payée » ouvrent
 // la fenêtre de la facture (aperçu, « Télécharger »). SCRUM-290 : bandeau tant que l'émargement n'est pas clôturé ;
 // « ✉ Envoyer par e-mail » (menu ⋯ ou fenêtre de la facture) ; après l'envoi, l'onglet est relu et un toast s'affiche.
-export function OngletFacturation({ session, onEncaisser, onRelancer, onAutresActions }) {
+// SCRUM-292 : « € Encaisser » (et « Enregistrer un paiement ») ouvre la fenêtre de paiement ; « 🔔 Relancer » envoie le
+// rappel tout de suite (sans confirmation) ; après chacun, l'onglet est relu et un toast s'affiche.
+export function OngletFacturation({ session, onAutresActions }) {
   const [donnees, setDonnees] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [filtre, setFiltre] = useState(null)
   const [creation, setCreation] = useState(false)
   const [ouverte, setOuverte] = useState(null) // SCRUM-289 : facture affichée dans sa fenêtre
   const [envoi, setEnvoi] = useState(null) // SCRUM-290 : facture à envoyer par e-mail
+  const [paiement, setPaiement] = useState(null) // SCRUM-292 : facture qui reçoit un paiement
   const [version, setVersion] = useState(0)
   const toast = useToast()
 
@@ -121,6 +134,22 @@ export function OngletFacturation({ session, onEncaisser, onRelancer, onAutresAc
     setVersion((v) => v + 1)
   }
 
+  const encaisser = (facture) => { setOuverte(null); setPaiement(facture) }
+  const encaisse = ({ montant, reste_ttc: reste, etat }) => {
+    toast(`Paiement de ${euros(montant)} enregistré · ${etat === 'PAYEE' ? 'facture soldée' : `reste ${euros(reste)}`}`)
+    setPaiement(null)
+    setVersion((v) => v + 1)
+  }
+  async function relancer(facture) {
+    try {
+      await relancerFacture(facture.id)
+      toast(`Relance envoyée à ${facture.client_nom}`)
+      setVersion((v) => v + 1)
+    } catch (e) {
+      toast(e.message)
+    }
+  }
+
   if (erreur) return <ErreurChargement erreur={erreur} />
   if (donnees === null) return <p className="chargement">Chargement de la facturation…</p>
 
@@ -128,7 +157,7 @@ export function OngletFacturation({ session, onEncaisser, onRelancer, onAutresAc
   const factures = facturesFiltrees(donnees.factures, filtre)
   const creer = donnees.a_facturer.nombre_apprenants > 0 && !donnees.session_annulee
   const titreFiltre = CARTES.find((c) => c.cle === filtre)?.titre
-  const actions = { onOuvrir: setOuverte, onEnvoyer: envoyer, onEncaisser, onRelancer, onAutresActions }
+  const actions = { onOuvrir: setOuverte, onEnvoyer: envoyer, onEncaisser: encaisser, onRelancer: relancer, onAutresActions }
   return (
     <section className="fa-onglet" aria-labelledby="fa-titre">
       <div className="fa-tete">
@@ -174,7 +203,11 @@ export function OngletFacturation({ session, onEncaisser, onRelancer, onAutresAc
         )}
       </div>
       {creation && <FenetreNouvelleFacture sessionId={session.id} onFermer={() => setCreation(false)} onCreee={creee} />}
-      {ouverte && <FenetreFacture facture={ouverte} onFermer={() => setOuverte(null)} onEnvoyer={envoyer} />}
+      {ouverte && (
+        <FenetreFacture facture={ouverte} onFermer={() => setOuverte(null)} onEnvoyer={envoyer} onEncaisser={encaisser}
+                        onRelancer={(f) => { setOuverte(null); void relancer(f) }} />
+      )}
+      {paiement && <FenetrePaiement facture={paiement} onFermer={() => setPaiement(null)} onEnregistre={encaisse} />}
       {envoi && <FenetreEnvoiFacture facture={envoi} sessionId={session.id} onFermer={() => setEnvoi(null)} onEnvoyee={envoyee} />}
     </section>
   )

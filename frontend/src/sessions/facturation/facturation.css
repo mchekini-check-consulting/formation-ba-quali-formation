@@ -114,3 +114,22 @@
 .fa-piece input{width:16px;height:16px;accent-color:var(--brand)}
 .fa-piece small{color:var(--ink-3)}
 .fa-blocage{padding:10px 14px;border-radius:10px;background:#FFF7ED}
+/* SCRUM-292 : fenêtre « Enregistrer un paiement », « Paiements reçus », pied de la fenêtre de la facture */
+.fa-fenetre-paiement{max-width:620px}
+.fa-reste{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.fa-reste b{font-size:calc(20 * var(--px-texte))}
+.fa-facultatif{font-weight:400;color:#94A3B8}
+.fa-message-paiement,.fa-fenetre .fa-message-paiement{margin:0;padding:10px 14px;border-radius:10px;font-size:calc(14 * var(--px-texte))}
+.fa-message-ok{background:#F0FDF4;color:#166534}
+.fa-message-info{background:#EFF6FF;color:#1D4ED8}
+.fa-message-alerte{background:#FFF7ED;color:#9A3412}
+.fa-paiements h3{margin:0 0 6px;font-size:calc(14 * var(--px-texte));font-weight:600;color:var(--ink-2)}
+.fa-paiements ul{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.fa-paiements li{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-top:1px solid var(--line);font-size:calc(14 * var(--px-texte))}
+.fa-paiements li:first-child{border-top:0}
+.fa-paiements small{color:#94A3B8}
+.fa-paiements-reste{background:var(--surface-2)}
+.fa-reste-du{color:#B7791F}
+.fa-solde{color:#16A34A}
+.fa-pied{justify-content:flex-start}
+.fa-pied-espace{flex:1}

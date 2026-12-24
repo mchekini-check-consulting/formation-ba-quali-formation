@@ -182,15 +182,16 @@ class EnvoiFactureService:
             raise EnvoiImpossible() from None
 
     @staticmethod
-    def _tracer(utilisateur, facture, a, pdf):
-        """« Suivi des envois » : un envoi parti, avec l'élément FACTURE, son destinataire et le PDF reçu."""
+    def _tracer(utilisateur, facture, a, pdf, nom=None):
+        """« Suivi des envois » : un envoi parti, avec l'élément FACTURE (`nom` : « Facture <n°> », ou « Relance
+        facture <n°> » pour une relance, SCRUM-292), son destinataire et le PDF reçu."""
         maintenant = maintenant_paris()
         envoi = Envoi.objects.create(
             session=facture.session, date_envoi=maintenant.date(), heure_envoi=maintenant.time().replace(second=0, microsecond=0),
             mode=Envoi.Mode.AUTOMATIQUE, cree_par=utilisateur, date_programmation=maintenant, statut=Envoi.Statut.ENVOYE,
             date_envoi_reelle=maintenant)
         element = EnvoiElement.objects.create(envoi=envoi, type=EnvoiElement.Type.FACTURE, reference=str(facture.pk),
-                                              nom=_titre(facture.numero))
+                                              nom=nom or _titre(facture.numero))
         categorie = EnvoiDestinataire.Categorie.ENTREPRISE if facture.entreprise_id else EnvoiDestinataire.Categorie.APPRENANT
         destinataire = EnvoiDestinataire.objects.create(
             envoi=envoi, categorie=categorie, entreprise=facture.entreprise, apprenant=None if facture.entreprise_id else facture.apprenant,

@@ -99,6 +99,8 @@ urlpatterns = [
     path('factures/<int:pk>/pdf/', views.pdf_facture),  # SCRUM-289 : PDF à télécharger
     path('factures/<int:pk>/envoi/', views.envoi_facture),  # SCRUM-290 : fenêtre d'envoi pré-remplie
     path('factures/<int:pk>/envoyer/', views.envoyer_facture),  # SCRUM-290 : numéro, PDF figé, e-mail
+    path('factures/<int:pk>/paiements/', views.paiements_facture),  # SCRUM-292 : enregistrer un paiement
+    path('factures/<int:pk>/relancer/', views.relancer_facture),  # SCRUM-292 : e-mail de rappel
     path('sessions/<int:pk>/documents/<str:type_modele>/generer', views.generer_documents_session),
     path('sessions/<int:pk>/documents/<int:document>/pdf', views.pdf_document_session),
     path('formateurs/', views.formateurs),

@@ -47,7 +47,7 @@ function simuler(donnees = DONNEES) {
 // Onglet seul, avec les actions simulées
 async function afficher(donnees = DONNEES) {
   simuler(donnees)
-  const actions = { onEncaisser: vi.fn(), onRelancer: vi.fn(), onAutresActions: vi.fn() }
+  const actions = { onAutresActions: vi.fn() }
   render(<OngletFacturation session={{ id: 5 }} {...actions} />)
   await screen.findByRole('heading', { level: 2, name: 'Facturation' })
   return actions
@@ -114,16 +114,14 @@ describe('onglet « Facturation » (SCRUM-287)', () => {
     expect(resume('Brouillon SAS')).toEqual(['2 400,00 €', 'Crééepas encore envoyée', 'Créée', true])
     expect(resume('Cap Conseil')).toEqual(['2 400,00 €', 'Envoyéeéchéance 09/01/2027', '€ Encaisser', true])
     expect(resume('Retard SARL')).toEqual(['2 400,00 €', 'En retardéchue le 01/12/2026 · relancée le 15/12/2026', '🔔 Relancer', true])
-    expect(resume('Partiel SAS')).toEqual(['1 050,00 €', 'Payée en partiereste 1 050,00 €', '€ Encaisser', true])
+    expect(resume('Partiel SAS')).toEqual(['1 050,00 €', 'Payée en partiereste 1 050,00 €', '€ Encaisser le reste', true])  // SCRUM-292
     expect(resume('Léa Martin')).toEqual(['2 400,00 €', 'Payéele 20/12/2026', '✓ Payée', false])
     expect(within(ligne('Cap Conseil')).getByText('Léa Martin, Paul Durand')).toBeTruthy()
     expect(within(ligne('Léa Martin')).getByText('Particulier · CPF')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Encaisser la facture de Cap Conseil' }))
-    expect(actions.onEncaisser).toHaveBeenCalledWith(FACTURES[1])
-    fireEvent.click(screen.getByRole('button', { name: 'Relancer la facture de Retard SARL' }))
-    expect(actions.onRelancer).toHaveBeenCalledWith(FACTURES[2])
+    // SCRUM-292 : facture envoyée : « Voir la facture » dans le menu ⋯
     fireEvent.click(screen.getByRole('button', { name: 'Autres actions pour la facture de Cap Conseil' }))
-    expect(actions.onAutresActions).toHaveBeenCalledWith(FACTURES[1])
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Voir la facture'])
+    expect(actions.onAutresActions).not.toHaveBeenCalled()
   })
 
   it('aucune facture : message ; types de particulier sous le nom', async () => {

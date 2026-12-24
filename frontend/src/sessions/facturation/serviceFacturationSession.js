@@ -73,6 +73,8 @@ export function actionFacture(f) {
   if (f.etat === 'CREEE') return { texte: 'Créée', ton: 'ardoise', action: 'ouvrir', label: `Créée : ouvrir la facture de ${client}` }
   if (f.etat === 'EN_RETARD') return { texte: '🔔 Relancer', ton: 'rouge', action: 'relancer', label: `Relancer la facture de ${client}` }
   if (f.etat === 'PAYEE') return { texte: '✓ Payée', ton: 'vert', action: 'ouvrir', label: `Payée : ouvrir la facture de ${client}` }
+  // SCRUM-292 : payée en partie : « Encaisser le reste »
+  if (f.etat === 'PAYEE_PARTIE') return { texte: '€ Encaisser le reste', ton: 'petrole', action: 'encaisser', label: `Encaisser le reste de la facture de ${client}` }
   return { texte: '€ Encaisser', ton: 'petrole', action: 'encaisser', label: `Encaisser la facture de ${client}` }
 }
 
@@ -260,3 +262,50 @@ export function corpsEnvoi(prep, saisie, coches) {
 }
 
 export const clePiece = (p) => (p.type === 'CERTIFICAT' ? `CERTIFICAT-${p.apprenant}` : p.type)
+
+// ---- SCRUM-292 : encaisser un paiement et relancer ----
+
+export const MOYENS = [['VIREMENT', 'Virement'], ['CHEQUE', 'Chèque'], ['CARTE', 'Carte bancaire'], ['CPF', 'CPF (Caisse des Dépôts)'],
+  ['FRANCE_TRAVAIL', 'France Travail'], ['OPCO', 'OPCO'], ['ESPECES', 'Espèces']]
+
+// Date du jour (heure du poste) au format AAAA-MM-JJ
+export function aujourdhuiIso(jour = new Date()) {
+  const deux = (n) => String(n).padStart(2, '0')
+  return `${jour.getFullYear()}-${deux(jour.getMonth() + 1)}-${deux(jour.getDate())}`
+}
+
+// Échéance dépassée : la facture peut être relancée (en retard, ou payée en partie après l'échéance)
+export const echeancePassee = (f, aujourdhui = aujourdhuiIso()) => Boolean(f.date_echeance) && f.date_echeance < aujourdhui
+export const peutEtreRelancee = (f) => f.etat === 'EN_RETARD' || (f.etat === 'PAYEE_PARTIE' && echeancePassee(f))
+
+// Message de la fenêtre « Enregistrer un paiement », selon le montant saisi (en centimes pour éviter les arrondis)
+export function messagePaiement(saisie, reste) {
+  const montant = Math.round(nombre(saisie) * 100)
+  const centimesReste = Math.round(Number(reste) * 100)
+  if (!Number.isFinite(montant) || montant <= 0) return { ton: 'alerte', texte: '⚠ Indiquez un montant supérieur à 0.', bloque: true }
+  if (montant > centimesReste) return { ton: 'alerte', texte: `⚠ Le montant dépasse le reste à payer (${euros(reste)}).`, bloque: true }
+  if (montant === centimesReste) return { ton: 'ok', texte: '✓ La facture sera soldée.', bloque: false }
+  return { ton: 'info', bloque: false,
+    texte: `ℹ Paiement partiel : il restera ${euros((centimesReste - montant) / 100)} à payer. La facture passera en « Payée en partie ».` }
+}
+
+// POST /factures/<id>/paiements/ -> { reste_ttc, etat } ; erreur : `champs` = { montant: message, … }
+export async function enregistrerPaiement(id, corps) {
+  let reponse
+  try {
+    reponse = await fetch(`${apiBase()}/factures/${encodeURIComponent(id)}/paiements/`, {
+      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps),
+    })
+  } catch {
+    throw new ErreurSession('RESEAU', 'Le serveur ne répond pas : vérifiez que le backend est lancé.')
+  }
+  const json = await reponse.json().catch(() => null)
+  if (!reponse.ok) {
+    const champs = Object.fromEntries((json?.erreurs || []).map((e) => [e.champ, e.message]))
+    throw new ErreurSession(json?.code || 'SERVEUR', json?.detail || MESSAGE_ERREUR_SERVEUR, champs)
+  }
+  return json
+}
+
+// POST /factures/<id>/relancer/ -> { date_relance } (e-mail de rappel avec la facture)
+export const relancerFacture = (id) => appel(`/factures/${encodeURIComponent(id)}/relancer/`, {})
