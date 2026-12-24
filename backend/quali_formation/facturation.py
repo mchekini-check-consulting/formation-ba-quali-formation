@@ -99,7 +99,7 @@ def etat_facture(facture, aujourd_hui):
     return 'ENVOYEE'
 
 
-def _facture(facture, aujourd_hui):
+def resume_facture(facture, aujourd_hui):
     paiements = list(facture.paiements.all())
     return {'id': facture.pk, 'numero': facture.numero or None, 'type_client': facture.type_client,
             'client_nom': facture.client_nom,
@@ -132,7 +132,7 @@ class FacturationService:
                                            montant_retard_ttc=_texte(sum(map(_reste, en_retard), ZERO))),
                 'encaisse': _montant_ttc(encaisse,
                                          pourcentage=round(encaisse * 100 / factures_ttc) if factures_ttc else None),
-                'factures': [_facture(f, aujourd_hui) for f in factures]}
+                'factures': [resume_facture(f, aujourd_hui) for f in factures]}
 
     @staticmethod
     def _a_facturer(session, organisme, factures):
@@ -423,7 +423,7 @@ class CreationFactureService:
         creation = CreationFacture(utilisateur, session, donnees)
         creation.verifier()
         facture = creation.enregistrer()
-        return _facture(Facture.objects.prefetch_related('lignes__apprenant', 'paiements').get(pk=facture.pk),
+        return resume_facture(Facture.objects.prefetch_related('lignes__apprenant', 'paiements').get(pk=facture.pk),
                         timezone.localdate())
 
 
