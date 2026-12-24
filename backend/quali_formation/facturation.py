@@ -71,6 +71,11 @@ def prix_par_apprenant(session, organisme=None):
     return _arrondi(prix)
 
 
+def _montant_ttc(montant, **autres):
+    """{montant_ttc, …} d'une carte de l'onglet."""
+    return {'montant_ttc': _texte(montant), **autres}
+
+
 def _paye(facture):
     return sum((p.montant for p in facture.paiements.all()), ZERO)
 
@@ -123,10 +128,10 @@ class FacturationService:
         return {'affichage_montants': organisme.affichage_montants, 'exonere_tva': organisme.exonere_tva,
                 'session_annulee': session.statut == session.Statut.ANNULEE,
                 'a_facturer': self._a_facturer(session, organisme, factures),
-                'en_attente': {'montant_ttc': _texte(sum(map(_reste, envoyees), ZERO)),
-                               'montant_retard_ttc': _texte(sum(map(_reste, en_retard), ZERO))},
-                'encaisse': {'montant_ttc': _texte(encaisse),
-                             'pourcentage': round(encaisse * 100 / factures_ttc) if factures_ttc else None},
+                'en_attente': _montant_ttc(sum(map(_reste, envoyees), ZERO),
+                                           montant_retard_ttc=_texte(sum(map(_reste, en_retard), ZERO))),
+                'encaisse': _montant_ttc(encaisse,
+                                         pourcentage=round(encaisse * 100 / factures_ttc) if factures_ttc else None),
                 'factures': [_facture(f, aujourd_hui) for f in factures]}
 
     @staticmethod
@@ -136,7 +141,7 @@ class FacturationService:
         nombre = sum(1 for a in session.apprenants.all() if a.pk not in factures_ids)
         montant_ht = prix_par_apprenant(session, organisme) * nombre
         montant_ttc = montant_ht if organisme.exonere_tva else montant_ht * TAUX_TVA
-        return {'montant_ht': _texte(montant_ht), 'montant_ttc': _texte(montant_ttc), 'nombre_apprenants': nombre}
+        return {'montant_ht': _texte(montant_ht), **_montant_ttc(montant_ttc), 'nombre_apprenants': nombre}
 
 
 facturation_service = FacturationService()

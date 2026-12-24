@@ -3,6 +3,9 @@ from decimal import Decimal
 
 from django.db import models
 
+# Statut « Annulée » commun aux sessions, aux demandes de signature et aux factures (un seul texte, SonarQube)
+STATUT_ANNULEE = 'ANNULEE', 'Annulée'
+
 
 class Item(models.Model):
     """Ressource générique exposée par /items, modèle à renommer par l'équipe."""
@@ -358,7 +361,7 @@ class Session(models.Model):
 
     class Statut(models.TextChoices):
         PREVUE = 'PREVUE', 'Prévue'
-        ANNULEE = 'ANNULEE', 'Annulée'  # SCRUM-32 : fiche en lecture seule, plus aucun envoi
+        ANNULEE = STATUT_ANNULEE  # SCRUM-32 : fiche en lecture seule, plus aucun envoi
 
     formation = models.ForeignKey(Formation, on_delete=models.CASCADE, related_name='sessions')
     date_debut = models.DateField()
@@ -946,7 +949,7 @@ class DemandeSignature(models.Model):
         SIGNEE = 'SIGNEE', 'Signée'
         REFUSEE = 'REFUSEE', 'Refusée'
         EXPIREE = 'EXPIREE', 'Expirée'
-        ANNULEE = 'ANNULEE', 'Annulée'
+        ANNULEE = STATUT_ANNULEE
 
     ACTIFS = (Statut.EN_ATTENTE, Statut.OUVERTE, Statut.A_SIGNER_PAR_VOUS, Statut.SIGNEE)  # RG-S05
 
@@ -1186,13 +1189,13 @@ class Facture(models.Model):
     class Statut(models.TextChoices):
         CREEE = 'CREEE', 'Créée'
         ENVOYEE = 'ENVOYEE', 'Envoyée'
-        ANNULEE = 'ANNULEE', 'Annulée'
+        ANNULEE = STATUT_ANNULEE
 
     organisme = models.ForeignKey(Organisme, on_delete=models.CASCADE, related_name='factures')
     session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='factures')
     type_client = models.CharField(max_length=20, choices=TypeClient.choices)
-    entreprise = models.ForeignKey(Entreprise, on_delete=models.SET_NULL, null=True, blank=True, related_name='factures')
-    apprenant = models.ForeignKey(Apprenant, on_delete=models.SET_NULL, null=True, blank=True, related_name='factures')
+    entreprise = models.ForeignKey(Entreprise, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    apprenant = models.ForeignKey(Apprenant, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     client_nom = models.CharField(max_length=255)
     client_adresse = models.CharField(max_length=500, blank=True, default='')
     client_siren = models.CharField(max_length=9, blank=True, default='')
