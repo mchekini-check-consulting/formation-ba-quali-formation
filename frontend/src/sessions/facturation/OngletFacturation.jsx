@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import ErreurChargement from '../../components/ErreurChargement'
+import { useToast } from '../../components/toastContext'
 import Icone from '../../components/Icone'
+import { FenetreNouvelleFacture } from './FenetreNouvelleFacture'
 import {
   actionFacture, CARTES, contenuCartes, detailClient, facturationSession, facturesFiltrees, initiales, montantLigne,
   statutFacture,
@@ -56,12 +58,16 @@ function LigneFacture({ facture: f, affichage, actions }) {
 }
 
 // SCRUM-287 : onglet « Facturation » de la fiche session : 3 cartes (À facturer, En attente de paiement, Encaissé) qui
-// filtrent la liste des factures, puis la liste. Les actions (créer SCRUM-288, ouvrir SCRUM-289, autres actions
-// SCRUM-290 à 293, encaisser et relancer SCRUM-292) sont des callbacks branchés par ces US.
-export function OngletFacturation({ session, onCreer, onOuvrir, onEncaisser, onRelancer, onAutresActions }) {
+// filtrent la liste des factures, puis la liste. Les actions (ouvrir SCRUM-289, autres actions SCRUM-290 à 293,
+// encaisser et relancer SCRUM-292) sont des callbacks branchés par ces US. SCRUM-288 : « + Créer une facture » ouvre la
+// fenêtre « Nouvelle facture » ; après la création, l'onglet est relu et un toast s'affiche.
+export function OngletFacturation({ session, onOuvrir, onEncaisser, onRelancer, onAutresActions }) {
   const [donnees, setDonnees] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [filtre, setFiltre] = useState(null)
+  const [creation, setCreation] = useState(false)
+  const [version, setVersion] = useState(0)
+  const toast = useToast()
 
   useEffect(() => {
     let actif = true
@@ -69,7 +75,13 @@ export function OngletFacturation({ session, onCreer, onOuvrir, onEncaisser, onR
       .then((d) => { if (actif) setDonnees(d) })
       .catch((e) => { if (actif) setErreur(e) })
     return () => { actif = false }
-  }, [session.id])
+  }, [session.id, version])
+
+  const creee = (_facture, client) => {
+    setCreation(false)
+    setVersion((v) => v + 1)
+    toast(`Facture créée pour ${client}`)
+  }
 
   if (erreur) return <ErreurChargement erreur={erreur} />
   if (donnees === null) return <p className="chargement">Chargement de la facturation…</p>
@@ -84,7 +96,7 @@ export function OngletFacturation({ session, onCreer, onOuvrir, onEncaisser, onR
       <div className="fa-tete">
         <h2 id="fa-titre">Facturation</h2>
         {creer && (
-          <button type="button" className="btn btn-primary" onClick={() => onCreer?.()}>
+          <button type="button" className="btn btn-primary" onClick={() => setCreation(true)}>
             <Icone nom="plus" taille={16} /> Créer une facture
           </button>
         )}
@@ -117,6 +129,7 @@ export function OngletFacturation({ session, onCreer, onOuvrir, onEncaisser, onR
           </table>
         )}
       </div>
+      {creation && <FenetreNouvelleFacture sessionId={session.id} onFermer={() => setCreation(false)} onCreee={creee} />}
     </section>
   )
 }

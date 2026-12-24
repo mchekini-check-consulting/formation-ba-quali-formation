@@ -334,6 +334,10 @@ class Apprenant(models.Model):
     entreprise_cliente = models.ForeignKey(Entreprise, on_delete=models.SET_NULL, null=True, blank=True,
                                            db_column='entreprise_id', related_name='apprenants')
     poste = models.CharField(max_length=255, blank=True, default='')
+    # SCRUM-288 : adresse, obligatoire pour facturer un particulier (saisie dans la fenêtre « Nouvelle facture »)
+    adresse = models.CharField(max_length=255, blank=True, default='')
+    code_postal = models.CharField(max_length=10, blank=True, default='')
+    ville = models.CharField(max_length=255, blank=True, default='')
 
     # SCRUM-221 : centre du apprenant ; vide pour ceux créés avant (invisibles depuis)
     organisme = models.ForeignKey(Organisme, on_delete=models.CASCADE, null=True, blank=True, related_name='apprenants')
@@ -1201,6 +1205,16 @@ class Facture(models.Model):
     total_ht = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     total_tva = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     total_ttc = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    # SCRUM-288 : valeurs saisies dans la fenêtre « Nouvelle facture », figées dans la facture
+    numero_convention = models.CharField(max_length=30, blank=True, default='')
+    financeur = models.CharField(max_length=100, blank=True, default='')
+    date_debut_formation = models.DateField(null=True, blank=True)
+    date_fin_formation = models.DateField(null=True, blank=True)
+    duree_prevue_heures = models.DecimalField(max_digits=7, decimal_places=2, default=0)
+    prix_unitaire_ht = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    delai_paiement = models.CharField(max_length=10, choices=Organisme.DelaiPaiement.choices,
+                                      default=Organisme.DelaiPaiement.TRENTE_JOURS)
+    cree_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
 
     class Meta:
         db_table = 'facture'
@@ -1220,6 +1234,9 @@ class LigneFacture(models.Model):
     heures_realisees = models.DecimalField(max_digits=7, decimal_places=2, default=0)
     numero_dossier_opco = models.CharField(max_length=100, blank=True, default='')
     montant_ht = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    # SCRUM-288 : valeurs proposées par le logiciel (heures suivies de l'émargement, prix par apprenant)
+    heures_calculees = models.DecimalField(max_digits=7, decimal_places=2, default=0)
+    montant_calcule = models.DecimalField(max_digits=10, decimal_places=2, default=0)
 
     class Meta:
         db_table = 'ligne_facture'
@@ -1253,3 +1270,41 @@ class Paiement(models.Model):
 
     def __str__(self):
         return f'Paiement {self.pk}'
+
+
+class DossierOpco(models.Model):
+    """SCRUM-288 : n° de dossier OPCO d'un salarié pour une session (saisi dans « Nouvelle facture », affiché dans
+    l'onglet Apprenants)."""
+
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='dossiers_opco')
+    apprenant = models.ForeignKey(Apprenant, on_delete=models.CASCADE, related_name='dossiers_opco')
+    numero = models.CharField(max_length=100)
+
+    class Meta:
+        db_table = 'dossier_opco'
+        constraints = (models.UniqueConstraint(fields=('session', 'apprenant'), name='un_dossier_opco_par_apprenant_et_session'),)
+
+    def __str__(self):
+        return self.numero
+
+
+class ModificationFacture(models.Model):
+    """SCRUM-288 : heures ou montant d'une ligne saisis différents du calcul (qui, quand, ancienne et nouvelle valeur)."""
+
+    class Champ(models.TextChoices):
+        HEURES = 'HEURES', 'Heures réalisées'
+        MONTANT = 'MONTANT', 'Montant HT'
+
+    ligne = models.ForeignKey(LigneFacture, on_delete=models.CASCADE, related_name='modifications')
+    champ = models.CharField(max_length=10, choices=Champ.choices)
+    ancienne_valeur = models.DecimalField(max_digits=10, decimal_places=2)
+    nouvelle_valeur = models.DecimalField(max_digits=10, decimal_places=2)
+    utilisateur = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    date = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'modification_facture'
+        ordering = ('date', 'id')
+
+    def __str__(self):
+        return f'Modification {self.pk}'

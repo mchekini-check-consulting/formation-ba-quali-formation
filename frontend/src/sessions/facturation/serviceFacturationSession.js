@@ -1,6 +1,7 @@
 // SCRUM-287 : onglet « Facturation » de la fiche session : appel au backend et règles d'affichage (montants, statuts,
 // boutons, filtre des cartes). Montants reçus en texte (« 1050.00 »).
-import { appel, dateFr } from '../serviceApi'
+import { apiBase } from '../../api'
+import { appel, dateFr, ErreurSession, MESSAGE_ERREUR_SERVEUR } from '../serviceApi'
 
 // GET /sessions/<id>/facturation/ -> { affichage_montants, exonere_tva, session_annulee, a_facturer, en_attente,
 // encaisse, factures }
@@ -73,4 +74,112 @@ export function actionFacture(f) {
   if (f.etat === 'EN_RETARD') return { texte: '🔔 Relancer', ton: 'rouge', action: 'relancer', label: `Relancer la facture de ${client}` }
   if (f.etat === 'PAYEE') return { texte: '✓ Payée', ton: 'vert', action: 'ouvrir', label: `Payée : ouvrir la facture de ${client}` }
   return { texte: '€ Encaisser', ton: 'petrole', action: 'encaisser', label: `Encaisser la facture de ${client}` }
+}
+
+// ---- SCRUM-288 : fenêtre « Nouvelle facture » ----
+
+// GET /sessions/<id>/factures/preparation/ -> { session, delai_paiement, exonere_tva, opcos, clients }
+export const preparationFacture = (id) => appel(`/sessions/${encodeURIComponent(id)}/factures/preparation/`)
+
+// POST /sessions/<id>/factures/ -> la facture créée ; erreur : `champs` = { 'adresse': message, 'lignes.3.heures_realisees': … }
+export async function creerFacture(id, corps) {
+  let reponse
+  try {
+    reponse = await fetch(`${apiBase()}/sessions/${encodeURIComponent(id)}/factures/`, {
+      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps),
+    })
+  } catch {
+    throw new ErreurSession('RESEAU', 'Le serveur ne répond pas : vérifiez que le backend est lancé.')
+  }
+  const json = await reponse.json().catch(() => null)
+  if (!reponse.ok) {
+    const champs = Object.fromEntries((json?.erreurs || []).map((e) => [e.champ, e.message]))
+    throw new ErreurSession(json?.code || 'SERVEUR', json?.detail || MESSAGE_ERREUR_SERVEUR, champs)
+  }
+  return json
+}
+
+export const DELAIS = [['30', '30 jours'], ['45', '45 jours'], ['RECEPTION', 'À réception']]
+
+// « 1 050,00 » ou « 1050.5 » -> 1050.5 ; vide ou pas un nombre -> NaN
+export const nombre = (texte) => (String(texte ?? '').trim() === '' ? Number.NaN : Number(String(texte).replace(',', '.').replaceAll(/\s/g, '')))
+
+// Clé d'un client dans la liste (« ENTREPRISE-3 », « PARTICULIER-12 »)
+export const cleClient = (c) => `${c.type}-${c.id}`
+
+// « Atelier Durand SARL · 2 salariés à facturer » ; « Zoé Bernard · particulier »
+export function libelleClient(c) {
+  if (c.type !== 'ENTREPRISE') return `${c.nom} · particulier`
+  const n = c.salaries.length
+  return `${c.nom} · ${n} salarié${n > 1 ? 's' : ''} à facturer`
+}
+
+// « Facturer un salarié à titre personnel » : le salarié devient un client particulier
+export const particulierDe = (s) => ({
+  type: 'PARTICULIER', id: s.id, nom: s.nom, siren: '', financeur: '', numero_convention: s.numero_contrat, salaries: [s],
+})
+
+// Valeurs de départ de la fenêtre pour un client : dates, durée, prix et une ligne par salarié (cochée si elle peut l'être)
+export function formulaireInitial(prep, client) {
+  const prix = prep.session.prix_par_apprenant
+  const salarie = client.salaries[0]
+  return {
+    debut: prep.session.date_debut, fin: prep.session.date_fin, duree: Number(prep.session.duree_prevue_heures), prix,
+    convention: client.numero_convention, financeur: prep.opcos.includes(client.financeur) ? client.financeur : '',
+    delai: prep.delai_paiement,
+    adresse: { adresse: salarie.adresse || '', code_postal: salarie.code_postal || '', ville: salarie.ville || '' },
+    lignes: client.salaries.map((s) => ({
+      id: s.id, nom: s.nom, heures: Number(s.heures_realisees), dossier: s.numero_dossier_opco, montant: prix, modifie: false,
+      coche: client.type !== 'ENTREPRISE' || !client.financeur || Boolean(s.numero_dossier_opco),
+    })),
+  }
+}
+
+// Une ligne ne peut être cochée sans n° de dossier quand le financeur est un OPCO
+export const dossierManquant = (form, ligne) => Boolean(form.financeur) && !ligne.dossier.trim()
+
+// Lignes qui partent sur la facture (toutes pour un particulier)
+export const lignesFacturees = (form, entreprise) =>
+  form.lignes.filter((l) => !entreprise || (l.coche && !dossierManquant(form, l)))
+
+export function totalFacture(form, entreprise) {
+  return lignesFacturees(form, entreprise).reduce((t, l) => t + (Number.isFinite(nombre(l.montant)) ? nombre(l.montant) : 0), 0)
+}
+
+// Heures non suivies : « 1,5 h » ; null si tout est suivi
+export function heuresNonSuivies(duree, heures) {
+  const manque = Math.round((duree - heures) * 100) / 100
+  return manque > 0 ? `${String(manque).replace('.', ',')} h` : null
+}
+
+// Date d'échéance indicative : aujourd'hui + 30 ou 45 jours, ou aujourd'hui (« À réception »)
+export function dateEcheance(delai, aujourdhui = new Date()) {
+  const jour = new Date(aujourdhui)
+  jour.setDate(jour.getDate() + (delai === 'RECEPTION' ? 0 : Number(delai)))
+  return jour.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+}
+
+// Contrôles avant l'envoi : adresse d'un particulier, au moins une ligne
+export function erreursFormulaire(form, entreprise) {
+  const erreurs = {}
+  if (!entreprise && !(form.adresse.adresse.trim() && form.adresse.code_postal.trim() && form.adresse.ville.trim())) {
+    erreurs.adresse = 'Indiquez l’adresse de l’apprenant : elle est obligatoire sur la facture.'
+  }
+  if (lignesFacturees(form, entreprise).length === 0) erreurs.lignes = 'Cochez au moins un salarié.'
+  return erreurs
+}
+
+// Corps du POST /sessions/<id>/factures/
+export function corpsFacture(client, form) {
+  const entreprise = client.type === 'ENTREPRISE'
+  return {
+    client: { type: client.type, id: client.id }, date_debut: form.debut, date_fin: form.fin,
+    duree_prevue_heures: String(form.duree), prix_unitaire_ht: String(form.prix), numero_convention: form.convention.trim(),
+    financeur: entreprise ? form.financeur : '', delai_paiement: form.delai,
+    adresse: entreprise ? null : form.adresse,
+    lignes: lignesFacturees(form, entreprise).map((l) => ({
+      apprenant: l.id, heures_realisees: String(l.heures), numero_dossier_opco: entreprise ? l.dossier.trim() : '',
+      montant_ht: String(l.montant).replace(',', '.'),
+    })),
+  }
 }

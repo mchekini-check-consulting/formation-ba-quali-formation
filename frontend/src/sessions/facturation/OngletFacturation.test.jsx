@@ -47,7 +47,7 @@ function simuler(donnees = DONNEES) {
 // Onglet seul, avec les actions simulées
 async function afficher(donnees = DONNEES) {
   simuler(donnees)
-  const actions = { onCreer: vi.fn(), onOuvrir: vi.fn(), onEncaisser: vi.fn(), onRelancer: vi.fn(), onAutresActions: vi.fn() }
+  const actions = { onOuvrir: vi.fn(), onEncaisser: vi.fn(), onRelancer: vi.fn(), onAutresActions: vi.fn() }
   render(<OngletFacturation session={{ id: 5 }} {...actions} />)
   await screen.findByRole('heading', { level: 2, name: 'Facturation' })
   return actions
@@ -127,8 +127,6 @@ describe('onglet « Facturation » (SCRUM-287)', () => {
     expect(actions.onOuvrir).toHaveBeenCalledTimes(2)
     fireEvent.click(screen.getByRole('button', { name: 'Autres actions pour la facture de Cap Conseil' }))
     expect(actions.onAutresActions).toHaveBeenCalledWith(FACTURES[1])
-    fireEvent.click(screen.getByRole('button', { name: /Créer une facture/ }))
-    expect(actions.onCreer).toHaveBeenCalled()
   })
 
   it('aucune facture : message ; types de particulier sous le nom', async () => {
@@ -159,7 +157,6 @@ describe('onglet « Facturation » (SCRUM-287)', () => {
     render(<OngletFacturation session={{ id: 5 }} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Encaisser la facture de Cap Conseil' }))
     fireEvent.click(screen.getByRole('button', { name: 'Autres actions pour la facture de Cap Conseil' }))
-    fireEvent.click(screen.getByRole('button', { name: /Créer une facture/ }))
     cleanup()
     simuler(null)
     render(<OngletFacturation session={{ id: 5 }} />)

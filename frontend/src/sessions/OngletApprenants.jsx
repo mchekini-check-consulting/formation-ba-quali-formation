@@ -314,7 +314,10 @@ export function OngletApprenants({ sessionId, titreSession, onModifie, lectureSe
                 <td>
                   <div className="ap-qui">
                     <span className={`ap-initiales ap-deg${a.id % 6}`} aria-hidden="true">{initiales(a)}</span>
-                    <span className="ap-textes"><b>{nomComplet(a)}</b><span>{a.email}</span></span>
+                    <span className="ap-textes"><b>{nomComplet(a)}</b><span>{a.email}</span>
+                      {/* SCRUM-288 : n° de dossier OPCO saisi dans « Nouvelle facture », en lecture seule */}
+                      {a.dossier_opco && <span className="ap-dossier">Dossier OPCO : {a.dossier_opco}</span>}
+                    </span>
                   </div>
                 </td>
                 <td className="ap-col-actions">
