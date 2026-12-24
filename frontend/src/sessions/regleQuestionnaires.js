@@ -16,8 +16,9 @@ const envoisDuType = (envois, retenu, attente, aussi = () => false) => (envois ?
   .filter((e) => e.elements.some(retenu) || attend(e, attente) || aussi(e))
   .map((e) => ({ ...e, elements: e.elements.filter(retenu) }))
 export const envoisAvecQuestionnaires = (envois) => envoisDuType(envois, estQuestionnaire, 'QUESTIONNAIRE')
-// SCRUM-284 : onglet Documents : documents types, documents de la formation et fichiers importés
-export const estDocument = (element) => element.type !== 'QUESTIONNAIRE'
+// SCRUM-284 : onglet Documents : documents types, documents de la formation et fichiers importés (SCRUM-290 : pas les
+// factures envoyées, visibles seulement dans « Suivi des envois »)
+export const estDocument = (element) => element.type !== 'QUESTIONNAIRE' && element.type !== 'FACTURE'
 // (aussi les envois sans élément qui n'attendent rien)
 // L'e-mail « Annulation de la session » n'est pas un envoi de documents : seulement dans « Suivi des envois » (SCRUM-285)
 export const envoisDeDocuments = (envois) => envoisDuType((envois ?? []).filter((e) => !e.annulation_session), estDocument, 'DOCUMENT',

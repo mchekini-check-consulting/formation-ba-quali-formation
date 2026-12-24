@@ -25,7 +25,7 @@ const FACTURES = [
     date_dernier_paiement: '2026-12-20' }),
 ]
 const DONNEES = {
-  affichage_montants: 'TTC', exonere_tva: false, session_annulee: false,
+  affichage_montants: 'TTC', exonere_tva: false, session_annulee: false, emargement_cloture: true,
   a_facturer: { montant_ht: '1000.00', montant_ttc: '1200.00', nombre_apprenants: 1 },
   en_attente: { montant_ttc: '4650.00', montant_retard_ttc: '2400.00' },
   encaisse: { montant_ttc: '3750.00', pourcentage: 39 },

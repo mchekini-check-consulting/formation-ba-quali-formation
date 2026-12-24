@@ -37,6 +37,7 @@ from quali_formation.entreprises import (
     SiretInvalide,
     recherche_entreprises,
 )
+from quali_formation.envoi_facture import envoi_facture_service
 from quali_formation.envois import envoi_service
 from quali_formation.envois_automatiques import envoyer_maintenant, renvoyer
 from quali_formation.etat_presence import etat_presence_service
@@ -1484,6 +1485,33 @@ def pdf_facture(request, utilisateur, pk):
     except ErreurMetier as e:
         return _erreur(e)
     return _fichier_prive(contenu, PDF_MIME, nom)
+
+
+# ---- Envoyer une facture par e-mail (SCRUM-290) ----
+
+@api_view(["GET"])
+@_connexion_requise
+def envoi_facture(request, utilisateur, pk):
+    """GET /factures/<id>/envoi/ : fenêtre « Envoyer la facture par e-mail » : blocages, numéro prévu, À, objet,
+    message, pièces jointes ; 401, 404, 409 FACTURE_DEJA_ENVOYEE."""
+    try:
+        return Response(envoi_facture_service.preparer(utilisateur, pk))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def envoyer_facture(request, utilisateur, pk):
+    """POST /factures/<id>/envoyer/ {a, objet, message, certificats, feuilles, numero_prevu} : {numero,
+    date_echeance} ; 400 ENVOI_BLOQUE (blocages) ou adresse invalide, 401, 404, 409, 502 ENVOI_IMPOSSIBLE (rien n'est
+    enregistré)."""
+    try:
+        return Response(envoi_facture_service.envoyer(utilisateur, pk, request.data))
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
 
 
 # ---- Paramètres : facturation du centre (SCRUM-299) ----

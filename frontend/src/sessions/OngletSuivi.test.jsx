@@ -131,6 +131,8 @@ describe('règles du suivi (SCRUM-285)', () => {
     expect(typesEnvoi(ENVOIS[5]).map((t) => t.libelle)).toEqual(['Document', 'Questionnaire'])
     expect(typesEnvoi({ elements: [], attente: 'QUESTIONNAIRE', code_plan: 'POSITIONNEMENT' }).map((t) => t.libelle)).toEqual(['Quiz'])
     expect(typesEnvoi({ elements: [{ type: 'FICHIER', nom: 'Livret.pdf' }] }).map((t) => t.libelle)).toEqual(['Document'])
+    // SCRUM-290 : facture envoyée par e-mail
+    expect(typesEnvoi({ elements: [{ type: 'FACTURE', nom: 'Facture FAC-2026-0001' }] }).map((t) => [t.libelle, t.icone])).toEqual([['Facture', 'tarif']])
     expect([iconeEnvoi(ENVOIS[1]), iconeEnvoi(ENVOIS[3]), iconeEnvoi(ENVOIS[0]), iconeEnvoi({ elements: [], attente: '' })])
       .toEqual(['quiz', 'questionnaire', 'doc', 'doc'])
     expect([nomsEnvoi(ENVOIS[7]), nomsEnvoi({ elements: [], nom_plan: '' })]).toEqual([['Satisfaction à froid'], ['Envoi']])

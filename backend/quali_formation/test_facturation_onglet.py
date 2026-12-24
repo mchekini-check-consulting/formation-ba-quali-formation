@@ -98,6 +98,7 @@ class FacturationTests(TestCase):
         d = self.onglet()
         self.assertEqual(d, {
             'affichage_montants': 'TTC', 'exonere_tva': True, 'session_annulee': False,
+            'emargement_cloture': True,  # SCRUM-290 : session passée, demi-journées non émargées
             'a_facturer': {'montant_ht': '3600.00', 'montant_ttc': '3600.00', 'nombre_apprenants': 3},
             'en_attente': {'montant_ttc': '0.00', 'montant_retard_ttc': '0.00'},
             'encaisse': {'montant_ttc': '0.00', 'pourcentage': None}, 'factures': []})

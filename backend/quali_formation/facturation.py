@@ -11,7 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from quali_formation.emargement import organisme_de
-from quali_formation.emargement_heures import heures_de_la_session
+from quali_formation.emargement_heures import heures_de_la_session, toutes_terminees
 from quali_formation.models import (
     Apprenant,
     DocumentGenere,
@@ -23,6 +23,7 @@ from quali_formation.models import (
     Organisme,
     TypeModele,
 )
+from quali_formation.parametres_facturation import facturation_complete
 from quali_formation.services import DonneesInvalides, _erreur_champ, session_service
 
 CENTIME = Decimal('0.01')
@@ -99,6 +100,21 @@ def etat_facture(facture, aujourd_hui):
     return 'ENVOYEE'
 
 
+# SCRUM-290 : ce qui empêche d'envoyer une facture (elle reste alors « Créée »)
+BLOCAGE_PARAMETRES = 'PARAMETRES'  # paramètres de facturation incomplets (IBAN, BIC ou RCS, SCRUM-299)
+BLOCAGE_EMARGEMENT = 'EMARGEMENT'  # émargement pas clôturé : le certificat de réalisation n'existe pas encore
+
+
+def conditions_envoi(facture):
+    """Blocages de l'envoi d'une facture ; liste vide si elle peut partir."""
+    blocages = []
+    if not facturation_complete(facture.organisme):
+        blocages.append(BLOCAGE_PARAMETRES)
+    if not toutes_terminees(facture.session):
+        blocages.append(BLOCAGE_EMARGEMENT)
+    return blocages
+
+
 def resume_facture(facture, aujourd_hui):
     paiements = list(facture.paiements.all())
     return {'id': facture.pk, 'numero': facture.numero or None, 'type_client': facture.type_client,
@@ -127,6 +143,8 @@ class FacturationService:
         en_retard = [f for f in envoyees if f.date_echeance and f.date_echeance < aujourd_hui]
         return {'affichage_montants': organisme.affichage_montants, 'exonere_tva': organisme.exonere_tva,
                 'session_annulee': session.statut == session.Statut.ANNULEE,
+                # SCRUM-290 : bandeau « L’émargement de la session n’est pas clôturé »
+                'emargement_cloture': toutes_terminees(session),
                 'a_facturer': self._a_facturer(session, organisme, factures),
                 'en_attente': _montant_ttc(sum(map(_reste, envoyees), ZERO),
                                            montant_retard_ttc=_texte(sum(map(_reste, en_retard), ZERO))),

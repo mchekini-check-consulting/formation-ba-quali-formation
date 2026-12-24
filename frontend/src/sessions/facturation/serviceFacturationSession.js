@@ -219,3 +219,44 @@ export async function telechargerFacture(f) {
   lien.remove()
   setTimeout(() => URL.revokeObjectURL(adresse), 1000)
 }
+
+// ---- SCRUM-290 : envoyer une facture par e-mail ----
+
+// GET /factures/<id>/envoi/ -> { blocages, numero_prevu, a, objet, message, pieces_jointes }
+export const preparerEnvoi = (id) => appel(`/factures/${encodeURIComponent(id)}/envoi/`)
+
+// Messages de la fenêtre « Envoi impossible pour le moment », dans l'ordre des blocages
+export const MESSAGES_BLOCAGE = {
+  EMARGEMENT: 'L’émargement de la session n’est pas encore clôturé : les heures réalisées ne sont pas définitives. Clôturez l’émargement pour envoyer la facture.',
+  PARAMETRES: 'Complétez les Paramètres de facturation (IBAN, BIC, RCS) pour envoyer cette facture. Ils se trouvent dans le menu Paramètres › Facturation.',
+}
+
+// POST /factures/<id>/envoyer/ -> { numero, date_echeance } ; erreur : message du serveur (502 : l'e-mail n'est pas
+// parti), `champs` = { a: message } pour une adresse invalide
+export async function envoyerFacture(id, corps) {
+  let reponse
+  try {
+    reponse = await fetch(`${apiBase()}/factures/${encodeURIComponent(id)}/envoyer/`, {
+      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps),
+    })
+  } catch {
+    throw new ErreurSession('RESEAU', 'Le serveur ne répond pas : vérifiez que le backend est lancé.')
+  }
+  const json = await reponse.json().catch(() => null)
+  if (!reponse.ok) {
+    const champs = Object.fromEntries((json?.erreurs || []).map((e) => [e.champ, e.message]))
+    throw new ErreurSession(json?.code || 'SERVEUR', json?.detail || MESSAGE_ERREUR_SERVEUR, champs)
+  }
+  return json
+}
+
+// Corps de l'envoi : certificats cochés (apprenants) et feuilles d'émargement (oui / non)
+export function corpsEnvoi(prep, saisie, coches) {
+  return {
+    a: saisie.a.trim(), objet: saisie.objet, message: saisie.message, numero_prevu: prep.numero_prevu,
+    certificats: prep.pieces_jointes.filter((p) => p.type === 'CERTIFICAT' && coches[clePiece(p)]).map((p) => p.apprenant),
+    feuilles: prep.pieces_jointes.some((p) => p.type === 'FEUILLES' && coches[clePiece(p)]),
+  }
+}
+
+export const clePiece = (p) => (p.type === 'CERTIFICAT' ? `CERTIFICAT-${p.apprenant}` : p.type)

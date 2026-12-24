@@ -214,7 +214,7 @@ describe('fenêtre « Nouvelle facture » (SCRUM-288)', () => {
     const FICHE = { id: 5, formation_intitule: 'Excel', date_debut: '2026-12-08', date_fin: '2026-12-10', modalite: 'PRESENTIEL',
       lieu: 'Lyon', lien_classe_virtuelle: '', duree_heures: 21, nombre_places: 8, formateurs: [], entreprises: [], nombre_apprenants: 3,
       nombre_formateurs: 0, nombre_entreprises: 0, nombre_jours: 3, statut: 'PREVUE', date_annulation: null }
-    const ONGLET = { affichage_montants: 'TTC', exonere_tva: true, session_annulee: false,
+    const ONGLET = { affichage_montants: 'TTC', exonere_tva: true, session_annulee: false, emargement_cloture: true,
       a_facturer: { montant_ht: '3150.00', montant_ttc: '3150.00', nombre_apprenants: 3 },
       en_attente: { montant_ttc: '0.00', montant_retard_ttc: '0.00' }, encaisse: { montant_ttc: '0.00', pourcentage: null }, factures: [] }
     let lectures = 0

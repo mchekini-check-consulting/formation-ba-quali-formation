@@ -20,7 +20,7 @@ function simuler(detail = DETAIL, pdf = () => ok({})) {
   const fetchMock = vi.fn(async (url) => {
     if (url.endsWith(`/factures/${detail.id}/pdf/`)) return pdf()
     if (url.endsWith(`/factures/${detail.id}/`)) return ok(detail)
-    return ok({ affichage_montants: 'TTC', exonere_tva: true, session_annulee: false,
+    return ok({ affichage_montants: 'TTC', exonere_tva: true, session_annulee: false, emargement_cloture: true,
       a_facturer: { montant_ht: '0.00', montant_ttc: '0.00', nombre_apprenants: 0 },
       en_attente: { montant_ttc: '0.00', montant_retard_ttc: '0.00' }, encaisse: { montant_ttc: '0.00', pourcentage: null },
       factures: [RESUME] })
