@@ -1192,7 +1192,7 @@ class Facture(models.Model):
     client_nom = models.CharField(max_length=255)
     client_adresse = models.CharField(max_length=500, blank=True, default='')
     client_siren = models.CharField(max_length=9, blank=True, default='')
-    numero = models.CharField(max_length=20, null=True, blank=True)
+    numero = models.CharField(max_length=20, blank=True, default='')  # vide tant que la facture n'est pas envoyée
     statut = models.CharField(max_length=10, choices=Statut.choices, default=Statut.CREEE)
     date_creation = models.DateTimeField(auto_now_add=True)
     date_envoi = models.DateField(null=True, blank=True)
@@ -1205,7 +1205,8 @@ class Facture(models.Model):
     class Meta:
         db_table = 'facture'
         ordering = ('-date_creation', '-id')
-        constraints = (models.UniqueConstraint(fields=('organisme', 'numero'), name='un_numero_de_facture_par_organisme'),)
+        constraints = (models.UniqueConstraint(fields=('organisme', 'numero'), condition=~models.Q(numero=''),
+                                               name='un_numero_de_facture_par_organisme'),)
 
     def __str__(self):
         return self.numero or f'Facture {self.pk}'

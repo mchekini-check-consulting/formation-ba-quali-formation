@@ -82,7 +82,7 @@ def etat_facture(facture, aujourd_hui):
 
 def _facture(facture, aujourd_hui):
     paiements = list(facture.paiements.all())
-    return {'id': facture.pk, 'numero': facture.numero, 'type_client': facture.type_client,
+    return {'id': facture.pk, 'numero': facture.numero or None, 'type_client': facture.type_client,
             'client_nom': facture.client_nom,
             'salaries': [f'{ligne.apprenant.prenom} {ligne.apprenant.nom}' for ligne in facture.lignes.all()],
             'montant_ht': _texte(facture.total_ht), 'montant_ttc': _texte(facture.total_ttc),
