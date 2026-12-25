@@ -7,6 +7,7 @@ import { EnTetePage } from '../components/EnTetePage'
 import Icone from '../components/Icone'
 import { adresseRubrique, correspond, GROUPES, RUBRIQUES, texteACompleter } from './rubriques'
 import { lireEtatFacturation } from './serviceFacturation'
+import { etatTuile, lireEtat } from './serviceOrganisme'
 import { lireConnexionYousign } from './serviceYousign'
 
 // État en bas d'une tuile (SCRUM-303) : à compléter (orange), complet ou connecté (vert), « Bientôt » (violet),
@@ -30,9 +31,13 @@ function CarteBientot({ icone }) {
 }
 
 // États connus : la connexion à Yousign, la facturation complète (SCRUM-299 : IBAN, BIC et RCS) et « Mon profil » (Bientôt)
+// SCRUM-304 : section du serveur de chaque rubrique de l'organisme
+const SECTIONS = { identite: 'identite', contacts: 'contacts', 'conditions-de-vente': 'conditions_vente' }
+
 function useEtats() {
   const [connecte, setConnecte] = useState(null) // null : connexion pas encore lue
   const [facturation, setFacturation] = useState(null) // null : état pas encore lu
+  const [manquants, setManquants] = useState(null) // SCRUM-304 : informations à compléter par rubrique
   useEffect(() => {
     let actif = true
     lireConnexionYousign()
@@ -41,6 +46,9 @@ function useEtats() {
     lireEtatFacturation()
       .then((e) => { if (actif) setFacturation(Boolean(e?.complet)) })
       .catch(() => { /* état inconnu : « Modifier → » */ })
+    lireEtat()
+      .then((e) => { if (actif) setManquants(e?.manquants || null) })
+      .catch(() => { /* état inconnu (ou compte non gestionnaire) : « Modifier → » */ })
     return () => { actif = false }
   }, [])
   return (rubrique) => {
@@ -48,6 +56,8 @@ function useEtats() {
     if (rubrique.id === 'signature-electronique' && connecte !== null) {
       return connecte ? { type: 'ok', texte: 'Connecté' } : { type: 'a-completer', texte: 'Non connecté' }
     }
+    const section = SECTIONS[rubrique.id]
+    if (section && manquants) return etatTuile(manquants[section])
     if (rubrique.id === 'facturation' && facturation !== null) {
       return facturation ? { type: 'ok', texte: 'Complet' } : { type: 'a-completer', texte: 'IBAN, BIC ou RCS à compléter' }
     }

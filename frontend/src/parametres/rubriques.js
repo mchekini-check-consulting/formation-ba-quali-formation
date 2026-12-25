@@ -1,34 +1,41 @@
 import { CarteEmargement } from '../emargement/CarteEmargement'
+import { CarteConditionsVente } from './CarteConditionsVente'
+import { CarteContacts } from './CarteContacts'
 import { CarteEmails } from './CarteEmails'
 import { CarteFacturation } from './CarteFacturation'
+import { CarteIdentite } from './CarteIdentite'
 import { CarteYousign } from './CarteYousign'
 import { CarteProfil } from './CarteProfil'
 
 // SCRUM-303 : rubriques de la page Paramètres, dans l'ordre des tuiles de l'accueil (maquette SCRUM-303).
-// Une rubrique sans `composant` affiche la carte « Bientôt disponible » : les US suivantes (SCRUM-304 Identité,
-// Contacts, Conditions de vente) n'ont qu'à brancher leur composant et l'état de leur tuile.
+// Une rubrique sans `composant` affiche la carte « Bientôt disponible ». SCRUM-304 : Identité, Contacts et Conditions de
+// vente ont leur composant et l'état de leur tuile (informations utiles aux documents à compléter).
 // `motsCles` : mots trouvés par la recherche de l'accueil, en plus du titre et de la description.
 // `gestionnaire` : rubrique réservée au gestionnaire du centre, tuile cachée pour les autres comptes.
 export const GROUPES = ['Organisme', 'Fonctionnement', 'Intégrations', 'Mon compte']
 
 export const RUBRIQUES = [
-  { id: 'identite', groupe: 'Organisme', libelle: 'Identité du centre', icone: 'batiment',
+  { id: 'identite', groupe: 'Organisme', libelle: 'Identité du centre', icone: 'batiment', gestionnaire: true,
     description: 'Raison sociale, SIRET, adresse, NDA, logo',
-    motsCles: ['organisme', 'nom', 'siren', 'déclaration d’activité', 'numéro', 'ville', 'région'],
-    phrase: 'Ces informations apparaissent dans vos conventions, convocations, attestations et factures.' },
-  { id: 'contacts', groupe: 'Organisme', libelle: 'Contacts et référents', icone: 'personne',
+    motsCles: ['organisme', 'nom', 'siren', 'siret', 'nda', 'déclaration d’activité', 'numéro', 'ville', 'région', 'adresse',
+      'raison sociale', 'signature', 'fait à'],
+    phrase: 'Ces informations apparaissent dans vos conventions, convocations, attestations et factures.', composant: CarteIdentite },
+  { id: 'contacts', groupe: 'Organisme', libelle: 'Contacts et référents', icone: 'personne', gestionnaire: true,
     description: 'Représentant légal, coordonnées, référent handicap',
-    motsCles: ['téléphone', 'e-mail', 'fonction', 'contact des stagiaires', 'qualiopi'],
-    phrase: 'Les personnes et adresses à indiquer dans vos documents (exigences Qualiopi : référent handicap, contact des stagiaires).' },
+    motsCles: ['téléphone', 'e-mail', 'fonction', 'contact des stagiaires', 'qualiopi', 'représentant', 'handicap', 'référent',
+      'assistance technique', 'gérant'],
+    phrase: 'Les personnes et adresses à indiquer dans vos documents (exigences Qualiopi : référent handicap, contact des stagiaires).',
+    composant: CarteContacts },
   { id: 'facturation', groupe: 'Organisme', libelle: 'Facturation', icone: 'tarif', gestionnaire: true,
     description: 'Identité légale, banque, TVA, affichage des montants',
     motsCles: ['iban', 'bic', 'rcs', 'facture', 'numérotation', 'échéance', 'pénalités', 'ht', 'ttc', 'tva', 'capital',
       'forme juridique', 'banque', 'délai', 'indemnité'],
     phrase: 'Identité légale, banque, TVA et valeurs par défaut de vos factures.', composant: CarteFacturation },
-  { id: 'conditions-de-vente', groupe: 'Organisme', libelle: 'Conditions de vente', icone: 'doc',
+  { id: 'conditions-de-vente', groupe: 'Organisme', libelle: 'Conditions de vente', icone: 'doc', gestionnaire: true,
     description: 'Annulation, dédit, abandon, médiateur, tribunal',
-    motsCles: ['cgv', 'conditions générales', 'contrat', 'remboursement'],
-    phrase: 'Reprises dans vos conditions générales de vente (CGV) et vos contrats de formation.' },
+    motsCles: ['cgv', 'conditions générales', 'contrat', 'remboursement', 'médiateur', 'tribunal', 'dédit', 'annulation',
+      'abandon', 'litige'],
+    phrase: 'Reprises dans vos conditions générales de vente (CGV) et vos contrats de formation.', composant: CarteConditionsVente },
   { id: 'emails', groupe: 'Fonctionnement', libelle: 'E-mails', icone: 'enveloppe', gestionnaire: true,
     description: 'Adresse d’envoi et message des envois',
     motsCles: ['mail', 'courriel', 'objet', 'texte', 'étiquettes', 'expéditeur'],

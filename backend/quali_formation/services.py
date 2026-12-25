@@ -2017,9 +2017,10 @@ def _texte(donnees, champ):
 
 
 def _erreurs_organisme(valeurs):
-    """Champs obligatoires et formats : SIRET 14 chiffres, N° de déclaration d'activité 11 chiffres."""
+    """Champs obligatoires et formats : SIRET 14 chiffres, N° de déclaration d'activité 11 chiffres. SCRUM-304 : seuls
+    les champs présents dans `valeurs` sont contrôlés (une section des Paramètres à la fois)."""
     erreurs = [_erreur_champ(champ, 'CHAMP_REQUIS', message)
-               for champ, message in (*CHAMPS_ORGANISME, *CHAMPS_GESTIONNAIRE) if message and not valeurs[champ]]
+               for champ, message in (*CHAMPS_ORGANISME, *CHAMPS_GESTIONNAIRE) if message and champ in valeurs and not valeurs[champ]]
     requis = {e['champ'] for e in erreurs}
     for champ, valeur in valeurs.items():
         modele = Utilisateur if champ in ('prenom', 'nom') else Organisme
@@ -2027,9 +2028,10 @@ def _erreurs_organisme(valeurs):
         if len(valeur) > longueur:
             erreurs.append(_erreur_champ(champ, 'TROP_LONG', f'{longueur} caractères maximum'))
             requis.add(champ)
-    if 'siret' not in requis and not re.fullmatch(r'\d{14}', valeurs['siret']):
+    if 'siret' in valeurs and 'siret' not in requis and not re.fullmatch(r'\d{14}', valeurs['siret']):
         erreurs.append(_erreur_champ('siret', 'SIRET_INVALIDE', 'Le SIRET doit contenir 14 chiffres'))
-    if 'numero_declaration_activite' not in requis and valeurs['numero_declaration_activite'] and not re.fullmatch(r'\d{11}', valeurs['numero_declaration_activite']):
+    nda = valeurs.get('numero_declaration_activite')
+    if 'numero_declaration_activite' not in requis and nda and not re.fullmatch(r'\d{11}', nda):
         erreurs.append(_erreur_champ('numero_declaration_activite', 'NDA_INVALIDE',
                                      'Le N° de déclaration d’activité doit contenir 11 chiffres'))
     return erreurs
