@@ -33,6 +33,7 @@ urlpatterns = [
     path('notifications/<int:pk>/lue', views.notification_lue),
     # SCRUM-281 : taux de remplissage et de présence du tableau de bord, selon la période
     path('tableau-de-bord/indicateurs', views.indicateurs_tableau_de_bord),
+    path('tableau-de-bord/graphique-chiffre-affaires', views.graphique_chiffre_affaires),  # SCRUM-300
     # SCRUM-282 : actions à traiter du tableau de bord (sans période)
     path('tableau-de-bord/actions', views.actions_tableau_de_bord),
     # SCRUM-283 : conformité Qualiopi du tableau de bord (sans période)

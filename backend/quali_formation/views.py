@@ -579,6 +579,14 @@ def indicateurs_tableau_de_bord(request, utilisateur):
 
 @api_view(["GET"])
 @_connexion_requise
+def graphique_chiffre_affaires(request, utilisateur):
+    """SCRUM-300 : GET /tableau-de-bord/graphique-chiffre-affaires -> [{mois, libelle, realise, prevu}] : chiffre
+    d'affaires HT des 6 derniers mois du centre du compte ; 401."""
+    return Response(tableau_de_bord_service.graphique_chiffre_affaires(utilisateur))
+
+
+@api_view(["GET"])
+@_connexion_requise
 def actions_tableau_de_bord(request, utilisateur):
     """SCRUM-282 : GET /tableau-de-bord/actions -> {total, categories: [{code, nombre, elements: [{session, nom, detail,
     onglet, lien}]}]} : actions à traiter aujourd'hui dans les sessions du centre du compte (sans période) ; 401."""

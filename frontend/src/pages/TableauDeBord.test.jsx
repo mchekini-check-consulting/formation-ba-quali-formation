@@ -10,12 +10,19 @@ import TableauDeBord from './TableauDeBord'
 // Serveur simulé : GET /auth/moi (compte connecté ou 401) ; GET /tableau-de-bord/indicateurs?periode=… (taux de la
 // période, ou erreur, ou réponse qui n'arrive pas)
 const taux = (valeur, precedente, provisoire = true) => ({ valeur, precedente, provisoire, aucune_donnee: valeur === null })
+// SCRUM-300 : chiffre d'affaires HT de la période et paiements reçus (TTC)
+const ca = (valeur, precedente, provisoire, encaisse) => ({ ...taux(valeur, precedente, provisoire), encaisse })
 const INDICATEURS = {
-  mois: { remplissage: taux(80, 72), presence: taux(88, 91) },
-  dernier: { remplissage: taux(72, 68, false), presence: taux(91, 91, false) },
-  trois: { remplissage: taux(75, null), presence: taux(null, null) },
-  annee: { remplissage: taux(null, 70), presence: taux(90, null) },
+  mois: { remplissage: taux(80, 72), presence: taux(88, 91), chiffre_affaires: ca(18450, 15200, true, '12400.00') },
+  dernier: { remplissage: taux(72, 68, false), presence: taux(91, 91, false), chiffre_affaires: ca(15200, 16800, false, '15200.50') },
+  trois: { remplissage: taux(75, null), presence: taux(null, null), chiffre_affaires: ca(49800, null, true, '30000.00') },
+  annee: { remplissage: taux(null, 70), presence: taux(90, null), chiffre_affaires: ca(null, 151000, true, '0.00') },
 }
+// SCRUM-300 : courbe du chiffre d'affaires du serveur (6 derniers mois, prévu sur le mois en cours)
+const mois = (m, libelle, realise, prevu = 0) => ({ mois: `2026-${m}`, libelle, realise, prevu })
+const GRAPHIQUE_CA = [mois('07', 'Juil.', 9800), mois('08', 'Août', 7200), mois('09', 'Sept.', 14600), mois('10', 'Oct.', 19900),
+  mois('11', 'Nov.', 15200), mois('12', 'Déc.', 18450, 12600)]
+let graphique = 'ok'
 // SCRUM-282 : actions à traiter du serveur (5 lignes, comme le prototype ; la 6e catégorie à 0 est masquée)
 const element = (id) => ({ session: { id, intitule: `Session ${id}`, date_debut: '2026-12-07', date_fin: '2026-12-08' },
   nom: 'Convocation', detail: 'Envoi non parti', onglet: 'documents', lien: `/sessions/${id}` })
@@ -29,7 +36,13 @@ let serveur = 'ok'
 beforeEach(() => {
   compte = { id: 1, email: 'nassiba@organisme.fr', prenom: 'nassiba', nom: 'Brahimi', organisme: { id: 1 } }
   serveur = 'ok'
+  graphique = 'ok'
   vi.stubGlobal('fetch', vi.fn(async (url) => {
+    if (url.includes('/tableau-de-bord/graphique-chiffre-affaires')) {
+      if (graphique === 'attente') return new Promise(() => {})
+      if (graphique === 'erreur') return { ok: false, status: 500, json: async () => ({}) }
+      return { ok: true, status: 200, json: async () => GRAPHIQUE_CA }
+    }
     if (url.includes('/tableau-de-bord/actions')) return { ok: true, status: 200, json: async () => ACTIONS_SERVEUR }
     if (url.includes('/tableau-de-bord/qualiopi')) return { ok: true, status: 200, json: async () => QUALIOPI_SERVEUR }
     if (url.includes('/tableau-de-bord/indicateurs')) {
@@ -133,11 +146,11 @@ describe('En-tête', () => {
 })
 
 describe('Les 3 cartes et le sélecteur de période', () => {
-  it('3 cartes : chiffre d’affaires (exemple) ; remplissage et présence du serveur, avec leur évolution en points (Ce mois-ci)', async () => {
+  it('3 cartes du serveur : chiffre d’affaires HT (évolution en %, « dont X € encaissés »), remplissage et présence (en points)', async () => {
     afficher()
     await vi.waitFor(() => expect(textes()[1]).toContain('80'))
     expect(textes()).toEqual([
-      '+21 %18 450€Chiffre d’affaires estimé',
+      '+21 %18 450€Chiffre d’affaires HTdont 12 400 € encaissésprovisoire',
       '+8 pts80%Taux de remplissageprovisoire',
       '−3 pts88%Taux de présenceprovisoire',
     ])
@@ -159,13 +172,16 @@ describe('Les 3 cartes et le sélecteur de période', () => {
   it('changer de période relit les taux sur le serveur et change les 3 cartes, et seulement elles', async () => {
     afficher()
     await vi.waitFor(() => expect(textes()[1]).toContain('80'))
-    const graphiqueAvant = screen.getByRole('img', { name: 'Évolution du chiffre d’affaires estimé' }).textContent
+    const graphiqueAvant = (await screen.findByRole('img', { name: 'Évolution du chiffre d’affaires' })).textContent
     fireEvent.click(screen.getByRole('button', { name: 'Mois dernier' }))
     expect(screen.getByRole('button', { name: 'Mois dernier' }).getAttribute('aria-pressed')).toBe('true')
     await vi.waitFor(() => expect(textes()[1]).toContain('72'))
     // Mois dernier : terminé, donc pas « provisoire » (RG09) ; évolution nulle : « +0 pts »
-    expect(textes()).toEqual(['−10 %15 200€Chiffre d’affaires estimé', '+4 pts72%Taux de remplissage', '+0 pts91%Taux de présence'])
-    expect(screen.getByRole('img', { name: 'Évolution du chiffre d’affaires estimé' }).textContent).toBe(graphiqueAvant)
+    expect(textes()).toEqual(['−10 %15 200€Chiffre d’affaires HTdont 15 200,5 € encaissés', '+4 pts72%Taux de remplissage',
+      '+0 pts91%Taux de présence'])
+    expect(screen.getByRole('img', { name: 'Évolution du chiffre d’affaires' }).textContent).toBe(graphiqueAvant)
+    // le graphique ne dépend pas de la période : il n'est pas relu
+    expect(fetch.mock.calls.filter(([url]) => url.includes('graphique-chiffre-affaires'))).toHaveLength(1)
     expect(appelsIndicateurs().at(-1)).toMatch(/periode=dernier$/)
   })
 })
@@ -200,7 +216,7 @@ describe('Cartes de taux : nouveaux états (SCRUM-281)', () => {
     afficher()
     await vi.waitFor(() => expect(textes()[1]).toContain('80'))
     expect(cartes()[1].querySelector('.tdb-provisoire').textContent).toBe('provisoire')
-    expect(cartes()[0].querySelector('.tdb-provisoire')).toBeNull() // chiffre d'affaires d'exemple
+    expect(cartes()[0].querySelector('.tdb-provisoire').textContent).toBe('provisoire') // SCRUM-300 : chiffre d'affaires aussi
     fireEvent.click(screen.getByRole('button', { name: 'Mois dernier' }))
     await vi.waitFor(() => expect(textes()[1]).toContain('72'))
     expect(document.querySelector('.tdb-provisoire')).toBeNull()
@@ -209,15 +225,15 @@ describe('Cartes de taux : nouveaux états (SCRUM-281)', () => {
   it('pendant le chargement : attente discrète dans les cartes de taux, le reste de la page s’affiche', () => {
     serveur = 'attente'
     afficher()
-    const [ca, remplissage, presence] = cartes()
-    for (const carte of [remplissage, presence]) {
+    const [chiffre, remplissage] = cartes()
+    for (const carte of cartes()) {  // SCRUM-300 : le chiffre d'affaires aussi
       expect(carte.getAttribute('aria-busy')).toBe('true')
       expect(carte.querySelector('.tdb-attente')).not.toBeNull()
       expect(carte.classList.contains('en-attente')).toBe(true)
     }
     expect(remplissage.getAttribute('aria-label')).toBe('Taux de remplissage : chargement')
-    expect(ca.getAttribute('aria-busy')).toBe('false')
-    expect(texte(ca)).toBe('+21 %18 450€Chiffre d’affaires estimé')
+    expect(chiffre.getAttribute('aria-label')).toBe('Chiffre d’affaires HT : chargement')
+    expect(chiffre.querySelector('.tdb-encaisse')).toBeNull()
     expect(screen.getByRole('region', { name: 'Actions à traiter' })).toBeTruthy()
   })
 
@@ -237,9 +253,10 @@ describe('Cartes de taux : nouveaux états (SCRUM-281)', () => {
     serveur = 'erreur'
     afficher()
     await vi.waitFor(() => expect(textes()[1]).toContain('—'))
-    expect(textes().slice(1)).toEqual(['—Taux de remplissageTaux indisponible pour le moment', '—Taux de présenceTaux indisponible pour le moment'])
+    expect(textes()).toEqual(['—Chiffre d’affaires HTChiffre d’affaires indisponible pour le moment',
+      '—Taux de remplissageTaux indisponible pour le moment', '—Taux de présenceTaux indisponible pour le moment'])
     expect(cartes()[1].querySelector('.tdb-note.erreur')).not.toBeNull()
-    expect(texte(cartes()[0])).toBe('+21 %18 450€Chiffre d’affaires estimé')
+    expect(cartes()[0].querySelector('.tdb-note.erreur')).not.toBeNull()
     expect(screen.getByRole('region', { name: 'Conformité Qualiopi' })).toBeTruthy()
     // La période suivante est relue : de nouveau disponible
     serveur = 'ok'
@@ -255,11 +272,11 @@ describe('Cartes de taux : nouveaux états (SCRUM-281)', () => {
 })
 
 describe('Graphique', () => {
-  it('courbe du chiffre d’affaires des 6 derniers mois : valeurs, mois, montant prévu en pointillés', () => {
+  it('courbe du chiffre d’affaires du serveur (SCRUM-300) : valeurs, mois, factures créées en pointillés', async () => {
     afficher()
-    expect(screen.getByRole('heading', { name: 'Évolution du chiffre d’affaires estimé' })).toBeTruthy()
-    expect(screen.getByText('Montant estimé sur les 6 derniers mois · en pointillés : montant prévu')).toBeTruthy()
-    const dessin = screen.getByRole('img', { name: 'Évolution du chiffre d’affaires estimé' })
+    expect(screen.getByRole('heading', { name: 'Évolution du chiffre d’affaires' })).toBeTruthy()
+    expect(screen.getByText('Montant HT facturé sur les 6 derniers mois · en pointillés : factures créées pas encore envoyées')).toBeTruthy()
+    const dessin = await screen.findByRole('img', { name: 'Évolution du chiffre d’affaires' })
     expect([...dessin.querySelectorAll('.tdb-valeur')].map((t) => t.textContent)).toEqual(['9,8 k€', '7,2 k€', '14,6 k€', '19,9 k€', '15,2 k€', '18,5 k€'])
     expect([...dessin.querySelectorAll('.tdb-mois')].map((t) => t.textContent)).toEqual(['Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'])
     expect(dessin.querySelector('.tdb-mois.actuel').textContent).toBe('Déc.')
@@ -271,8 +288,9 @@ describe('Graphique', () => {
     expect(points[0].getAttribute('fill')).toBe('#fff')
   })
 
-  it('« Nombre de sessions » change la courbe et le titre ; « Chiffre d’affaires » revient', () => {
+  it('« Nombre de sessions » change la courbe et le titre ; « Chiffre d’affaires » revient', async () => {
     afficher()
+    await screen.findByRole('img', { name: 'Évolution du chiffre d’affaires' })
     const bouton = screen.getByRole('button', { name: 'Nombre de sessions' })
     expect(bouton.getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(bouton)
@@ -283,7 +301,43 @@ describe('Graphique', () => {
     expect([...dessin.querySelectorAll('.tdb-valeur')].map((t) => t.textContent)).toEqual(['3', '5', '6', '8', '7', '4'])
     expect(dessin.querySelector('.tdb-prevu text').textContent).toBe('prévu 9')
     fireEvent.click(screen.getByRole('button', { name: 'Chiffre d’affaires' }))
-    expect(screen.getByRole('heading', { name: 'Évolution du chiffre d’affaires estimé' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Évolution du chiffre d’affaires' })).toBeTruthy()
+  })
+
+  it('SCRUM-300 : pendant le chargement puis en cas d’erreur : un message à la place de la courbe ; les sessions restent', () => {
+    graphique = 'attente'
+    afficher()
+    expect(screen.getByText('Chargement du graphique…')).toBeTruthy()
+    expect(screen.queryByRole('img', { name: 'Évolution du chiffre d’affaires' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Nombre de sessions' }))
+    expect(screen.getByRole('img', { name: 'Évolution du nombre de sessions' })).toBeTruthy()
+  })
+
+  it('SCRUM-300 : graphique indisponible : message en rouge, le reste de la page s’affiche', async () => {
+    graphique = 'erreur'
+    afficher()
+    const message = await screen.findByText('Graphique indisponible pour le moment')
+    expect(message.classList.contains('erreur')).toBe(true)
+    expect(screen.getByRole('region', { name: 'Chiffres clés' })).toBeTruthy()
+  })
+})
+
+describe('Chiffre d’affaires (SCRUM-300)', () => {
+  it('aucune facture sur la période : « — » et « Aucune facture sur la période », sans « encaissés »', async () => {
+    afficher()
+    fireEvent.click(screen.getByRole('button', { name: 'Cette année' }))
+    await vi.waitFor(() => expect(textes()[0]).toContain('—'))
+    expect(texte(cartes()[0])).toBe('—Chiffre d’affaires HTAucune facture sur la période')
+    expect(cartes()[0].querySelector('.tdb-encaisse')).toBeNull()
+    expect(cartes()[0].getAttribute('aria-label')).toBe('Chiffre d’affaires HT : Aucune facture sur la période')
+  })
+
+  it('période précédente sans facture : « Nouveau » ; « dont X € encaissés » en vert', async () => {
+    afficher()
+    fireEvent.click(screen.getByRole('button', { name: '3 derniers mois' }))
+    await vi.waitFor(() => expect(textes()[0]).toContain('49'))
+    expect(texte(cartes()[0])).toBe('Nouveau49 800€Chiffre d’affaires HTdont 30 000 € encaissésprovisoire')
+    expect(regle('.tdb-encaisse')).toContain('color:#15803D')
   })
 })
 
@@ -334,10 +388,12 @@ describe('Actions à traiter (SCRUM-282 : calculées par le serveur, détail dan
 })
 
 describe('Clavier et débordement', () => {
-  it('cartes atteignables au clavier (et boutons natifs), contour visible au focus', () => {
+  it('cartes atteignables au clavier (et boutons natifs), contour visible au focus', async () => {
     afficher()
     for (const carte of cartes()) expect(carte.tabIndex).toBe(0)
-    expect(cartes()[0].getAttribute('aria-label').replace(/\s/g, ' ')).toBe('Chiffre d’affaires estimé : 18 450 €, +21 %')
+    await vi.waitFor(() => expect(textes()[0]).toContain('18'))
+    expect(cartes()[0].getAttribute('aria-label').replace(/\s/g, ' '))
+      .toBe('Chiffre d’affaires HT : 18 450 €, +21 %, dont 12 400 € encaissés, provisoire')
     for (const b of screen.getAllByRole('button')) expect(b.tagName).toBe('BUTTON')
     expect(regle('.tdb-carte:focus-visible,.tdb button:focus-visible')).toBe('outline:2px solid #0E4A5C;outline-offset:2px')
   })
