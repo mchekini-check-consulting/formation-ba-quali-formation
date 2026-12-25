@@ -65,3 +65,6 @@
 .org-barre span{display:block;height:100%;border-radius:999px;background:#16A34A}
 .org-logo{padding:18px;border:1.5px dashed #CBD5E1;border-radius:10px;color:var(--ink-3);text-align:center;font-size:calc(14 * var(--px-texte))}
 .par-carte-tete h3 .nav-badge{margin-left:8px;vertical-align:middle}
+/* SCRUM-302 : carte « Export comptable » en haut de Paramètres › Facturation, bouton à droite */
+.fac-export{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.fac-export+.par-carte{margin-top:16px}

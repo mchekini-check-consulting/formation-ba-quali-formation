@@ -326,7 +326,12 @@ async function telecharger(url, nom, messageErreur) {
     const json = await reponse.json().catch(() => null)
     throw new ErreurSession(json?.code || 'SERVEUR', json?.detail || messageErreur)
   }
-  const adresse = URL.createObjectURL(await reponse.blob())
+  enregistrerFichier(await reponse.blob(), nom)
+}
+
+// Le fichier reçu, enregistré sur le poste sous `nom`
+function enregistrerFichier(contenu, nom) {
+  const adresse = URL.createObjectURL(contenu)
   const lien = document.createElement('a')
   lien.href = adresse
   lien.download = nom
@@ -334,6 +339,52 @@ async function telecharger(url, nom, messageErreur) {
   lien.click()
   lien.remove()
   setTimeout(() => URL.revokeObjectURL(adresse), 1000)
+}
+
+// ---- SCRUM-302 : export comptable (factures, avoirs, paiements) ----
+
+const iso = (jour) => `${jour.getFullYear()}-${String(jour.getMonth() + 1).padStart(2, '0')}-${String(jour.getDate()).padStart(2, '0')}`
+
+// Raccourcis de période : [du, au] au format AAAA-MM-JJ (heure du poste)
+export const PERIODES_EXPORT = [['mois', 'Ce mois-ci'], ['dernier', 'Mois dernier'], ['annee', 'Cette année']]
+export function periodeExport(code, aujourdhui = new Date()) {
+  const annee = aujourdhui.getFullYear()
+  const mois = aujourdhui.getMonth() - (code === 'dernier' ? 1 : 0)
+  if (code === 'annee') return [`${annee}-01-01`, `${annee}-12-31`]
+  return [iso(new Date(annee, mois, 1)), iso(new Date(annee, mois + 1, 0))]
+}
+
+// Nom du fichier, si le serveur ne le donne pas (même règle que lui) : export-comptable[-<session>]-<période>.xlsx|.zip
+export function nomExport({ du, au, format, session }) {
+  const periode = du.slice(0, 7) === au.slice(0, 7) ? du.slice(0, 7) : `${du}_${au}`
+  const nom = session ? session.normalize('NFKD').replaceAll(/[^A-Za-z0-9_-]/g, '') : ''
+  return `export-comptable${nom ? `-${nom}` : ''}-${periode}.${format === 'xlsx' ? 'xlsx' : 'zip'}`
+}
+
+// Contrôle avant l'appel : la fin après le début
+export const erreurDatesExport = (du, au) => (!du || !au || au < du ? 'La date de fin doit être après la date de début' : '')
+
+// GET /organisme/export-comptable/?du&au&format[&session] : le fichier, enregistré sous le nom donné par le serveur
+// (Content-Disposition) ; rend ce nom. `session` : { id, nom } pour une seule session.
+export async function exporterComptable({ du, au, format, session }) {
+  const parametres = new URLSearchParams({ du, au, format })
+  if (session) parametres.set('session', session.id)
+  let reponse
+  try {
+    reponse = await fetch(`${apiBase()}/organisme/export-comptable/?${parametres}`, { credentials: 'include' })
+  } catch {
+    throw new ErreurSession('RESEAU', SANS_REPONSE)
+  }
+  if (!reponse.ok) {
+    const json = await reponse.json().catch(() => null)
+    const champs = Object.fromEntries((json?.erreurs || []).map((e) => [e.champ, e.message]))
+    throw new ErreurSession(json?.code || 'SERVEUR', json?.detail || 'L’export n’a pas pu être téléchargé. Réessayez.', champs)
+  }
+  const entete = reponse.headers?.get?.('Content-Disposition') || ''
+  const nom = decodeURIComponent(/filename\*=utf-8''([^;]+)/i.exec(entete)?.[1] || /filename="?([^";]+)"?/i.exec(entete)?.[1]
+    || nomExport({ du, au, format, session: session?.nom }))
+  enregistrerFichier(await reponse.blob(), nom)
+  return nom
 }
 
 // ---- SCRUM-290 : envoyer une facture par e-mail ----

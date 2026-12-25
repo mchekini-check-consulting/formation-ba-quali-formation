@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import ErreurChargement from '../../components/ErreurChargement'
 import { useToast } from '../../components/toastContext'
+import { compteConnecte } from '../../compte/serviceCompte'
 import Icone from '../../components/Icone'
 import { FenetreAvoir } from './FenetreAvoir'
 import { FenetreDepotPortail } from './FenetreDepotPortail'
 import { FenetreEnvoiFacture } from './FenetreEnvoiFacture'
+import { FenetreExportComptable } from './FenetreExportComptable'
 import { FenetreFacture } from './FenetreFacture'
 import { FenetreNouvelleFacture } from './FenetreNouvelleFacture'
 import { FenetrePaiement } from './FenetrePaiement'
@@ -132,8 +134,16 @@ export function OngletFacturation({ session, onAutresActions }) {
   const [modification, setModification] = useState(null) // SCRUM-293 : brouillon à modifier
   const [annulation, setAnnulation] = useState(null) // SCRUM-293 : facture à annuler par un avoir
   const [depot, setDepot] = useState(null) // SCRUM-301 : facture à déposer sur le portail de l'OPCO
+  const [exporter, setExporter] = useState(false) // SCRUM-302 : fenêtre « Exporter pour le comptable »
+  const [gestionnaire, setGestionnaire] = useState(false) // SCRUM-302 : l'export est réservé au gestionnaire
   const [version, setVersion] = useState(0)
   const toast = useToast()
+
+  useEffect(() => {
+    let actif = true
+    compteConnecte().then((c) => { if (actif) setGestionnaire(c?.role === 'GESTIONNAIRE') }).catch(() => {})
+    return () => { actif = false }
+  }, [])
 
   useEffect(() => {
     let actif = true
@@ -212,6 +222,9 @@ export function OngletFacturation({ session, onAutresActions }) {
     <section className="fa-onglet" aria-labelledby="fa-titre">
       <div className="fa-tete">
         <h2 id="fa-titre">Facturation</h2>
+        {gestionnaire && (
+          <button type="button" className="btn btn-line fa-exporter" onClick={() => setExporter(true)}>Exporter</button>
+        )}
         {creer && (
           <button type="button" className="btn btn-primary" onClick={() => setCreation(true)}>
             <Icone nom="plus" taille={16} /> Créer une facture
@@ -266,6 +279,10 @@ export function OngletFacturation({ session, onAutresActions }) {
         <FenetreAvoir facture={annulation} sessionAnnulee={donnees.session_annulee} onFermer={() => setAnnulation(null)} onCree={annulee} />
       )}
       {paiement && <FenetrePaiement facture={paiement} onFermer={() => setPaiement(null)} onEnregistre={encaisse} />}
+      {exporter && (
+        <FenetreExportComptable session={{ id: session.id, nom: session.formation_intitule, date_debut: session.date_debut,
+          date_fin: session.date_fin }} onFermer={() => setExporter(false)} />
+      )}
       {depot && <FenetreDepotPortail facture={depot} sessionId={session.id} onFermer={() => setDepot(null)} onDeposee={deposee} />}
       {envoi && <FenetreEnvoiFacture facture={envoi} sessionId={session.id} onFermer={() => setEnvoi(null)} onEnvoyee={envoyee} />}
     </section>
