@@ -137,3 +137,22 @@
 .fa-menu button.fa-danger,.fa-pied .fa-danger{color:#B91C1C}
 .fa-fenetre-avoir{max-width:560px}
 .fa-insecable{white-space:nowrap}
+/* SCRUM-301 : « Qui paie ? », montant pris en charge par l'OPCO et partage, fenêtre de dépôt sur le portail */
+.fa-qui{margin:0;padding:0;border:0;min-width:0}
+.fa-qui-choix{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fa-qui-option{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.fa-qui-option.on{border-color:var(--brand);background:#F0FDF4}
+.fa-qui-option input{margin-top:3px;accent-color:var(--brand)}
+.fa-qui-option span{display:flex;flex-direction:column;gap:2px}
+.fa-qui-option small{color:var(--ink-3)}
+.fa-qui-option:has(input:focus-visible){outline:3px solid var(--brand);outline-offset:2px}
+.fa-pec-ligne{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:12px;align-items:center}
+.fa-partage,.fa-fenetre .fa-partage{margin:0;padding:10px 14px;border-radius:10px;background:#F0FDF4;color:#166534;font-size:calc(14 * var(--px-texte))}
+.fa-fenetre .fa-partage p{margin:0 0 6px;color:#166534}
+.fa-fenetre-depot{max-width:640px}
+.fa-info-depot,.fa-fenetre .fa-info-depot{display:flex;gap:8px;margin:0;padding:10px 14px;border-radius:10px;background:#EFF6FF;color:#1D4ED8;font-size:calc(14 * var(--px-texte))}
+.fa-depot-pieces{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:10px}
+.fa-depot-pieces li{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-top:1px solid var(--line);font-size:calc(14 * var(--px-texte))}
+.fa-depot-pieces li:first-child{border-top:0}
+.fa-portail{align-self:flex-start;text-decoration:none}
+@media (max-width:640px){.fa-qui-choix,.fa-pec-ligne{grid-template-columns:1fr}}

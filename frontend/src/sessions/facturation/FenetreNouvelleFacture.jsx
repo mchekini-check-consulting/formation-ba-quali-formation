@@ -3,12 +3,25 @@ import ErreurChargement from '../../components/ErreurChargement'
 import { Modal } from '../../components/Modal'
 import { useToast } from '../../components/toastContext'
 import {
-  cleClient, clientDuBrouillon, corpsFacture, creerFacture, dateEcheance, DELAIS, dossierManquant, erreursFormulaire, euros,
-  formulaireBrouillon, formulaireInitial, heuresNonSuivies, libelleClient, lignesFacturees, modifierFacture, nombre,
-  particulierDe, preparationFacture, totalFacture,
+  cleClient, clientDuBrouillon, COORDONNEES_OPCO, corpsFacture, creerFacture, dateEcheance, DELAIS, dossierManquant,
+  erreursFormulaire, euros, formulaireBrouillon, formulaireInitial, heuresNonSuivies, libelleClient, lignesFacturees,
+  modifierFacture, nombre, partage, partOpco, partTropElevee, particulierDe, preparationFacture, subrogation, totalFacture,
 } from './serviceFacturationSession'
 
 const rien = () => {}
+
+// Toast d'un formulaire incomplet : adresse du particulier, coordonnées de l'OPCO, OPCO qui paie, salariés
+function premiereErreur(controles) {
+  if (controles.adresse) return 'Indiquez l’adresse de l’apprenant'
+  if (Object.values(controles).includes(COORDONNEES_OPCO)) return 'Complétez les coordonnées de l’OPCO'
+  return controles.financeur || controles.lignes
+}
+
+// SCRUM-301 : quand l'OPCO change, sa raison sociale suit tant qu'elle n'a pas été saisie autrement
+function opcoSuivant(form, valeurs) {
+  if (!('financeur' in valeurs) || ![form.financeur, ''].includes(form.opco.raison_sociale.trim())) return form.opco
+  return { ...form.opco, raison_sociale: valeurs.financeur }
+}
 // Heures saisies : entre 0 et la durée prévue (on ne peut pas la dépasser)
 const borner = (valeur, duree) => Math.min(Math.max(nombre(valeur) || 0, 0), duree)
 
@@ -167,6 +180,75 @@ function Convention({ client, form, opcos, erreurs, onChange }) {
   )
 }
 
+// SCRUM-301 : « Qui paie ? » : l'entreprise (par défaut) ou l'OPCO directement (subrogation), avec ses coordonnées
+const QUI_PAIE = [['ENTREPRISE', 'L’entreprise', 'elle se fait rembourser par son OPCO'],
+  ['OPCO', 'L’OPCO directement', 'subrogation : l’OPCO paie l’organisme']]
+const CHAMPS_OPCO = [['raison_sociale', 'Raison sociale de l’OPCO *', ''], ['siret', 'SIRET de l’OPCO *', '14 chiffres'],
+  ['adresse', 'Adresse de l’OPCO *', 'ex. 12 rue …, 75000 Paris'], ['email', 'E-mail de facturation de l’OPCO', '']]
+
+function QuiPaie({ form, erreurs, onChange, onOpco }) {
+  return (
+    <>
+      <fieldset className="fa-qui">
+        <legend className="fa-libelle">Qui paie ?</legend>
+        <div className="fa-qui-choix">
+          {QUI_PAIE.map(([valeur, titre, detail]) => (
+            <label key={valeur} className={`fa-qui-option${form.qui === valeur ? ' on' : ''}`}>
+              <input type="radio" name="fa-qui" value={valeur} checked={form.qui === valeur} onChange={() => onChange({ qui: valeur })} />
+              <span><b>{titre}</b><small>{detail}</small></span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {form.qui === 'OPCO' && (
+        <div className="fa-colonnes">
+          {CHAMPS_OPCO.map(([champ, libelle, exemple]) => (
+            <Champ key={champ} id={`fa-opco-${champ}`} libelle={libelle} valeur={form.opco[champ]} placeholder={exemple || undefined}
+                   erreur={erreurs[`opco.${champ}`]} onChange={(v) => onOpco(champ, v)}
+                   aide={champ === 'email' ? 'Gardés pour cet OPCO et pré-remplis la fois suivante' : null} />
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+// SCRUM-301 : montant pris en charge par l'OPCO pour chaque salarié coché (jamais plus que son montant), et le partage
+function PriseEnCharge({ form, erreurs, onPart }) {
+  const lignes = lignesFacturees(form, true)
+  if (!lignes.length) return null
+  const nomOpco = form.opco.raison_sociale.trim() || 'l’OPCO'
+  const entreprise = form.entrepriseNom
+  const { opco, reste } = partage(form, true)
+  return (
+    <div className="fa-champ">
+      <span className="fa-libelle">Montant pris en charge par {nomOpco} <small>(repris de l’accord de prise en charge)</small></span>
+      <ul className="fa-salaries">
+        {lignes.map((l) => (
+          <li key={l.id} className="fa-salarie">
+            <div className="fa-pec-ligne">
+              <span className="fa-salarie-nom"><b>{l.nom}</b><small>dossier {l.dossier || '—'} · sur {euros(nombre(l.montant) || 0)}</small></span>
+              <span className="fa-suffixe fa-montant-ligne">
+                <input className="inp" inputMode="decimal" value={l.pec ?? l.montant} aria-label={`Montant pris en charge pour ${l.nom}`}
+                       onChange={(e) => onPart(l, e.target.value)} />
+                <span aria-hidden="true">€</span>
+              </span>
+            </div>
+            {erreurs[`lignes.${l.id}.montant_pris_en_charge`] && (
+              <p className="fa-avert">{erreurs[`lignes.${l.id}.montant_pris_en_charge`]}</p>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="fa-partage" aria-live="polite">
+        {reste > 0.004
+          ? <>Reste à charge de {entreprise} : <b>{euros(reste)}</b>. <b>Deux factures liées</b> seront créées : {euros(opco)} à {nomOpco} et {euros(reste)} à {entreprise}.</>
+          : <>{nomOpco} prend tout en charge : <b>une seule facture</b>, adressée à {nomOpco} « pour le compte de » {entreprise}.</>}
+      </p>
+    </div>
+  )
+}
+
 // Échéance, date indicative et total à facturer
 function Pied({ form, entreprise, exonere, onChange }) {
   const n = lignesFacturees(form, entreprise).length
@@ -217,7 +299,7 @@ function TitrePersonnel({ client, onChoisir }) {
 // Contenu de la fenêtre, une fois les valeurs pré-remplies chargées
 function Formulaire({ prep, client, clientChoisi, perso, form, erreurs, actions, modification }) {
   const entreprise = client.type === 'ENTREPRISE'
-  const { changer, changerLigne, changerPrix, choisirClient, setPerso } = actions
+  const { changer, changerLigne, changerPrix, choisirClient, setPerso, changerOpco, changerPart } = actions
   return (
     <div className="fa-corps">
       <div className="fa-champ">
@@ -246,9 +328,13 @@ function Formulaire({ prep, client, clientChoisi, perso, form, erreurs, actions,
         </div>
       ) : <AdresseApprenant form={form} erreur={erreurs.adresse} onChange={(adresse) => changer({ adresse })} />}
       <Convention client={client} form={form} opcos={prep.opcos} erreurs={erreurs} onChange={changer} />
+      {entreprise && <QuiPaie form={form} erreurs={erreurs} onChange={changer} onOpco={changerOpco} />}
       {entreprise
         ? <Salaries client={client} form={form} erreurs={erreurs} onLigne={changerLigne} />
         : <Particulier form={form} onLigne={changerLigne} />}
+      {subrogation(form, entreprise) && (
+        <PriseEnCharge form={{ ...form, entrepriseNom: client.nom }} erreurs={erreurs} onPart={changerPart} />
+      )}
       <Pied form={form} entreprise={entreprise} exonere={prep.exonere_tva} onChange={changer} />
       {entreprise && !modification && <TitrePersonnel client={client} onChoisir={setPerso} />}
     </div>
@@ -304,10 +390,20 @@ export function FenetreNouvelleFacture({ sessionId, brouillon = null, onFermer, 
 
   const fermer = () => { if (!enCours) onFermer() }
   const actions = {
-    // Un champ corrigé perd son message d'erreur
+    // Un champ corrigé perd son message d'erreur ; SCRUM-301 : l'OPCO choisi devient la raison sociale proposée
     changer: (valeurs) => {
-      setForm((f) => ({ ...f, ...valeurs }))
+      setForm((f) => ({ ...f, ...valeurs, opco: opcoSuivant(f, valeurs) }))
       setErreurs((er) => Object.fromEntries(Object.entries(er).filter(([champ]) => !(champ in valeurs))))
+    },
+    changerOpco: (champ, valeur) => {
+      setForm((f) => ({ ...f, opco: { ...f.opco, [champ]: valeur } }))
+      setErreurs((er) => Object.fromEntries(Object.entries(er).filter(([c]) => c !== `opco.${champ}`)))
+    },
+    // Part prise en charge : ramenée au montant du salarié si elle le dépasse (avec un toast)
+    changerPart: (ligne, valeur) => {
+      const trop = partTropElevee(ligne, valeur)
+      if (trop) toast(`Le montant pris en charge ne peut pas dépasser ${euros(nombre(ligne.montant))}`)
+      actions.changerLigne(ligne.id)({ pec: trop ? String(partOpco({ ...ligne, pec: null })) : valeur })
     },
     changerLigne: (id) => (valeurs) => {
       setForm((f) => ({ ...f, lignes: f.lignes.map((l) => (l.id === id ? { ...l, ...valeurs } : l)) }))
@@ -324,7 +420,7 @@ export function FenetreNouvelleFacture({ sessionId, brouillon = null, onFermer, 
     const controles = erreursFormulaire(form, entreprise)
     if (Object.keys(controles).length) {
       setErreurs(controles)
-      toast(controles.adresse ? 'Indiquez l’adresse de l’apprenant' : controles.lignes)
+      toast(premiereErreur(controles))
       return
     }
     setEnCours(true)

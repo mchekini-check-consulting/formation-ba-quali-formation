@@ -33,40 +33,64 @@ def _verifier(facture, motif):
         raise ErreurMetier('MOTIF_INVALIDE', 'Choisissez un motif de la liste.')
 
 
+def _liee_a_annuler(facture, annuler_liee):
+    """SCRUM-301 : la facture liée à annuler aussi (cochée, envoyée, sans paiement) ; un brouillon lié est supprimé."""
+    liee = facture.facture_liee if annuler_liee else None
+    if liee is None or liee.statut == Facture.Statut.ANNULEE:
+        return None
+    if liee.statut == Facture.Statut.CREEE:
+        liee.delete()
+        return None
+    return liee if etat_facture(liee, timezone.localdate()) in ('ENVOYEE', 'EN_RETARD') else None
+
+
 class AvoirService:
     def creer(self, utilisateur, facture_id, donnees):
-        """POST /factures/<id>/avoir/ {motif} : avoir créé, figé et envoyé, facture « Annulée » ; 409 (payée, annulée,
-        brouillon), 400 motif ou adresse, 502 e-mail refusé (rien n'est enregistré). Rend {id, numero, facture}."""
-        motif = donnees.get('motif') if isinstance(donnees, dict) else None
+        """POST /factures/<id>/avoir/ {motif, annuler_liee} : avoir créé, figé et envoyé, facture « Annulée » ; 409
+        (payée, annulée, brouillon), 400 motif ou adresse, 502 e-mail refusé (rien n'est enregistré). SCRUM-301 :
+        `annuler_liee` : la facture liée est annulée aussi (2e avoir, même transaction) ou supprimée si c'est un
+        brouillon. Rend {id, numero, facture, avoirs}."""
+        donnees = donnees if isinstance(donnees, dict) else {}
+        motif = donnees.get('motif')
         with transaction.atomic():
             Organisme.objects.select_for_update().filter(pk=utilisateur.organisme_id).first()  # un numéro à la fois
             facture = _facture(utilisateur, facture_id, verrou=True)
             _verifier(facture, motif)
-            a = _destinataire_envoi(facture)
-            try:
-                validate_email(a)
-            except ValidationError:
-                raise ErreurMetier('EMAIL_INVALIDE', SANS_ADRESSE) from None
-            jour = timezone.localdate()
-            numeros = Avoir.objects.filter(organisme=facture.organisme).values_list('numero', flat=True)
-            avoir = Avoir.objects.create(
-                organisme=facture.organisme, facture=facture, numero=numero_suivant(numeros, f'AV-{jour.year}-'),
-                date=jour, motif=motif, total_ht=facture.total_ht, total_tva=facture.total_tva,
-                total_ttc=facture.total_ttc, cree_par=utilisateur)
-            facture.statut = Facture.Statut.ANNULEE
-            facture.save(update_fields=['statut'])
-            avoir.fichier_pdf = pdf_avoir(avoir)
-            avoir.save(update_fields=['fichier_pdf'])
-            pdf = bytes(avoir.fichier_pdf)
-            objet = f'Avoir {avoir.numero} · annulation de la facture {facture.numero}'
-            message = '\n'.join(['Bonjour,', '',
-                                 (f'Veuillez trouver ci-joint l’avoir {avoir.numero} qui annule la facture {facture.numero} '
-                                 f'd’un montant de {montant_fr(facture.total_ttc)}.'), '',
-                                 'Cordialement,', facture.organisme.raison_sociale])
-            envoi_facture_service._tracer(utilisateur, facture, a, pdf, nom=f'Avoir {avoir.numero}',
-                                          fichier=nom_fichier_avoir(avoir))
-            envoi_facture_service._expedier(facture.organisme, a, objet, message, [(nom_fichier_avoir(avoir), pdf)])
-        return {'id': avoir.pk, 'numero': avoir.numero, 'facture': facture.numero}
+            avoirs = [self._annuler(utilisateur, facture, motif)]
+            liee = _liee_a_annuler(facture, donnees.get('annuler_liee') is True)
+            if liee is not None:
+                avoirs.append(self._annuler(utilisateur, liee, motif))
+        return {'id': avoirs[0].pk, 'numero': avoirs[0].numero, 'facture': facture.numero,
+                'avoirs': [{'id': a.pk, 'numero': a.numero, 'facture': a.facture.numero} for a in avoirs]}
+
+    @staticmethod
+    def _annuler(utilisateur, facture, motif):
+        """Dans la transaction : avoir numéroté, facture « Annulée », PDF figé, envoi tracé puis e-mail."""
+        a = _destinataire_envoi(facture)
+        try:
+            validate_email(a)
+        except ValidationError:
+            raise ErreurMetier('EMAIL_INVALIDE', SANS_ADRESSE) from None
+        jour = timezone.localdate()
+        numeros = Avoir.objects.filter(organisme=facture.organisme).values_list('numero', flat=True)
+        avoir = Avoir.objects.create(
+            organisme=facture.organisme, facture=facture, numero=numero_suivant(numeros, f'AV-{jour.year}-'),
+            date=jour, motif=motif, total_ht=facture.total_ht, total_tva=facture.total_tva,
+            total_ttc=facture.total_ttc, cree_par=utilisateur)
+        facture.statut = Facture.Statut.ANNULEE
+        facture.save(update_fields=['statut'])
+        avoir.fichier_pdf = pdf_avoir(avoir)
+        avoir.save(update_fields=['fichier_pdf'])
+        pdf = bytes(avoir.fichier_pdf)
+        objet = f'Avoir {avoir.numero} · annulation de la facture {facture.numero}'
+        message = '\n'.join(['Bonjour,', '',
+                             (f'Veuillez trouver ci-joint l’avoir {avoir.numero} qui annule la facture {facture.numero} '
+                              f'd’un montant de {montant_fr(facture.total_ttc)}.'), '',
+                             'Cordialement,', facture.organisme.raison_sociale])
+        envoi_facture_service._tracer(utilisateur, facture, a, pdf, nom=f'Avoir {avoir.numero}',
+                                      fichier=nom_fichier_avoir(avoir))
+        envoi_facture_service._expedier(facture.organisme, a, objet, message, [(nom_fichier_avoir(avoir), pdf)])
+        return avoir
 
     @staticmethod
     def pdf(utilisateur, avoir_id):

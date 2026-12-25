@@ -40,7 +40,15 @@ export function contenuCartes(d) {
 
 // Sous le nom du client : les salariés, ou le type de particulier
 const PARTICULIERS = { PARTICULIER: 'Particulier', FRANCE_TRAVAIL: 'Particulier · France Travail', CPF: 'Particulier · CPF' }
-export const detailClient = (f) => PARTICULIERS[f.type_client] || f.salaries.join(', ')
+// SCRUM-301 : « pour <entreprise> · subrogation · … » (facture à l'OPCO) ; « Reste à charge · … · liée à FAC-… »
+export function detailClient(f) {
+  const salaries = f.salaries.join(', ')
+  if (f.subrogation) return `pour ${f.pour_le_compte_de} · subrogation · ${salaries}`
+  if (f.reste_a_charge && f.facture_liee) {
+    return `Reste à charge · ${salaries} · liée à ${f.facture_liee.numero || `la facture de ${f.facture_liee.client_nom}`}`
+  }
+  return PARTICULIERS[f.type_client] || salaries
+}
 
 // « Atelier Durand SARL » -> « AD »
 export function initiales(nom) {
@@ -132,11 +140,53 @@ export function formulaireInitial(prep, client) {
     convention: client.numero_convention, financeur: prep.opcos.includes(client.financeur) ? client.financeur : '',
     delai: prep.delai_paiement,
     adresse: { adresse: salarie.adresse || '', code_postal: salarie.code_postal || '', ville: salarie.ville || '' },
+    // SCRUM-301 : qui paie (l'entreprise par défaut) et coordonnées gardées de son OPCO
+    qui: 'ENTREPRISE', opco: { ...OPCO_VIDE, ...client.coordonnees_opco },
     lignes: client.salaries.map((s) => ({
       id: s.id, nom: s.nom, heures: Number(s.heures_realisees), dossier: s.numero_dossier_opco, montant: prix, modifie: false,
-      coche: client.type !== 'ENTREPRISE' || !client.financeur || Boolean(s.numero_dossier_opco),
+      coche: client.type !== 'ENTREPRISE' || !client.financeur || Boolean(s.numero_dossier_opco), pec: null,
     })),
   }
+}
+
+// ---- SCRUM-301 : l'OPCO paie directement (subrogation) ----
+
+const OPCO_VIDE = { raison_sociale: '', adresse: '', siret: '', email: '' }
+export const COORDONNEES_OPCO = 'Complétez les coordonnées de l’OPCO.'
+export const subrogation = (form, entreprise) => entreprise && form.qui === 'OPCO'
+
+// Montant du salarié et part prise en charge par l'OPCO (le montant du salarié tant qu'elle n'est pas saisie)
+const montantDe = (l) => (Number.isFinite(nombre(l.montant)) ? nombre(l.montant) : 0)
+export function partOpco(l) {
+  const part = l.pec === null || l.pec === undefined ? montantDe(l) : nombre(l.pec)
+  return Math.min(Number.isFinite(part) ? Math.max(part, 0) : 0, montantDe(l))
+}
+
+// Part prise en charge saisie au-dessus du montant du salarié (elle est alors ramenée à ce montant)
+export const partTropElevee = (l, saisie) => nombre(saisie) > montantDe(l)
+
+// { opco, reste } : total pris en charge par l'OPCO, reste à charge de l'entreprise
+export function partage(form, entreprise) {
+  const lignes = lignesFacturees(form, entreprise)
+  const opco = lignes.reduce((t, l) => t + partOpco(l), 0)
+  return { opco, reste: lignes.reduce((t, l) => t + montantDe(l), 0) - opco }
+}
+
+// Contrôles de la subrogation : l'OPCO qui paie, ses raison sociale, adresse et SIRET
+function erreursOpco(form) {
+  const erreurs = {}
+  if (!form.financeur) erreurs.financeur = 'Choisissez l’OPCO qui paie la formation.'
+  for (const champ of ['raison_sociale', 'adresse', 'siret']) {
+    if (!form.opco[champ].trim()) erreurs[`opco.${champ}`] = COORDONNEES_OPCO
+  }
+  return erreurs
+}
+
+// Toast après la création : une ou deux factures quand l'OPCO paie
+export function messageCreation(resultat, client) {
+  if (!resultat?.subrogation) return `Facture créée pour ${client}`
+  return resultat.factures?.length > 1 ? `Deux factures créées : ${resultat.client_nom} et reste à charge pour ${client}`
+    : `Facture créée pour ${resultat.client_nom} (pour le compte de ${client})`
 }
 
 // Une ligne ne peut être cochée sans n° de dossier quand le financeur est un OPCO
@@ -170,20 +220,23 @@ export function erreursFormulaire(form, entreprise) {
     erreurs.adresse = 'Indiquez l’adresse de l’apprenant : elle est obligatoire sur la facture.'
   }
   if (lignesFacturees(form, entreprise).length === 0) erreurs.lignes = 'Cochez au moins un salarié.'
-  return erreurs
+  return subrogation(form, entreprise) ? { ...erreurs, ...erreursOpco(form) } : erreurs
 }
 
 // Corps du POST /sessions/<id>/factures/
 export function corpsFacture(client, form) {
   const entreprise = client.type === 'ENTREPRISE'
+  const opco = subrogation(form, entreprise)
   return {
     client: { type: client.type, id: client.id }, date_debut: form.debut, date_fin: form.fin,
     duree_prevue_heures: String(form.duree), prix_unitaire_ht: String(form.prix), numero_convention: form.convention.trim(),
     financeur: entreprise ? form.financeur : '', delai_paiement: form.delai,
     adresse: entreprise ? null : form.adresse,
+    qui_paie: opco ? 'OPCO' : 'ENTREPRISE',
+    ...(opco && { opco: Object.fromEntries(Object.entries(form.opco).map(([k, v]) => [k, v.trim()])) }),
     lignes: lignesFacturees(form, entreprise).map((l) => ({
       apprenant: l.id, heures_realisees: String(l.heures), numero_dossier_opco: entreprise ? l.dossier.trim() : '',
-      montant_ht: String(l.montant).replace(',', '.'),
+      montant_ht: String(l.montant).replace(',', '.'), ...(opco && { montant_pris_en_charge: String(partOpco(l)) }),
     })),
   }
 }
@@ -203,21 +256,25 @@ export const titreFacture = (f) => (f.numero ? `Facture ${f.numero}` : 'Facture 
 export const adressePdf = (id) => `${apiBase()}/factures/${encodeURIComponent(id)}/pdf/`
 
 // « Télécharger » : le PDF, lu avec le cookie de connexion (jamais de lien public), enregistré sous « Facture … .pdf »
-export async function telechargerFacture(f) {
+export const telechargerFacture = (f) => telecharger(adressePdf(f.id),
+  `${f.numero ? `Facture ${f.numero}` : 'Facture brouillon'}.pdf`, 'La facture n’a pas pu être téléchargée. Réessayez.')
+
+// Un fichier lu avec le cookie de connexion, enregistré sous `nom` (SCRUM-301 : aussi les pièces à déposer)
+async function telecharger(url, nom, messageErreur) {
   let reponse
   try {
-    reponse = await fetch(adressePdf(f.id), { credentials: 'include' })
+    reponse = await fetch(url, { credentials: 'include' })
   } catch {
     throw new ErreurSession('RESEAU', 'Le serveur ne répond pas : vérifiez que le backend est lancé.')
   }
   if (!reponse.ok) {
     const json = await reponse.json().catch(() => null)
-    throw new ErreurSession(json?.code || 'SERVEUR', json?.detail || 'La facture n’a pas pu être téléchargée. Réessayez.')
+    throw new ErreurSession(json?.code || 'SERVEUR', json?.detail || messageErreur)
   }
   const adresse = URL.createObjectURL(await reponse.blob())
   const lien = document.createElement('a')
   lien.href = adresse
-  lien.download = `${f.numero ? `Facture ${f.numero}` : 'Facture brouillon'}.pdf`
+  lien.download = nom
   document.body.append(lien)
   lien.click()
   lien.remove()
@@ -344,11 +401,12 @@ export function formulaireBrouillon(prep, client, brouillon) {
     ...initial, debut: brouillon.date_debut, fin: brouillon.date_fin, duree: Number(brouillon.duree_prevue_heures),
     prix: brouillon.prix_unitaire_ht, convention: brouillon.numero_convention, financeur: brouillon.financeur, delai: brouillon.delai_paiement,
     adresse: brouillon.adresse || initial.adresse,
+    qui: brouillon.qui_paie === 'OPCO' ? 'OPCO' : 'ENTREPRISE', opco: { ...initial.opco, ...brouillon.opco },
     lignes: initial.lignes.map((l) => {
       const b = lignes[l.id]
       if (!b) return { ...l, coche: false }
       return { ...l, coche: true, heures: Number(b.heures_realisees), dossier: b.numero_dossier_opco || l.dossier, montant: b.montant_ht,
-        modifie: Number(b.montant_ht) !== Number(brouillon.prix_unitaire_ht) }
+        modifie: Number(b.montant_ht) !== Number(brouillon.prix_unitaire_ht), pec: b.montant_pris_en_charge ?? null }
     }),
   }
 }
@@ -365,5 +423,23 @@ export function clientDuBrouillon(prep, brouillon) {
 export const MOTIFS_AVOIR = [['ERREUR', 'Erreur sur la facture'], ['CHANGEMENT_PAYEUR', 'Changement de payeur'],
   ['FORMATION_ANNULEE', 'Formation annulée']]
 
-// POST /factures/<id>/avoir/ { motif } -> { id, numero, facture }
-export const creerAvoir = (id, motif) => appel(`/factures/${encodeURIComponent(id)}/avoir/`, { motif })
+// POST /factures/<id>/avoir/ { motif, annuler_liee } -> { id, numero, facture, avoirs } ; SCRUM-301 : `annulerLiee` :
+// la facture liée est annulée aussi (2e avoir)
+export const creerAvoir = (id, motif, annulerLiee = false) =>
+  appel(`/factures/${encodeURIComponent(id)}/avoir/`, { motif, annuler_liee: annulerLiee })
+
+// SCRUM-301 : facture liée qu'un avoir peut annuler aussi (envoyée sans paiement) ou supprimer (brouillon)
+export const lieeAnnulable = (f) => ['CREEE', 'ENVOYEE', 'EN_RETARD'].includes(f.facture_liee?.etat)
+
+// ---- SCRUM-301 : déposer sur le portail de l'OPCO ----
+
+// GET /factures/<id>/depot/ -> { blocages, numero_prevu, opco, pour_le_compte_de, montant_ttc, salaries, pieces, portail_url }
+export const preparerDepot = (id) => appel(`/factures/${encodeURIComponent(id)}/depot/`)
+
+// POST /factures/<id>/depot/ { numero_depot } -> { numero, date_echeance, numero_depot }
+export const deposerFacture = (id, numeroDepot) =>
+  appel(`/factures/${encodeURIComponent(id)}/depot/`, { numero_depot: numeroDepot.trim() })
+
+// « ⤓ Télécharger » une pièce à déposer (avec le cookie de connexion), enregistrée sous son nom
+export const telechargerPiece = (piece) =>
+  telecharger(`${apiBase()}${piece.url}`, piece.nom, 'La pièce n’a pas pu être téléchargée. Réessayez.')

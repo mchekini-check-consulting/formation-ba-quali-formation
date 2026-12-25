@@ -1222,6 +1222,19 @@ class Facture(models.Model):
     # SCRUM-289 : PDF figé à l'envoi (SCRUM-290) ; vide tant que la facture est un brouillon (généré à la demande)
     fichier_pdf = models.BinaryField(null=True, blank=True)
 
+    # SCRUM-301 : subrogation : l'OPCO paie l'organisme à la place de l'entreprise (facture à l'OPCO « pour le compte de »
+    # l'entreprise) ; s'il ne prend en charge qu'une partie, une 2e facture à l'entreprise (reste à charge), liée
+    class ModeEnvoi(models.TextChoices):
+        EMAIL = 'EMAIL', 'E-mail'
+        DEPOT_PORTAIL = 'DEPOT_PORTAIL', 'Dépôt sur le portail de l’OPCO'
+
+    subrogation = models.BooleanField(default=False)
+    pour_le_compte_de = models.ForeignKey(Entreprise, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    facture_liee = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    reste_a_charge = models.BooleanField(default=False)
+    mode_envoi = models.CharField(max_length=15, choices=ModeEnvoi.choices, default=ModeEnvoi.EMAIL)
+    numero_depot = models.CharField(max_length=100, blank=True, default='')
+
     class Meta:
         db_table = 'facture'
         ordering = ('-date_creation', '-id')
@@ -1244,6 +1257,8 @@ class LigneFacture(models.Model):
     # SCRUM-288 : valeurs proposées par le logiciel (heures suivies de l'émargement, prix par apprenant)
     heures_calculees = models.DecimalField(max_digits=7, decimal_places=2, default=0)
     montant_calcule = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    # SCRUM-301 : montant complet du salarié avant le partage entre l'OPCO et l'entreprise (« sur X € »)
+    montant_total_ht = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
 
     class Meta:
         db_table = 'ligne_facture'
@@ -1346,3 +1361,22 @@ class Avoir(models.Model):
 
     def __str__(self):
         return self.numero
+
+
+class CoordonneesOpco(models.Model):
+    """SCRUM-301 : coordonnées d'un OPCO pour le centre (facture adressée à l'OPCO en subrogation), gardées et
+    pré-remplies la fois suivante."""
+
+    organisme = models.ForeignKey(Organisme, on_delete=models.CASCADE, related_name='coordonnees_opco')
+    opco = models.CharField(max_length=100)
+    raison_sociale = models.CharField(max_length=255)
+    adresse = models.CharField(max_length=500)
+    siret = models.CharField(max_length=14)
+    email = models.EmailField(max_length=254, blank=True, default='')
+
+    class Meta:
+        db_table = 'coordonnees_opco'
+        constraints = (models.UniqueConstraint(fields=('organisme', 'opco'), name='des_coordonnees_par_opco_et_organisme'),)
+
+    def __str__(self):
+        return self.raison_sociale

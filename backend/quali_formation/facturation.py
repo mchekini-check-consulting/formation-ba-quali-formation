@@ -130,7 +130,17 @@ def resume_facture(facture, aujourd_hui):
             'etat': etat_facture(facture, aujourd_hui), 'date_envoi': facture.date_envoi,
             'date_echeance': facture.date_echeance,
             'date_dernier_paiement': max((p.date for p in paiements), default=None),
-            'date_relance': facture.date_relance}
+            'date_relance': facture.date_relance, **_liens(facture, aujourd_hui)}
+
+
+def _liens(facture, aujourd_hui):
+    """SCRUM-301 : subrogation (« pour » l'entreprise), reste à charge et facture liée, pour la liste."""
+    liee = facture.facture_liee
+    return {'subrogation': facture.subrogation, 'reste_a_charge': facture.reste_a_charge,
+            'pour_le_compte_de': facture.pour_le_compte_de.raison_sociale if facture.pour_le_compte_de_id else '',
+            'facture_liee': {'id': liee.pk, 'numero': liee.numero or None, 'client_nom': liee.client_nom,
+                             'etat': 'ANNULEE' if liee.statut == Facture.Statut.ANNULEE else etat_facture(liee, aujourd_hui)}
+            if liee else None}
 
 
 class FacturationService:
@@ -141,6 +151,7 @@ class FacturationService:
         organisme = utilisateur.organisme
         aujourd_hui = timezone.localdate()
         factures = list(session.factures.exclude(statut=Facture.Statut.ANNULEE)
+                        .select_related('pour_le_compte_de', 'facture_liee')
                         .prefetch_related('lignes__apprenant', 'paiements').order_by('-date_creation', '-id'))
         envoyees = [f for f in factures if f.statut == Facture.Statut.ENVOYEE]
         factures_ttc = sum((f.total_ttc for f in envoyees), ZERO)
@@ -216,8 +227,8 @@ def _deja_factures(session, sauf=None):
     """Apprenants qui ont une ligne dans une facture non annulée de la session ; `sauf` : brouillon en cours de
     modification (SCRUM-293), dont les apprenants restent à facturer."""
     lignes = LigneFacture.objects.filter(facture__session=session).exclude(facture__statut=Facture.Statut.ANNULEE)
-    if sauf is not None:
-        lignes = lignes.exclude(facture=sauf)
+    if sauf is not None:  # SCRUM-301 : un brouillon, ou deux factures liées
+        lignes = lignes.exclude(facture__in=sauf if isinstance(sauf, (list, tuple)) else [sauf])
     return set(lignes.values_list('apprenant_id', flat=True))
 
 
@@ -379,14 +390,18 @@ class CreationFacture:
         deja = _deja_factures(self.session, self.brouillon)
         self.lignes = [ligne for ligne in (self._ligne(b, inscrits, deja) for b in lignes) if ligne]
 
-    def verifier(self):
-        if self.session.statut == self.session.Statut.ANNULEE:
-            raise DonneesInvalides([_erreur_champ('session', 'SESSION_ANNULEE', SESSION_ANNULEE)])
+    def _controler(self):
+        """Tous les contrôles ; les erreurs s'accumulent dans `self.erreurs`."""
         self._client()
         self._montants()
         self._entete()
         if self.entreprise or self.apprenant:
             self._lignes()
+
+    def verifier(self):
+        if self.session.statut == self.session.Statut.ANNULEE:
+            raise DonneesInvalides([_erreur_champ('session', 'SESSION_ANNULEE', SESSION_ANNULEE)])
+        self._controler()
         if self.erreurs:
             raise DonneesInvalides(self.erreurs)
 
@@ -408,12 +423,15 @@ class CreationFacture:
             ModificationFacture.objects.create(ligne=ligne, champ=champ, ancienne_valeur=calcule, nouvelle_valeur=saisi,
                                                utilisateur=self.utilisateur)
 
-    def _ajouter_ligne(self, facture, ligne, prix_calcule):
+    def _ajouter_ligne(self, facture, ligne, prix_calcule, part=None):
+        """Une ligne ; `part` (SCRUM-301) : montant facturé quand le montant du salarié est partagé entre l'OPCO et
+        l'entreprise (le montant complet est gardé dans montant_total_ht, la trace porte sur le montant saisi)."""
         apprenant = ligne['apprenant']
         heures_calculees = _heures(heures_de_la_session(self.session, apprenant)['suivies_arrondies'])
         creee = LigneFacture.objects.create(
             facture=facture, apprenant=apprenant, heures_prevues=self.duree, heures_realisees=ligne['heures'],
-            numero_dossier_opco=ligne['dossier'], montant_ht=ligne['montant'], heures_calculees=heures_calculees,
+            numero_dossier_opco=ligne['dossier'], montant_ht=ligne['montant'] if part is None else part,
+            montant_total_ht=None if part is None else ligne['montant'], heures_calculees=heures_calculees,
             montant_calcule=prix_calcule)
         self._tracer(creee, ModificationFacture.Champ.HEURES, heures_calculees, ligne['heures'])
         self._tracer(creee, ModificationFacture.Champ.MONTANT, prix_calcule, ligne['montant'])
@@ -421,18 +439,24 @@ class CreationFacture:
             DossierOpco.objects.update_or_create(session=self.session, apprenant=apprenant,
                                                  defaults={'numero': ligne['dossier']})
 
+    def _totaux(self, montants):
+        total_ht = sum(montants, ZERO)
+        total_tva = ZERO if self.organisme.exonere_tva else _arrondi(total_ht * TVA)
+        return {'total_ht': total_ht, 'total_tva': total_tva, 'total_ttc': total_ht + total_tva}
+
+    def _valeurs_communes(self):
+        """Ce que toutes les factures de cette fenêtre ont en commun (convention, financeur, dates, durée, prix…)."""
+        return {'numero_convention': _texte_saisi(self.donnees, 'numero_convention')[:30], 'financeur': self.financeur,
+                'date_debut_formation': self.debut, 'date_fin_formation': self.fin, 'duree_prevue_heures': self.duree,
+                'prix_unitaire_ht': self.prix, 'delai_paiement': self.delai}
+
     @transaction.atomic
     def enregistrer(self):
         type_client, nom, adresse, siren = self._figer_client()
-        total_ht = sum((ligne['montant'] for ligne in self.lignes), ZERO)
-        total_tva = ZERO if self.organisme.exonere_tva else _arrondi(total_ht * TVA)
         valeurs = {
             'type_client': type_client, 'entreprise': self.entreprise, 'apprenant': self.apprenant, 'client_nom': nom,
-            'client_adresse': adresse[:500], 'client_siren': siren,
-            'numero_convention': _texte_saisi(self.donnees, 'numero_convention')[:30], 'financeur': self.financeur,
-            'date_debut_formation': self.debut, 'date_fin_formation': self.fin, 'duree_prevue_heures': self.duree,
-            'prix_unitaire_ht': self.prix, 'delai_paiement': self.delai,
-            'total_ht': total_ht, 'total_tva': total_tva, 'total_ttc': total_ht + total_tva}
+            'client_adresse': adresse[:500], 'client_siren': siren, **self._valeurs_communes(),
+            **self._totaux(ligne['montant'] for ligne in self.lignes)}
         if self.brouillon is None:
             facture = Facture.objects.create(organisme=self.organisme, session=self.session, cree_par=self.utilisateur,
                                              **valeurs)
@@ -478,48 +502,106 @@ def _valeurs_brouillon(facture):
                        for ligne in facture.lignes.order_by('id')]}
 
 
+def _liee_brouillon(facture):
+    """SCRUM-301 : la facture liée d'un brouillon (part de l'OPCO ou reste à charge), si elle existe ; 409 si elle a
+    déjà été envoyée (elle s'annule par un avoir)."""
+    liee = facture.facture_liee
+    if liee is not None and liee.statut != Facture.Statut.CREEE:
+        raise ErreurMetier('FACTURE_LIEE_ENVOYEE', f'Cette facture est liée à {liee.numero}, déjà envoyée : annulez-la par un avoir.', 409)
+    return liee
+
+
+def _creation(utilisateur, session, donnees, brouillon=None):
+    """La création qui convient : l'OPCO paie directement (SCRUM-301) ou la création habituelle (SCRUM-288)."""
+    if isinstance(donnees, dict) and donnees.get('qui_paie') == 'OPCO':
+        from quali_formation.subrogation import (
+            CreationSubrogation,  # import ici : il importe ce module
+        )
+        return CreationSubrogation(utilisateur, session, donnees)
+    return CreationFacture(utilisateur, session, donnees, brouillon)
+
+
+def _resumes(factures):
+    """La 1re facture, et toutes les factures créées dans `factures` (SCRUM-301 : une ou deux)."""
+    resumes = [resume_facture(Facture.objects.prefetch_related('lignes__apprenant', 'paiements').get(pk=f.pk),
+                              timezone.localdate()) for f in factures]
+    return {**resumes[0], 'factures': resumes}
+
+
 class CreationFactureService:
+    @staticmethod
+    def _coordonnees_opco(organisme, clients):
+        """SCRUM-301 : coordonnées gardées de l'OPCO de chaque entreprise (pré-remplies si l'OPCO paie directement)."""
+        from quali_formation.subrogation import (
+            coordonnees_opco,  # import ici : il importe ce module
+        )
+        for client in clients:
+            if client['type'] == Facture.TypeClient.ENTREPRISE:
+                client['coordonnees_opco'] = coordonnees_opco(organisme, client['financeur'])
+        return clients
+
     def preparer(self, utilisateur, session_id, facture_id=None):
         """GET /sessions/<id>/factures/preparation/ : valeurs pré-remplies de la fenêtre « Nouvelle facture ».
-        SCRUM-293 : `?facture=<id>` : brouillon à modifier (ses apprenants sont proposés, ses valeurs dans `brouillon`)."""
+        SCRUM-293 : `?facture=<id>` : brouillon à modifier (ses apprenants sont proposés, ses valeurs dans `brouillon`).
+        SCRUM-301 : coordonnées de l'OPCO par entreprise ; brouillon lié : ses deux factures sont reprises."""
         session = session_service._session_du_centre(utilisateur, session_id)
         organisme = utilisateur.organisme
         brouillon = _brouillon(utilisateur, facture_id, BROUILLON_NON_MODIFIABLE) if facture_id else None
         if brouillon is not None and brouillon.session_id != session.pk:
             raise ErreurMetier('FACTURE_INTROUVABLE', 'Facture introuvable', 404)
+        liee = _liee_brouillon(brouillon) if brouillon is not None else None
+        sauf = [f for f in (brouillon, liee) if f is not None] or None
         preparation = {'session': {'date_debut': session.date_debut, 'date_fin': session.date_fin,
                                    'duree_prevue_heures': _texte(duree_prevue(session)),
                                    'prix_par_apprenant': _texte(prix_par_apprenant(session, organisme))},
                        'delai_paiement': organisme.delai_paiement, 'exonere_tva': organisme.exonere_tva,
-                       'opcos': list(OPCOS), 'clients': _clients(session, brouillon)}
+                       'opcos': list(OPCOS), 'clients': self._coordonnees_opco(organisme, _clients(session, sauf))}
         if brouillon is not None:
-            preparation['brouillon'] = _valeurs_brouillon(brouillon)
+            preparation['brouillon'] = {**_valeurs_brouillon(brouillon), 'qui_paie': 'ENTREPRISE'}
+            if brouillon.subrogation or liee is not None:
+                from quali_formation.subrogation import (
+                    valeurs_subrogation,  # import ici : il importe ce module
+                )
+                preparation['brouillon'].update(valeurs_subrogation(brouillon))
         return preparation
 
     def modifier(self, utilisateur, facture_id, donnees):
         """PUT /factures/<id>/ (SCRUM-293) : mêmes données et contrôles que la création ; lignes remplacées, totaux
-        recalculés, modifications tracées ; 409 si la facture n'est plus un brouillon."""
+        recalculés, modifications tracées ; 409 si la facture n'est plus un brouillon. SCRUM-301 : brouillon lié, ou
+        l'OPCO paie : les factures du brouillon sont supprimées puis recréées (409 si la facture liée a été envoyée)."""
         brouillon = _brouillon(utilisateur, facture_id, BROUILLON_NON_MODIFIABLE)
-        creation = CreationFacture(utilisateur, brouillon.session, donnees, brouillon)
-        creation.verifier()
-        facture = creation.enregistrer()
-        return resume_facture(Facture.objects.prefetch_related('lignes__apprenant', 'paiements').get(pk=facture.pk),
-                              timezone.localdate())
+        liee = _liee_brouillon(brouillon)
+        recreer = brouillon.subrogation or liee is not None or (isinstance(donnees, dict) and donnees.get('qui_paie') == 'OPCO')
+        with transaction.atomic():
+            if recreer:
+                for facture in (liee, brouillon):
+                    if facture is not None:
+                        facture.delete()
+            creation = _creation(utilisateur, brouillon.session, donnees, None if recreer else brouillon)
+            creation.verifier()
+            factures = creation.enregistrer()
+        return _resumes(factures if isinstance(factures, list) else [factures])
 
     def supprimer(self, utilisateur, facture_id):
         """DELETE /factures/<id>/ (SCRUM-293) : le brouillon et ses lignes ; ses apprenants redeviennent à facturer
-        (dossiers OPCO et adresses gardés) ; 409 si la facture a été envoyée."""
-        _brouillon(utilisateur, facture_id, BROUILLON_NON_SUPPRIMABLE).delete()
+        (dossiers OPCO et adresses gardés) ; 409 si la facture a été envoyée. SCRUM-301 : sa facture liée encore en
+        brouillon est supprimée aussi ; 409 si elle a été envoyée."""
+        brouillon = _brouillon(utilisateur, facture_id, BROUILLON_NON_SUPPRIMABLE)
+        liee = _liee_brouillon(brouillon)
+        with transaction.atomic():
+            brouillon.delete()
+            if liee is not None:
+                liee.delete()
 
     def creer(self, utilisateur, session_id, donnees):
         """POST /sessions/<id>/factures/ : facture « Créée » (sans numéro), une ligne par salarié ; 400 (liste
-        « erreurs ») si une information est invalide, rien n'est créé."""
+        « erreurs ») si une information est invalide, rien n'est créé. SCRUM-301 : `qui_paie` OPCO : une ou deux
+        factures (part de l'OPCO, reste à charge), toutes dans `factures`."""
         session = session_service._session_du_centre(utilisateur, session_id)
-        creation = CreationFacture(utilisateur, session, donnees)
+        creation = _creation(utilisateur, session, donnees)
         creation.verifier()
-        facture = creation.enregistrer()
-        return resume_facture(Facture.objects.prefetch_related('lignes__apprenant', 'paiements').get(pk=facture.pk),
-                        timezone.localdate())
+        factures = creation.enregistrer()
+        return _resumes(factures if isinstance(factures, list) else [factures])
 
 
 creation_facture_service = CreationFactureService()
