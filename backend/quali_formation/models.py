@@ -1317,3 +1317,32 @@ class ModificationFacture(models.Model):
 
     def __str__(self):
         return f'Modification {self.pk}'
+
+
+class Avoir(models.Model):
+    """SCRUM-293 : avoir qui annule une facture envoyée (une facture envoyée ne se supprime jamais) : même montant, n°
+    AV-AAAA-NNNN (sans trou, par organisme et par année), PDF figé et envoyé au client."""
+
+    class Motif(models.TextChoices):
+        ERREUR = 'ERREUR', 'Erreur sur la facture'
+        CHANGEMENT_PAYEUR = 'CHANGEMENT_PAYEUR', 'Changement de payeur'
+        FORMATION_ANNULEE = 'FORMATION_ANNULEE', 'Formation annulée'
+
+    organisme = models.ForeignKey(Organisme, on_delete=models.CASCADE, related_name='avoirs')
+    facture = models.OneToOneField(Facture, on_delete=models.CASCADE, related_name='avoir')
+    numero = models.CharField(max_length=20)
+    date = models.DateField()
+    motif = models.CharField(max_length=20, choices=Motif.choices)
+    total_ht = models.DecimalField(max_digits=10, decimal_places=2)
+    total_tva = models.DecimalField(max_digits=10, decimal_places=2)
+    total_ttc = models.DecimalField(max_digits=10, decimal_places=2)
+    fichier_pdf = models.BinaryField(null=True, blank=True)
+    cree_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    class Meta:
+        db_table = 'avoir'
+        ordering = ('-date', '-id')
+        constraints = (models.UniqueConstraint(fields=('organisme', 'numero'), name='un_numero_d_avoir_par_organisme'),)
+
+    def __str__(self):
+        return self.numero

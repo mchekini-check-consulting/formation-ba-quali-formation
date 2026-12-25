@@ -53,13 +53,19 @@ class EnvoiImpossible(ErreurMetier):
         super().__init__('ENVOI_IMPOSSIBLE', ECHEC_ENVOI, 502)
 
 
+def numero_suivant(numeros, prefixe):
+    """« <prefixe>NNNN » : numéro suivant parmi `numeros` (4 chiffres, sans trou) ; aussi pour les avoirs (SCRUM-293)."""
+    suffixes = (n[len(prefixe):] for n in numeros if n.startswith(prefixe))
+    dernier = max((int(x) for x in suffixes if x.isdigit()), default=0)
+    return f'{prefixe}{dernier + 1:04d}'
+
+
 def prochain_numero(organisme, annee):
-    """FAC-AAAA-NNNN : numéro suivant de l'organisme pour l'année (4 chiffres, sans trou). À appeler dans une
-    transaction qui a verrouillé l'organisme."""
+    """FAC-AAAA-NNNN : numéro suivant de l'organisme pour l'année. À appeler dans une transaction qui a verrouillé
+    l'organisme."""
     prefixe = f'FAC-{annee}-'
     numeros = Facture.objects.filter(organisme=organisme, numero__startswith=prefixe).values_list('numero', flat=True)
-    dernier = max((int(n[len(prefixe):]) for n in numeros if n[len(prefixe):].isdigit()), default=0)
-    return f'{prefixe}{dernier + 1:04d}'
+    return numero_suivant(numeros, prefixe)
 
 
 def _titre(numero):
@@ -182,7 +188,7 @@ class EnvoiFactureService:
             raise EnvoiImpossible() from None
 
     @staticmethod
-    def _tracer(utilisateur, facture, a, pdf, nom=None):
+    def _tracer(utilisateur, facture, a, pdf, nom=None, fichier=None):
         """« Suivi des envois » : un envoi parti, avec l'élément FACTURE (`nom` : « Facture <n°> », ou « Relance
         facture <n°> » pour une relance, SCRUM-292), son destinataire et le PDF reçu."""
         maintenant = maintenant_paris()
@@ -196,7 +202,7 @@ class EnvoiFactureService:
         destinataire = EnvoiDestinataire.objects.create(
             envoi=envoi, categorie=categorie, entreprise=facture.entreprise, apprenant=None if facture.entreprise_id else facture.apprenant,
             nom=facture.client_nom, email=a, statut=EnvoiDestinataire.Statut.ENVOYE, date_envoi=maintenant)
-        DocumentEnvoye.objects.create(envoi=envoi, destinataire=destinataire, element=element, nom=nom_fichier(facture),
+        DocumentEnvoye.objects.create(envoi=envoi, destinataire=destinataire, element=element, nom=fichier or nom_fichier(facture),
                                       fichier=pdf, date_envoi=maintenant)
 
     def envoyer(self, utilisateur, facture_id, donnees):

@@ -24,7 +24,12 @@ from quali_formation.models import (
     TypeModele,
 )
 from quali_formation.parametres_facturation import facturation_complete
-from quali_formation.services import DonneesInvalides, _erreur_champ, session_service
+from quali_formation.services import (
+    DonneesInvalides,
+    ErreurMetier,
+    _erreur_champ,
+    session_service,
+)
 
 CENTIME = Decimal('0.01')
 TAUX_TVA = Decimal('1.2')
@@ -207,10 +212,13 @@ def adresse_apprenant(apprenant):
     return ', '.join(filter(None, (apprenant.adresse, ville)))
 
 
-def _deja_factures(session):
-    """Apprenants qui ont une ligne dans une facture non annulée de la session."""
-    return set(LigneFacture.objects.filter(facture__session=session).exclude(facture__statut=Facture.Statut.ANNULEE)
-               .values_list('apprenant_id', flat=True))
+def _deja_factures(session, sauf=None):
+    """Apprenants qui ont une ligne dans une facture non annulée de la session ; `sauf` : brouillon en cours de
+    modification (SCRUM-293), dont les apprenants restent à facturer."""
+    lignes = LigneFacture.objects.filter(facture__session=session).exclude(facture__statut=Facture.Statut.ANNULEE)
+    if sauf is not None:
+        lignes = lignes.exclude(facture=sauf)
+    return set(lignes.values_list('apprenant_id', flat=True))
 
 
 def _salarie(session, apprenant, dossiers):
@@ -232,9 +240,9 @@ def _client_entreprise(session, entreprise, salaries):
             'salaries': salaries}
 
 
-def _clients(session):
+def _clients(session, sauf=None):
     """Entreprises qui ont au moins un salarié à facturer (par raison sociale), puis les particuliers."""
-    deja = _deja_factures(session)
+    deja = _deja_factures(session, sauf)
     dossiers = dict(DossierOpco.objects.filter(session=session).values_list('apprenant_id', 'numero'))
     restants = [a for a in session_service._inscrits(session) if a.pk not in deja]
     entreprises = sorted({a.entreprise_cliente for a in restants if a.entreprise_cliente_id},
@@ -277,8 +285,9 @@ def _texte_saisi(donnees, champ):
 class CreationFacture:
     """Une demande de création : lecture des données, contrôles (une erreur par champ), puis enregistrement."""
 
-    def __init__(self, utilisateur, session, donnees):
+    def __init__(self, utilisateur, session, donnees, brouillon=None):
         self.utilisateur, self.session, self.erreurs = utilisateur, session, []
+        self.brouillon = brouillon  # SCRUM-293 : facture « Créée » modifiée
         self.organisme = utilisateur.organisme
         self.donnees = donnees if isinstance(donnees, dict) else {}
         client = self.donnees.get('client') if isinstance(self.donnees.get('client'), dict) else {}
@@ -301,6 +310,13 @@ class CreationFacture:
             self.apprenant = self.session.apprenants.filter(pk=self.client_id).first()
         if not (self.entreprise or self.apprenant):
             self.erreur('client', 'CLIENT_INTROUVABLE', 'Choisissez un client de la liste.')
+        elif self.brouillon is not None and self._autre_client():
+            self.erreur('client', 'CLIENT_CHANGE', 'Le client d’un brouillon ne peut pas être changé : supprimez le brouillon.')
+
+    def _autre_client(self):
+        b = self.brouillon
+        client_id = b.entreprise_id if b.type_client == Facture.TypeClient.ENTREPRISE else b.apprenant_id
+        return self.type_client != b.type_client or self.client_id != client_id
 
     def _montants(self):
         """Durée et prix de la fenêtre : des nombres ≥ 0."""
@@ -360,7 +376,7 @@ class CreationFacture:
         if not lignes:
             self.erreur('lignes', 'AUCUNE_LIGNE', 'Cochez au moins un salarié.')
         inscrits = {a.pk: a for a in self.session.apprenants.all()}
-        deja = _deja_factures(self.session)
+        deja = _deja_factures(self.session, self.brouillon)
         self.lignes = [ligne for ligne in (self._ligne(b, inscrits, deja) for b in lignes) if ligne]
 
     def verifier(self):
@@ -410,29 +426,90 @@ class CreationFacture:
         type_client, nom, adresse, siren = self._figer_client()
         total_ht = sum((ligne['montant'] for ligne in self.lignes), ZERO)
         total_tva = ZERO if self.organisme.exonere_tva else _arrondi(total_ht * TVA)
-        facture = Facture.objects.create(
-            organisme=self.organisme, session=self.session, type_client=type_client, entreprise=self.entreprise,
-            apprenant=self.apprenant, client_nom=nom, client_adresse=adresse[:500], client_siren=siren,
-            numero_convention=_texte_saisi(self.donnees, 'numero_convention')[:30], financeur=self.financeur,
-            date_debut_formation=self.debut, date_fin_formation=self.fin, duree_prevue_heures=self.duree,
-            prix_unitaire_ht=self.prix, delai_paiement=self.delai, cree_par=self.utilisateur,
-            total_ht=total_ht, total_tva=total_tva, total_ttc=total_ht + total_tva)
+        valeurs = {
+            'type_client': type_client, 'entreprise': self.entreprise, 'apprenant': self.apprenant, 'client_nom': nom,
+            'client_adresse': adresse[:500], 'client_siren': siren,
+            'numero_convention': _texte_saisi(self.donnees, 'numero_convention')[:30], 'financeur': self.financeur,
+            'date_debut_formation': self.debut, 'date_fin_formation': self.fin, 'duree_prevue_heures': self.duree,
+            'prix_unitaire_ht': self.prix, 'delai_paiement': self.delai,
+            'total_ht': total_ht, 'total_tva': total_tva, 'total_ttc': total_ht + total_tva}
+        if self.brouillon is None:
+            facture = Facture.objects.create(organisme=self.organisme, session=self.session, cree_par=self.utilisateur,
+                                             **valeurs)
+        else:  # SCRUM-293 : mêmes valeurs, lignes remplacées
+            facture = self.brouillon
+            for champ, valeur in valeurs.items():
+                setattr(facture, champ, valeur)
+            facture.save(update_fields=list(valeurs))
+            facture.lignes.all().delete()
         prix_calcule = prix_par_apprenant(self.session, self.organisme)
         for ligne in self.lignes:
             self._ajouter_ligne(facture, ligne, prix_calcule)
         return facture
 
 
+BROUILLON_NON_MODIFIABLE = 'Une facture envoyée ne peut pas être modifiée.'
+BROUILLON_NON_SUPPRIMABLE = 'Une facture envoyée ne peut pas être supprimée : annulez-la par un avoir.'
+
+
+def _brouillon(utilisateur, facture_id, message):
+    """SCRUM-293 : la facture du centre (404 sinon), seulement si elle est « Créée » (409 `message` sinon)."""
+    facture = (Facture.objects.select_related('session__formation', 'entreprise', 'apprenant')
+               .filter(pk=facture_id, organisme_id=utilisateur.organisme_id).first())
+    if facture is None:
+        raise ErreurMetier('FACTURE_INTROUVABLE', 'Facture introuvable', 404)
+    if facture.statut != Facture.Statut.CREEE:
+        raise ErreurMetier('FACTURE_ENVOYEE', message, 409)
+    return facture
+
+
+def _valeurs_brouillon(facture):
+    """Les valeurs du brouillon, pour pré-remplir la fenêtre en mode modification (SCRUM-293)."""
+    client_id = facture.entreprise_id if facture.type_client == Facture.TypeClient.ENTREPRISE else facture.apprenant_id
+    a = facture.apprenant
+    return {'id': facture.pk, 'client': {'type': facture.type_client, 'id': client_id},
+            'date_debut': facture.date_debut_formation, 'date_fin': facture.date_fin_formation,
+            'duree_prevue_heures': _texte(facture.duree_prevue_heures), 'prix_unitaire_ht': _texte(facture.prix_unitaire_ht),
+            'numero_convention': facture.numero_convention, 'financeur': facture.financeur,
+            'delai_paiement': facture.delai_paiement,
+            'adresse': {'adresse': a.adresse, 'code_postal': a.code_postal, 'ville': a.ville} if a else None,
+            'lignes': [{'apprenant': ligne.apprenant_id, 'heures_realisees': _texte(ligne.heures_realisees),
+                        'numero_dossier_opco': ligne.numero_dossier_opco, 'montant_ht': _texte(ligne.montant_ht)}
+                       for ligne in facture.lignes.order_by('id')]}
+
+
 class CreationFactureService:
-    def preparer(self, utilisateur, session_id):
-        """GET /sessions/<id>/factures/preparation/ : valeurs pré-remplies de la fenêtre « Nouvelle facture »."""
+    def preparer(self, utilisateur, session_id, facture_id=None):
+        """GET /sessions/<id>/factures/preparation/ : valeurs pré-remplies de la fenêtre « Nouvelle facture ».
+        SCRUM-293 : `?facture=<id>` : brouillon à modifier (ses apprenants sont proposés, ses valeurs dans `brouillon`)."""
         session = session_service._session_du_centre(utilisateur, session_id)
         organisme = utilisateur.organisme
-        return {'session': {'date_debut': session.date_debut, 'date_fin': session.date_fin,
-                            'duree_prevue_heures': _texte(duree_prevue(session)),
-                            'prix_par_apprenant': _texte(prix_par_apprenant(session, organisme))},
-                'delai_paiement': organisme.delai_paiement, 'exonere_tva': organisme.exonere_tva,
-                'opcos': list(OPCOS), 'clients': _clients(session)}
+        brouillon = _brouillon(utilisateur, facture_id, BROUILLON_NON_MODIFIABLE) if facture_id else None
+        if brouillon is not None and brouillon.session_id != session.pk:
+            raise ErreurMetier('FACTURE_INTROUVABLE', 'Facture introuvable', 404)
+        preparation = {'session': {'date_debut': session.date_debut, 'date_fin': session.date_fin,
+                                   'duree_prevue_heures': _texte(duree_prevue(session)),
+                                   'prix_par_apprenant': _texte(prix_par_apprenant(session, organisme))},
+                       'delai_paiement': organisme.delai_paiement, 'exonere_tva': organisme.exonere_tva,
+                       'opcos': list(OPCOS), 'clients': _clients(session, brouillon)}
+        if brouillon is not None:
+            preparation['brouillon'] = _valeurs_brouillon(brouillon)
+        return preparation
+
+    def modifier(self, utilisateur, facture_id, donnees):
+        """PUT /factures/<id>/ (SCRUM-293) : mêmes données et contrôles que la création ; lignes remplacées, totaux
+        recalculés, modifications tracées ; 409 si la facture n'est plus un brouillon."""
+        brouillon = _brouillon(utilisateur, facture_id, BROUILLON_NON_MODIFIABLE)
+        creation = CreationFacture(utilisateur, brouillon.session, donnees, brouillon)
+        creation.verifier()
+        facture = creation.enregistrer()
+        return resume_facture(Facture.objects.prefetch_related('lignes__apprenant', 'paiements').get(pk=facture.pk),
+                              timezone.localdate())
+
+    def supprimer(self, utilisateur, facture_id):
+        """DELETE /factures/<id>/ (SCRUM-293) : le brouillon et ses lignes ; ses apprenants redeviennent à facturer
+        (dossiers OPCO et adresses gardés) ; 409 si la facture a été envoyée."""
+        _brouillon(utilisateur, facture_id, BROUILLON_NON_SUPPRIMABLE).delete()
 
     def creer(self, utilisateur, session_id, donnees):
         """POST /sessions/<id>/factures/ : facture « Créée » (sans numéro), une ligne par salarié ; 400 (liste

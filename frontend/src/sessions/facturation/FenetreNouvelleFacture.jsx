@@ -3,8 +3,9 @@ import ErreurChargement from '../../components/ErreurChargement'
 import { Modal } from '../../components/Modal'
 import { useToast } from '../../components/toastContext'
 import {
-  cleClient, corpsFacture, creerFacture, dateEcheance, DELAIS, dossierManquant, erreursFormulaire, euros, formulaireInitial,
-  heuresNonSuivies, libelleClient, lignesFacturees, nombre, particulierDe, preparationFacture, totalFacture,
+  cleClient, clientDuBrouillon, corpsFacture, creerFacture, dateEcheance, DELAIS, dossierManquant, erreursFormulaire, euros,
+  formulaireBrouillon, formulaireInitial, heuresNonSuivies, libelleClient, lignesFacturees, modifierFacture, nombre,
+  particulierDe, preparationFacture, totalFacture,
 } from './serviceFacturationSession'
 
 const rien = () => {}
@@ -214,14 +215,16 @@ function TitrePersonnel({ client, onChoisir }) {
 }
 
 // Contenu de la fenêtre, une fois les valeurs pré-remplies chargées
-function Formulaire({ prep, client, clientChoisi, perso, form, erreurs, actions }) {
+function Formulaire({ prep, client, clientChoisi, perso, form, erreurs, actions, modification }) {
   const entreprise = client.type === 'ENTREPRISE'
   const { changer, changerLigne, changerPrix, choisirClient, setPerso } = actions
   return (
     <div className="fa-corps">
       <div className="fa-champ">
         <label htmlFor="fa-client">Client</label>
-        <select id="fa-client" className="inp" value={perso ? '' : cleClient(clientChoisi)} onChange={(e) => choisirClient(e.target.value)}>
+        {/* SCRUM-293 : le client d'un brouillon ne change pas (pour changer de client, on supprime le brouillon) */}
+        <select id="fa-client" className="inp" value={perso ? '' : cleClient(clientChoisi)} disabled={modification}
+                onChange={(e) => choisirClient(e.target.value)}>
           {perso && <option value="">{perso.nom} · à titre personnel</option>}
           {prep.clients.map((c) => <option key={cleClient(c)} value={cleClient(c)}>{libelleClient(c)}</option>)}
         </select>
@@ -247,7 +250,7 @@ function Formulaire({ prep, client, clientChoisi, perso, form, erreurs, actions 
         ? <Salaries client={client} form={form} erreurs={erreurs} onLigne={changerLigne} />
         : <Particulier form={form} onLigne={changerLigne} />}
       <Pied form={form} entreprise={entreprise} exonere={prep.exonere_tva} onChange={changer} />
-      {entreprise && <TitrePersonnel client={client} onChoisir={setPerso} />}
+      {entreprise && !modification && <TitrePersonnel client={client} onChoisir={setPerso} />}
     </div>
   )
 }
@@ -255,7 +258,8 @@ function Formulaire({ prep, client, clientChoisi, perso, form, erreurs, actions 
 // SCRUM-288 : fenêtre « Nouvelle facture » (une facture par client). « Annuler » : rien n'est enregistré. « Créer la
 // facture » : contrôles (adresse d'un particulier, au moins un salarié), puis création ; les erreurs du serveur
 // s'affichent sous les champs, avec un toast, et la fenêtre reste ouverte.
-export function FenetreNouvelleFacture({ sessionId, onFermer, onCreee }) {
+// SCRUM-293 : `brouillon` (facture « Créée ») : même fenêtre en mode modification, pré-remplie avec ses valeurs.
+export function FenetreNouvelleFacture({ sessionId, brouillon = null, onFermer, onCreee }) {
   const [prep, setPrep] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
   const [cle, setCle] = useState(null)
@@ -273,17 +277,27 @@ export function FenetreNouvelleFacture({ sessionId, onFermer, onCreee }) {
     setErreurs({})
   }
 
+  // Brouillon : son client (ou le salarié facturé à titre personnel) et ses valeurs
+  const reprendre = (p) => {
+    const { client: choisi, perso: salarie } = clientDuBrouillon(p, p.brouillon)
+    if (salarie) setPerso(salarie)
+    else setCle(cleClient(choisi))
+    const valeurs = formulaireBrouillon(p, choisi, p.brouillon)
+    setForm({ ...valeurs, lignes: valeurs.lignes.map((l) => ({ ...l, dossierConnu: Boolean(l.dossier) })) })
+  }
+
   useEffect(() => {
     let actif = true
-    preparationFacture(sessionId)
+    preparationFacture(sessionId, brouillon?.id)
       .then((p) => {
         if (!actif) return
         setPrep(p)
-        if (p.clients.length) remplir(p, p.clients[0])
+        if (p.brouillon) reprendre(p)
+        else if (p.clients.length) remplir(p, p.clients[0])
       })
       .catch((e) => { if (actif) setErreurChargement(e) })
     return () => { actif = false }
-  }, [sessionId])
+  }, [sessionId, brouillon?.id])
 
   const clientChoisi = prep && clientDe(prep, cle)
   const client = perso ? particulierDe(perso) : clientChoisi
@@ -315,7 +329,8 @@ export function FenetreNouvelleFacture({ sessionId, onFermer, onCreee }) {
     }
     setEnCours(true)
     try {
-      onCreee(await creerFacture(sessionId, corpsFacture(client, form)), client.nom)
+      const corps = corpsFacture(client, form)
+      onCreee(await (brouillon ? modifierFacture(brouillon.id, corps) : creerFacture(sessionId, corps)), client.nom)
     } catch (e) {
       setErreurs(e.champs || {})
       toast(Object.values(e.champs || {})[0] || e.message)
@@ -327,15 +342,18 @@ export function FenetreNouvelleFacture({ sessionId, onFermer, onCreee }) {
   return (
     <Modal onFermer={fermer}>
       <dialog open className="dialog fa-fenetre" aria-modal="true" aria-labelledby="fa-fenetre-titre">
-        <h2 id="fa-fenetre-titre">Nouvelle facture</h2>
+        <h2 id="fa-fenetre-titre">{brouillon ? 'Modifier la facture' : 'Nouvelle facture'}</h2>
         {erreurChargement && <ErreurChargement erreur={erreurChargement} />}
         {!erreurChargement && !prep && <p className="chargement">Chargement…</p>}
         {prep?.clients.length === 0 && <p>Tous les apprenants de la session ont déjà une facture.</p>}
-        {pret && <Formulaire prep={prep} client={client} clientChoisi={clientChoisi} perso={perso} form={form} erreurs={erreurs} actions={actions} />}
+        {pret && (
+          <Formulaire prep={prep} client={client} clientChoisi={clientChoisi} perso={perso} form={form} erreurs={erreurs}
+                      actions={actions} modification={Boolean(brouillon)} />
+        )}
         <div className="foot">
           <button type="button" className="btn btn-line" disabled={enCours} onClick={fermer}>Annuler</button>
           <button type="button" className="btn btn-primary" disabled={!pret || enCours} onClick={() => { void creer() }}>
-            {enCours ? 'Création…' : 'Créer la facture'}
+            {enCours ? 'Enregistrement…' : (brouillon ? 'Enregistrer les modifications' : 'Créer la facture')}
           </button>
         </div>
       </dialog>

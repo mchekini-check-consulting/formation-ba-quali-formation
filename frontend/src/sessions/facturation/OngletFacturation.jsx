@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import ErreurChargement from '../../components/ErreurChargement'
 import { useToast } from '../../components/toastContext'
 import Icone from '../../components/Icone'
+import { FenetreAvoir } from './FenetreAvoir'
 import { FenetreEnvoiFacture } from './FenetreEnvoiFacture'
 import { FenetreFacture } from './FenetreFacture'
 import { FenetreNouvelleFacture } from './FenetreNouvelleFacture'
 import { FenetrePaiement } from './FenetrePaiement'
 import {
   actionFacture, CARTES, contenuCartes, detailClient, euros, facturationSession, facturesFiltrees, initiales, montantLigne,
-  relancerFacture, statutFacture,
+  relancerFacture, statutFacture, supprimerBrouillon,
 } from './serviceFacturationSession'
 import './facturation.css'
 
@@ -30,12 +31,18 @@ function Carte({ carte, contenu, active, onClic }) {
   )
 }
 
-// Entrées du menu « ⋯ » selon l'état : « Créée » : envoyer (SCRUM-290 ; Modifier et Supprimer : SCRUM-293) ; envoyée,
-// en retard ou payée en partie : voir la facture (prototype) et, en retard ou payée en partie, enregistrer un paiement
-// (SCRUM-292)
+// Entrées du menu « ⋯ » selon l'état ([action, libellé, danger]) : « Créée » : envoyer (SCRUM-290), modifier, supprimer
+// (SCRUM-293) ; envoyée ou en retard : voir, (enregistrer un paiement,) annuler par un avoir (SCRUM-293) ; payée en
+// partie : voir, enregistrer un paiement (pas d'avoir : un paiement a été reçu) ; payée : pas de menu
 const VOIR = ['voir', 'Voir la facture']
 const PAYER = ['encaisser', 'Enregistrer un paiement']
-const MENUS = { CREEE: [['envoyer', '✉ Envoyer par e-mail']], ENVOYEE: [VOIR], EN_RETARD: [VOIR, PAYER], PAYEE_PARTIE: [VOIR, PAYER] }
+const AVOIR = ['avoir', 'Annuler par un avoir', true]
+const MENUS = {
+  CREEE: [['envoyer', '✉ Envoyer par e-mail'], ['modifier', 'Modifier'], ['supprimer', 'Supprimer le brouillon', true]],
+  ENVOYEE: [VOIR, AVOIR],
+  EN_RETARD: [VOIR, PAYER, AVOIR],
+  PAYEE_PARTIE: [VOIR, PAYER],
+}
 
 // « ⋯ » : le menu de l'état de la facture ; sans menu, les actions viendront avec SCRUM-291 et 293 (callback)
 function AutresActions({ facture: f, actions }) {
@@ -48,7 +55,8 @@ function AutresActions({ facture: f, actions }) {
     return () => document.removeEventListener('mousedown', dehors)
   }, [ouvert])
   const menu = MENUS[f.etat]
-  const agir = { voir: actions.onOuvrir, envoyer: actions.onEnvoyer, encaisser: actions.onEncaisser }
+  const agir = { voir: actions.onOuvrir, envoyer: actions.onEnvoyer, encaisser: actions.onEncaisser, modifier: actions.onModifier,
+    supprimer: actions.onSupprimer, avoir: actions.onAvoir }
   const cliquer = () => (menu ? setOuvert((o) => !o) : actions.onAutresActions?.(f))
   return (
     <span className="fa-autres" ref={zone}>
@@ -56,8 +64,9 @@ function AutresActions({ facture: f, actions }) {
               aria-haspopup={menu ? 'menu' : undefined} aria-expanded={menu ? ouvert : undefined} onClick={cliquer}>⋯</button>
       {ouvert && (
         <div className="fa-menu" role="menu" onKeyDown={(e) => { if (e.key === 'Escape') setOuvert(false) }}>
-          {menu.map(([cle, texte], i) => (
-            <button key={cle} type="button" role="menuitem" autoFocus={i === 0} onClick={() => { setOuvert(false); agir[cle](f) }}>
+          {menu.map(([cle, texte, danger], i) => (
+            <button key={cle} type="button" role="menuitem" className={danger ? 'fa-danger' : undefined} autoFocus={i === 0}
+                    onClick={() => { setOuvert(false); agir[cle](f) }}>
               {texte}
             </button>
           ))}
@@ -110,6 +119,8 @@ export function OngletFacturation({ session, onAutresActions }) {
   const [ouverte, setOuverte] = useState(null) // SCRUM-289 : facture affichée dans sa fenêtre
   const [envoi, setEnvoi] = useState(null) // SCRUM-290 : facture à envoyer par e-mail
   const [paiement, setPaiement] = useState(null) // SCRUM-292 : facture qui reçoit un paiement
+  const [modification, setModification] = useState(null) // SCRUM-293 : brouillon à modifier
+  const [annulation, setAnnulation] = useState(null) // SCRUM-293 : facture à annuler par un avoir
   const [version, setVersion] = useState(0)
   const toast = useToast()
 
@@ -140,6 +151,25 @@ export function OngletFacturation({ session, onAutresActions }) {
     setPaiement(null)
     setVersion((v) => v + 1)
   }
+  // SCRUM-293 : brouillons et avoirs
+  const modifier = (facture) => { setOuverte(null); setModification(facture) }
+  const modifiee = () => { setModification(null); setVersion((v) => v + 1); toast('Facture modifiée') }
+  const annuler = (facture) => { setOuverte(null); setAnnulation(facture) }
+  const annulee = (avoir) => {
+    toast(`Avoir ${avoir.numero} créé : la facture ${avoir.facture} est annulée`)
+    setAnnulation(null)
+    setVersion((v) => v + 1)
+  }
+  async function supprimer(facture) {
+    setOuverte(null)
+    try {
+      await supprimerBrouillon(facture.id)
+      toast('Brouillon supprimé')
+      setVersion((v) => v + 1)
+    } catch (e) {
+      toast(e.message)
+    }
+  }
   async function relancer(facture) {
     try {
       await relancerFacture(facture.id)
@@ -157,7 +187,10 @@ export function OngletFacturation({ session, onAutresActions }) {
   const factures = facturesFiltrees(donnees.factures, filtre)
   const creer = donnees.a_facturer.nombre_apprenants > 0 && !donnees.session_annulee
   const titreFiltre = CARTES.find((c) => c.cle === filtre)?.titre
-  const actions = { onOuvrir: setOuverte, onEnvoyer: envoyer, onEncaisser: encaisser, onRelancer: relancer, onAutresActions }
+  const actions = {
+    onOuvrir: setOuverte, onEnvoyer: envoyer, onEncaisser: encaisser, onRelancer: relancer, onModifier: modifier,
+    onSupprimer: (f) => { void supprimer(f) }, onAvoir: annuler, onAutresActions,
+  }
   return (
     <section className="fa-onglet" aria-labelledby="fa-titre">
       <div className="fa-tete">
@@ -205,7 +238,14 @@ export function OngletFacturation({ session, onAutresActions }) {
       {creation && <FenetreNouvelleFacture sessionId={session.id} onFermer={() => setCreation(false)} onCreee={creee} />}
       {ouverte && (
         <FenetreFacture facture={ouverte} onFermer={() => setOuverte(null)} onEnvoyer={envoyer} onEncaisser={encaisser}
-                        onRelancer={(f) => { setOuverte(null); void relancer(f) }} />
+                        onRelancer={(f) => { setOuverte(null); void relancer(f) }} onModifier={modifier}
+                        onSupprimer={(f) => { void supprimer(f) }} onAvoir={annuler} />
+      )}
+      {modification && (
+        <FenetreNouvelleFacture sessionId={session.id} brouillon={modification} onFermer={() => setModification(null)} onCreee={modifiee} />
+      )}
+      {annulation && (
+        <FenetreAvoir facture={annulation} sessionAnnulee={donnees.session_annulee} onFermer={() => setAnnulation(null)} onCree={annulee} />
       )}
       {paiement && <FenetrePaiement facture={paiement} onFermer={() => setPaiement(null)} onEnregistre={encaisse} />}
       {envoi && <FenetreEnvoiFacture facture={envoi} sessionId={session.id} onFermer={() => setEnvoi(null)} onEnvoyee={envoyee} />}

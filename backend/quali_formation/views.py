@@ -10,6 +10,7 @@ from rest_framework.response import Response
 
 from quali_formation.annulation_session import annulation_session_service
 from quali_formation.arrivee_apprenant import arrivee_apprenant_service
+from quali_formation.avoirs import avoir_service
 from quali_formation.destinataires_envoi import destinataires_envoi_service
 from quali_formation.documents_formation import document_formation_service
 from quali_formation.documents_session import document_session_service
@@ -1445,7 +1446,7 @@ def preparation_facture(request, utilisateur, pk):
     """GET /sessions/<id>/factures/preparation/ : fenêtre « Nouvelle facture » (SCRUM-288) : dates, durée, prix par
     apprenant, échéance par défaut, OPCO et clients à facturer ; 401, 404 SESSION_INTROUVABLE."""
     try:
-        return Response(creation_facture_service.preparer(utilisateur, pk))
+        return Response(creation_facture_service.preparer(utilisateur, pk, _entier(request.query_params.get('facture'))))
     except ErreurMetier as e:
         return _erreur(e)
 
@@ -1465,15 +1466,45 @@ def creer_facture(request, utilisateur, pk):
 
 # ---- Fenêtre d'une facture (SCRUM-289) ----
 
-@api_view(["GET"])
+@api_view(["GET", "PUT", "DELETE"])
 @_connexion_requise
 def facture(request, utilisateur, pk):
     """GET /factures/<id>/ : numéro, état, client, totaux, lignes et aperçu du document ; 401, 404 FACTURE_INTROUVABLE
-    (facture d'un autre centre)."""
+    (facture d'un autre centre). SCRUM-293 : PUT (mêmes données que la création) modifie un brouillon, DELETE le
+    supprime (204) ; 400 information invalide ; 409 si la facture a été envoyée."""
     try:
+        if request.method == "PUT":
+            return Response(creation_facture_service.modifier(utilisateur, pk, request.data))
+        if request.method == "DELETE":
+            creation_facture_service.supprimer(utilisateur, pk)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         return Response(facture_service.lire(utilisateur, pk))
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
     except ErreurMetier as e:
         return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def avoir_facture(request, utilisateur, pk):
+    """POST /factures/<id>/avoir/ {motif} (SCRUM-293) : 201 {id, numero, facture} ; 400 motif ou adresse du client,
+    401, 404, 409 (déjà payée, déjà annulée, brouillon), 502 e-mail refusé (rien n'est enregistré)."""
+    try:
+        return Response(avoir_service.creer(utilisateur, pk, request.data), status=status.HTTP_201_CREATED)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def pdf_avoir(request, utilisateur, pk):
+    """GET /avoirs/<id>/pdf/ (SCRUM-293) : le PDF figé de l'avoir, à télécharger ; 401, 404."""
+    try:
+        contenu, nom = avoir_service.pdf(utilisateur, pk)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return _fichier_prive(contenu, PDF_MIME, nom)
 
 
 @api_view(["GET"])
