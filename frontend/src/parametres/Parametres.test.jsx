@@ -273,12 +273,7 @@ describe('Paramètres : accueil en tuiles et rubriques (SCRUM-303)', () => {
     await waitFor(() => expect(tuile('Signature électronique').textContent).toContain('● Non connecté'))
   })
 
-  it('rubriques à venir et Mon profil : titre, phrase et carte « Bientôt »', async () => {
-    ouvrir('/parametres/identite')
-    const rubrique = await screen.findByRole('region', { name: 'Identité du centre' })
-    expect(within(rubrique).getByText('Ces informations apparaissent dans vos conventions, convocations, attestations et factures.')).toBeTruthy()
-    expect(within(rubrique).getByRole('heading', { level: 3, name: 'Bientôt disponible' })).toBeTruthy()
-    cleanup()
+  it('Mon profil : titre, phrase et carte « Bientôt » (SCRUM-304 : Identité, Contacts et Conditions de vente sont branchées)', async () => {
     ouvrir('/parametres/profil')
     const profil = await screen.findByRole('region', { name: 'Mon profil' })
     expect(within(profil).getByText('Vos informations personnelles de connexion.')).toBeTruthy()

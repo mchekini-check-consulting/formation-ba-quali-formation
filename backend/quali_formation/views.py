@@ -52,6 +52,7 @@ from quali_formation.notifications import notification_service
 from quali_formation.paiements import paiement_service
 from quali_formation.parametres_emails import parametres_emails_service
 from quali_formation.parametres_facturation import parametres_facturation_service
+from quali_formation.parametres_organisme import parametres_organisme_service
 from quali_formation.plan_type import plan_type_service
 from quali_formation.questionnaires_session import questionnaires_session_service
 from quali_formation.reponses import reponse_service
@@ -1639,6 +1640,33 @@ def etat_parametres_facturation(request, utilisateur):
     """GET /organisme/facturation/etat/ : {complet} (IBAN, BIC et RCS remplis), pour tout compte du centre (tuile des
     Paramètres ; SCRUM-290 : envoi d'une facture) ; 401 NON_CONNECTE."""
     return Response(parametres_facturation_service.etat(utilisateur))
+
+
+@api_view(["GET", "PUT"])
+@_connexion_requise
+def parametres_organisme(request, utilisateur):
+    """SCRUM-304 : GET /organisme/parametres/ : {identite, contacts, conditions_vente, etat} ; PUT {section, valeurs} :
+    200 valeurs enregistrées et nouvel état, 400 information invalide (liste « erreurs », rien n'est enregistré).
+    403 RESERVE_GESTIONNAIRE pour un compte qui n'est pas gestionnaire du centre ; 401 NON_CONNECTE."""
+    try:
+        if request.method == "PUT":
+            return Response(parametres_organisme_service.enregistrer(utilisateur, request.data))
+        return Response(parametres_organisme_service.lire(utilisateur))
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def etat_parametres_organisme(request, utilisateur):
+    """SCRUM-304 : GET /organisme/parametres/etat/ : {pourcentage, manquants: {identite, contacts, conditions_vente}}
+    (tuiles des Paramètres) ; 403 RESERVE_GESTIONNAIRE ; 401 NON_CONNECTE."""
+    try:
+        return Response(parametres_organisme_service.etat(utilisateur))
+    except ErreurMetier as e:
+        return _erreur(e)
 
 
 # ---- Signature électronique : connexion à Yousign (SCRUM-248) ----
