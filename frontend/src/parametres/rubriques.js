@@ -29,7 +29,7 @@ export const RUBRIQUES = [
   { id: 'facturation', groupe: 'Organisme', libelle: 'Facturation', icone: 'tarif', gestionnaire: true,
     description: 'Identité légale, banque, TVA, affichage des montants',
     motsCles: ['iban', 'bic', 'rcs', 'facture', 'numérotation', 'échéance', 'pénalités', 'ht', 'ttc', 'tva', 'capital',
-      'forme juridique', 'banque', 'délai', 'indemnité'],
+      'forme juridique', 'banque', 'délai', 'indemnité', 'export', 'comptable', 'excel', 'csv'],
     phrase: 'Identité légale, banque, TVA et valeurs par défaut de vos factures.', composant: CarteFacturation },
   { id: 'conditions-de-vente', groupe: 'Organisme', libelle: 'Conditions de vente', icone: 'doc', gestionnaire: true,
     description: 'Annulation, dédit, abandon, médiateur, tribunal',

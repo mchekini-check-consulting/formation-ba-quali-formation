@@ -123,6 +123,7 @@ urlpatterns = [
     path('organisme/emails/etat/', views.etat_parametres_emails),  # SCRUM-206 : adresse renseignée ? (onglet Documents)
     path('organisme/facturation/', views.parametres_facturation),  # SCRUM-299 : paramètres de facturation (Paramètres)
     path('organisme/facturation/etat/', views.etat_parametres_facturation),  # SCRUM-299 : IBAN, BIC et RCS remplis ?
+    path('organisme/export-comptable/', views.export_comptable),  # SCRUM-302 : factures, avoirs et paiements
     path('organisme/parametres/', views.parametres_organisme),  # SCRUM-304 : identité, contacts, conditions de vente
     path('organisme/parametres/etat/', views.etat_parametres_organisme),  # SCRUM-304 : informations à compléter
     path('reponses/<str:lien>/', views.reponse_questionnaire),  # SCRUM-204 : page publique de réponse, sans connexion

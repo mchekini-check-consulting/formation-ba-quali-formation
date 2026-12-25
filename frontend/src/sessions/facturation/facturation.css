@@ -160,3 +160,14 @@
 .fa-financements{grid-template-columns:repeat(3,1fr)}
 .fa-champ-pile{display:flex;flex-direction:column;gap:10px;min-width:0}
 @media (max-width:640px){.fa-financements{grid-template-columns:1fr}}
+/* SCRUM-302 : fenêtre « Exporter pour le comptable » : sous-titre, périmètre, raccourcis, contenu de l'export */
+.fa-fenetre-export{max-width:620px}
+.fa-export-sous-titre,.fa-fenetre .fa-export-sous-titre{margin:0;color:var(--ink-3)}
+.fa-perimetre,.fa-fenetre .fa-perimetre{align-self:flex-start;margin:0;padding:4px 12px;border-radius:999px;background:var(--surface-2);font-size:calc(14 * var(--px-texte))}
+.fa-raccourcis{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.fa-raccourcis .btn.on{border-color:var(--brand);background:#F0FDF4;color:var(--brand-text)}
+.fa-contenu-export{padding:10px 14px;border-radius:10px;background:var(--surface-2);font-size:calc(14 * var(--px-texte))}
+.fa-contenu-export p,.fa-fenetre .fa-contenu-export p{margin:0 0 4px;color:var(--ink-2)}
+.fa-contenu-export p:last-child{margin:0}
+.fa-tete .fa-exporter{margin-left:auto}
+.fa-tete .fa-exporter+.btn{margin-left:0}

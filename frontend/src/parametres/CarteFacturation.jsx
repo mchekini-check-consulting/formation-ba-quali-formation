@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useToast } from '../components/toastContext'
+import { FenetreExportComptable } from '../sessions/facturation/FenetreExportComptable'
 import { enregistrerFacturation, erreursFacturation, lireFacturation, MESSAGE_ENREGISTRE } from './serviceFacturation'
 
 const FORMES = [['', '—'], ['SARL', 'SARL'], ['SAS', 'SAS'], ['SASU', 'SASU'], ['EURL', 'EURL'], ['EI', 'EI'],
@@ -20,6 +21,7 @@ export function CarteFacturation() {
   const [erreurs, setErreurs] = useState({})
   const [erreur, setErreur] = useState('')
   const [enCours, setEnCours] = useState(false)
+  const [exporter, setExporter] = useState(false) // SCRUM-302 : export comptable de toutes les sessions
   const toast = useToast()
 
   useEffect(() => {
@@ -95,6 +97,15 @@ export function CarteFacturation() {
   )
 
   return (
+    <>
+    <section className="card par-carte fac-export" aria-labelledby="fac-export-titre">
+      <div className="par-carte-tete">
+        <h3 id="fac-export-titre">Export comptable</h3>
+        <p className="par-hint">Factures, avoirs et paiements de toutes vos sessions, en Excel ou CSV.</p>
+      </div>
+      <button type="button" className="btn btn-line" onClick={() => setExporter(true)}>Exporter</button>
+    </section>
+    {exporter && <FenetreExportComptable onFermer={() => setExporter(false)} />}
     <section className="card par-carte">
       {erreur && <p className="par-erreur" role="alert">{erreur}</p>}
       {saisie && (
@@ -156,5 +167,6 @@ export function CarteFacturation() {
         </form>
       )}
     </section>
+    </>
   )
 }

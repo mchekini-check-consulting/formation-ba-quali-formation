@@ -48,7 +48,7 @@ describe('Paramètres : facturation (SCRUM-299)', () => {
     expect(within(carte).getByText('Identité légale, banque, TVA et valeurs par défaut de vos factures.')).toBeTruthy()
     expect(within(carte).getByText(/Saisies une seule fois, ces informations sont reprises sur toutes les factures\./)).toBeTruthy()
     expect(within(carte).getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
-      .toEqual(['Identité légale', 'Banque', 'TVA', 'Valeurs par défaut'])
+      .toEqual(['Export comptable', 'Identité légale', 'Banque', 'TVA', 'Valeurs par défaut']) // SCRUM-302 : export en haut
     expect(within(carte).getByRole('group', { name: 'Affichage des montants' })).toBeTruthy()
     expect(within(carte).getByLabelText('Forme juridique').value).toBe('SAS')
     expect([...within(carte).getByLabelText('Forme juridique').options].map((o) => o.textContent))

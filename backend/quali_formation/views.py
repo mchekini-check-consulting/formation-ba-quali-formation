@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.utils.http import content_disposition_header
 from rest_framework import status
 from rest_framework.decorators import api_view
+from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.response import Response
 
 from quali_formation.annulation_session import annulation_session_service
@@ -43,6 +44,7 @@ from quali_formation.envoi_facture import envoi_facture_service
 from quali_formation.envois import envoi_service
 from quali_formation.envois_automatiques import envoyer_maintenant, renvoyer
 from quali_formation.etat_presence import etat_presence_service
+from quali_formation.export_comptable import export_comptable_service
 from quali_formation.facturation import creation_facture_service, facturation_service
 from quali_formation.facture_pdf import facture_service
 from quali_formation.logging.log_metier import log_metier
@@ -1648,6 +1650,35 @@ def etat_parametres_facturation(request, utilisateur):
     """GET /organisme/facturation/etat/ : {complet} (IBAN, BIC et RCS remplis), pour tout compte du centre (tuile des
     Paramètres ; SCRUM-290 : envoi d'une facture) ; 401 NON_CONNECTE."""
     return Response(parametres_facturation_service.etat(utilisateur))
+
+
+class _NegociationSansFormat(DefaultContentNegotiation):
+    """SCRUM-302 : ?format=xlsx|csv choisit le fichier de l'export, pas la présentation de la réponse : le premier
+    rendu (JSON pour les erreurs) est toujours pris, sans lire ?format."""
+
+    def select_renderer(self, request, renderers, format_suffix=None):
+        return renderers[0], renderers[0].media_type
+
+
+def _sans_format_url(vue):
+    vue.content_negotiation_class = _NegociationSansFormat
+    return vue
+
+
+@api_view(["GET"])
+@_sans_format_url
+@_connexion_requise
+def export_comptable(request, utilisateur):
+    """SCRUM-302 : GET /organisme/export-comptable/?du=AAAA-MM-JJ&au=AAAA-MM-JJ&format=xlsx|csv[&session=<id>] : factures,
+    avoirs et paiements de la période, en Excel ou en .zip de deux CSV ; 400 dates ou format (liste « erreurs »), 401,
+    403 RESERVE_GESTIONNAIRE, 404 session d'un autre centre."""
+    try:
+        export = export_comptable_service.exporter(utilisateur, request.query_params.dict())
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return _fichier_prive(export['contenu'], XLSX_MIME if export['nom'].endswith('.xlsx') else 'application/zip', export['nom'])
 
 
 @api_view(["GET", "PUT"])
