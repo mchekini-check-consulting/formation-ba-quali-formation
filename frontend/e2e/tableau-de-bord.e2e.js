@@ -1,6 +1,7 @@
 // SCRUM-280 : tableau de bord (données d'exemple) : « Bonjour <prénom> », période, graphique, Qualiopi, actions ;
 // rien ne déborde des cartes, ni sur grand écran ni sur ordinateur portable ; cartes et boutons atteignables au clavier.
 // SCRUM-281 : taux de remplissage et de présence calculés par le serveur selon la période
+// SCRUM-300 : chiffre d'affaires HT calculé à partir des factures (nouveau compte : aucune facture)
 import { expect, test } from '@playwright/test'
 import { creerCompteParApi, creerFormationBrouillon, emailUnique } from './outils'
 
@@ -30,8 +31,8 @@ test('tableau de bord : période, graphique, Qualiopi et actions ; rien ne débo
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Bonjour/)
   const cartes = page.getByRole('region', { name: 'Chiffres clés' }).getByRole('article')
   await expect(cartes).toHaveCount(3)
-  await expect(cartes.first()).toContainText('Chiffre d’affaires estimé')
-  await expect(cartes.first()).toContainText('+21 %')
+  // SCRUM-300 : nouveau compte, aucune facture : « — » et « Aucune facture sur la période »
+  await expect(cartes.first()).toHaveText(/—Chiffre d’affaires HTAucune facture sur la période/)
 
   // SCRUM-281 : nouveau compte, aucune session : « — » et « Aucune session sur la période » (RG08)
   await expect(page.getByRole('button', { name: 'Ce mois-ci' })).toHaveAttribute('aria-pressed', 'true')
@@ -57,8 +58,13 @@ test('tableau de bord : période, graphique, Qualiopi et actions ; rien ne débo
   await expect(cartes.nth(1)).toHaveText(/—Taux de remplissageAucune session sur la période/)
   await expect(page.locator('.tdb-provisoire')).toHaveCount(0)
   await page.getByRole('button', { name: 'Cette année' }).click()
-  await expect(cartes.first()).toContainText(/182\s400/)
   await expect(cartes.nth(1)).toContainText('10')
+  await expect(cartes.first()).toHaveText(/—Chiffre d’affaires HTAucune facture sur la période/)
+
+  // SCRUM-300 : courbe du chiffre d'affaires lue sur le serveur : 6 mois, à 0 € sans facture
+  const courbeCa = page.getByRole('img', { name: 'Évolution du chiffre d’affaires' })
+  await expect(courbeCa.locator('.tdb-mois')).toHaveCount(6)
+  await expect(courbeCa.locator('.tdb-valeur').first()).toHaveText('0 k€')
 
   // Graphique : « Nombre de sessions » change la courbe et le titre
   await page.getByRole('button', { name: 'Nombre de sessions' }).click()
@@ -123,6 +129,7 @@ test('le tableau de bord tient sur un seul écran en 1366 × 768, 1900 × 1000 e
     await page.goto('/tableau-de-bord')
     await expect(page.getByRole('region', { name: 'Actions à traiter' }).getByText('Tout est à jour')).toBeVisible()
     await expect(page.getByRole('region', { name: 'Chiffres clés' }).getByRole('article').nth(1)).toHaveAttribute('aria-busy', 'false')
+    await expect(page.locator('.tdb-courbe .tdb-mois')).toHaveCount(6) // SCRUM-300 : courbe lue sur le serveur
     await page.waitForTimeout(300) // le graphique se redessine à la taille de son cadre
     const mesure = await surUnEcran(page)
     expect(mesure, `${largeur} × ${hauteur}`).toMatchObject({ defilementVertical: false, defilementHorizontal: false, coupes: 0 })
