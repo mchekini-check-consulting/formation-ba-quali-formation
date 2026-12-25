@@ -120,7 +120,7 @@ describe('onglet « Facturation » (SCRUM-287)', () => {
     expect(within(ligne('Léa Martin')).getByText('Particulier · CPF')).toBeTruthy()
     // SCRUM-292 : facture envoyée : « Voir la facture » dans le menu ⋯
     fireEvent.click(screen.getByRole('button', { name: 'Autres actions pour la facture de Cap Conseil' }))
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Voir la facture'])
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Voir la facture', 'Annuler par un avoir'])  // SCRUM-293
     expect(actions.onAutresActions).not.toHaveBeenCalled()
   })
 

@@ -112,7 +112,7 @@ describe('encaisser un paiement et relancer (SCRUM-292)', () => {
     const refus = ok({ code: 'MONTANT_TROP_ELEVE', detail: 'x', erreurs: [{ champ: 'date', message: 'La date du paiement ne peut pas être dans le futur.' }] }, 400)
     await ouvrirOnglet({ depart: facture(7, 'EN_RETARD'), paiementRefuse: refus })
     fireEvent.click(screen.getByRole('button', { name: 'Autres actions pour la facture de Atelier Durand SARL' }))
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Voir la facture', 'Enregistrer un paiement'])
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Voir la facture', 'Enregistrer un paiement', 'Annuler par un avoir'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Enregistrer un paiement' }))
     const fenetre = await fenetrePaiement()
     fireEvent.click(within(fenetre).getByRole('button', { name: 'Enregistrer' }))

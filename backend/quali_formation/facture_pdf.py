@@ -131,10 +131,15 @@ def _designation(facture, ligne):
     return SAUT.join(lignes)
 
 
-def _tableau(facture):
+def _montant(valeur, signe=1):
+    """« 1 050,00 € » ; avoir (signe -1) : « −1 050,00 € » (vrai signe moins)."""
+    return montant_fr(valeur * signe if valeur else valeur).replace('-', '−')  # jamais « −0,00 € »
+
+
+def _tableau(facture, signe=1):
     lignes = ''.join(
         f'<tr><td>{_designation(facture, ligne)}</td><td class="n">{_heures(ligne.heures_prevues)}</td>'
-        f'<td class="n"><b>{_heures(ligne.heures_realisees)}</b></td><td class="n">{montant_fr(ligne.montant_ht)}</td></tr>'
+        f'<td class="n"><b>{_heures(ligne.heures_realisees)}</b></td><td class="n">{_montant(ligne.montant_ht, signe)}</td></tr>'
         for ligne in facture.lignes.select_related('apprenant').order_by('id'))
     return ('<table class="lignes"><tr><th style="width:50%">Désignation</th><th class="n" style="width:14%">Durée prévue</th>'
             '<th class="n" style="width:18%">Heures réalisées</th><th class="n" style="width:18%">Montant HT</th></tr>'
@@ -151,17 +156,26 @@ def _tampon(facture):
     return f'<div class="tampon">ACQUITTÉE<br/><span class="petit">{_e(detail)}</span></div>'
 
 
+def _totaux(montants, o, signe=1):
+    """Total HT, TVA (exonérée ou 20 %), Total TTC (« à payer » pour une facture) ; `montants` : facture ou avoir."""
+    tva = 'TVA (exonérée)' if o.exonere_tva else 'TVA (20 %)'
+    ttc = 'Total TTC à payer' if signe > 0 else 'Total TTC'
+    return (f'<table class="totaux"><tr><td>Total HT</td><td class="v">{_montant(montants.total_ht, signe)}</td></tr>'
+            f'<tr><td>{tva}</td><td class="v">{_montant(montants.total_tva, signe)}</td></tr>'
+            f'<tr class="ttc"><td>{ttc}</td><td class="v">{_montant(montants.total_ttc, signe)}</td></tr></table>')
+
+
+def _bas(gauche, totaux):
+    return (f'<table style="margin-top:12pt"><tr><td style="width:55%;padding-right:18pt">{gauche}</td>'
+            f'<td style="width:45%">{totaux}</td></tr></table>')
+
+
 def _reglement_et_totaux(facture, o):
     reglement = f'<b>Règlement</b> par virement avant le {date_fr(echeance(facture))}'
     if o.iban or o.bic:
         reglement += SAUT + ' · '.join(filter(None, (f'IBAN {_e(_iban(o.iban))}' if o.iban else '',
                                                         f'BIC {_e(o.bic)}' if o.bic else '')))
-    tva = 'TVA (exonérée)' if o.exonere_tva else 'TVA (20 %)'
-    totaux = (f'<table class="totaux"><tr><td>Total HT</td><td class="v">{montant_fr(facture.total_ht)}</td></tr>'
-              f'<tr><td>{tva}</td><td class="v">{montant_fr(facture.total_tva)}</td></tr>'
-              f'<tr class="ttc"><td>Total TTC à payer</td><td class="v">{montant_fr(facture.total_ttc)}</td></tr></table>')
-    return (f'<table style="margin-top:12pt"><tr><td style="width:55%;padding-right:18pt">{reglement}{_tampon(facture)}</td>'
-            f'<td style="width:45%">{totaux}</td></tr></table>')
+    return _bas(reglement + _tampon(facture), _totaux(facture, o))
 
 
 def _identite(o):
@@ -187,18 +201,48 @@ def _mentions(facture, o):
     return f'<div class="legal">{paragraphes}<p>{_identite(o)}</p></div>'
 
 
+def _entete(o, titre, meta):
+    """Organisme à gauche ; à droite le titre (FACTURE, AVOIR) et ses lignes (N°, date…)."""
+    lignes = ''.join(f'<tr><td class="cle">{cle}</td><td>{valeur}</td></tr>' for cle, valeur in meta)
+    return (f'<table><tr><td style="width:58%">{_organisme(o)}</td><td style="width:42%">'
+            f'<div class="titre">{titre}</div><table class="meta">{lignes}</table></td></tr></table>')
+
+
+def _milieu(facture, references):
+    return (f'<table style="margin-top:16pt"><tr><td style="width:50%;padding-right:18pt"><div class="lb">Références</div>'
+            f'{references}</td><td style="width:50%"><div class="client"><div class="lb">Facturé à</div>'
+            f'{_client(facture)}</div></td></tr></table>')
+
+
 def html_facture(facture):
     """Le corps HTML du document (sans <html> ni styles : voir apercu_html et pdf_facture)."""
     o = facture.organisme
     numero = _e(facture.numero) if facture.numero else '(brouillon)'
-    entete = (f'<table><tr><td style="width:58%">{_organisme(o)}</td><td style="width:42%">'
-              f'<div class="titre">FACTURE</div><table class="meta"><tr><td class="cle">N°</td><td>{numero}</td></tr>'
-              f'<tr><td class="cle">Date</td><td>{date_fr(date_facture(facture))}</td></tr>'
-              f'<tr><td class="cle">Échéance</td><td>{date_fr(echeance(facture))}</td></tr></table></td></tr></table>')
-    milieu = (f'<table style="margin-top:16pt"><tr><td style="width:50%;padding-right:18pt"><div class="lb">Références</div>'
-              f'{_references(facture)}</td><td style="width:50%"><div class="client"><div class="lb">Facturé à</div>'
-              f'{_client(facture)}</div></td></tr></table>')
-    return entete + milieu + _tableau(facture) + _reglement_et_totaux(facture, o) + _mentions(facture, o)
+    entete = _entete(o, 'FACTURE', (('N°', numero), ('Date', date_fr(date_facture(facture))),
+                                    ('Échéance', date_fr(echeance(facture)))))
+    return entete + _milieu(facture, _references(facture)) + _tableau(facture) + _reglement_et_totaux(facture, o) + _mentions(facture, o)
+
+
+# ---- SCRUM-293 : avoir (annule une facture envoyée) ----
+
+def html_avoir(avoir):
+    """Même modèle que la facture : titre « AVOIR », « Annule la facture … », mêmes lignes et totaux en négatif, motif ;
+    mêmes mentions légales, sans le règlement."""
+    facture = avoir.facture
+    o = facture.organisme
+    annule = f'{_e(facture.numero)} du {date_fr(facture.date_envoi)}'
+    entete = _entete(o, 'AVOIR', (('N°', _e(avoir.numero)), ('Date', date_fr(avoir.date)), ('Annule la facture', annule)))
+    motif = f'<b>Motif :</b> {_e(avoir.get_motif_display())}'
+    return (entete + _milieu(facture, _references(facture)) + _tableau(facture, -1) + _bas(motif, _totaux(avoir, o, -1))
+            + _mentions(facture, o))
+
+
+def nom_fichier_avoir(avoir):
+    return f'Avoir {avoir.numero}.pdf'
+
+
+def pdf_avoir(avoir):
+    return pdf_depuis_html(html_avoir(avoir), titre=nom_fichier_avoir(avoir)[:-4], css=CSS_FACTURE)
 
 
 def apercu_html(facture):

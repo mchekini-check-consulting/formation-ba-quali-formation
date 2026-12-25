@@ -133,3 +133,7 @@
 .fa-solde{color:#16A34A}
 .fa-pied{justify-content:flex-start}
 .fa-pied-espace{flex:1}
+/* SCRUM-293 : actions qui annulent ou suppriment (texte rouge, libellé explicite) ; fenêtre de l'avoir */
+.fa-menu button.fa-danger,.fa-pied .fa-danger{color:#B91C1C}
+.fa-fenetre-avoir{max-width:560px}
+.fa-insecable{white-space:nowrap}

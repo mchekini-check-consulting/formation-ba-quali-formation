@@ -81,7 +81,9 @@ export function actionFacture(f) {
 // ---- SCRUM-288 : fenêtre « Nouvelle facture » ----
 
 // GET /sessions/<id>/factures/preparation/ -> { session, delai_paiement, exonere_tva, opcos, clients }
-export const preparationFacture = (id) => appel(`/sessions/${encodeURIComponent(id)}/factures/preparation/`)
+// SCRUM-293 : `facture` : brouillon à modifier (ses valeurs dans `brouillon`)
+export const preparationFacture = (id, facture = null) => appel(
+  `/sessions/${encodeURIComponent(id)}/factures/preparation/${facture ? `?facture=${encodeURIComponent(facture)}` : ''}`)
 
 // POST /sessions/<id>/factures/ -> la facture créée ; erreur : `champs` = { 'adresse': message, 'lignes.3.heures_realisees': … }
 export async function creerFacture(id, corps) {
@@ -309,3 +311,59 @@ export async function enregistrerPaiement(id, corps) {
 
 // POST /factures/<id>/relancer/ -> { date_relance } (e-mail de rappel avec la facture)
 export const relancerFacture = (id) => appel(`/factures/${encodeURIComponent(id)}/relancer/`, {})
+
+// ---- SCRUM-293 : brouillons et avoirs ----
+
+// DELETE /factures/<id>/ : supprimer un brouillon (ses apprenants redeviennent à facturer)
+export const supprimerBrouillon = (id) => appel(`/factures/${encodeURIComponent(id)}/`, null, 'DELETE')
+
+// PUT /factures/<id>/ : modifier un brouillon (mêmes données que la création) ; erreur : `champs` comme la création
+export async function modifierFacture(id, corps) {
+  let reponse
+  try {
+    reponse = await fetch(`${apiBase()}/factures/${encodeURIComponent(id)}/`, {
+      method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps),
+    })
+  } catch {
+    throw new ErreurSession('RESEAU', 'Le serveur ne répond pas : vérifiez que le backend est lancé.')
+  }
+  const json = await reponse.json().catch(() => null)
+  if (!reponse.ok) {
+    const champs = Object.fromEntries((json?.erreurs || []).map((e) => [e.champ, e.message]))
+    throw new ErreurSession(json?.code || 'SERVEUR', json?.detail || MESSAGE_ERREUR_SERVEUR, champs)
+  }
+  return json
+}
+
+// Fenêtre « Modifier la facture » : les valeurs du brouillon par-dessus les valeurs de départ ; un salarié absent du
+// brouillon est décoché ; un montant différent du prix compte comme modifié à la main
+export function formulaireBrouillon(prep, client, brouillon) {
+  const initial = formulaireInitial(prep, client)
+  const lignes = Object.fromEntries(brouillon.lignes.map((l) => [l.apprenant, l]))
+  return {
+    ...initial, debut: brouillon.date_debut, fin: brouillon.date_fin, duree: Number(brouillon.duree_prevue_heures),
+    prix: brouillon.prix_unitaire_ht, convention: brouillon.numero_convention, financeur: brouillon.financeur, delai: brouillon.delai_paiement,
+    adresse: brouillon.adresse || initial.adresse,
+    lignes: initial.lignes.map((l) => {
+      const b = lignes[l.id]
+      if (!b) return { ...l, coche: false }
+      return { ...l, coche: true, heures: Number(b.heures_realisees), dossier: b.numero_dossier_opco || l.dossier, montant: b.montant_ht,
+        modifie: Number(b.montant_ht) !== Number(brouillon.prix_unitaire_ht) }
+    }),
+  }
+}
+
+// Client du brouillon : dans la liste, sinon un salarié facturé à titre personnel (retrouvé dans son entreprise)
+export function clientDuBrouillon(prep, brouillon) {
+  const cle = `${brouillon.client.type}-${brouillon.client.id}`
+  const client = prep.clients.find((c) => cleClient(c) === cle)
+  if (client) return { client, perso: null }
+  const salarie = prep.clients.flatMap((c) => c.salaries).find((s) => s.id === brouillon.client.id)
+  return { client: salarie ? particulierDe(salarie) : prep.clients[0], perso: salarie || null }
+}
+
+export const MOTIFS_AVOIR = [['ERREUR', 'Erreur sur la facture'], ['CHANGEMENT_PAYEUR', 'Changement de payeur'],
+  ['FORMATION_ANNULEE', 'Formation annulée']]
+
+// POST /factures/<id>/avoir/ { motif } -> { id, numero, facture }
+export const creerAvoir = (id, motif) => appel(`/factures/${encodeURIComponent(id)}/avoir/`, { motif })

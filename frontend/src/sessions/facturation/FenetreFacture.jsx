@@ -30,21 +30,29 @@ function PaiementsRecus({ facture }) {
   )
 }
 
-// Pied selon l'état : Créée : envoyer ; envoyée, en retard ou payée en partie : relancer (échéance passée) et enregistrer un
-// paiement ; payée : télécharger seulement (« Annuler par un avoir » : SCRUM-293)
+// Pied selon l'état : Créée : modifier, supprimer (SCRUM-293) et envoyer ; envoyée, en retard ou payée en partie :
+// relancer (échéance passée), annuler par un avoir (envoyée ou en retard, SCRUM-293) et enregistrer un paiement ; payée :
+// télécharger seulement
 function Pied({ facture, enCours, onTelecharger, actions }) {
-  const { onEnvoyer, onEncaisser, onRelancer } = actions
+  const { onEnvoyer, onEncaisser, onRelancer, onModifier, onSupprimer, onAvoir } = actions
   const ouverte = ['ENVOYEE', 'EN_RETARD', 'PAYEE_PARTIE'].includes(facture.etat)
   const envoyer = facture.etat === 'CREEE' && onEnvoyer
+  const brouillon = facture.etat === 'CREEE'
+  const avoir = ['ENVOYEE', 'EN_RETARD'].includes(facture.etat) && onAvoir
   return (
     <div className="foot fa-pied">
       <button type="button" className={`btn ${envoyer || (ouverte && onEncaisser) ? 'btn-line' : 'btn-primary'}`} disabled={enCours}
               onClick={onTelecharger}>
         <Icone nom="telecharger" taille={16} /> {enCours ? 'Téléchargement…' : 'Télécharger'}
       </button>
+      {brouillon && onModifier && <button type="button" className="btn btn-line" onClick={() => onModifier(facture)}>Modifier</button>}
+      {brouillon && onSupprimer && (
+        <button type="button" className="btn btn-line fa-danger" onClick={() => onSupprimer(facture)}>Supprimer</button>
+      )}
       {ouverte && onRelancer && peutEtreRelancee(facture) && (
         <button type="button" className="btn btn-line" onClick={() => onRelancer(facture)}>🔔 Relancer</button>
       )}
+      {avoir && <button type="button" className="btn btn-line fa-danger" onClick={() => onAvoir(facture)}>Annuler par un avoir</button>}
       <span className="fa-pied-espace" />
       {envoyer && <button type="button" className="btn btn-primary" onClick={() => onEnvoyer(facture)}>✉ Envoyer par e-mail</button>}
       {ouverte && onEncaisser && (
@@ -58,7 +66,7 @@ function Pied({ facture, enCours, onTelecharger, actions }) {
 // L'aperçu est le HTML du serveur, affiché dans une iframe isolée (sandbox : ni script ni accès à la page). Les autres
 // boutons du pied (modifier, avoir) arrivent avec SCRUM-291 et 293. SCRUM-290 : « ✉ Envoyer par e-mail » pour une
 // facture « Créée ». SCRUM-292 : « Paiements reçus », « Relancer » et « Enregistrer un paiement ».
-export function FenetreFacture({ facture: resume, onFermer, onEnvoyer, onEncaisser, onRelancer }) {
+export function FenetreFacture({ facture: resume, onFermer, onEnvoyer, onEncaisser, onRelancer, onModifier, onSupprimer, onAvoir }) {
   const [facture, setFacture] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [enCours, setEnCours] = useState(false)
@@ -100,7 +108,7 @@ export function FenetreFacture({ facture: resume, onFermer, onEnvoyer, onEncaiss
           {facture && <iframe className="fa-document" title={`Aperçu de la ${titreFacture(facture).toLowerCase()}`} sandbox="" srcDoc={facture.apercu_html} />}
         </div>
         {facture && <PaiementsRecus facture={facture} />}
-        <Pied facture={affichee} enCours={enCours} onTelecharger={() => { void telecharger() }} actions={{ onEnvoyer, onEncaisser, onRelancer }} />
+        <Pied facture={affichee} enCours={enCours} onTelecharger={() => { void telecharger() }} actions={{ onEnvoyer, onEncaisser, onRelancer, onModifier, onSupprimer, onAvoir }} />
       </dialog>
     </Modal>
   )
