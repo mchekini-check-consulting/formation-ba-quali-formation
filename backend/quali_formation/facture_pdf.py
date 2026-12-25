@@ -114,7 +114,22 @@ def _client(facture):
     lignes = [f'<b>{_e(facture.client_nom)}</b>', _e(facture.client_adresse)]
     if professionnel(facture) and facture.client_siren:
         lignes.append(f'SIREN {_e(facture.client_siren)}')
+    mention = _mention_subrogation(facture)
+    if mention:
+        lignes.append(f'<i class="petit">{mention}</i>')
     return SAUT.join(filter(None, lignes))
+
+
+def _mention_subrogation(facture):
+    """SCRUM-301 : « pour le compte de » l'entreprise (facture à l'OPCO), ou reste à charge après l'OPCO."""
+    if facture.subrogation:
+        entreprise = facture.pour_le_compte_de.raison_sociale if facture.pour_le_compte_de_id else ''
+        return f'Facture établie pour le compte de {_e(entreprise)} – subrogation de paiement'
+    liee = facture.facture_liee
+    if facture.reste_a_charge and liee is not None:
+        reference = f'facture {_e(liee.numero)}' if liee.numero else 'facture liée'
+        return f'Reste à charge après prise en charge de {_e(liee.client_nom)} ({reference})'
+    return ''
 
 
 def _designation(facture, ligne):

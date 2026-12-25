@@ -6,7 +6,7 @@ import { adresseRubrique } from '../../parametres/rubriques'
 import { clePiece, corpsEnvoi, envoyerFacture, MESSAGES_BLOCAGE, preparerEnvoi } from './serviceFacturationSession'
 
 // « Envoi impossible pour le moment » : un message par blocage (émargement, paramètres) et le bouton qui y mène
-function EnvoiImpossible({ blocages, sessionId, onFermer }) {
+export function EnvoiImpossible({ blocages, sessionId, onFermer }) {
   const naviguer = useNavigate()
   return (
     <>

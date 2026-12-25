@@ -3,13 +3,14 @@ import ErreurChargement from '../../components/ErreurChargement'
 import { useToast } from '../../components/toastContext'
 import Icone from '../../components/Icone'
 import { FenetreAvoir } from './FenetreAvoir'
+import { FenetreDepotPortail } from './FenetreDepotPortail'
 import { FenetreEnvoiFacture } from './FenetreEnvoiFacture'
 import { FenetreFacture } from './FenetreFacture'
 import { FenetreNouvelleFacture } from './FenetreNouvelleFacture'
 import { FenetrePaiement } from './FenetrePaiement'
 import {
-  actionFacture, CARTES, contenuCartes, detailClient, euros, facturationSession, facturesFiltrees, initiales, montantLigne,
-  relancerFacture, statutFacture, supprimerBrouillon,
+  actionFacture, CARTES, contenuCartes, detailClient, euros, facturationSession, facturesFiltrees, initiales, messageCreation,
+  montantLigne, relancerFacture, statutFacture, supprimerBrouillon,
 } from './serviceFacturationSession'
 import './facturation.css'
 
@@ -43,6 +44,9 @@ const MENUS = {
   EN_RETARD: [VOIR, PAYER, AVOIR],
   PAYEE_PARTIE: [VOIR, PAYER],
 }
+// SCRUM-301 : une facture « Créée » adressée à l'OPCO se dépose aussi sur son portail (en tête du menu)
+const DEPOSER = ['deposer', '⇪ Déposer sur le portail de l’OPCO']
+const menuDe = (f) => (f.subrogation && f.etat === 'CREEE' ? [DEPOSER, ...MENUS.CREEE] : MENUS[f.etat])
 
 // « ⋯ » : le menu de l'état de la facture ; sans menu, les actions viendront avec SCRUM-291 et 293 (callback)
 function AutresActions({ facture: f, actions }) {
@@ -54,9 +58,9 @@ function AutresActions({ facture: f, actions }) {
     document.addEventListener('mousedown', dehors)
     return () => document.removeEventListener('mousedown', dehors)
   }, [ouvert])
-  const menu = MENUS[f.etat]
+  const menu = menuDe(f)
   const agir = { voir: actions.onOuvrir, envoyer: actions.onEnvoyer, encaisser: actions.onEncaisser, modifier: actions.onModifier,
-    supprimer: actions.onSupprimer, avoir: actions.onAvoir }
+    supprimer: actions.onSupprimer, avoir: actions.onAvoir, deposer: actions.onDeposer }
   const cliquer = () => (menu ? setOuvert((o) => !o) : actions.onAutresActions?.(f))
   return (
     <span className="fa-autres" ref={zone}>
@@ -121,6 +125,7 @@ export function OngletFacturation({ session, onAutresActions }) {
   const [paiement, setPaiement] = useState(null) // SCRUM-292 : facture qui reçoit un paiement
   const [modification, setModification] = useState(null) // SCRUM-293 : brouillon à modifier
   const [annulation, setAnnulation] = useState(null) // SCRUM-293 : facture à annuler par un avoir
+  const [depot, setDepot] = useState(null) // SCRUM-301 : facture à déposer sur le portail de l'OPCO
   const [version, setVersion] = useState(0)
   const toast = useToast()
 
@@ -132,10 +137,15 @@ export function OngletFacturation({ session, onAutresActions }) {
     return () => { actif = false }
   }, [session.id, version])
 
-  const creee = (_facture, client) => {
+  const creee = (resultat, client) => {
     setCreation(false)
     setVersion((v) => v + 1)
-    toast(`Facture créée pour ${client}`)
+    toast(messageCreation(resultat, client))
+  }
+  const deposee = (resultat) => {
+    toast(`Facture déposée sur le portail de ${depot.client_nom} · ${resultat.numero}`)
+    setDepot(null)
+    setVersion((v) => v + 1)
   }
 
   const envoyer = (facture) => { setOuverte(null); setEnvoi(facture) }
@@ -156,7 +166,8 @@ export function OngletFacturation({ session, onAutresActions }) {
   const modifiee = () => { setModification(null); setVersion((v) => v + 1); toast('Facture modifiée') }
   const annuler = (facture) => { setOuverte(null); setAnnulation(facture) }
   const annulee = (avoir) => {
-    toast(`Avoir ${avoir.numero} créé : la facture ${avoir.facture} est annulée`)
+    toast(avoir.avoirs?.length > 1 ? 'Deux avoirs créés : les deux factures liées sont annulées'
+      : `Avoir ${avoir.numero} créé : la facture ${avoir.facture} est annulée`)
     setAnnulation(null)
     setVersion((v) => v + 1)
   }
@@ -189,7 +200,7 @@ export function OngletFacturation({ session, onAutresActions }) {
   const titreFiltre = CARTES.find((c) => c.cle === filtre)?.titre
   const actions = {
     onOuvrir: setOuverte, onEnvoyer: envoyer, onEncaisser: encaisser, onRelancer: relancer, onModifier: modifier,
-    onSupprimer: (f) => { void supprimer(f) }, onAvoir: annuler, onAutresActions,
+    onSupprimer: (f) => { void supprimer(f) }, onAvoir: annuler, onDeposer: setDepot, onAutresActions,
   }
   return (
     <section className="fa-onglet" aria-labelledby="fa-titre">
@@ -248,6 +259,7 @@ export function OngletFacturation({ session, onAutresActions }) {
         <FenetreAvoir facture={annulation} sessionAnnulee={donnees.session_annulee} onFermer={() => setAnnulation(null)} onCree={annulee} />
       )}
       {paiement && <FenetrePaiement facture={paiement} onFermer={() => setPaiement(null)} onEnregistre={encaisse} />}
+      {depot && <FenetreDepotPortail facture={depot} sessionId={session.id} onFermer={() => setDepot(null)} onDeposee={deposee} />}
       {envoi && <FenetreEnvoiFacture facture={envoi} sessionId={session.id} onFermer={() => setEnvoi(null)} onEnvoyee={envoyee} />}
     </section>
   )

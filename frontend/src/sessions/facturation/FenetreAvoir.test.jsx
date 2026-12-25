@@ -170,7 +170,7 @@ describe('annuler par un avoir (SCRUM-293)', () => {
     fireEvent.change(within(fenetre).getByLabelText('Motif'), { target: { value: 'CHANGEMENT_PAYEUR' } })
     fireEvent.click(within(fenetre).getByRole('button', { name: 'Créer l’avoir' }))
     expect(await screen.findByText('Avoir AV-2026-0001 créé : la facture FAC-2026-0002 est annulée')).toBeTruthy()
-    expect(JSON.parse(fetchMock.mock.calls.find(([u]) => u.endsWith('/avoir/'))[1].body)).toEqual({ motif: 'CHANGEMENT_PAYEUR' })
+    expect(JSON.parse(fetchMock.mock.calls.find(([u]) => u.endsWith('/avoir/'))[1].body)).toEqual({ motif: 'CHANGEMENT_PAYEUR', annuler_liee: false })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(await screen.findByText('Aucune facture pour le moment · cliquez sur « Créer une facture »')).toBeTruthy()
   })

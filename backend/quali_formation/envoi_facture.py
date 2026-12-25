@@ -73,7 +73,13 @@ def _titre(numero):
 
 
 def _adresse(facture):
-    """E-mail du client : entreprise (interlocuteur, sinon l'entreprise), sinon l'apprenant ; '' si aucun."""
+    """E-mail du client : OPCO en subrogation (coordonnées gardées, SCRUM-301), entreprise (interlocuteur, sinon
+    l'entreprise), sinon l'apprenant ; '' si aucun."""
+    if facture.subrogation:
+        from quali_formation.subrogation import (
+            email_opco,  # import ici : il importe la facturation
+        )
+        return email_opco(facture)
     if facture.entreprise_id:
         return email_entreprise(facture.entreprise)
     return (facture.apprenant.email or '').strip() if facture.apprenant_id else ''
@@ -89,6 +95,26 @@ def _objet(facture, numero):
     return f'{_titre(numero)} · Formation {facture.session.formation.intitule} · {qui}'
 
 
+def _nom_opco(facture):
+    """L'OPCO qui prend en charge : la raison sociale de la facture liée à l'OPCO, sinon le financeur."""
+    liee = facture.facture_liee
+    return liee.client_nom if liee is not None and liee.subrogation else facture.financeur
+
+
+def _phrase_financeur(facture):
+    """SCRUM-301 : subrogation (« pour le compte de »), reste à charge, ou remboursement par l'OPCO (SCRUM-290)."""
+    if facture.subrogation:
+        entreprise = facture.pour_le_compte_de.raison_sociale if facture.pour_le_compte_de_id else ''
+        return [(f'Facture établie pour le compte de {entreprise} (subrogation de paiement). Les certificats de réalisation '
+                'et les feuilles d’émargement sont joints.')]
+    if facture.reste_a_charge:
+        return [f'Cette facture correspond au reste à charge, après la prise en charge de {_nom_opco(facture)}.']
+    if facture.type_client == Facture.TypeClient.ENTREPRISE and facture.financeur:
+        return [('Les certificats de réalisation et les feuilles d’émargement sont joints pour votre demande de '
+                f'remboursement auprès de {facture.financeur}.')]
+    return []
+
+
 def _message(facture, numero):
     noms = _noms(facture)
     salaries = ('salariés : ' if len(noms) > 1 else '') + ', '.join(noms)
@@ -97,9 +123,7 @@ def _message(facture, numero):
     lignes = ['Bonjour,', '',
               (f'Veuillez trouver ci-joint la facture {numero} d’un montant de {montant_fr(facture.total_ttc)} pour la '
               f'formation « {facture.session.formation.intitule} » du {date_fr(debut)} au {date_fr(fin)} ({salaries}).')]
-    if facture.type_client == Facture.TypeClient.ENTREPRISE and facture.financeur:
-        lignes.append('Les certificats de réalisation et les feuilles d’émargement sont joints pour votre demande de '
-                      f'remboursement auprès de {facture.financeur}.')
+    lignes += _phrase_financeur(facture)
     lignes += ['', 'Cordialement,', facture.organisme.raison_sociale]
     return '\n'.join(lignes)
 
@@ -198,28 +222,37 @@ class EnvoiFactureService:
             date_envoi_reelle=maintenant)
         element = EnvoiElement.objects.create(envoi=envoi, type=EnvoiElement.Type.FACTURE, reference=str(facture.pk),
                                               nom=nom or _titre(facture.numero))
-        categorie = EnvoiDestinataire.Categorie.ENTREPRISE if facture.entreprise_id else EnvoiDestinataire.Categorie.APPRENANT
+        entreprise = facture.entreprise or facture.pour_le_compte_de  # SCRUM-301 : l'OPCO paie pour l'entreprise
+        categorie = EnvoiDestinataire.Categorie.ENTREPRISE if entreprise else EnvoiDestinataire.Categorie.APPRENANT
         destinataire = EnvoiDestinataire.objects.create(
-            envoi=envoi, categorie=categorie, entreprise=facture.entreprise, apprenant=None if facture.entreprise_id else facture.apprenant,
+            envoi=envoi, categorie=categorie, entreprise=entreprise, apprenant=None if entreprise else facture.apprenant,
             nom=facture.client_nom, email=a, statut=EnvoiDestinataire.Statut.ENVOYE, date_envoi=maintenant)
         DocumentEnvoye.objects.create(envoi=envoi, destinataire=destinataire, element=element, nom=fichier or nom_fichier(facture),
                                       fichier=pdf, date_envoi=maintenant)
+
+    @staticmethod
+    def attribuer(utilisateur, facture_id, **valeurs):
+        """Dans une transaction : numéro définitif (organisme verrouillé), statut Envoyée, date d'envoi, échéance et PDF
+        figé ; `valeurs` : champs en plus (SCRUM-301 : mode et n° de dépôt). Rend (facture, PDF)."""
+        Organisme.objects.select_for_update().filter(pk=utilisateur.organisme_id).first()  # un numéro à la fois
+        facture = _facture_du_centre(utilisateur, facture_id, verrou=True)
+        _bloquer(facture)
+        facture.date_envoi = timezone.localdate()
+        facture.numero = prochain_numero(facture.organisme, facture.date_envoi.year)
+        facture.statut = Facture.Statut.ENVOYEE
+        facture.date_echeance = None
+        facture.date_echeance = echeance(facture)
+        for champ, valeur in valeurs.items():
+            setattr(facture, champ, valeur)
+        facture.save(update_fields=['date_envoi', 'numero', 'statut', 'date_echeance', *valeurs])
+        return facture, bytes(figer_pdf(facture))
 
     def envoyer(self, utilisateur, facture_id, donnees):
         """POST /factures/<id>/envoyer/ : 409 déjà envoyée, 400 blocage ou adresse invalide, 502 e-mail refusé (rien
         n'est enregistré). Rend {numero, date_echeance}."""
         texte, certificats, feuilles, numero_prevu = self._lire(donnees)
         with transaction.atomic():
-            Organisme.objects.select_for_update().filter(pk=utilisateur.organisme_id).first()  # un numéro à la fois
-            facture = _facture_du_centre(utilisateur, facture_id, verrou=True)
-            _bloquer(facture)
-            facture.date_envoi = timezone.localdate()
-            facture.numero = prochain_numero(facture.organisme, facture.date_envoi.year)
-            facture.statut = Facture.Statut.ENVOYEE
-            facture.date_echeance = None
-            facture.date_echeance = echeance(facture)
-            facture.save(update_fields=['date_envoi', 'numero', 'statut', 'date_echeance'])
-            pdf = bytes(figer_pdf(facture))
+            facture, pdf = self.attribuer(utilisateur, facture_id)
             if numero_prevu and numero_prevu != facture.numero:  # un autre envoi a pris le numéro prévu entre-temps
                 texte = {k: v.replace(numero_prevu, facture.numero) for k, v in texte.items()}
             self._expedier(facture.organisme, texte['a'], texte['objet'], texte['message'],

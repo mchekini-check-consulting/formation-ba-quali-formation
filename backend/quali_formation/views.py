@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from quali_formation.annulation_session import annulation_session_service
 from quali_formation.arrivee_apprenant import arrivee_apprenant_service
 from quali_formation.avoirs import avoir_service
+from quali_formation.depot_portail import depot_portail_service
 from quali_formation.destinataires_envoi import destinataires_envoi_service
 from quali_formation.documents_formation import document_formation_service
 from quali_formation.documents_session import document_session_service
@@ -1544,6 +1545,35 @@ def envoyer_facture(request, utilisateur, pk):
         return _formulaire_invalide(e)
     except ErreurMetier as e:
         return _erreur(e)
+
+
+# ---- Déposer une facture sur le portail de l'OPCO (SCRUM-301) ----
+
+@api_view(["GET", "POST"])
+@_connexion_requise
+def depot_facture(request, utilisateur, pk):
+    """GET /factures/<id>/depot/ : fenêtre « Déposer sur le portail » (blocages, numéro prévu, pièces à télécharger) ;
+    POST {numero_depot} : {numero, date_echeance, numero_depot}, sans e-mail ; 400 ENVOI_BLOQUE, 401, 404, 409."""
+    try:
+        if request.method == "GET":
+            return Response(depot_portail_service.preparer(utilisateur, pk))
+        return Response(depot_portail_service.deposer(utilisateur, pk, request.data))
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def certificat_depot(request, utilisateur, pk, apprenant):
+    """GET /factures/<id>/depot/certificats/<apprenant>/ : certificat de réalisation d'un salarié de la facture, à
+    télécharger ; 401, 404, 409 si la facture a déjà été envoyée."""
+    try:
+        contenu, nom = depot_portail_service.certificat(utilisateur, pk, apprenant)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return _fichier_prive(contenu, PDF_MIME, nom)
 
 
 # ---- Encaisser un paiement et relancer (SCRUM-292) ----

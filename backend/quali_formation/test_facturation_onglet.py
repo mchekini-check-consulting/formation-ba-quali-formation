@@ -122,7 +122,8 @@ class FacturationTests(TestCase):
             'salaries': ['Léa Martin', 'Paul Durand'], 'montant_ht': '2400.00', 'montant_ttc': '2400.00',
             'reste_ttc': '2400.00', 'etat': 'ENVOYEE', 'date_envoi': '2026-12-10',
             'date_echeance': (timezone.localdate() + timedelta(days=30)).isoformat(), 'date_dernier_paiement': None,
-            'date_relance': None}])
+            'date_relance': None, 'subrogation': False, 'reste_a_charge': False, 'pour_le_compte_de': '',  # SCRUM-301
+            'facture_liee': None}])
 
     def test_plusieurs_factures_retard_paiement_partiel_payee_et_creee(self):
         hier = timezone.localdate() - timedelta(days=1)
