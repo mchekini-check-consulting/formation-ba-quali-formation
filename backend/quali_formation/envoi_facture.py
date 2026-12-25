@@ -72,9 +72,22 @@ def _titre(numero):
     return f'Facture {numero}'
 
 
+# SCRUM-291 : France Travail et CPF : pas d'e-mail, la facture se dépose (ou se déclare) sur le site du financeur
+DEPOT_SEUL = {Facture.TypeClient.FRANCE_TRAVAIL: 'Cette facture se dépose sur Chorus Pro.',
+              Facture.TypeClient.CPF: 'Cette facture se déclare sur EDOF.'}
+
+
+def refuser_e_mail(facture):
+    """409 DEPOT_SEUL pour une facture France Travail ou CPF (envoi ou relance par e-mail)."""
+    if facture.type_client in DEPOT_SEUL:
+        raise ErreurMetier('DEPOT_SEUL', DEPOT_SEUL[facture.type_client], 409)
+
+
 def _adresse(facture):
     """E-mail du client : OPCO en subrogation (coordonnées gardées, SCRUM-301), entreprise (interlocuteur, sinon
-    l'entreprise), sinon l'apprenant ; '' si aucun."""
+    l'entreprise), sinon l'apprenant ; '' si aucun (France Travail et CPF : pas d'e-mail, SCRUM-291)."""
+    if facture.type_client in DEPOT_SEUL:
+        return ''
     if facture.subrogation:
         from quali_formation.subrogation import (
             email_opco,  # import ici : il importe la facturation
@@ -156,6 +169,7 @@ class EnvoiFactureService:
     def preparer(self, utilisateur, facture_id):
         """GET /factures/<id>/envoi/ : blocages, numéro prévu (indicatif), À, objet, message et pièces jointes."""
         facture = _facture_du_centre(utilisateur, facture_id)
+        refuser_e_mail(facture)
         numero = prochain_numero(facture.organisme, timezone.localdate().year)
         feuilles = _feuilles_cloturees(facture.session)
         pieces = [{'type': 'FACTURE', 'nom': f'{_titre(numero)}.pdf', 'obligatoire': True}]
@@ -250,6 +264,7 @@ class EnvoiFactureService:
     def envoyer(self, utilisateur, facture_id, donnees):
         """POST /factures/<id>/envoyer/ : 409 déjà envoyée, 400 blocage ou adresse invalide, 502 e-mail refusé (rien
         n'est enregistré). Rend {numero, date_echeance}."""
+        refuser_e_mail(_facture_du_centre(utilisateur, facture_id))
         texte, certificats, feuilles, numero_prevu = self._lire(donnees)
         with transaction.atomic():
             facture, pdf = self.attribuer(utilisateur, facture_id)

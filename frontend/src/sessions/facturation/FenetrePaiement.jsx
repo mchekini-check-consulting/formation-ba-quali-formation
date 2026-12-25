@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Modal } from '../../components/Modal'
 import {
-  aujourdhuiIso, enregistrerPaiement, euros, messagePaiement, MOYENS, nombre, titreFacture,
+  aujourdhuiIso, enregistrerPaiement, euros, messagePaiement, MOYENS, moyenParDefaut, nombre, titreFacture,
 } from './serviceFacturationSession'
 
 // SCRUM-292 : fenêtre « Enregistrer un paiement » : rappel de la facture et du reste à payer ; montant (pré-rempli avec
@@ -10,7 +10,7 @@ import {
 export function FenetrePaiement({ facture, onFermer, onEnregistre }) {
   const reste = Number(facture.reste_ttc)
   const recu = Number(facture.montant_ttc) - reste
-  const [saisie, setSaisie] = useState({ montant: String(reste.toFixed(2)), date: aujourdhuiIso(), moyen: 'VIREMENT', reference: '' })
+  const [saisie, setSaisie] = useState({ montant: String(reste.toFixed(2)), date: aujourdhuiIso(), moyen: moyenParDefaut(facture), reference: '' })
   const [erreurs, setErreurs] = useState({})
   const [erreur, setErreur] = useState('')
   const [enCours, setEnCours] = useState(false)

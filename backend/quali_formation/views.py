@@ -1576,6 +1576,18 @@ def certificat_depot(request, utilisateur, pk, apprenant):
     return _fichier_prive(contenu, PDF_MIME, nom)
 
 
+@api_view(["GET"])
+@_connexion_requise
+def presences_depot(request, utilisateur, pk):
+    """GET /factures/<id>/depot/presences/ (SCRUM-291) : états de présence signés par l'apprenant, à déposer sur
+    Chorus Pro ; 401, 404, 409."""
+    try:
+        contenu, nom = depot_portail_service.presences(utilisateur, pk)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return _fichier_prive(contenu, PDF_MIME, nom)
+
+
 # ---- Encaisser un paiement et relancer (SCRUM-292) ----
 
 @api_view(["POST"])

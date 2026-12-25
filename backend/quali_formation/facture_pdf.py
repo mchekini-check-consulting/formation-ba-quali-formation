@@ -101,7 +101,11 @@ def _organisme(o):
 def _references(facture):
     """Convention (ou contrat d'un particulier) et bon de commande = n° de dossier OPCO (tous, pour une facture groupée)."""
     lignes = []
-    if facture.numero_convention:
+    if facture.numero_engagement:  # SCRUM-291 : France Travail
+        lignes.append(f'N° d’engagement {_e(facture.numero_engagement)}')
+    elif facture.numero_dossier_cpf:  # SCRUM-291 : CPF
+        lignes.append(f'Dossier CPF {_e(facture.numero_dossier_cpf)}')
+    elif facture.numero_convention:
         nature = 'Convention' if professionnel(facture) else 'Contrat'
         lignes.append(f'{nature} {_e(facture.numero_convention)}')
     dossiers = list(dict.fromkeys(ligne.numero_dossier_opco for ligne in facture.lignes.all() if ligne.numero_dossier_opco))
@@ -207,7 +211,7 @@ def _identite(o):
 
 def _mentions(facture, o):
     penalites = f'En cas de retard de paiement, pénalités égales à {o.penalites_retard or "3 fois le taux d’intérêt légal"}'
-    if professionnel(facture):
+    if professionnel(facture) and facture.type_client != Facture.TypeClient.FRANCE_TRAVAIL:  # SCRUM-291 : organisme public
         penalites += f' et indemnité forfaitaire pour frais de recouvrement de {nombre_fr(o.indemnite_recouvrement)} €'
     mentions = ['Exonération de TVA, article 261-4-4° a du CGI.' if o.exonere_tva else '',
                 'Prestation de services. Escompte pour paiement anticipé : néant.', f'{penalites}.',

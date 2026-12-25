@@ -3,6 +3,10 @@
 import { apiBase } from '../../api'
 import { appel, dateFr, ErreurSession, MESSAGE_ERREUR_SERVEUR } from '../serviceApi'
 
+const SANS_REPONSE = 'Le serveur ne répond pas : vérifiez que le backend est lancé.'
+// SCRUM-291 : particulier financé par France Travail (facture déposée sur Chorus Pro)
+export const FRANCE_TRAVAIL = 'FRANCE_TRAVAIL'
+
 // GET /sessions/<id>/facturation/ -> { affichage_montants, exonere_tva, session_annulee, a_facturer, en_attente,
 // encaisse, factures }
 export const facturationSession = (id) => appel(`/sessions/${encodeURIComponent(id)}/facturation/`)
@@ -62,11 +66,37 @@ export function montantLigne(f, affichage) {
   return euros(affichage === 'HT' ? f.montant_ht : f.montant_ttc)
 }
 
+// ---- SCRUM-291 : France Travail (Chorus Pro) et CPF (EDOF) : pas d'e-mail, dépôt sur le site du financeur ----
+
+export const depotSeul = (f) => [FRANCE_TRAVAIL, 'CPF'].includes(f.type_client)
+const A_DEPOSER = { FRANCE_TRAVAIL: 'à déposer sur Chorus Pro', CPF: 'à déclarer sur EDOF' }
+const DEPOSEE = { CHORUS_PRO: 'déposée sur Chorus Pro le', EDOF: 'déclarée sur EDOF le' }
+
+// Première action d'une facture « Créée » (menu ⋯ et pied de sa fenêtre) : déposer, déclarer ou envoyer par e-mail
+export function actionEnvoi(f) {
+  if (f.type_client === FRANCE_TRAVAIL) return ['deposer', '⇪ Déposer sur Chorus Pro']
+  if (f.type_client === 'CPF') return ['deposer', '✓ Déclarer la réalisation sur EDOF']
+  return ['envoyer', '✉ Envoyer par e-mail']
+}
+
+// Moyen proposé dans « Enregistrer un paiement »
+export const moyenParDefaut = (f) => ({ FRANCE_TRAVAIL: FRANCE_TRAVAIL, CPF: 'CPF' }[f.type_client] || 'VIREMENT')
+
+// Toast après le dépôt : Chorus Pro, EDOF ou portail de l'OPCO (SCRUM-301)
+export function messageDepot(f, numero) {
+  if (f.type_client === FRANCE_TRAVAIL) return `Facture ${numero} déposée sur Chorus Pro`
+  if (f.type_client === 'CPF') return `Réalisation déclarée sur EDOF · facture ${numero}`
+  return `Facture déposée sur le portail de ${f.client_nom} · ${numero}`
+}
+
+// Envoyée : « déposée sur Chorus Pro le … · » (ou « déclarée sur EDOF le … · ») devant l'échéance
+const depot = (f) => (DEPOSEE[f.mode_envoi] ? `${DEPOSEE[f.mode_envoi]} ${dateFr(f.date_envoi)} · ` : '')
+
 // Statut : libellé et précision (date ou reste), puis « relancée le … » s'il y a eu une relance
 export function statutFacture(f) {
   const statuts = {
-    CREEE: ['Créée', 'pas encore envoyée'],
-    ENVOYEE: ['Envoyée', `échéance ${dateFr(f.date_echeance)}`],
+    CREEE: ['Créée', A_DEPOSER[f.type_client] || 'pas encore envoyée'],
+    ENVOYEE: ['Envoyée', `${depot(f)}échéance ${dateFr(f.date_echeance)}`],
     EN_RETARD: ['En retard', `échue le ${dateFr(f.date_echeance)}`],
     PAYEE_PARTIE: ['Payée en partie', `reste ${euros(f.reste_ttc)}`],
     PAYEE: ['Payée', `le ${dateFr(f.date_dernier_paiement)}`],
@@ -79,7 +109,8 @@ export function statutFacture(f) {
 export function actionFacture(f) {
   const client = f.client_nom
   if (f.etat === 'CREEE') return { texte: 'Créée', ton: 'ardoise', action: 'ouvrir', label: `Créée : ouvrir la facture de ${client}` }
-  if (f.etat === 'EN_RETARD') return { texte: '🔔 Relancer', ton: 'rouge', action: 'relancer', label: `Relancer la facture de ${client}` }
+  // SCRUM-291 : France Travail et CPF ne se relancent pas par e-mail : « € Encaisser »
+  if (f.etat === 'EN_RETARD' && !depotSeul(f)) return { texte: '🔔 Relancer', ton: 'rouge', action: 'relancer', label: `Relancer la facture de ${client}` }
   if (f.etat === 'PAYEE') return { texte: '✓ Payée', ton: 'vert', action: 'ouvrir', label: `Payée : ouvrir la facture de ${client}` }
   // SCRUM-292 : payée en partie : « Encaisser le reste »
   if (f.etat === 'PAYEE_PARTIE') return { texte: '€ Encaisser le reste', ton: 'petrole', action: 'encaisser', label: `Encaisser le reste de la facture de ${client}` }
@@ -101,7 +132,7 @@ export async function creerFacture(id, corps) {
       method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps),
     })
   } catch {
-    throw new ErreurSession('RESEAU', 'Le serveur ne répond pas : vérifiez que le backend est lancé.')
+    throw new ErreurSession('RESEAU', SANS_REPONSE)
   }
   const json = await reponse.json().catch(() => null)
   if (!reponse.ok) {
@@ -142,6 +173,9 @@ export function formulaireInitial(prep, client) {
     adresse: { adresse: salarie.adresse || '', code_postal: salarie.code_postal || '', ville: salarie.ville || '' },
     // SCRUM-301 : qui paie (l'entreprise par défaut) et coordonnées gardées de son OPCO
     qui: 'ENTREPRISE', opco: { ...OPCO_VIDE, ...client.coordonnees_opco },
+    // SCRUM-291 : financement d'un particulier et structure France Travail gardée
+    financement: 'PERSONNEL', structure: { raison_sociale: '', siret: '', ...client.structure_france_travail },
+    engagement: '', dossierCpf: '',
     lignes: client.salaries.map((s) => ({
       id: s.id, nom: s.nom, heures: Number(s.heures_realisees), dossier: s.numero_dossier_opco, montant: prix, modifie: false,
       coche: client.type !== 'ENTREPRISE' || !client.financeur || Boolean(s.numero_dossier_opco), pec: null,
@@ -213,10 +247,25 @@ export function dateEcheance(delai, aujourdhui = new Date()) {
   return jour.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
 }
 
-// Contrôles avant l'envoi : adresse d'un particulier, au moins une ligne
-export function erreursFormulaire(form, entreprise) {
+// SCRUM-291 : France Travail : structure et SIRET (14 chiffres), n° d'engagement de 12 caractères au moins ; CPF : n° de dossier
+export const ENGAGEMENT_COURT = 'Le n° de convention France Travail doit faire au moins 12 caractères.'
+export const STRUCTURE_INCOMPLETE = 'Complétez la structure France Travail et son SIRET.'
+export const DOSSIER_CPF = 'Indiquez le n° de dossier CPF.'
+const sansEspaces = (texte) => texte.replaceAll(/\s/g, '')
+function erreursFinancement(form) {
+  if (form.financement === 'CPF') return form.dossierCpf.trim() ? {} : { numero_dossier_cpf: DOSSIER_CPF }
+  if (form.financement !== FRANCE_TRAVAIL) return {}
   const erreurs = {}
-  if (!entreprise && !(form.adresse.adresse.trim() && form.adresse.code_postal.trim() && form.adresse.ville.trim())) {
+  if (!form.structure.raison_sociale.trim() || !/^\d{14}$/.test(sansEspaces(form.structure.siret))) erreurs.structure = STRUCTURE_INCOMPLETE
+  if (sansEspaces(form.engagement).length < 12) erreurs.numero_engagement = ENGAGEMENT_COURT
+  return erreurs
+}
+
+// Contrôles avant l'envoi : adresse d'un particulier (paiement personnel), financement, au moins une ligne
+export function erreursFormulaire(form, entreprise) {
+  const erreurs = entreprise ? {} : erreursFinancement(form)
+  const personnel = !entreprise && form.financement === 'PERSONNEL'
+  if (personnel && !(form.adresse.adresse.trim() && form.adresse.code_postal.trim() && form.adresse.ville.trim())) {
     erreurs.adresse = 'Indiquez l’adresse de l’apprenant : elle est obligatoire sur la facture.'
   }
   if (lignesFacturees(form, entreprise).length === 0) erreurs.lignes = 'Cochez au moins un salarié.'
@@ -233,6 +282,12 @@ export function corpsFacture(client, form) {
     financeur: entreprise ? form.financeur : '', delai_paiement: form.delai,
     adresse: entreprise ? null : form.adresse,
     qui_paie: opco ? 'OPCO' : 'ENTREPRISE',
+    ...(!entreprise && {
+      financement: form.financement, numero_engagement: form.financement === FRANCE_TRAVAIL ? form.engagement.trim() : '',
+      numero_dossier_cpf: form.financement === 'CPF' ? form.dossierCpf.trim() : '',
+      structure: form.financement === FRANCE_TRAVAIL
+        ? { raison_sociale: form.structure.raison_sociale.trim(), siret: form.structure.siret.trim() } : null,
+    }),
     ...(opco && { opco: Object.fromEntries(Object.entries(form.opco).map(([k, v]) => [k, v.trim()])) }),
     lignes: lignesFacturees(form, entreprise).map((l) => ({
       apprenant: l.id, heures_realisees: String(l.heures), numero_dossier_opco: entreprise ? l.dossier.trim() : '',
@@ -265,7 +320,7 @@ async function telecharger(url, nom, messageErreur) {
   try {
     reponse = await fetch(url, { credentials: 'include' })
   } catch {
-    throw new ErreurSession('RESEAU', 'Le serveur ne répond pas : vérifiez que le backend est lancé.')
+    throw new ErreurSession('RESEAU', SANS_REPONSE)
   }
   if (!reponse.ok) {
     const json = await reponse.json().catch(() => null)
@@ -301,7 +356,7 @@ export async function envoyerFacture(id, corps) {
       method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps),
     })
   } catch {
-    throw new ErreurSession('RESEAU', 'Le serveur ne répond pas : vérifiez que le backend est lancé.')
+    throw new ErreurSession('RESEAU', SANS_REPONSE)
   }
   const json = await reponse.json().catch(() => null)
   if (!reponse.ok) {
@@ -325,7 +380,7 @@ export const clePiece = (p) => (p.type === 'CERTIFICAT' ? `CERTIFICAT-${p.appren
 // ---- SCRUM-292 : encaisser un paiement et relancer ----
 
 export const MOYENS = [['VIREMENT', 'Virement'], ['CHEQUE', 'Chèque'], ['CARTE', 'Carte bancaire'], ['CPF', 'CPF (Caisse des Dépôts)'],
-  ['FRANCE_TRAVAIL', 'France Travail'], ['OPCO', 'OPCO'], ['ESPECES', 'Espèces']]
+  [FRANCE_TRAVAIL, 'France Travail'], ['OPCO', 'OPCO'], ['ESPECES', 'Espèces']]
 
 // Date du jour (heure du poste) au format AAAA-MM-JJ
 export function aujourdhuiIso(jour = new Date()) {
@@ -356,7 +411,7 @@ export async function enregistrerPaiement(id, corps) {
       method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps),
     })
   } catch {
-    throw new ErreurSession('RESEAU', 'Le serveur ne répond pas : vérifiez que le backend est lancé.')
+    throw new ErreurSession('RESEAU', SANS_REPONSE)
   }
   const json = await reponse.json().catch(() => null)
   if (!reponse.ok) {
@@ -382,7 +437,7 @@ export async function modifierFacture(id, corps) {
       method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps),
     })
   } catch {
-    throw new ErreurSession('RESEAU', 'Le serveur ne répond pas : vérifiez que le backend est lancé.')
+    throw new ErreurSession('RESEAU', SANS_REPONSE)
   }
   const json = await reponse.json().catch(() => null)
   if (!reponse.ok) {
@@ -402,6 +457,8 @@ export function formulaireBrouillon(prep, client, brouillon) {
     prix: brouillon.prix_unitaire_ht, convention: brouillon.numero_convention, financeur: brouillon.financeur, delai: brouillon.delai_paiement,
     adresse: brouillon.adresse || initial.adresse,
     qui: brouillon.qui_paie === 'OPCO' ? 'OPCO' : 'ENTREPRISE', opco: { ...initial.opco, ...brouillon.opco },
+    financement: brouillon.financement || 'PERSONNEL', structure: brouillon.structure || initial.structure,
+    engagement: brouillon.numero_engagement || '', dossierCpf: brouillon.numero_dossier_cpf || '',
     lignes: initial.lignes.map((l) => {
       const b = lignes[l.id]
       if (!b) return { ...l, coche: false }

@@ -9,7 +9,8 @@ import { FenetreFacture } from './FenetreFacture'
 import { FenetreNouvelleFacture } from './FenetreNouvelleFacture'
 import { FenetrePaiement } from './FenetrePaiement'
 import {
-  actionFacture, CARTES, contenuCartes, detailClient, euros, facturationSession, facturesFiltrees, initiales, messageCreation,
+  actionEnvoi, actionFacture, CARTES, contenuCartes, depotSeul, detailClient, euros, facturationSession, facturesFiltrees, initiales,
+  messageCreation, messageDepot,
   montantLigne, relancerFacture, statutFacture, supprimerBrouillon,
 } from './serviceFacturationSession'
 import './facturation.css'
@@ -46,7 +47,12 @@ const MENUS = {
 }
 // SCRUM-301 : une facture « Créée » adressée à l'OPCO se dépose aussi sur son portail (en tête du menu)
 const DEPOSER = ['deposer', '⇪ Déposer sur le portail de l’OPCO']
-const menuDe = (f) => (f.subrogation && f.etat === 'CREEE' ? [DEPOSER, ...MENUS.CREEE] : MENUS[f.etat])
+// SCRUM-291 : France Travail et CPF : « Déposer sur Chorus Pro » / « Déclarer la réalisation sur EDOF » à la place de l'e-mail
+function menuDe(f) {
+  if (f.etat !== 'CREEE') return MENUS[f.etat]
+  if (depotSeul(f)) return [actionEnvoi(f), ...MENUS.CREEE.slice(1)]
+  return f.subrogation ? [DEPOSER, ...MENUS.CREEE] : MENUS.CREEE
+}
 
 // « ⋯ » : le menu de l'état de la facture ; sans menu, les actions viendront avec SCRUM-291 et 293 (callback)
 function AutresActions({ facture: f, actions }) {
@@ -143,7 +149,7 @@ export function OngletFacturation({ session, onAutresActions }) {
     toast(messageCreation(resultat, client))
   }
   const deposee = (resultat) => {
-    toast(`Facture déposée sur le portail de ${depot.client_nom} · ${resultat.numero}`)
+    toast(messageDepot(depot, resultat.numero))
     setDepot(null)
     setVersion((v) => v + 1)
   }
@@ -250,7 +256,8 @@ export function OngletFacturation({ session, onAutresActions }) {
       {ouverte && (
         <FenetreFacture facture={ouverte} onFermer={() => setOuverte(null)} onEnvoyer={envoyer} onEncaisser={encaisser}
                         onRelancer={(f) => { setOuverte(null); void relancer(f) }} onModifier={modifier}
-                        onSupprimer={(f) => { void supprimer(f) }} onAvoir={annuler} />
+                        onSupprimer={(f) => { void supprimer(f) }} onAvoir={annuler}
+                        onDeposer={(f) => { setOuverte(null); setDepot(f) }} />
       )}
       {modification && (
         <FenetreNouvelleFacture sessionId={session.id} brouillon={modification} onFermer={() => setModification(null)} onCreee={modifiee} />

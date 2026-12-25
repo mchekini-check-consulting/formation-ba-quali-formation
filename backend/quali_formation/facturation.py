@@ -21,6 +21,7 @@ from quali_formation.models import (
     LigneFacture,
     ModificationFacture,
     Organisme,
+    StructureFranceTravail,
     TypeModele,
 )
 from quali_formation.parametres_facturation import facturation_complete
@@ -136,7 +137,7 @@ def resume_facture(facture, aujourd_hui):
 def _liens(facture, aujourd_hui):
     """SCRUM-301 : subrogation (« pour » l'entreprise), reste à charge et facture liée, pour la liste."""
     liee = facture.facture_liee
-    return {'subrogation': facture.subrogation, 'reste_a_charge': facture.reste_a_charge,
+    return {'subrogation': facture.subrogation, 'reste_a_charge': facture.reste_a_charge, 'mode_envoi': facture.mode_envoi,
             'pour_le_compte_de': facture.pour_le_compte_de.raison_sociale if facture.pour_le_compte_de_id else '',
             'facture_liee': {'id': liee.pk, 'numero': liee.numero or None, 'client_nom': liee.client_nom,
                              'etat': 'ANNULEE' if liee.statut == Facture.Statut.ANNULEE else etat_facture(liee, aujourd_hui)}
@@ -293,6 +294,29 @@ def _texte_saisi(donnees, champ):
     return valeur.strip() if isinstance(valeur, str) else ''
 
 
+# SCRUM-291 : financement d'un particulier (paiement personnel, France Travail sur Chorus Pro, CPF sur EDOF)
+PERSONNEL, FRANCE_TRAVAIL, CPF = 'PERSONNEL', 'FRANCE_TRAVAIL', 'CPF'
+CAISSE_DES_DEPOTS = 'Caisse des Dépôts (Mon Compte Formation)'
+STRUCTURE_FRANCE_TRAVAIL = 'Complétez la structure France Travail et son SIRET.'
+FINANCEURS_PUBLICS = (Facture.TypeClient.FRANCE_TRAVAIL, Facture.TypeClient.CPF)
+
+
+def type_demande(facture):
+    """Type du client tel que la fenêtre le choisit : un particulier financé par France Travail ou le CPF reste un
+    « particulier » (SCRUM-291)."""
+    return Facture.TypeClient.PARTICULIER if facture.type_client in FINANCEURS_PUBLICS else facture.type_client
+
+
+def financement(facture):
+    return {Facture.TypeClient.FRANCE_TRAVAIL: FRANCE_TRAVAIL, Facture.TypeClient.CPF: CPF}.get(facture.type_client, PERSONNEL)
+
+
+def structure_france_travail(organisme):
+    """{raison_sociale, siret} gardés pour le centre (vides la première fois)."""
+    structure = StructureFranceTravail.objects.filter(organisme=organisme).first()
+    return {'raison_sociale': structure.raison_sociale if structure else '', 'siret': structure.siret if structure else ''}
+
+
 class CreationFacture:
     """Une demande de création : lecture des données, contrôles (une erreur par champ), puis enregistrement."""
 
@@ -305,6 +329,7 @@ class CreationFacture:
         self.type_client, self.client_id = client.get('type'), client.get('id')
         self.entreprise = self.apprenant = None
         self.financeur = ''
+        self.financement = PERSONNEL  # SCRUM-291
         self.lignes = []
 
     def erreur(self, champ, code, message):
@@ -319,6 +344,9 @@ class CreationFacture:
                 self.erreur('financeur', 'CHOIX_INVALIDE', 'Choisissez un OPCO de la liste.')
         elif self.type_client == Facture.TypeClient.PARTICULIER:
             self.apprenant = self.session.apprenants.filter(pk=self.client_id).first()
+            self.financement = self.donnees.get('financement') or PERSONNEL
+            if self.financement not in (PERSONNEL, FRANCE_TRAVAIL, CPF):
+                self.erreur('financement', 'CHOIX_INVALIDE', 'Choisissez un financement de la liste.')
         if not (self.entreprise or self.apprenant):
             self.erreur('client', 'CLIENT_INTROUVABLE', 'Choisissez un client de la liste.')
         elif self.brouillon is not None and self._autre_client():
@@ -327,7 +355,7 @@ class CreationFacture:
     def _autre_client(self):
         b = self.brouillon
         client_id = b.entreprise_id if b.type_client == Facture.TypeClient.ENTREPRISE else b.apprenant_id
-        return self.type_client != b.type_client or self.client_id != client_id
+        return self.type_client != type_demande(b) or self.client_id != client_id
 
     def _montants(self):
         """Durée et prix de la fenêtre : des nombres ≥ 0."""
@@ -352,8 +380,26 @@ class CreationFacture:
         self.adresse = {'adresse': _texte_saisi(adresse, 'adresse')[:255],
                         'code_postal': _texte_saisi(adresse, 'code_postal')[:10],
                         'ville': _texte_saisi(adresse, 'ville')[:255]}
-        if self.apprenant and not all(self.adresse.values()):
+        if self.apprenant and self.financement == PERSONNEL and not all(self.adresse.values()):
             self.erreur('adresse', 'ADRESSE_OBLIGATOIRE', ADRESSE_OBLIGATOIRE)
+
+    def _financeur_public(self):
+        """SCRUM-291 : France Travail : structure (raison sociale, SIRET de 14 chiffres) et n° d'engagement d'au moins
+        12 caractères (sinon Chorus Pro rejette la facture) ; CPF : n° de dossier."""
+        d = self.donnees
+        brute = d.get('structure') if isinstance(d.get('structure'), dict) else {}
+        self.structure = {'raison_sociale': _texte_saisi(brute, 'raison_sociale')[:255],
+                          'siret': re.sub(r'\s', '', _texte_saisi(brute, 'siret'))}
+        self.numero_engagement = _texte_saisi(d, 'numero_engagement')[:50] if self.financement == FRANCE_TRAVAIL else ''
+        self.numero_dossier_cpf = _texte_saisi(d, 'numero_dossier_cpf')[:50] if self.financement == CPF else ''
+        if self.financement == FRANCE_TRAVAIL:
+            if not (self.structure['raison_sociale'] and re.fullmatch(r'\d{14}', self.structure['siret'])):
+                self.erreur('structure', 'STRUCTURE_FRANCE_TRAVAIL', STRUCTURE_FRANCE_TRAVAIL)
+            if len(re.sub(r'\s', '', self.numero_engagement)) < 12:
+                self.erreur('numero_engagement', 'ENGAGEMENT_TROP_COURT',
+                            'Le n° de convention France Travail doit faire au moins 12 caractères.')
+        if self.financement == CPF and not self.numero_dossier_cpf:
+            self.erreur('numero_dossier_cpf', 'DOSSIER_CPF_REQUIS', 'Indiquez le n° de dossier CPF.')
 
     def _peut_facturer(self, apprenant, deja):
         """L'apprenant est de la session, sans facture, et c'est bien un salarié de l'entreprise (ou le particulier)."""
@@ -397,6 +443,7 @@ class CreationFacture:
         self._entete()
         if self.entreprise or self.apprenant:
             self._lignes()
+        self._financeur_public()
 
     def verifier(self):
         if self.session.statut == self.session.Statut.ANNULEE:
@@ -412,6 +459,12 @@ class CreationFacture:
                 Entreprise.objects.filter(pk=self.entreprise.pk).update(opco=self.financeur)
             return (Facture.TypeClient.ENTREPRISE, self.entreprise.raison_sociale, adresse_entreprise(self.entreprise),
                     self.entreprise.siret[:9])
+        if self.financement == FRANCE_TRAVAIL:  # SCRUM-291 : structure gardée pour les prochaines factures
+            StructureFranceTravail.objects.update_or_create(organisme=self.organisme, defaults=self.structure)
+            return (Facture.TypeClient.FRANCE_TRAVAIL, self.structure['raison_sociale'], 'Dépôt via Chorus Pro',
+                    self.structure['siret'][:9])
+        if self.financement == CPF:
+            return Facture.TypeClient.CPF, CAISSE_DES_DEPOTS, 'Déclaration via EDOF', ''
         Apprenant.objects.filter(pk=self.apprenant.pk).update(**self.adresse)
         nom = f'{self.apprenant.prenom} {self.apprenant.nom}'
         ville = f"{self.adresse['code_postal']} {self.adresse['ville']}"
@@ -456,6 +509,7 @@ class CreationFacture:
         valeurs = {
             'type_client': type_client, 'entreprise': self.entreprise, 'apprenant': self.apprenant, 'client_nom': nom,
             'client_adresse': adresse[:500], 'client_siren': siren, **self._valeurs_communes(),
+            'numero_engagement': self.numero_engagement, 'numero_dossier_cpf': self.numero_dossier_cpf,
             **self._totaux(ligne['montant'] for ligne in self.lignes)}
         if self.brouillon is None:
             facture = Facture.objects.create(organisme=self.organisme, session=self.session, cree_par=self.utilisateur,
@@ -491,7 +545,11 @@ def _valeurs_brouillon(facture):
     """Les valeurs du brouillon, pour pré-remplir la fenêtre en mode modification (SCRUM-293)."""
     client_id = facture.entreprise_id if facture.type_client == Facture.TypeClient.ENTREPRISE else facture.apprenant_id
     a = facture.apprenant
-    return {'id': facture.pk, 'client': {'type': facture.type_client, 'id': client_id},
+    return {'id': facture.pk, 'client': {'type': type_demande(facture), 'id': client_id},
+            'financement': financement(facture), 'numero_engagement': facture.numero_engagement,
+            'numero_dossier_cpf': facture.numero_dossier_cpf,
+            'structure': ({'raison_sociale': facture.client_nom, 'siret': structure_france_travail(facture.organisme)['siret']}
+                          if facture.type_client == Facture.TypeClient.FRANCE_TRAVAIL else None),
             'date_debut': facture.date_debut_formation, 'date_fin': facture.date_fin_formation,
             'duree_prevue_heures': _texte(facture.duree_prevue_heures), 'prix_unitaire_ht': _texte(facture.prix_unitaire_ht),
             'numero_convention': facture.numero_convention, 'financeur': facture.financeur,
@@ -535,9 +593,12 @@ class CreationFactureService:
         from quali_formation.subrogation import (
             coordonnees_opco,  # import ici : il importe ce module
         )
+        structure = structure_france_travail(organisme)  # SCRUM-291 : particuliers financés par France Travail
         for client in clients:
             if client['type'] == Facture.TypeClient.ENTREPRISE:
                 client['coordonnees_opco'] = coordonnees_opco(organisme, client['financeur'])
+            else:
+                client['structure_france_travail'] = structure
         return clients
 
     def preparer(self, utilisateur, session_id, facture_id=None):

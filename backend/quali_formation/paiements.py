@@ -8,7 +8,12 @@ from django.db import transaction
 from django.utils import timezone
 
 from quali_formation.documents_session import date_fr, montant_fr
-from quali_formation.envoi_facture import _adresse, _titre, envoi_facture_service
+from quali_formation.envoi_facture import (
+    _adresse,
+    _titre,
+    envoi_facture_service,
+    refuser_e_mail,
+)
 from quali_formation.facturation import ZERO, _date, _decimal, etat_facture
 from quali_formation.facture_pdf import contenu_pdf, figer_pdf, nom_fichier
 from quali_formation.models import EnvoiDestinataire, EnvoiElement, Facture, Paiement
@@ -96,6 +101,7 @@ class PaiementService:
             aujourd_hui = timezone.localdate()
             if facture.statut != Facture.Statut.ENVOYEE or not peut_etre_relancee(facture, aujourd_hui):
                 raise ErreurMetier('RELANCE_IMPOSSIBLE', PAS_EN_RETARD, 409)
+            refuser_e_mail(facture)  # SCRUM-291 : France Travail et CPF se suivent sur leur site
             a = _destinataire_envoi(facture)
             try:
                 validate_email(a)

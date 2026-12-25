@@ -4,6 +4,7 @@ import { Modal } from '../../components/Modal'
 import { useToast } from '../../components/toastContext'
 import {
   cleClient, clientDuBrouillon, COORDONNEES_OPCO, corpsFacture, creerFacture, dateEcheance, DELAIS, dossierManquant,
+  DOSSIER_CPF, ENGAGEMENT_COURT, FRANCE_TRAVAIL, STRUCTURE_INCOMPLETE,
   erreursFormulaire, euros, formulaireBrouillon, formulaireInitial, heuresNonSuivies, libelleClient, lignesFacturees,
   modifierFacture, nombre, partage, partOpco, partTropElevee, particulierDe, preparationFacture, subrogation, totalFacture,
 } from './serviceFacturationSession'
@@ -14,8 +15,14 @@ const rien = () => {}
 function premiereErreur(controles) {
   if (controles.adresse) return 'Indiquez l’adresse de l’apprenant'
   if (Object.values(controles).includes(COORDONNEES_OPCO)) return 'Complétez les coordonnées de l’OPCO'
+  // SCRUM-291 : le message du champ, sans le point final
+  const financement = [STRUCTURE_INCOMPLETE, ENGAGEMENT_COURT, DOSSIER_CPF].find((m) => Object.values(controles).includes(m))
+  if (financement) return financement.slice(0, -1)
   return controles.financeur || controles.lignes
 }
+
+// SCRUM-291 : nom, dans les erreurs, des champs de la fenêtre
+const CHAMPS_SERVEUR = { engagement: 'numero_engagement', dossierCpf: 'numero_dossier_cpf' }
 
 // SCRUM-301 : quand l'OPCO change, sa raison sociale suit tant qu'elle n'a pas été saisie autrement
 function opcoSuivant(form, valeurs) {
@@ -149,6 +156,68 @@ function AdresseApprenant({ form, erreur, onChange }) {
       </div>
       <Aide id="fa-adresse-aide" erreur={erreur}>Obligatoire sur la facture · enregistrée dans la fiche de l’apprenant</Aide>
     </div>
+  )
+}
+
+// SCRUM-291 : « Financement » d'un particulier : paiement personnel (adresse et contrat), CPF (déclaré sur EDOF) ou
+// France Travail (déposé sur Chorus Pro) ; un seul choix, en cartes cliquables (boutons radio)
+const FINANCEMENTS = (nom) => [['PERSONNEL', 'Paiement personnel', `facturé à ${nom}`], ['CPF', 'CPF', 'déclaré sur EDOF'],
+  [FRANCE_TRAVAIL, 'France Travail', 'déposé sur Chorus Pro']]
+
+function FranceTravail({ form, erreurs, onChange }) {
+  const structure = (champ) => (v) => onChange({ structure: { ...form.structure, [champ]: v } })
+  return (
+    <>
+      <div className="fa-colonnes">
+        <div className="fa-champ-pile">
+          <Champ id="fa-ft-structure" libelle="Structure France Travail" valeur={form.structure.raison_sociale}
+                 erreur={erreurs.structure && !form.structure.raison_sociale.trim() ? erreurs.structure : null}
+                 onChange={structure('raison_sociale')} />
+          <Champ id="fa-ft-siret" libelle="SIRET de la structure" valeur={form.structure.siret} erreur={erreurs.structure}
+                 aide="Gardés pour les prochaines factures" onChange={structure('siret')} />
+        </div>
+        <Champ id="fa-ft-engagement" libelle="N° de convention / d’engagement" valeur={form.engagement}
+               placeholder="ex. 41C12G33456789" erreur={erreurs.numero_engagement}
+               aide="12 caractères minimum, sinon Chorus Pro rejette la facture" onChange={(v) => onChange({ engagement: v })} />
+      </div>
+      <p className="fa-info-depot">ℹ <span>Pas d’e-mail : <b>vous déposerez la facture vous-même sur Chorus Pro</b> (site de
+        l’État pour les factures au secteur public), avec les états de présence signés et le bilan de fin de formation.</span></p>
+    </>
+  )
+}
+
+function Cpf({ form, erreurs, onChange }) {
+  return (
+    <>
+      <div className="fa-colonnes">
+        <Champ id="fa-cpf-payeur" libelle="Payé par" valeur="Caisse des Dépôts (Mon Compte Formation)" readOnly />
+        <Champ id="fa-cpf-dossier" libelle="N° de dossier CPF" valeur={form.dossierCpf} placeholder="ex. 7 0123 4567 8901"
+               erreur={erreurs.numero_dossier_cpf} onChange={(v) => onChange({ dossierCpf: v })} />
+      </div>
+      <p className="fa-info-depot">ℹ <span>Avec le CPF, <b>aucune facture n’est envoyée</b> à l’apprenant : <b>vous déclarerez
+        vous-même la réalisation sur EDOF</b> (votre espace sur Mon Compte Formation), puis la Caisse des Dépôts paie l’organisme.</span></p>
+    </>
+  )
+}
+
+function Financement({ client, form, erreurs, onChange }) {
+  return (
+    <>
+      <fieldset className="fa-qui">
+        <legend className="fa-libelle">Financement</legend>
+        <div className="fa-qui-choix fa-financements">
+          {FINANCEMENTS(client.nom).map(([valeur, titre, detail]) => (
+            <label key={valeur} className={`fa-qui-option${form.financement === valeur ? ' on' : ''}`}>
+              <input type="radio" name="fa-financement" value={valeur} checked={form.financement === valeur}
+                     onChange={() => onChange({ financement: valeur })} />
+              <span><b>{titre}</b><small>{detail}</small></span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {form.financement === FRANCE_TRAVAIL && <FranceTravail form={form} erreurs={erreurs} onChange={onChange} />}
+      {form.financement === 'CPF' && <Cpf form={form} erreurs={erreurs} onChange={onChange} />}
+    </>
   )
 }
 
@@ -300,6 +369,7 @@ function TitrePersonnel({ client, onChoisir }) {
 function Formulaire({ prep, client, clientChoisi, perso, form, erreurs, actions, modification }) {
   const entreprise = client.type === 'ENTREPRISE'
   const { changer, changerLigne, changerPrix, choisirClient, setPerso, changerOpco, changerPart } = actions
+  const personnel = !entreprise && form.financement === 'PERSONNEL'
   return (
     <div className="fa-corps">
       <div className="fa-champ">
@@ -326,8 +396,9 @@ function Formulaire({ prep, client, clientChoisi, perso, form, erreurs, actions,
           <Champ id="fa-adresse-facturation" libelle="Adresse de facturation" valeur={client.adresse} readOnly />
           <Champ id="fa-siren" libelle="SIREN" valeur={client.siren} readOnly />
         </div>
-      ) : <AdresseApprenant form={form} erreur={erreurs.adresse} onChange={(adresse) => changer({ adresse })} />}
-      <Convention client={client} form={form} opcos={prep.opcos} erreurs={erreurs} onChange={changer} />
+      ) : <Financement client={client} form={form} erreurs={erreurs} onChange={changer} />}
+      {personnel && <AdresseApprenant form={form} erreur={erreurs.adresse} onChange={(adresse) => changer({ adresse })} />}
+      {(entreprise || personnel) && <Convention client={client} form={form} opcos={prep.opcos} erreurs={erreurs} onChange={changer} />}
       {entreprise && <QuiPaie form={form} erreurs={erreurs} onChange={changer} onOpco={changerOpco} />}
       {entreprise
         ? <Salaries client={client} form={form} erreurs={erreurs} onLigne={changerLigne} />
@@ -393,7 +464,8 @@ export function FenetreNouvelleFacture({ sessionId, brouillon = null, onFermer, 
     // Un champ corrigé perd son message d'erreur ; SCRUM-301 : l'OPCO choisi devient la raison sociale proposée
     changer: (valeurs) => {
       setForm((f) => ({ ...f, ...valeurs, opco: opcoSuivant(f, valeurs) }))
-      setErreurs((er) => Object.fromEntries(Object.entries(er).filter(([champ]) => !(champ in valeurs))))
+      const corriges = Object.keys(valeurs).map((champ) => CHAMPS_SERVEUR[champ] || champ)
+      setErreurs((er) => Object.fromEntries(Object.entries(er).filter(([champ]) => !corriges.includes(champ))))
     },
     changerOpco: (champ, valeur) => {
       setForm((f) => ({ ...f, opco: { ...f.opco, [champ]: valeur } }))
