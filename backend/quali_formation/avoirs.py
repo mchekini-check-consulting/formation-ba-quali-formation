@@ -9,7 +9,11 @@ from django.db import transaction
 from django.utils import timezone
 
 from quali_formation.documents_session import montant_fr
-from quali_formation.envoi_facture import envoi_facture_service, numero_suivant
+from quali_formation.envoi_facture import (
+    DEPOT_SEUL,
+    envoi_facture_service,
+    numero_suivant,
+)
 from quali_formation.facturation import etat_facture
 from quali_formation.facture_pdf import nom_fichier_avoir, pdf_avoir
 from quali_formation.models import Avoir, Facture, Organisme
@@ -65,12 +69,15 @@ class AvoirService:
 
     @staticmethod
     def _annuler(utilisateur, facture, motif):
-        """Dans la transaction : avoir numéroté, facture « Annulée », PDF figé, envoi tracé puis e-mail."""
-        a = _destinataire_envoi(facture)
-        try:
-            validate_email(a)
-        except ValidationError:
-            raise ErreurMetier('EMAIL_INVALIDE', SANS_ADRESSE) from None
+        """Dans la transaction : avoir numéroté, facture « Annulée », PDF figé, envoi tracé puis e-mail (SCRUM-291 : pas
+        d'e-mail pour France Travail et le CPF : l'avoir se dépose sur leur site, comme la facture)."""
+        par_e_mail = facture.type_client not in DEPOT_SEUL
+        a = _destinataire_envoi(facture) if par_e_mail else ''
+        if par_e_mail:
+            try:
+                validate_email(a)
+            except ValidationError:
+                raise ErreurMetier('EMAIL_INVALIDE', SANS_ADRESSE) from None
         jour = timezone.localdate()
         numeros = Avoir.objects.filter(organisme=facture.organisme).values_list('numero', flat=True)
         avoir = Avoir.objects.create(
@@ -89,7 +96,8 @@ class AvoirService:
                              'Cordialement,', facture.organisme.raison_sociale])
         envoi_facture_service._tracer(utilisateur, facture, a, pdf, nom=f'Avoir {avoir.numero}',
                                       fichier=nom_fichier_avoir(avoir))
-        envoi_facture_service._expedier(facture.organisme, a, objet, message, [(nom_fichier_avoir(avoir), pdf)])
+        if par_e_mail:
+            envoi_facture_service._expedier(facture.organisme, a, objet, message, [(nom_fichier_avoir(avoir), pdf)])
         return avoir
 
     @staticmethod

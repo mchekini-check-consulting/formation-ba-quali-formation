@@ -156,3 +156,7 @@
 .fa-depot-pieces li:first-child{border-top:0}
 .fa-portail{align-self:flex-start;text-decoration:none}
 @media (max-width:640px){.fa-qui-choix,.fa-pec-ligne{grid-template-columns:1fr}}
+/* SCRUM-291 : trois financements côte à côte ; deux champs empilés (structure France Travail et SIRET) */
+.fa-financements{grid-template-columns:repeat(3,1fr)}
+.fa-champ-pile{display:flex;flex-direction:column;gap:10px;min-width:0}
+@media (max-width:640px){.fa-financements{grid-template-columns:1fr}}

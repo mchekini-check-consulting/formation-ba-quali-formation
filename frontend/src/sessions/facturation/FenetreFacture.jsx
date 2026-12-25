@@ -5,7 +5,7 @@ import { Modal } from '../../components/Modal'
 import { useToast } from '../../components/toastContext'
 import { dateFr } from '../serviceApi'
 import {
-  euros, lireFacture, PASTILLES, peutEtreRelancee, telechargerFacture, titreFacture,
+  actionEnvoi, depotSeul, euros, lireFacture, PASTILLES, peutEtreRelancee, telechargerFacture, titreFacture,
 } from './serviceFacturationSession'
 
 // SCRUM-292 : « Paiements reçus » : une ligne par paiement, puis le reste à payer (orange) ou « Facture soldée » (vert)
@@ -32,11 +32,14 @@ function PaiementsRecus({ facture }) {
 
 // Pied selon l'état : Créée : modifier, supprimer (SCRUM-293) et envoyer ; envoyée, en retard ou payée en partie :
 // relancer (échéance passée), annuler par un avoir (envoyée ou en retard, SCRUM-293) et enregistrer un paiement ; payée :
-// télécharger seulement
+// télécharger seulement. SCRUM-291 : France Travail et CPF : « Déposer sur Chorus Pro » / « Déclarer la réalisation sur
+// EDOF » à la place de l'e-mail, et pas de relance par e-mail
 function Pied({ facture, enCours, onTelecharger, actions }) {
-  const { onEnvoyer, onEncaisser, onRelancer, onModifier, onSupprimer, onAvoir } = actions
+  const { onEnvoyer, onEncaisser, onRelancer, onModifier, onSupprimer, onAvoir, onDeposer } = actions
   const ouverte = ['ENVOYEE', 'EN_RETARD', 'PAYEE_PARTIE'].includes(facture.etat)
-  const envoyer = facture.etat === 'CREEE' && onEnvoyer
+  const [cle, texteEnvoi] = actionEnvoi(facture)
+  const envoi = cle === 'deposer' ? onDeposer : onEnvoyer
+  const envoyer = facture.etat === 'CREEE' && envoi
   const brouillon = facture.etat === 'CREEE'
   const avoir = ['ENVOYEE', 'EN_RETARD'].includes(facture.etat) && onAvoir
   return (
@@ -49,12 +52,12 @@ function Pied({ facture, enCours, onTelecharger, actions }) {
       {brouillon && onSupprimer && (
         <button type="button" className="btn btn-line fa-danger" onClick={() => onSupprimer(facture)}>Supprimer</button>
       )}
-      {ouverte && onRelancer && peutEtreRelancee(facture) && (
+      {ouverte && onRelancer && peutEtreRelancee(facture) && !depotSeul(facture) && (
         <button type="button" className="btn btn-line" onClick={() => onRelancer(facture)}>🔔 Relancer</button>
       )}
       {avoir && <button type="button" className="btn btn-line fa-danger" onClick={() => onAvoir(facture)}>Annuler par un avoir</button>}
       <span className="fa-pied-espace" />
-      {envoyer && <button type="button" className="btn btn-primary" onClick={() => onEnvoyer(facture)}>✉ Envoyer par e-mail</button>}
+      {envoyer && <button type="button" className="btn btn-primary" onClick={() => envoi(facture)}>{texteEnvoi}</button>}
       {ouverte && onEncaisser && (
         <button type="button" className="btn btn-primary" onClick={() => onEncaisser(facture)}>Enregistrer un paiement</button>
       )}
@@ -66,7 +69,7 @@ function Pied({ facture, enCours, onTelecharger, actions }) {
 // L'aperçu est le HTML du serveur, affiché dans une iframe isolée (sandbox : ni script ni accès à la page). Les autres
 // boutons du pied (modifier, avoir) arrivent avec SCRUM-291 et 293. SCRUM-290 : « ✉ Envoyer par e-mail » pour une
 // facture « Créée ». SCRUM-292 : « Paiements reçus », « Relancer » et « Enregistrer un paiement ».
-export function FenetreFacture({ facture: resume, onFermer, onEnvoyer, onEncaisser, onRelancer, onModifier, onSupprimer, onAvoir }) {
+export function FenetreFacture({ facture: resume, onFermer, onEnvoyer, onEncaisser, onRelancer, onModifier, onSupprimer, onAvoir, onDeposer }) {
   const [facture, setFacture] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [enCours, setEnCours] = useState(false)
@@ -108,7 +111,7 @@ export function FenetreFacture({ facture: resume, onFermer, onEnvoyer, onEncaiss
           {facture && <iframe className="fa-document" title={`Aperçu de la ${titreFacture(facture).toLowerCase()}`} sandbox="" srcDoc={facture.apercu_html} />}
         </div>
         {facture && <PaiementsRecus facture={facture} />}
-        <Pied facture={affichee} enCours={enCours} onTelecharger={() => { void telecharger() }} actions={{ onEnvoyer, onEncaisser, onRelancer, onModifier, onSupprimer, onAvoir }} />
+        <Pied facture={affichee} enCours={enCours} onTelecharger={() => { void telecharger() }} actions={{ onEnvoyer, onEncaisser, onRelancer, onModifier, onSupprimer, onAvoir, onDeposer }} />
       </dialog>
     </Modal>
   )

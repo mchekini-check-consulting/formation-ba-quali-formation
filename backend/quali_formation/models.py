@@ -1227,6 +1227,8 @@ class Facture(models.Model):
     class ModeEnvoi(models.TextChoices):
         EMAIL = 'EMAIL', 'E-mail'
         DEPOT_PORTAIL = 'DEPOT_PORTAIL', 'Dépôt sur le portail de l’OPCO'
+        CHORUS_PRO = 'CHORUS_PRO', 'Dépôt sur Chorus Pro'  # SCRUM-291 : France Travail
+        EDOF = 'EDOF', 'Déclaration sur EDOF'  # SCRUM-291 : CPF
 
     subrogation = models.BooleanField(default=False)
     pour_le_compte_de = models.ForeignKey(Entreprise, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
@@ -1234,6 +1236,9 @@ class Facture(models.Model):
     reste_a_charge = models.BooleanField(default=False)
     mode_envoi = models.CharField(max_length=15, choices=ModeEnvoi.choices, default=ModeEnvoi.EMAIL)
     numero_depot = models.CharField(max_length=100, blank=True, default='')
+    # SCRUM-291 : particulier financé par France Travail (n° d'engagement) ou par le CPF (n° de dossier)
+    numero_engagement = models.CharField(max_length=50, blank=True, default='')
+    numero_dossier_cpf = models.CharField(max_length=50, blank=True, default='')
 
     class Meta:
         db_table = 'facture'
@@ -1377,6 +1382,21 @@ class CoordonneesOpco(models.Model):
     class Meta:
         db_table = 'coordonnees_opco'
         constraints = (models.UniqueConstraint(fields=('organisme', 'opco'), name='des_coordonnees_par_opco_et_organisme'),)
+
+    def __str__(self):
+        return self.raison_sociale
+
+
+class StructureFranceTravail(models.Model):
+    """SCRUM-291 : structure France Travail à qui le centre facture (dépôt sur Chorus Pro) : les dernières valeurs
+    saisies, gardées et pré-remplies la fois suivante (une seule par centre, mise à jour à chaque saisie)."""
+
+    organisme = models.OneToOneField(Organisme, on_delete=models.CASCADE, related_name='structure_france_travail')
+    raison_sociale = models.CharField(max_length=255)
+    siret = models.CharField(max_length=14)
+
+    class Meta:
+        db_table = 'structure_france_travail'
 
     def __str__(self):
         return self.raison_sociale
