@@ -63,6 +63,7 @@ from quali_formation.parametres_emails import (
 from quali_formation.parametres_facturation import parametres_facturation_service
 from quali_formation.parametres_organisme import parametres_organisme_service
 from quali_formation.plan_type import plan_type_service
+from quali_formation.programme_ia import programme_ia_service
 from quali_formation.questionnaires_session import questionnaires_session_service
 from quali_formation.reponses import reponse_service
 from quali_formation.serializers import (
@@ -1764,6 +1765,26 @@ def proposition_formation_ia(request, utilisateur):
     except ErreurMetier as e:
         return _erreur(e)
     return Response(resultat['proposition'])
+
+
+@api_view(["POST"])
+@_connexion_requise
+def programme_formation_ia(request, utilisateur):
+    """SCRUM-310 : POST /formations/ia/programme/ (multipart : objectifs en JSON, duree_heures, modalite, et le fichier
+    ou le texte d'origine, facultatif) -> {sequences: [{titre, duree_heures, modalite, contenu, methodes_activites,
+    supports, evaluation, objectifs: [positions]}]} : rien n'est enregistré. 400 (liste « erreurs »), 403
+    RESERVE_GESTIONNAIRE, 503 IA_INDISPONIBLE, 401 NON_CONNECTE. Log métier écrit par le service."""
+    if int(request.META.get('CONTENT_LENGTH') or 0) > TAILLE_MAX_IA + 1024 * 1024:
+        return _formulaire_invalide(trop_lourd())
+    request._request.upload_handlers = [_FichierEnMemoire(request._request)]
+    try:
+        resultat = programme_ia_service.proposer(utilisateur, request.FILES.get('fichier'), request.data.get('texte'),
+                                                 request.data)
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response({'sequences': resultat['sequences']})
 
 
 # ---- SCRUM-307 : service IA, vérification de l'installation ----

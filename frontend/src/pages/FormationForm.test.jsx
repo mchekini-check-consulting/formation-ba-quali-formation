@@ -99,7 +99,9 @@ describe('Formulaire de création / modification', () => {
     const dialogue = await screen.findByRole('dialog')
     const lignes = within(dialogue).getAllByRole('listitem').map((li) => li.querySelector('.mi-t').textContent)
     expect(lignes[0]).toBe('L’objectif B n’est travaillé dans aucune séquence')
-    expect(lignes.slice(1).every((l) => /^La séquence \d+ n’est reliée à aucun objectif$/.test(l))).toBe(true)
+    // SCRUM-310 : puis la durée totale (14 h de séquences pour une formation de 7 h)
+    expect(lignes.slice(1, -1).every((l) => /^La séquence \d+ n’est reliée à aucun objectif$/.test(l))).toBe(true)
+    expect(lignes.at(-1)).toBe('La durée des séquences (14 h) ne correspond pas à la durée de la formation (7 h)')
     fireEvent.click(screen.getByRole('button', { name: 'Valider quand même' }))
     await waitFor(() => expect(router.state.location.pathname).not.toBe('/formations/2/modifier'))
     expect((await service.obtenirFormation(2)).statut).toBe('incomplete')
@@ -179,7 +181,8 @@ describe('Formulaire de création / modification', () => {
   })
 
   it('valide une formation complète et augmente sa version (RG04, RG13)', async () => {
-    await service.enregistrerFormation({ ...(await service.obtenirFormation(6)) }, 'brouillon') // version 2
+    // version 2 ; SCRUM-310 : durée de la formation égale à celle de ses séquences (14 h)
+    await service.enregistrerFormation({ ...(await service.obtenirFormation(6)), duree: '14' }, 'brouillon')
     await ouvrir('/formations/6/modifier')
     fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
     await waitFor(async () => expect((await service.obtenirFormation(6)).statut).toBe('validee'))

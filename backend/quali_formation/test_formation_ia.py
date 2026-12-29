@@ -170,7 +170,8 @@ class FormationIaTests(TestCase):
         self.assertIn('Diapo 1 Excel & suite\nDiapo 2 graphiques & suite', self.faux.appels[-1]['contenu'])
         p = self.envoyer(texte='Excel niveau intermédiaire, 14 h en présentiel, pour des salariés.').json()
         self.assertEqual(p['nom_source'], None)
-        self.assertIn('Description de la formation :', self.faux.appels[-1]['contenu'])
+        # Deux demandes : les blocs, puis le programme (SCRUM-310)
+        self.assertIn('Description de la formation :', self.faux.appels[-2]['contenu'])
 
     def test_critere_4_controles_du_fichier_et_du_texte(self):
         self.assertEqual(self.erreur(self.envoyer(b'xlsx', nom='tableau.xlsx')), 'Format non pris en charge')

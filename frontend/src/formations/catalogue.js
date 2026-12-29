@@ -136,13 +136,24 @@ export function controlesObjectifs(v) {
     sequencesSansObjectif: liens.map((l, j) => (l.length ? 0 : j + 1)).filter(Boolean),
   }
 }
+// SCRUM-310 (RG4) : la durée totale des séquences comparée à celle de la formation ; '' si elles sont égales (ou s'il
+// n'y a rien à comparer). Même texte que ecart_duree() du backend.
+export const dureeSequences = (v) => (v.modules || []).reduce((a, m) => a + num(m.duree), 0)
+export function ecartDuree(v, dureeFormation) {
+  const total = dureeSequences(v), duree = num(dureeFormation)
+  if (!(v.modules || []).length || !duree || Math.abs(total - duree) < 0.01) return ''
+  return `La durée des séquences (${fmt(total)} h) ne correspond pas à la durée de la formation (${fmt(duree)} h)`
+}
+
 // RG-110-8 : lignes de la pop-up « Valider » (comme le prototype et manques_validation() du backend) ;
-// `cible` : le bloc à ouvrir pour corriger
-export function manquesObjectifs(v) {
+// `cible` : le bloc à ouvrir pour corriger ; SCRUM-310 : la durée totale des séquences
+export function manquesObjectifs(v, dureeFormation) {
   const c = controlesObjectifs(v), nbSeq = (v.modules || []).length, manques = []
   if (c.aucunObjectif) manques.push({ cible: 'objectifs', texte: 'Aucun objectif pédagogique saisi' })
   if (nbSeq) c.objectifsSansSequence.forEach((l) => manques.push({ cible: 'programme', texte: `L’objectif ${l} n’est travaillé dans aucune séquence` }))
   if (!c.aucunObjectif) c.sequencesSansObjectif.forEach((n) => manques.push({ cible: 'programme', texte: `La séquence ${n} n’est reliée à aucun objectif` }))
+  const ecart = ecartDuree(v, dureeFormation)
+  if (ecart) manques.push({ cible: 'programme', texte: ecart })
   return manques
 }
 

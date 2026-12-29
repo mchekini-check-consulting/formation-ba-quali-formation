@@ -106,19 +106,19 @@ function sourceChamp(marques, k) {
 function NotesIa({ t, marques, propose }) {
   return (
     <>
-      {propose && <p className="ia-note propose">✨ Proposition de l’IA : relisez et modifiez si besoin.{t.id === 'objectifs' && sourceChamp(marques, 'objectifs')}</p>}
+      {propose && t.id !== 'programme' && <p className="ia-note propose">✨ Proposition de l’IA : relisez et modifiez si besoin.{t.id === 'objectifs' && sourceChamp(marques, 'objectifs')}</p>}
       {marques && A_COMPLETER[t.id] && <p className="ia-note a-completer">{A_COMPLETER[t.id]}</p>}
     </>
   )
 }
 
 // Questions visibles du bloc ; `marques` : bloc proposé par l'IA (source de chaque champ)
-function ChampsBloc({ t, form, liste, setListe, marques, progErr, onValeur, onSequences, onObjectifs }) {
+function ChampsBloc({ t, form, liste, setListe, marques, progErr, onValeur, onSequences, onObjectifs, programmeIa }) {
   const vals = form.values
   return visibleQs(t, vals, form).map((q) => {
     const id = `w-${q.k}`
     if (q.kind === 'chips') return <ChoixMultiples key={q.k} q={q} id={id} valeur={vals[q.k]} onChange={(v) => onValeur(q.k, v)} ouvert={liste === q.k} onOuvrir={() => setListe(q.k)} onFermer={() => setListe(null)} source={sourceChamp(marques, q.k)} />
-    if (q.kind === 'modules') return <ProgrammeSequences key={q.k} q={q} form={form} progErr={progErr} onChange={onSequences} />
+    if (q.kind === 'modules') return <ProgrammeSequences key={q.k} q={q} form={form} progErr={progErr} onChange={onSequences} ia={programmeIa} />
     if (q.kind === 'objectifs') return <ObjectifsPedagogiques key={q.k} form={form} onChange={onObjectifs} />
     return <Question key={q.k} q={q} id={id} valeur={vals[q.k]} onChange={(v) => onValeur(q.k, v)} source={sourceChamp(marques, q.k)} />
   })
@@ -127,16 +127,17 @@ function ChampsBloc({ t, form, liste, setListe, marques, progErr, onValeur, onSe
 // SCRUM-309 (RG2) : bloc proposé par l'IA : « ✨ Proposer une autre version » (absent si le document n'est plus en
 // mémoire) et « ✓ Valider ce bloc » (à la place de « Suivant » ou « Terminer »)
 function ActionsIa({ bloc, onAutreVersion, onValider }) {
+  const programme = bloc === 'programme' // SCRUM-310 (RG6) : « Valider le programme », sans autre version
   const [enCours, setEnCours] = useState(false)
   const autreVersion = async () => { setEnCours(true); try { await onAutreVersion(bloc) } finally { setEnCours(false) } }
   return (
     <>
-      {onAutreVersion && (
+      {onAutreVersion && !programme && (
         <button type="button" className="ia-lien" disabled={enCours} aria-busy={enCours} onClick={() => { void autreVersion() }}>
           {enCours ? <span className="ia-tourne" aria-hidden="true"></span> : '✨'} Proposer une autre version
         </button>
       )}
-      <button type="button" className="btn btn-primary" disabled={enCours} onClick={onValider}><Icone nom="check" taille={16} epaisseur={2.6} />Valider ce bloc</button>
+      <button type="button" className="btn btn-primary" disabled={enCours} onClick={onValider}><Icone nom="check" taille={16} epaisseur={2.6} />{programme ? 'Valider le programme' : 'Valider ce bloc'}</button>
     </>
   )
 }
@@ -155,8 +156,9 @@ const BLOCS_CONTENU = TILES.map((t, i) => i).filter((i) => TILES[i].id !== 'prog
 // index : bloc affiché ; onAller(i) : changer de bloc ; onFermer : terminer ; progErr : champs du programme en rouge
 // onObjectifs(objectifs, modules) : bloc Objectifs (SCRUM-110), les séquences suivent les objectifs modifiés ou supprimés
 // marques : SCRUM-308, blocs proposés par l'IA et source de chaque champ (« Proposé · à relire ») ; SCRUM-309 : champs
-// modifiés par le gestionnaire (RG5), onValiderBloc(id) et onAutreVersion(id) (promesse ; absent : document oublié)
-function AssistantBloc({ form, index, onValeur, onAller, onFermer, progErr, onSequences, onObjectifs, marques = null, onValiderBloc, onAutreVersion }) {
+// modifiés par le gestionnaire (RG5), onValiderBloc(id) et onAutreVersion(id) (promesse ; absent : document oublié) ;
+// SCRUM-310 : iaActive et onProposerProgramme() pour « Proposer les séquences avec l'IA »
+function AssistantBloc({ form, index, onValeur, onAller, onFermer, progErr, onSequences, onObjectifs, marques = null, onValiderBloc, onAutreVersion, iaActive = false, onProposerProgramme }) {
   const [liste, setListe] = useState(null) // clé de la question à choix multiples ouverte
   const [signale, setSignale] = useState(false) // SCRUM-296 (RG7) : « Enregistrer » cliqué avec des réponses manquantes
   const t = TILES[index], vals = form.values, manques = nbManques(t, vals, form)
@@ -194,7 +196,8 @@ function AssistantBloc({ form, index, onValeur, onAller, onFermer, progErr, onSe
             {t.id === 'suivi'
               ? <BlocReconnaissance form={form} onValeur={onValeur} signale={signale} />
               : <ChampsBloc t={t} form={form} liste={liste} setListe={setListe} marques={propose ? marques : null} progErr={progErr}
-                            onValeur={onValeur} onSequences={onSequences} onObjectifs={onObjectifs} />}
+                            onValeur={onValeur} onSequences={onSequences} onObjectifs={onObjectifs}
+                            programmeIa={{ actif: iaActive, propose, nomSource: marques?.nomSource, onProposer: onProposerProgramme }} />}
           </div>
         </div>
         <div className="wiz-foot">

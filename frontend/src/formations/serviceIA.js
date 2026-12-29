@@ -2,7 +2,7 @@
 // la proposition appliquée au formulaire, sans rien enregistrer (RG9). Les blocs proposés et la source de chaque champ
 // (RG-IA4) restent dans l'état de la page (« Proposé · à relire »).
 import { apiBase } from '../api'
-import { objList, TILES } from './catalogue'
+import { objList, SEQ_MODES, TILES } from './catalogue'
 import { ErreurMetier } from './service'
 
 export const MESSAGE_IA_INDISPONIBLE = 'L’IA n’est pas disponible pour le moment, réessayez plus tard.'
@@ -13,7 +13,7 @@ const MODALITE_API = Object.fromEntries(Object.entries(MODALITE).map(([k, v]) =>
 
 // Étapes de la fenêtre d'attente (la 1re dépend du mode)
 export const etapesAttente = (mode) => [mode === 'document' ? 'Lecture du document' : 'Lecture de votre description',
-  'Reprise de vos Paramètres et de vos formations', 'Remplissage des blocs', 'Contrôle Qualiopi']
+  'Reprise de vos Paramètres et de vos formations', 'Remplissage des blocs', 'Création du programme relié aux objectifs', 'Contrôle Qualiopi']
 
 // RG4 : blocs que l'IA ne remplit jamais (« À compléter »), avec le message en haut de leur fenêtre ; les indicateurs
 // de résultats sont obligatoires (résultats déjà mesurés, ou comment ils seront collectés : décision BA du 29/12/2026)
@@ -46,6 +46,7 @@ export async function proposerFormation({ fichier, texte, form, modaliteChoisie,
   else corps.append('texte', texte)
   if (bloc) corps.append('bloc', bloc)
   if (bloc && form.id) corps.append('formation', String(form.id))
+  corps.append('nb_sequences', String((form.values?.modules || []).length)) // SCRUM-310 : pas de programme s'il y en a un
   const valeurs = { ...form.values }
   delete valeurs.modules
   corps.append('intitule', form.title || '')
@@ -53,9 +54,13 @@ export async function proposerFormation({ fichier, texte, form, modaliteChoisie,
   corps.append('modalite', modaliteChoisie ? MODALITE_API[form.modalite] || '' : '')
   corps.append('valeurs', JSON.stringify(valeurs))
   corps.append('objectifs', JSON.stringify(objList(form.values || {})))
+  return appelerIa('/formations/ia/proposition/', corps)
+}
+
+async function appelerIa(chemin, corps) {
   let reponse
   try {
-    reponse = await fetch(`${apiBase()}/formations/ia/proposition/`, { method: 'POST', credentials: 'include', body: corps })
+    reponse = await fetch(`${apiBase()}${chemin}`, { method: 'POST', credentials: 'include', body: corps })
   } catch {
     throw new ErreurMetier('IA_INDISPONIBLE', MESSAGE_IA_INDISPONIBLE)
   }
@@ -72,6 +77,29 @@ export async function proposerFormation({ fichier, texte, form, modaliteChoisie,
   return json
 }
 
+// SCRUM-310 : séquences proposées (API) -> séquences de l'écran ; objectifs : positions -> libellés
+const MODALITE_SEQUENCE = { PRESENTIEL: SEQ_MODES[0], DISTANCIEL_SYNCHRONE: SEQ_MODES[1], DISTANCIEL_ASYNCHRONE: SEQ_MODES[2] }
+export const sequencesDepuisIa = (sequences, objectifs) => sequences.map((s) => ({
+  seq: s.titre, duree: String(s.duree_heures).replace('.', ','), modalite: MODALITE_SEQUENCE[s.modalite] || SEQ_MODES[0],
+  contenu: s.contenu, activites: s.methodes_activites, supports: s.supports || '', evalseq: s.evaluation || '',
+  objectifs: s.objectifs.map((i) => objectifs[i]).filter(Boolean),
+}))
+
+// SCRUM-310 : POST /formations/ia/programme/ : objectifs, durée, modalité et le document ou le texte d'origine s'il est
+// encore en mémoire -> séquences de l'écran ; erreurs comme proposerFormation
+export async function proposerProgramme({ form, demande }) {
+  const corps = new FormData()
+  if (demande?.fichier) corps.append('fichier', demande.fichier)
+  else if (demande?.texte) corps.append('texte', demande.texte)
+  const objectifs = objList(form.values || {})
+  corps.append('objectifs', JSON.stringify(objectifs))
+  corps.append('duree_heures', form.duree || '')
+  corps.append('modalite', MODALITE_API[form.modalite] || '')
+  if (form.id) corps.append('formation', String(form.id))
+  const json = await appelerIa('/formations/ia/programme/', corps)
+  return sequencesDepuisIa(json.sequences, objectifs)
+}
+
 // La proposition dans le formulaire : seuls les champs proposés changent ; les blocs proposés sont « à relire »
 // (SCRUM-309 : enregistrés avec la formation) ; -> { form, contexte : nom du fichier et nombre de blocs proposés }
 export function appliquerProposition(form, p) {
@@ -82,7 +110,10 @@ export function appliquerProposition(form, p) {
   if (p.duree_heures) suite.duree = String(p.duree_heures).replace('.', ',')
   if (MODALITE[p.modalite]) suite.modalite = MODALITE[p.modalite]
   if (p.objectifs?.length) suite.values.objectifs = p.objectifs
-  return { form: suite, contexte: { nomSource: p.nom_source || null, nbProposes: blocs.length } }
+  // SCRUM-310 (RG1) : le programme proposé avec les blocs (« et le programme » dans le bandeau)
+  if (p.sequences?.length) suite.values.modules = sequencesDepuisIa(p.sequences, objList(suite.values))
+  const avecProgramme = blocs.includes('programme')
+  return { form: suite, contexte: { nomSource: p.nom_source || null, nbProposes: blocs.length - (avecProgramme ? 1 : 0), avecProgramme } }
 }
 
 // SCRUM-309 (RG2) : une autre version d'un bloc : ses champs sont remplacés et il reste « à relire » ; null si l'IA

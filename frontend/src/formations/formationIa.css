@@ -61,3 +61,15 @@
 .ia-lien:hover{text-decoration:underline;text-underline-offset:3px}
 .ia-lien:disabled{opacity:.7;cursor:progress;text-decoration:none}
 .ia-source.modifie{color:var(--ink-3)}
+
+/* SCRUM-310 : séquences proposées par l'IA, bouton « Proposer les séquences avec l'IA », pastille de la carte Programme */
+.seq.ia{border-color:var(--ia-bord);background:var(--ia-fond)}
+.ia-prog{display:flex;align-items:center;gap:10px}
+.ia-ico.petit{width:26px;height:26px;border-radius:8px}
+.seq-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.seq-actions .help{color:var(--ink-3);font-size:calc(13.5 * var(--px-texte))}
+.btn-ia-line:disabled{opacity:.6;cursor:not-allowed}
+.btn-ia-line .ia-tourne{margin-right:6px}
+.pc-pastille{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:1px 9px;border-radius:999px;font-size:calc(12.5 * var(--px-texte));font-weight:600;vertical-align:middle}
+.pc-pastille.ia{background:#FFFFFF;color:var(--ia-fonce)}
+.pc-pastille.ok{background:var(--ok-soft);color:var(--ok)}
