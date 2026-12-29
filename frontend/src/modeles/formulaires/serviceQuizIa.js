@@ -8,6 +8,7 @@ export const NOMBRES_QUESTIONS = [5, 10, 15]
 export const TYPES_QUESTIONS_IA = [['SIMPLES', 'Choix unique et vrai/faux'], ['TOUS_NOTES', 'Tous les types notés']]
 export const MESSAGE_A_RELIRE = 'Relisez d’abord les questions marquées (ou « Tout garder »)'
 export const MESSAGE_QUIZ_ENREGISTRE = 'Quiz enregistré dans Bibliothèque › Quiz'
+export const MESSAGE_QUIZ_FORMATION = 'Quiz enregistré dans les documents de la formation' // SCRUM-312
 
 async function appeler(chemin, options = {}) {
   let reponse
