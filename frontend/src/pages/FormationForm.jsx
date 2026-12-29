@@ -160,7 +160,8 @@ function useProtectionModifications(modifie, enregistre) {
 function titreBandeau(contexte) {
   if (!contexte) return 'Blocs proposés par l’IA'
   const n = contexte.nbProposes
-  return `L’IA a préparé ${n} ${pluriel(n, 'bloc')} à partir ${contexte.nomSource ? `de « ${contexte.nomSource} »` : 'de votre description'}`
+  const programme = contexte.avecProgramme ? ' et le programme' : '' // SCRUM-310
+  return `L’IA a préparé ${n} ${pluriel(n, 'bloc')}${programme} à partir ${contexte.nomSource ? `de « ${contexte.nomSource} »` : 'de votre description'}`
 }
 function BandeauIa({ marques, contexte, onOuvrir, onToutAccepter }) {
   if (marques) {
@@ -252,6 +253,15 @@ function TuileBloc({ t, form, marques, signaler, onOuvrir }) {
   )
 }
 
+// SCRUM-310 (RG6) : pastille de la carte « Créer un programme » : séquences proposées à relire, puis validées
+function PastilleProgramme({ form, marques }) {
+  const n = (form.values.modules || []).length
+  if (!marques || !n) return null
+  return marques.blocs.includes('programme')
+    ? <span className="pc-pastille ia">✨ {n} {pluriel(n, 'séquence proposée', 'séquences proposées')} · à relire</span>
+    : <span className="pc-pastille ok">✓ {n} {pluriel(n, 'séquence')}</span>
+}
+
 // Textes au singulier ou au pluriel selon le nombre de blocs manquants
 function texteBlocsManquants(n) {
   return n > 1
@@ -267,7 +277,7 @@ function texteChampsARemplir(n) {
 // SCRUM-110 (RG-110-8) : ce que liste la pop-up « Valider » : les blocs manquants (sans Objectifs, ni Programme tant
 // qu'il n'est pas créé), puis « Aucun objectif », « Aucune séquence » et les objectifs ou séquences à relier
 function aCompleter(form, miss) {
-  const objectifs = manquesObjectifs(form.values), sansProgramme = !hasProg(form)
+  const objectifs = manquesObjectifs(form.values, form.duree), sansProgramme = !hasProg(form)
   const aucuneSequence = sansProgramme ? [{ cible: 'programme', texte: 'Aucune séquence dans le programme' }] : []
   return {
     blocs: miss.filter((t) => t.id !== 'objectifs' && !(t.id === 'programme' && sansProgramme)),
@@ -426,7 +436,7 @@ function FormationForm() {
         {/* RG17 : le programme se crée avec le bouton « Créer un programme » */}
         <button type="button" className="prog-cta" onClick={() => ouvrirBloc(TILES.findIndex((t) => t.id === 'programme'))}>
           <span className="pc-ic"><Icone nom="programme" taille={24} epaisseur={2.2} /></span>
-          <span className="pc-t"><b>Créer un programme</b><small>{apercu(TILES.find((t) => t.id === 'programme'), vals, form) || 'Le déroulé de la formation, séquence par séquence, relié aux objectifs.'}</small></span>
+          <span className="pc-t"><b>Créer un programme<PastilleProgramme form={form} marques={marquesIa} /></b><small>{apercu(TILES.find((t) => t.id === 'programme'), vals, form) || 'Le déroulé de la formation, séquence par séquence, relié aux objectifs.'}</small></span>
           <span className="pc-go"><Icone nom="arrow" taille={20} epaisseur={2.4} /></span>
         </button>
         {form.others.length > 0 && (
@@ -453,7 +463,8 @@ function FormationForm() {
         <AssistantBloc form={form} index={assistant} progErr={progErr} onValeur={majValeur} onAller={allerBloc} onFermer={fermerAssistant}
           onSequences={(modules) => majValeur('modules', modules)}
           onObjectifs={(objectifs, modules) => { ia.marquerModifie('objectifs'); setForm((f) => ({ ...f, values: { ...f.values, objectifs, modules } })) }} marques={marquesIa}
-          onValiderBloc={(bloc) => ia.validerBlocs([bloc], 'VALIDER_BLOC')} onAutreVersion={ia.autreVersion} />
+          onValiderBloc={(bloc) => ia.validerBlocs([bloc], 'VALIDER_BLOC')} onAutreVersion={ia.autreVersion}
+          iaActive={iaActive} onProposerProgramme={ia.proposerSequences} />
       )}
 
       {fenetreIa && (

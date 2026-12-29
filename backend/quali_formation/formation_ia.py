@@ -17,6 +17,7 @@ import zipfile
 from pathlib import Path
 
 from quali_formation.blocs import BLOCS, NATURE_PAR_DEFAUT, rempli
+from quali_formation.ia.erreurs import IaIndisponible
 from quali_formation.ia.service import REMPLACEMENT, service_ia
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.models import Formation
@@ -326,7 +327,7 @@ def appliquer_regles(reponse, saisie, organisme, connues, nom_source, bloc=None)
     SCRUM-309 (RG2) : avec `bloc`, seulement les champs de ce bloc (même s'il est déjà rempli : c'est une autre version)."""
     sources_ia = reponse.get('sources')
     proposition = {'intitule': None, 'duree_heures': None, 'modalite': None, 'objectifs': [], 'valeurs': {},
-                   'sources': {}, 'blocs_proposes': [], 'nom_source': nom_source}
+                   'sources': {}, 'blocs_proposes': [], 'nom_source': nom_source, 'sequences': []}
     if bloc:
         _remplir_blocs(proposition, (bloc,), reponse, organisme, connues)
         return proposition
@@ -361,6 +362,25 @@ def _remplir_blocs(proposition, blocs, reponse, organisme, connues):
             proposition['blocs_proposes'].append(bloc)
 
 
+def _proposer_programme(proposition, saisie, donnees, demandeur, document):
+    """SCRUM-310 (RG1) : le programme est proposé avec les blocs quand c'est possible (objectifs et durée connus, aucune
+    séquence déjà saisie, RG10) ; si l'IA échoue pour le programme, les blocs restent proposés."""
+    from quali_formation.programme_ia import (
+        generer,  # programme_ia s'appuie sur ce module
+    )
+
+    objectifs = proposition['objectifs'] or saisie['objectifs']
+    duree = proposition['duree_heures'] or _duree(saisie['duree_heures'])
+    if not (objectifs and duree) or str(donnees.get('nb_sequences') or '0') != '0':
+        return
+    modalite = proposition['modalite'] or saisie['modalite'] or Formation.Modalite.PRESENTIEL
+    try:
+        proposition['sequences'] = generer(*demandeur, objectifs, duree, modalite, document)
+    except IaIndisponible:
+        return
+    proposition['blocs_proposes'].append('programme')
+
+
 class FormationIaService:
     @log_metier("service", champs=["utilisateur.id", "utilisateur.organisme_id", "resultat.type", "resultat.extension",
                                    "resultat.taille_ko", "resultat.nb_blocs", "resultat.action", "resultat.bloc",
@@ -375,7 +395,10 @@ class FormationIaService:
         connues = habitudes(utilisateur)
         reponse = service_ia.generer(organisme, utilisateur, FONCTION, _consignes(bloc),
                                      _contenu(contenu, type_demande, connues), SCHEMA)
-        proposition = appliquer_regles(reponse, lire_saisie(donnees), organisme, connues, nom, bloc)
+        saisie = lire_saisie(donnees)
+        proposition = appliquer_regles(reponse, saisie, organisme, connues, nom, bloc)
+        if not bloc:
+            _proposer_programme(proposition, saisie, donnees, (organisme, utilisateur), contenu)
         # Journal (SCRUM-309, RG-IA7) : « autre version » d'un bloc, avec la référence d'un brouillon déjà enregistré
         return {'proposition': proposition, 'type': type_demande, 'extension': extension, 'taille_ko': taille_ko,
                 'nb_blocs': len(proposition['blocs_proposes']), 'action': AUTRE_VERSION if bloc else 'PROPOSITION',

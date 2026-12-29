@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { appliquerProposition, evenementRelecture, MESSAGE_IA_INDISPONIBLE, MODIFIE, proposerFormation, remplacerBloc } from './serviceIA'
+import { appliquerProposition, evenementRelecture, MESSAGE_IA_INDISPONIBLE, MODIFIE, proposerFormation, proposerProgramme, remplacerBloc } from './serviceIA'
 
 // SCRUM-308, SCRUM-309 : état de la proposition de l'IA dans l'écran Nouvelle formation. Les blocs à relire et les
 // sources sont dans la formation (enregistrés avec elle) ; ici : nom du document, nombre de blocs proposés et demande
@@ -47,6 +47,16 @@ export function useRelectureIa(form, setForm, toast) {
     }
   }
 
-  return { contexte, marques, aRelire, codeSource, modaliteChoisie, choisirModalite: () => setModaliteChoisie(true), marquerModifie,
+  // SCRUM-310 (RG1) : programme vide : les séquences proposées par l'IA, à relire (« Valider le programme »)
+  const proposerSequences = async () => {
+    try {
+      const modules = await proposerProgramme({ form, demande: contexte?.demande })
+      setForm((f) => ({ ...f, values: { ...f.values, modules }, iaARelire: [...new Set([...(f.iaARelire || []), 'programme'])] }))
+    } catch (e) {
+      toast(e.champs ? Object.values(e.champs)[0] : e.message || MESSAGE_IA_INDISPONIBLE)
+    }
+  }
+
+  return { contexte, marques, proposerSequences, aRelire, codeSource, modaliteChoisie, choisirModalite: () => setModaliteChoisie(true), marquerModifie,
     recevoirProposition, validerBlocs, toutAccepter, autreVersion: contexte?.demande ? autreVersion : undefined }
 }

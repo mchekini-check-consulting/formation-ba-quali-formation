@@ -68,9 +68,24 @@ def alertes(libelles, objectifs_des_sequences):
     }
 
 
-def manques_validation(alerte, nb_sequences):
+def heures(valeur):
+    """14 -> « 14 », 13.5 -> « 13,5 » (comme fmt() de l'écran)."""
+    return f'{round(float(valeur), 2):g}'.replace('.', ',')
+
+
+def ecart_duree(duree_sequences, duree_formation):
+    """SCRUM-310 (RG4) : contrôle de la durée totale du programme ; None si elle est égale à la durée de la formation
+    (ou s'il n'y a rien à comparer)."""
+    if not duree_formation or abs(float(duree_sequences) - float(duree_formation)) < 0.01:
+        return None
+    return (f'La durée des séquences ({heures(duree_sequences)} h) ne correspond pas à la durée de la formation '
+            f'({heures(duree_formation)} h)')
+
+
+def manques_validation(alerte, nb_sequences, duree_sequences=0, duree_formation=None):
     """RG-110-8 : lignes de la pop-up « Valider » (comme le prototype : un objectif n'est signalé sans séquence que si
-    le programme en a, une séquence sans objectif que si la formation en a)."""
+    le programme en a, une séquence sans objectif que si la formation en a). SCRUM-310 : la durée totale des séquences,
+    si le programme en a."""
     manques = []
     if alerte['aucun_objectif']:
         manques.append('Aucun objectif pédagogique saisi')
@@ -78,7 +93,8 @@ def manques_validation(alerte, nb_sequences):
         manques += [f"L'objectif {x} n'est travaillé dans aucune séquence" for x in alerte['objectifs_sans_sequence']]
     if not alerte['aucun_objectif']:
         manques += [f"La séquence {n} n'est reliée à aucun objectif" for n in alerte['sequences_sans_objectif']]
-    return manques
+    ecart = ecart_duree(duree_sequences, duree_formation) if nb_sequences else None
+    return [*manques, ecart] if ecart else manques
 
 
 def lus(formation):

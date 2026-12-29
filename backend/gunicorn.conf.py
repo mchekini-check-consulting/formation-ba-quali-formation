@@ -5,8 +5,9 @@
 import os
 
 # SCRUM-308 : une demande à l'IA peut durer jusqu'à 60 secondes (RG7 de SCRUM-307) ; au-delà de 30 secondes (valeur par
-# défaut), gunicorn arrêtait le worker en pleine réponse
-timeout = 90
+# défaut), gunicorn arrêtait le worker en pleine réponse. SCRUM-310 : la proposition des blocs enchaîne deux demandes
+# (blocs, puis programme), soit 120 secondes au plus
+timeout = 150
 
 
 def on_starting(server):

@@ -43,6 +43,7 @@ urlpatterns = [
     path('formations/', views.formations),
     path('formations/<int:pk>/', views.formation),
     path('formations/ia/proposition/', views.proposition_formation_ia),
+    path('formations/ia/programme/', views.programme_formation_ia),
     path('formations/<int:pk>/publier/', views.publier),
     path('formations/<int:pk>/retirer-publication/', views.retirer_publication),
     path('formations/<int:pk>/archiver/', views.archiver),

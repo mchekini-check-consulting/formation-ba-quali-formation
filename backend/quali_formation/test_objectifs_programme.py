@@ -131,17 +131,27 @@ class ApiObjectifsTests(TestCase):
 
     def test_validation_avec_alerte_puis_valider_quand_meme(self):
         valeurs = {**VALEURS_COMPLETES}
-        r = self.creer(action='valider', valeurs=valeurs, objectifs=TROIS[:2], sequences=[sequence('Un', ['A']), sequence('Deux', [])])
+        r = self.creer(action='valider', duree_heures='14', valeurs=valeurs, objectifs=TROIS[:2], sequences=[sequence('Un', ['A']), sequence('Deux', [])])
         self.assertEqual(r.status_code, 409)
         self.assertEqual(r.json()['code'], 'BLOCS_MANQUANTS')
         self.assertEqual(r.json()['blocs'], [])
         self.assertEqual(r.json()['objectifs'], ["L'objectif B n'est travaillé dans aucune séquence",
                                                  "La séquence 2 n'est reliée à aucun objectif"])
-        r = self.creer(action='valider', forcer=True, valeurs=valeurs, objectifs=TROIS[:2],
+        r = self.creer(action='valider', duree_heures='14', forcer=True, valeurs=valeurs, objectifs=TROIS[:2],
                        sequences=[sequence('Un', ['A']), sequence('Deux', [])])
         self.assertEqual(r.json()['statut'], 'INCOMPLETE')
-        r = self.creer(action='valider', intitule='Tout relié', valeurs=valeurs, objectifs=TROIS[:2],
+        r = self.creer(action='valider', duree_heures='14', intitule='Tout relié', valeurs=valeurs, objectifs=TROIS[:2],
                        sequences=[sequence('Un', ['A']), sequence('Deux', ['B'])])
+        self.assertEqual(r.json()['statut'], 'VALIDEE')
+
+    def test_scrum_310_duree_des_sequences_differente_de_celle_de_la_formation(self):
+        valeurs = {**VALEURS_COMPLETES}
+        r = self.creer(action='valider', valeurs=valeurs, objectifs=TROIS[:1], duree_heures='14',
+                       sequences=[sequence('Un', ['A']), sequence('Deux', ['A'], duree_heures='6')])
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()['objectifs'], ['La durée des séquences (13 h) ne correspond pas à la durée de la formation (14 h)'])
+        r = self.creer(action='valider', intitule='Durée juste', valeurs=valeurs, objectifs=TROIS[:1], duree_heures='13.5',
+                       sequences=[sequence('Un', ['A']), sequence('Deux', ['A'], duree_heures='6.5')])
         self.assertEqual(r.json()['statut'], 'VALIDEE')
 
     def test_version_et_historique_objectifs(self):

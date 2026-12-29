@@ -294,7 +294,9 @@ class FormationService:
             raise ErreurMetier('BLOCS_A_RELIRE', message_a_relire(nombre), nombre=nombre)
 
         statut = _statut_demande(donnees, len(sequences), action, forcer,
-                                 regles_objectifs.manques_validation(alerte, len(sequences)))
+                                 regles_objectifs.manques_validation(alerte, len(sequences),
+                                                                     sum(s['duree_heures'] or 0 for s in sequences),
+                                                                     donnees.get('duree_heures')))
         if not doublon_accepte:
             _verifier_intitule_unique(formation, donnees, utilisateur)
 

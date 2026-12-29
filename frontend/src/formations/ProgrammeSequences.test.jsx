@@ -61,7 +61,8 @@ describe('Programme et séquences', () => {
     fireEvent.click(seq3.getByRole('checkbox', { name: 'C · Conduire un entretien individuel' }))
     expect(screen.queryByText(/L'objectif C/)).toBeNull()
     fireEvent.change(champ(2, 'duree'), { target: { value: '23' } })
-    expect(screen.getByText('3 séquence(s) · 30 h sur 30 h. Tous les objectifs sont reliés au programme.')).toBeTruthy()
+    expect(screen.getByText('Chaque objectif est relié à au moins une séquence')).toBeTruthy()
+    expect(screen.getByText('Durée totale : 30 h = durée de la formation')).toBeTruthy()
   })
 
   it('sans objectif : la séquence invite à en ajouter d’abord (RG-110-7)', async () => {
@@ -73,9 +74,9 @@ describe('Programme et séquences', () => {
     expect(screen.getByText("La séquence 1 n'est reliée à aucun objectif.")).toBeTruthy()
   })
 
-  it('avertit sans bloquer quand le total des heures diffère de la durée (RG21)', async () => {
+  it('avertit sans bloquer quand le total des heures diffère de la durée (RG21, SCRUM-310)', async () => {
     await ouvrirProgramme(6) // 14 h de séquences pour 30 h prévues
-    expect(screen.getByText('3 séquence(s) · 14 h sur 30 h. Le total ne correspond pas à la durée de la formation.')).toBeTruthy()
+    expect(screen.getByText('La durée des séquences (14 h) ne correspond pas à la durée de la formation (30 h).')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Fermer' }))
     expect(screen.queryByRole('heading', { name: 'Créer un programme' })).toBeNull()
   })
