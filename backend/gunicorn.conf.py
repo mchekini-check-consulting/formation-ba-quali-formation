@@ -4,6 +4,10 @@
 # elles doivent rester compatibles avec la version précédente du code.
 import os
 
+# SCRUM-308 : une demande à l'IA peut durer jusqu'à 60 secondes (RG7 de SCRUM-307) ; au-delà de 30 secondes (valeur par
+# défaut), gunicorn arrêtait le worker en pleine réponse
+timeout = 90
+
 
 def on_starting(server):
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")

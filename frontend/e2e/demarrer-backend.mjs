@@ -29,6 +29,10 @@ const env = {
   VERIFICATION_DOMAINE_EMAIL: 'false',
   // SCRUM-264 : clé fictive des liens d'émargement (jamais celle de backend/.env)
   EMARGEMENT_CLE_LIENS: 'cle-fictive-e2e-emargement',
+  // SCRUM-307, SCRUM-308 : jamais l'IA réelle pendant les tests (ni la clé de backend/.env) : faux fournisseur, réponse
+  // conforme à la demande, sans appel réseau
+  IA_FOURNISSEUR: 'faux',
+  MISTRAL_API_KEY: '',
 }
 
 // Base vide à chaque lancement, puis création des tables (migrations)
