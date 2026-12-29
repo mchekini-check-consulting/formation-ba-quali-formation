@@ -56,8 +56,10 @@ def etat(organisme):
 class ParametresOrganismeService:
     @staticmethod
     def donnees(organisme):
-        return {section: {champ: getattr(organisme, champ) for champ in champs} for section, champs in SECTIONS.items()} | {
-            'etat': etat(organisme)}
+        donnees = {section: {champ: getattr(organisme, champ) for champ in champs} for section, champs in SECTIONS.items()}
+        # SCRUM-307 (RG9) : « IA activée », en lecture seule (réglée par le support) : l'écran cache alors les boutons IA
+        donnees['identite']['ia_active'] = organisme.ia_active
+        return donnees | {'etat': etat(organisme)}
 
     @staticmethod
     def etat(utilisateur):

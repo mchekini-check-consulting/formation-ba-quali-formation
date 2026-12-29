@@ -177,6 +177,7 @@ urlpatterns = [
     # SCRUM-248 : Yousign (sandbox) : état de la connexion, « Tester la connexion »
     path('yousign/', views.yousign),
     path('yousign/test', views.tester_yousign),
+    path('ia/test/', views.tester_ia),
     # SCRUM-262 : envoyer un document pour signature depuis la Bibliothèque
     # Émargement, lot A (SCRUM-263 à 265) ; écran du formateur et QR code : sans compte
     path('sessions/<int:pk>/emargement/', views.emargement_session),

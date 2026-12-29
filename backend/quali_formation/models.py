@@ -208,6 +208,9 @@ class Organisme(models.Model):
     affichage_montants = models.CharField(max_length=3, choices=AffichageMontants.choices, default=AffichageMontants.TTC)
     delai_paiement = models.CharField(max_length=10, choices=DelaiPaiement.choices, default=DelaiPaiement.TRENTE_JOURS)
     indemnite_recouvrement = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal(40))
+    # SCRUM-307 (RG9) : option « IA activée », réglée par le support (admin Django) ; désactivée, les boutons IA
+    # n'apparaissent pas et le service IA répond « indisponible »
+    ia_active = models.BooleanField(default=True)
 
     class Meta:
         db_table = 'organisme'
