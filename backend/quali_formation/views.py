@@ -1,6 +1,7 @@
 from functools import wraps
 from pathlib import Path
 
+from django.core.files.uploadhandler import MemoryFileUploadHandler
 from django.http import FileResponse, HttpResponse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
@@ -47,6 +48,8 @@ from quali_formation.etat_presence import etat_presence_service
 from quali_formation.export_comptable import export_comptable_service
 from quali_formation.facturation import creation_facture_service, facturation_service
 from quali_formation.facture_pdf import facture_service
+from quali_formation.formation_ia import TAILLE_MAX as TAILLE_MAX_IA
+from quali_formation.formation_ia import formation_ia_service, trop_lourd
 from quali_formation.ia.service import service_ia
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.logging.middleware import DEJA_ECRIT
@@ -1729,6 +1732,37 @@ def tester_yousign(request, utilisateur):
     motif, date} (un échec est un résultat affiché, pas une erreur) ; 401 NON_CONNECTE. Log métier écrit par le
     service."""
     return Response(client_yousign.tester(utilisateur))
+
+
+# ---- SCRUM-308 : remplir une nouvelle formation avec l'IA ----
+
+class _FichierEnMemoire(MemoryFileUploadHandler):
+    """Le document reste en mémoire, même au-delà de 2,5 Mo : jamais écrit sur le disque (la taille totale est
+    contrôlée avant la lecture)."""
+
+    def handle_raw_input(self, input_data, META, content_length, boundary, encoding=None):
+        self.activated = True
+
+
+@api_view(["POST"])
+@_connexion_requise
+def proposition_formation_ia(request, utilisateur):
+    """POST /formations/ia/proposition/ (multipart : fichier PDF/DOCX/PPTX ou texte, et les réponses déjà saisies :
+    intitule, duree_heures, modalite, valeurs, objectifs) -> {intitule, duree_heures, modalite, objectifs, valeurs,
+    sources, blocs_proposes, nom_source} : rien n'est enregistré. 400 (liste « erreurs »), 403 RESERVE_GESTIONNAIRE,
+    503 IA_INDISPONIBLE, 401 NON_CONNECTE. Log métier écrit par le service."""
+    # Au-delà de 10 Mo (et de la marge des autres champs), la demande est refusée sans être lue
+    if int(request.META.get('CONTENT_LENGTH') or 0) > TAILLE_MAX_IA + 1024 * 1024:
+        return _formulaire_invalide(trop_lourd())
+    request._request.upload_handlers = [_FichierEnMemoire(request._request)]
+    try:
+        resultat = formation_ia_service.proposer(utilisateur, request.FILES.get('fichier'), request.data.get('texte'),
+                                                 request.data)
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response(resultat['proposition'])
 
 
 # ---- SCRUM-307 : service IA, vérification de l'installation ----

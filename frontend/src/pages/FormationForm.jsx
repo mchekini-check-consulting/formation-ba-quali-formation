@@ -8,6 +8,11 @@ import { filled, fmt, frDate, hasProg, manquesObjectifs, manquesReconnaissance, 
 import { compteConnecte } from '../compte/serviceCompte'
 import AssistantBloc from '../formations/AssistantBloc'
 import * as service from '../formations/donnees'
+import FenetreRemplirIA from '../formations/FenetreRemplirIA'
+import { A_COMPLETER, appliquerProposition, CALCULE } from '../formations/serviceIA'
+import SourceIa from '../formations/SourceIa'
+import '../formations/formationIa.css'
+import { useIaActive } from '../parametres/useIaActive'
 
 // SCRUM-296 (RG4) : « Action de formation » cochée par défaut
 const NOUVELLE = { id: null, ref: '', title: '', duree: '', modalite: 'Présentiel', organisme: '', prepare: '', version: 1, statut: 'brouillon', values: { nature_action: NATURE_DEFAUT }, others: [], sess: [] }
@@ -130,6 +135,39 @@ function useProtectionModifications(modifie, enregistre) {
   return bloqueur
 }
 
+// SCRUM-308 : bandeau « Gagnez du temps avec l'IA » (nouvelle formation), puis ce que l'IA a préparé
+function BandeauIa({ marques, onOuvrir }) {
+  if (marques) {
+    const n = marques.blocs.length
+    return (
+      <output className="ia-bandeau">
+        <span className="ia-ico" aria-hidden="true"><Icone nom="etincelles" taille={20} /></span>
+        <span className="ia-t"><b>L’IA a préparé {n} {pluriel(n, 'bloc')} à partir {marques.nomSource ? `de « ${marques.nomSource} »` : 'de votre description'}</b>
+          <span>{n} {pluriel(n, 'bloc')} à relire (marqués ✨). Il reste 2 blocs à compléter par vous : Formateurs et Tarif. Rien n’est enregistré tant que vous n’avez pas cliqué sur Valider.</span></span>
+      </output>
+    )
+  }
+  return (
+    <section className="ia-bandeau" aria-labelledby="ia-bandeau-titre">
+      <span className="ia-ico" aria-hidden="true"><Icone nom="etincelles" taille={20} /></span>
+      <span className="ia-t"><b id="ia-bandeau-titre">Gagnez du temps avec l’IA</b>
+        <span>Importez un ancien programme ou décrivez la formation en quelques phrases : l’IA remplit les blocs, vous relisez et validez.</span></span>
+      <span className="ia-actions">
+        <button type="button" className="btn btn-ia-line" onClick={() => onOuvrir('phrases')}>Décrire en quelques phrases</button>
+        <button type="button" className="btn btn-ia" onClick={() => onOuvrir('document')}>✨ Importer un document</button>
+      </span>
+    </section>
+  )
+}
+
+// SCRUM-308 : sous-titre d'une tuile après la proposition de l'IA (sinon celui du bloc)
+function sousTitreTuile(t, marques, done, sous) {
+  if (marques?.blocs.includes(t.id)) return { texte: '✨ Proposé · à relire' }
+  if (marques && !done && A_COMPLETER[t.id]) return { texte: 'À compléter', classe: 'ia-a-completer' }
+  if (marques && !done && t.id === CALCULE) return { texte: 'Calculé après les sessions', classe: 'ia-calcule' }
+  return sous ? { texte: sous } : null
+}
+
 // Textes au singulier ou au pluriel selon le nombre de blocs manquants
 function texteBlocsManquants(n) {
   return n > 1
@@ -180,6 +218,11 @@ function FormationForm() {
   const [dialogue, setDialogue] = useState(null)
   const enregistre = useRef(false)
   const contenuRef = useRef(null)
+  // SCRUM-308 : IA activée pour l'organisme, fenêtre ouverte (« document » ou « phrases »), blocs proposés et sources
+  const iaActive = useIaActive()
+  const [fenetreIa, setFenetreIa] = useState(null)
+  const [marquesIa, setMarquesIa] = useState(null)
+  const [modaliteChoisie, setModaliteChoisie] = useState(false) // RG8 : la modalité n'est envoyée à l'IA que si le gestionnaire l'a choisie
 
   const modifie = form !== null && JSON.stringify(form) !== instantane
   const bloqueur = useProtectionModifications(modifie, enregistre)
@@ -193,7 +236,12 @@ function FormationForm() {
   const maj = (champs) => setForm((f) => ({ ...f, ...champs }))
   // SCRUM-296 (RG3, RG5) : changer de type de reconnaissance ou de modalité vide les réponses qui ne servent plus
   const majValeur = (k, v) => setForm((f) => ({ ...f, values: nettoyerReconnaissance({ ...f.values, [k]: v }, f) }))
-  const majModalite = (modalite) => setForm((f) => ({ ...f, modalite, values: nettoyerReconnaissance(f.values, { ...f, modalite }) }))
+  const majModalite = (modalite) => { setModaliteChoisie(true); setForm((f) => ({ ...f, modalite, values: nettoyerReconnaissance(f.values, { ...f, modalite }) })) }
+  // SCRUM-308 : la proposition remplit le formulaire, sans rien enregistrer (RG9)
+  const recevoirProposition = (p) => {
+    const { form: suite, marques } = appliquerProposition(form, p)
+    setForm(suite); setMarquesIa(marques); setFenetreIa(null)
+  }
 
   // ---------- Assistant ----------
   const ouvrirBloc = (i) => { setProgErr(false); setAssistant(i) }
@@ -259,6 +307,8 @@ function FormationForm() {
         <div className="dw-alert" style={{ marginTop: 0 }}><Icone nom="info" taille={20} /><span><b>Formation incomplète :</b> {texteBlocsManquants(miss.length)}</span></div>
       )}
 
+      {!edit && iaActive && <BandeauIa marques={marquesIa} onOuvrir={setFenetreIa} />}
+
       <section className="card sec" aria-labelledby="h-base">
         <div className="sec-head"><h2 id="h-base">Informations de base</h2></div>
         <div className="ident" aria-label="Identification de la fiche">
@@ -271,13 +321,13 @@ function FormationForm() {
         </div>
         <div className="grid-base">
           <div className="field full">
-            <label className="lbl" htmlFor="f-title">Intitulé de la formation <span className="req">*</span></label>
-            <input className={`inp ${tErr ? 'err' : ''}`} id="f-title" value={form.title} placeholder="Ex. : Management d'équipe — niveau 2" onChange={(e) => maj({ title: e.target.value })} />
+            <label className="lbl" htmlFor="f-title">Intitulé de la formation <span className="req">*</span><SourceIa code={marquesIa?.sources.intitule} nomSource={marquesIa?.nomSource} /></label>
+            <input className={`inp ${tErr ? 'err' : ''} ${marquesIa?.sources.intitule ? 'ia-propose' : ''}`} id="f-title" value={form.title} placeholder="Ex. : Management d'équipe — niveau 2" onChange={(e) => maj({ title: e.target.value })} />
             {tErr && <span className="errtxt">Ce champ est obligatoire.</span>}
           </div>
           <div className="field">
-            <label className="lbl" htmlFor="f-duree">Durée (en heures) <span className="req">*</span></label>
-            <input className={`inp ${dErr ? 'err' : ''}`} id="f-duree" inputMode="decimal" value={form.duree} placeholder="Ex. : 14" onChange={(e) => maj({ duree: e.target.value })} />
+            <label className="lbl" htmlFor="f-duree">Durée (en heures) <span className="req">*</span><SourceIa code={marquesIa?.sources.duree_heures} nomSource={marquesIa?.nomSource} /></label>
+            <input className={`inp ${dErr ? 'err' : ''} ${marquesIa?.sources.duree_heures ? 'ia-propose' : ''}`} id="f-duree" inputMode="decimal" value={form.duree} placeholder="Ex. : 14" onChange={(e) => maj({ duree: e.target.value })} />
             {dErr && <span className="errtxt">Indiquez une durée supérieure à 0.</span>}
           </div>
           <div className="field" style={{ gridColumn: 'span 2', minWidth: 0 }}>
@@ -307,11 +357,15 @@ function FormationForm() {
                 {ts.map((t) => {
                   const done = tileDone(t, vals, form), pv = done ? apercu(t, vals, form) : ''
                   // SCRUM-296 (RG6) : « À compléter » ou le type de reconnaissance choisi
-                  const sous = t.id === 'suivi' ? sousTitreReconnaissance(vals, form) : ''
+                  // SCRUM-308 : « ✨ Proposé · à relire », « À compléter » (Formateurs, Tarif), « Calculé après les sessions »
+                  const sous = sousTitreTuile(t, marquesIa, done, t.id === 'suivi' ? sousTitreReconnaissance(vals, form) : '')
+                  const propose = !!marquesIa?.blocs.includes(t.id)
+                  let etat = done ? 'complété' : 'à remplir'
+                  if (propose) etat = 'proposé par l’IA, à relire'
                   return (
-                    <button type="button" key={t.id} data-tile={t.id} className={`tile acc${t.sec} ${done ? 'done' : ''} ${!done && signaler ? 'flag' : ''}`} aria-label={`${t.title} : ${done ? 'complété' : 'à remplir'}`} title={pv || undefined} onClick={() => ouvrirBloc(TILES.indexOf(t))}>
-                      <span className="ti"><Icone nom={t.id} taille={22} /></span><span className="tn">{t.title}{sous && <small>{sous}</small>}</span>
-                      {done && <span className="tick" aria-hidden="true"><Icone nom="check" taille={12} epaisseur={3.4} /></span>}
+                    <button type="button" key={t.id} data-tile={t.id} className={`tile acc${t.sec} ${done && !propose ? 'done' : ''} ${propose ? 'ia' : ''} ${!done && signaler ? 'flag' : ''}`} aria-label={`${t.title} : ${etat}`} title={pv || undefined} onClick={() => ouvrirBloc(TILES.indexOf(t))}>
+                      <span className="ti"><Icone nom={t.id} taille={22} /></span><span className="tn">{t.title}{sous && <small className={sous.classe}>{sous.texte}</small>}</span>
+                      {done && !propose && <span className="tick" aria-hidden="true"><Icone nom="check" taille={12} epaisseur={3.4} /></span>}
                     </button>
                   )
                 })}
@@ -352,7 +406,12 @@ function FormationForm() {
       {assistant !== null && !dialogue && (
         <AssistantBloc form={form} index={assistant} progErr={progErr} onValeur={majValeur} onAller={allerBloc} onFermer={fermerAssistant}
           onSequences={(modules) => majValeur('modules', modules)}
-          onObjectifs={(objectifs, modules) => setForm((f) => ({ ...f, values: { ...f.values, objectifs, modules } }))} />
+          onObjectifs={(objectifs, modules) => setForm((f) => ({ ...f, values: { ...f.values, objectifs, modules } }))} marques={marquesIa} />
+      )}
+
+      {fenetreIa && (
+        <FenetreRemplirIA modeInitial={fenetreIa} form={form} modaliteChoisie={modaliteChoisie} onFermer={() => setFenetreIa(null)}
+          onProposition={recevoirProposition} onIndisponible={(message) => { setFenetreIa(null); toast(message) }} />
       )}
 
       {dialogue?.type === 'autre' && <AutreInfoDialog onAnnuler={() => setDialogue(null)} onAjouter={(o) => { maj({ others: [...form.others, o] }); setDialogue(null) }} />}

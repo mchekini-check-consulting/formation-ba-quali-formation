@@ -5,6 +5,8 @@ import { pluriel, qFilled, SECTIONS, TILES, visibleQs } from './catalogue'
 import ObjectifsPedagogiques from './ObjectifsPedagogiques'
 import ProgrammeSequences from './ProgrammeSequences'
 import BlocReconnaissance from './Reconnaissance'
+import { A_COMPLETER } from './serviceIA'
+import SourceIa from './SourceIa'
 
 // Zone de texte qui grandit avec son contenu (comme dans la maquette)
 function ZoneTexte(props) {
@@ -20,7 +22,7 @@ function etatEtape(i, enCours) {
 }
 
 // RG11 : choix multiples dans une liste, avec des réponses « Autre » libres
-function ChoixMultiples({ q, id, valeur, onChange, ouvert, onOuvrir, onFermer }) {
+function ChoixMultiples({ q, id, valeur, onChange, ouvert, onOuvrir, onFermer, source }) {
   const cur = valeur || []
   const [autre, setAutre] = useState(false)
   const [saisie, setSaisie] = useState('')
@@ -32,8 +34,8 @@ function ChoixMultiples({ q, id, valeur, onChange, ouvert, onOuvrir, onFermer })
   const ajouterAutre = () => { const v = saisie.trim(); if (v) { onChange([...cur, v]); setSaisie('') } }
 
   return (
-    <div className="q">
-      <label htmlFor={id}>{q.label}</label>
+    <div className={`q ${source ? 'ia-propose' : ''}`}>
+      <label htmlFor={id}>{q.label}{source}</label>
       <span className="help">Plusieurs choix possibles{q.help ? ` · ${q.help}` : ''}</span>
       <div className="dd">
         <button type="button" className={`dd-trigger ${ouvert ? 'open' : ''}`} id={id} aria-expanded={ouvert} aria-haspopup="listbox" onClick={() => { setAutre(false); if (ouvert) onFermer(); else onOuvrir() }}>
@@ -80,17 +82,18 @@ function ChoixMultiples({ q, id, valeur, onChange, ouvert, onOuvrir, onFermer })
 }
 
 // Une question simple : texte, zone de texte, prix ou liste déroulante
-function Question({ q, id, valeur, onChange }) {
+function Question({ q, id, valeur, onChange, source }) {
   let ctl
   if (q.kind === 'text') ctl = <input className="inp big" id={id} value={valeur || ''} placeholder={q.ph || ''} onChange={(e) => onChange(e.target.value)} />
   if (q.kind === 'area') ctl = <ZoneTexte className="inp" rows={3} id={id} value={valeur || ''} placeholder={q.ph || ''} onChange={(e) => onChange(e.target.value)} />
   if (q.kind === 'money') ctl = <div className="money"><input id={id} inputMode="decimal" value={valeur || ''} placeholder={q.ph || ''} onChange={(e) => onChange(e.target.value)} /><span>€</span></div>
   if (q.kind === 'select') ctl = (
     <select className="inp big" id={id} value={valeur || ''} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Choisir…</option>{q.options.map((o) => <option key={o}>{o}</option>)}
+      {/* SCRUM-308 (RG5) : le référent handicap repris des Paramètres n'est pas forcément dans la liste */}
+      <option value="">Choisir…</option>{[...q.options, ...(valeur && !q.options.includes(valeur) ? [valeur] : [])].map((o) => <option key={o}>{o}</option>)}
     </select>
   )
-  return <div className="q"><label htmlFor={id}>{q.label}</label>{q.help && <span className="help">{q.help}</span>}{ctl}</div>
+  return <div className={`q ${source ? 'ia-propose' : ''}`}><label htmlFor={id}>{q.label}{source}</label>{q.help && <span className="help">{q.help}</span>}{ctl}</div>
 }
 
 // SCRUM-296 (RG7) : réponses visibles encore vides d'un bloc avec « Enregistrer »
@@ -102,10 +105,13 @@ const BLOCS_CONTENU = TILES.map((t, i) => i).filter((i) => TILES[i].id !== 'prog
 // Assistant : une pop-up par bloc, avec les 3 parties en étapes (renderWiz de la maquette)
 // index : bloc affiché ; onAller(i) : changer de bloc ; onFermer : terminer ; progErr : champs du programme en rouge
 // onObjectifs(objectifs, modules) : bloc Objectifs (SCRUM-110), les séquences suivent les objectifs modifiés ou supprimés
-function AssistantBloc({ form, index, onValeur, onAller, onFermer, progErr, onSequences, onObjectifs }) {
+// marques : SCRUM-308, blocs proposés par l'IA et source de chaque champ (« Proposé · à relire »)
+function AssistantBloc({ form, index, onValeur, onAller, onFermer, progErr, onSequences, onObjectifs, marques = null }) {
   const [liste, setListe] = useState(null) // clé de la question à choix multiples ouverte
   const [signale, setSignale] = useState(false) // SCRUM-296 (RG7) : « Enregistrer » cliqué avec des réponses manquantes
   const t = TILES[index], vals = form.values, manques = nbManques(t, vals, form)
+  const propose = !!marques?.blocs.includes(t.id)
+  const source = (k) => (propose && marques.sources[k] ? <SourceIa code={marques.sources[k]} nomSource={marques.nomSource} /> : null)
   // Le programme a sa propre pop-up : titre « Programme », sans les étapes des 3 parties
   const programme = t.id === 'programme'
   // Pagination : les 12 blocs de « Contenu de la formation » (le programme a son propre bouton)
@@ -135,13 +141,15 @@ function AssistantBloc({ form, index, onValeur, onAller, onFermer, progErr, onSe
           <div className="wcard">
             <h3>{({ programme: 'Créer un programme', objectifs: 'Objectifs pédagogiques' })[t.id] || t.title}</h3>
             <p className="hint">{t.hint}</p>
+            {propose && <p className="ia-note propose">✨ Proposition de l’IA : relisez et modifiez si besoin.{marques.sources.objectifs && t.id === 'objectifs' && <SourceIa code={marques.sources.objectifs} nomSource={marques.nomSource} />}</p>}
+            {marques && A_COMPLETER[t.id] && <p className="ia-note a-completer">{A_COMPLETER[t.id]}</p>}
             {t.id === 'suivi' && <BlocReconnaissance form={form} onValeur={onValeur} signale={signale} />}
             {t.id !== 'suivi' && visibleQs(t, vals, form).map((q) => {
               const id = `w-${q.k}`
-              if (q.kind === 'chips') return <ChoixMultiples key={q.k} q={q} id={id} valeur={vals[q.k]} onChange={(v) => onValeur(q.k, v)} ouvert={liste === q.k} onOuvrir={() => setListe(q.k)} onFermer={() => setListe(null)} />
+              if (q.kind === 'chips') return <ChoixMultiples key={q.k} q={q} id={id} valeur={vals[q.k]} onChange={(v) => onValeur(q.k, v)} ouvert={liste === q.k} onOuvrir={() => setListe(q.k)} onFermer={() => setListe(null)} source={source(q.k)} />
               if (q.kind === 'modules') return <ProgrammeSequences key={q.k} q={q} form={form} progErr={progErr} onChange={onSequences} />
               if (q.kind === 'objectifs') return <ObjectifsPedagogiques key={q.k} form={form} onChange={onObjectifs} />
-              return <Question key={q.k} q={q} id={id} valeur={vals[q.k]} onChange={(v) => onValeur(q.k, v)} />
+              return <Question key={q.k} q={q} id={id} valeur={vals[q.k]} onChange={(v) => onValeur(q.k, v)} source={source(q.k)} />
             })}
           </div>
         </div>
