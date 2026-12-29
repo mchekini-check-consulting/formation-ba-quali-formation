@@ -167,7 +167,7 @@ describe('« Tout accepter » et validation de la formation (SCRUM-309)', () => 
     expect((await service.listerFormations()).length).toBe(avant)
   })
 
-  it('critère 6 : tout validé : formation créée et fenêtre « Formation créée ✓ » (sans le quiz avant SCRUM-311)', async () => {
+  it('critère 6 : tout validé : formation créée et fenêtre « Formation créée ✓ » qui propose le quiz (SCRUM-311)', async () => {
     simuler([PRESQUE_TOUT])
     const router = await ouvrir()
     await importer()
@@ -175,10 +175,11 @@ describe('« Tout accepter » et validation de la formation (SCRUM-309)', () => 
     fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
     const fenetre = await screen.findByRole('dialog', { name: 'Formation créée ✓' })
     expect(within(fenetre).getByText('« Excel – niveau intermédiaire » est enregistrée et conforme.')).toBeTruthy()
-    expect(within(fenetre).queryByRole('button', { name: '✨ Préparer le quiz' })).toBeNull()
+    expect(within(fenetre).getByText(/Voulez-vous que l’IA prépare aussi le/).textContent).toBe('Voulez-vous que l’IA prépare aussi le quiz d’évaluation des acquis à partir des 2 objectifs ?')
+    expect(within(fenetre).getByRole('button', { name: '✨ Préparer le quiz' })).toBeTruthy()
     const f = (await service.listerFormations()).find((x) => x.title === 'Excel – niveau intermédiaire')
     expect([f.statut, f.iaARelire, f.iaJournal.map((e) => [e.action, e.blocs])]).toEqual(['validee', [], [['TOUT_ACCEPTER', ['public', 'methodes']]]])
-    fireEvent.click(within(fenetre).getByRole('button', { name: 'Fermer' }))
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Plus tard' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/formations'))
   })
 

@@ -65,6 +65,7 @@ from quali_formation.parametres_organisme import parametres_organisme_service
 from quali_formation.plan_type import plan_type_service
 from quali_formation.programme_ia import programme_ia_service
 from quali_formation.questionnaires_session import questionnaires_session_service
+from quali_formation.quiz_ia import quiz_ia_service
 from quali_formation.reponses import reponse_service
 from quali_formation.serializers import (
     AjoutApprenantsSerializer,
@@ -1785,6 +1786,24 @@ def programme_formation_ia(request, utilisateur):
     except ErreurMetier as e:
         return _erreur(e)
     return Response({'sequences': resultat['sequences']})
+
+
+# ---- SCRUM-311 : générer un quiz avec l'IA dans la Bibliothèque ----
+
+@api_view(["POST"])
+@_connexion_requise
+def quiz_ia(request, utilisateur):
+    """POST /formulaires/ia/quiz/ {formation, type: FIN_FORMATION | FIN_MODULE, sequences, nombre: 5 | 10 | 15, types:
+    SIMPLES | TOUS_NOTES} -> {nom, introduction, sections} (questions marquées `ia`) : rien n'est enregistré. 400 (liste
+    « erreurs »), 403 RESERVE_GESTIONNAIRE, 404 FORMATION_INTROUVABLE, 503 IA_INDISPONIBLE, 401 NON_CONNECTE. Log métier
+    écrit par le service."""
+    try:
+        resultat = quiz_ia_service.proposer(utilisateur, request.data)
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response(resultat['quiz'])
 
 
 # ---- SCRUM-307 : service IA, vérification de l'installation ----

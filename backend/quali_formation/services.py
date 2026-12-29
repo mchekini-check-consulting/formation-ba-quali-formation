@@ -1408,6 +1408,13 @@ def controler_formulaire(type_formulaire, nom, contenu, parametres=None):
         controler_parametres(parametres)
 
 
+def sans_marques_ia(contenu):
+    """SCRUM-311 : le marqueur `ia` des questions proposées par l'IA (« à relire » dans la page) n'est pas enregistré."""
+    sections = [{**section, 'questions': [{cle: valeur for cle, valeur in question.items() if cle != 'ia'}
+                                         for question in section['questions']]} for section in contenu['sections']]
+    return {**contenu, 'sections': sections}
+
+
 class CopieFormationExistante(ErreurMetier):
     """409 : la formation a déjà sa copie de ce questionnaire ou quiz (SCRUM-240, RG16, RG59)."""
 
@@ -1650,6 +1657,7 @@ class FormulaireService:
         quiz = type_formulaire == TypeFormulaire.QUIZ
         parametres = (parametres if parametres is not None else dict(PARAMETRES_QUIZ_DEFAUT)) if quiz else None
         controler_formulaire(type_formulaire, nom, contenu, parametres)
+        contenu = sans_marques_ia(contenu)
         formulaire = Formulaire.objects.create(
             organisme_id=utilisateur.organisme_id, type=type_formulaire, nom=nom,
             statut=Formulaire.Statut.IMPORTE if nom_fichier else Formulaire.Statut.CREE, nom_fichier_importe=nom_fichier,
@@ -1737,7 +1745,7 @@ class FormulaireService:
         type_formulaire = formulaire.type if formulaire is not None else origine.type
         parametres = self._parametres_a_enregistrer(type_formulaire, formulaire, parametres)
         controler_formulaire(type_formulaire, nom, contenu, parametres)
-        contenu = {'introduction': contenu.get('introduction', ''), 'sections': contenu['sections']}
+        contenu = sans_marques_ia({'introduction': contenu.get('introduction', ''), 'sections': contenu['sections']})
         try:
             with transaction.atomic():
                 if formulaire is None:

@@ -5,7 +5,9 @@ import {
   dupliquerQuestion, erreurQuestion, modifier, supprimerPartie, supprimerQuestion, supprimerReponse,
   TYPES_BONNE_REPONSE, TYPES_NOTES, TYPES_QUESTIONNAIRE, TYPES_QUIZ, verifierQuestion,
 } from './questions'
+import { ActionsQuestionIa } from './QuizIa'
 import { Reponse } from './Reponse'
+import { garderQuestion, garderSiModifiee } from './serviceQuizIa'
 
 // SCRUM-237 (maquette SCRUM-237-1, prototype vBuilder, RG46, RG48, RG50) : la page du formulaire en mode
 // modification. Même présentation que la lecture (PageFormulaire), mais chaque texte est un champ sans bordure qu'on
@@ -17,12 +19,21 @@ import { Reponse } from './Reponse'
 // `afficherErreurs` : encadrés rouges, seulement après un « Enregistrer » refusé (RG46 bis).
 // SCRUM-242 (RG46 bis, RG72) : question importée à vérifier (`a_verifier`) encadrée en orange avec « C'est vérifié ».
 // `selectionnerTitre` (SCRUM-238, RG53) : titre « Nouveau … » sélectionné à l'ouverture, pour être remplacé.
+// SCRUM-311 (RG6) : question proposée par l'IA (`ia`) : barre violette, étiquette de son objectif, « ✓ Garder »,
+// « Modifier », « Supprimer » ; une question proposée modifiée est gardée.
 // `quiz` (SCRUM-239, RG55, RG56) : types des quiz ; question notée : « Points » et « Objectif » dans la barre, rond devant
 // chaque réponse pour la bonne réponse (surlignée en vert, « Bonne réponse »), réponses numérotées pour « Remettre
 // dans l'ordre » (l'ordre saisi est le bon), réponses fixes pour « Vrai / Faux ».
 
 // Hauteur d'un texte : une ligne par 70 caractères environ, plus ses retours à la ligne (prototype autoRows)
 const lignes = (texte) => Math.max(1, Math.ceil(String(texte || '').length / 70) + String(texte || '').split('\n').length - 1)
+
+// Encadré d'une question : en erreur (après un « Enregistrer » refusé), importée à vérifier, ou proposée par l'IA
+function encadreQuestion(erreur, question) {
+  if (erreur) return ' pm-erreur'
+  if (question.a_verifier) return ' pm-a-verifier'
+  return question.ia ? ' pm-ia' : ''
+}
 
 function BoutonIcone({ icone, libelle, titre, onClick, disabled = false }) {
   return (
@@ -45,7 +56,7 @@ export function PageModifiable({ contenu, nom, organisme, titreModifiable = fals
   const debuts = sections.reduce((d, s, i) => [...d, i === 0 ? 1 : d[i - 1] + sections[i - 1].questions.length], [])
   const champ = (chemin, autres = {}) => ({
     value: chemin.reduce((o, cle) => o[cle], contenu) ?? '',
-    onChange: (e) => onContenu(modifier(contenu, chemin, e.target.value)),
+    onChange: (e) => onContenu(garderSiModifiee(modifier(contenu, chemin, e.target.value), chemin)),
     onFocus: (e) => onChamp(chemin, e.target),
     ...autres,
   })
@@ -82,9 +93,7 @@ export function PageModifiable({ contenu, nom, organisme, titreModifiable = fals
             const position = { s, q }
             const erreur = afficherErreurs ? erreurQuestion(question) : null
             const aVerifier = !erreur && question.a_verifier
-            let encadre = ''
-            if (erreur) encadre = ' pm-erreur'
-            else if (aVerifier) encadre = ' pm-a-verifier'
+            const encadre = encadreQuestion(erreur, question)
             const premiere = s === 0 && q === 0
             const derniere = s === sections.length - 1 && q === section.questions.length - 1
             const deplacer = (sens) => {
@@ -135,6 +144,7 @@ export function PageModifiable({ contenu, nom, organisme, titreModifiable = fals
                   <textarea className="pm-champ pm-texte" aria-label={`Question ${n}`} placeholder="Saisissez la question"
                     rows={lignes(question.texte)} {...champ(['sections', s, 'questions', q, 'texte'])} />
                   {question.obligatoire && <span className="pf-obligatoire" title="Obligatoire">*</span>}
+                  {question.ia && <span className="pm-objectif-ia">Objectif {question.objectif}</span>}
                 </div>
                 {AVEC_OPTIONS.has(question.type)
                   ? (
@@ -174,6 +184,10 @@ export function PageModifiable({ contenu, nom, organisme, titreModifiable = fals
                   )
                   : <div className="pm-reponse"><Reponse question={question} /></div>}
                 {erreur && <p className="pm-raison" role="alert">{erreur}</p>}
+                {question.ia && (
+                  <ActionsQuestionIa numero={n} onGarder={() => onContenu(garderQuestion(contenu, position))}
+                    onSupprimer={() => onContenu(supprimerQuestion(contenu, position))} />
+                )}
                 {aVerifier && (
                   <p className="pm-a-verifier-texte">
                     Question importée : vérifiez le type et les réponses.{' '}
