@@ -511,7 +511,7 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
   const [contenu, setContenu] = useState(initial.contenu)
   const [nom, setNom] = useState(initial.nom)
   const [parametres, setParametres] = useState(initial.parametres)
-  const [modifie, setModifie] = useState(Boolean(importInitial))
+  const [modifie, setModifie] = useState(Boolean(importInitial) || Boolean(initial.modifie))
   // SCRUM-242 (RG69, RG72) : fichier importé (panneau : nom et « Remplacer le fichier »), import à enregistrer avec
   // « Enregistrer » (statut « Mon questionnaire / Mon quiz ») et bandeau après l'import
   const [fichierImporte, setFichierImporte] = useState(importInitial?.fichier
@@ -548,7 +548,7 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
   // RG61 : « Rétablir le questionnaire de la Bibliothèque » seulement pour une copie enregistrée et différente
   const copieDifferente = copie && !nouvelleCopie && (modifie || formulaire.different)
   // SCRUM-311 : générer un nouveau quiz avec l'IA (« ✨ Préparer le quiz » : formation choisie d'avance)
-  const quizIa = useQuizIa({ contenu, actif: quiz && nouveau && !copie, appliquer: (q) => {
+  const quizIa = useQuizIa({ contenu, actif: quiz && nouveau && !copie, enFormation: copie, appliquer: (q) => {
     changer({ introduction: q.introduction, sections: q.sections }); setNom(q.nom); position.current = null
   } })
 
@@ -636,7 +636,7 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
       if (nouveau && copie) {
         // RG-M33 : créé pour la formation au premier « Enregistrer », puis visible dans son dossier
         const cree = await creerElementFormation(formulaire.formation.id, { type: formulaire.type, depart: 'ZERO', nom, contenu, parametres })
-        toast(messageElementCree(cree.nom, formulaire.formation.intitule))
+        toast(quizIa.messageCree(messageElementCree(cree.nom, formulaire.formation.intitule)))
         autoriser()
         void navigate(rubrique.lien)
         return
@@ -1405,7 +1405,8 @@ export function NouveauFormulaireFormation({ type }) {
   if (!state?.nom) return <Navigate to={lienDossier(id)} replace />
   if (!donnee) return <PageEnChargement erreur={erreur} texte="Chargement…" />
   const [catalogue, { formation }] = donnee
-  const formulaire = { ...nouveauFormulaire(type), nom: state.nom, formation }
+  // SCRUM-312 : quiz proposé par l'IA depuis « Créer un document » (à relire avant « Enregistrer »)
+  const formulaire = { ...nouveauFormulaire(type), nom: state.nom, formation, ...(state.quiz ? { contenu: state.quiz, modifie: true } : {}) }
   return <PageDuFormulaire key={`cree-${type}-${formation.id}`} formulaire={formulaire} catalogue={catalogue} />
 }
 

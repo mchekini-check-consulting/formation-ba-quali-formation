@@ -145,3 +145,13 @@ class QuizIaTests(TestCase):
         self.assertEqual(cree.statut, 'CREE')
         self.assertFalse(any('ia' in q for q in cree.contenu['sections'][0]['questions']))
         self.assertEqual(cree.parametres['seuil'], 70)
+
+    def test_scrum_312_quiz_de_la_formation_enregistre_sans_marqueur_ia(self):
+        quiz = self.generer().json()
+        reponse = self.client.post(f'/formations/{self.formation.pk}/documents/', {
+            'type': 'QUIZ', 'depart': 'ZERO', 'nom': quiz['nom'], 'contenu': quiz}, content_type='application/json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        cree = Formulaire.objects.get(pk=reponse.json()['id'])
+        self.assertEqual((cree.formation_id, cree.statut, cree.nom), (self.formation.pk, 'CREE', quiz['nom']))
+        self.assertEqual(len(cree.contenu['sections'][0]['questions']), 5)
+        self.assertFalse(any('ia' in q for q in cree.contenu['sections'][0]['questions']))
