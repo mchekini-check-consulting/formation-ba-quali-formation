@@ -2,7 +2,7 @@
 // la proposition appliquée au formulaire, sans rien enregistrer (RG9). Les blocs proposés et la source de chaque champ
 // (RG-IA4) restent dans l'état de la page (« Proposé · à relire »).
 import { apiBase } from '../api'
-import { objList } from './catalogue'
+import { objList, TILES } from './catalogue'
 import { ErreurMetier } from './service'
 
 export const MESSAGE_IA_INDISPONIBLE = 'L’IA n’est pas disponible pour le moment, réessayez plus tard.'
@@ -22,21 +22,30 @@ export const A_COMPLETER = {
   tarif: 'L’IA ne fixe jamais vos prix : à compléter par vous.',
   resultats: 'L’IA n’invente pas de résultats : indiquez vos résultats déjà mesurés, ou comment ils seront collectés.',
 }
+// SCRUM-309 (RG8) : « ✨ Préparer le quiz » après la création ; à activer par SCRUM-311 (quiz proposé par l'IA)
+export const QUIZ_IA_DISPONIBLE = false
+export const MODIFIE = 'MODIFIE'
 
 // RG-IA4 : libellé et couleur (violet : l'IA ; vert : repris de chez vous) de la source d'un champ
 export function sourceIa(code, nomSource) {
+  if (code === MODIFIE) return { texte: 'Modifié par vous', repris: false, modifie: true } // SCRUM-309 (RG5)
   if (code === 'PARAMETRES') return { texte: 'Repris de vos Paramètres', repris: true }
   if (code === 'FORMATIONS') return { texte: 'Repris de vos formations', repris: true }
   if (code !== 'PDF') return { texte: '✨ Rédigé par l’IA', repris: false }
+  // nomSource : null en mode « quelques phrases » ; undefined pour un brouillon rouvert (le nom n'est plus connu)
+  if (nomSource === undefined) return { texte: '✨ Repris du document', repris: false }
   if (!nomSource) return { texte: '✨ Repris de votre description', repris: false }
   return { texte: /\.pdf$/i.test(nomSource) ? '✨ Repris du PDF' : '✨ Repris du document', repris: false }
 }
 
 // Réponses déjà saisies, envoyées pour ne rien écraser (RG10) ; la modalité seulement si le gestionnaire l'a choisie (RG8)
-export async function proposerFormation({ fichier, texte, form, modaliteChoisie }) {
+// SCRUM-309 (RG2) : `bloc` : une autre version de ce bloc seulement ; `formation` : brouillon déjà enregistré (journal)
+export async function proposerFormation({ fichier, texte, form, modaliteChoisie, bloc = null }) {
   const corps = new FormData()
   if (fichier) corps.append('fichier', fichier)
   else corps.append('texte', texte)
+  if (bloc) corps.append('bloc', bloc)
+  if (bloc && form.id) corps.append('formation', String(form.id))
   const valeurs = { ...form.values }
   delete valeurs.modules
   corps.append('intitule', form.title || '')
@@ -63,12 +72,38 @@ export async function proposerFormation({ fichier, texte, form, modaliteChoisie 
   return json
 }
 
-// La proposition dans le formulaire : seuls les champs proposés changent ; -> { form, marques }
+// La proposition dans le formulaire : seuls les champs proposés changent ; les blocs proposés sont « à relire »
+// (SCRUM-309 : enregistrés avec la formation) ; -> { form, contexte : nom du fichier et nombre de blocs proposés }
 export function appliquerProposition(form, p) {
-  const suite = { ...form, values: { ...form.values, ...p.valeurs } }
+  const blocs = p.blocs_proposes || []
+  const suite = { ...form, values: { ...form.values, ...p.valeurs }, iaARelire: [...new Set([...(form.iaARelire || []), ...blocs])],
+    iaSources: { ...form.iaSources, ...p.sources } }
   if (p.intitule) suite.title = p.intitule
   if (p.duree_heures) suite.duree = String(p.duree_heures).replace('.', ',')
   if (MODALITE[p.modalite]) suite.modalite = MODALITE[p.modalite]
   if (p.objectifs?.length) suite.values.objectifs = p.objectifs
-  return { form: suite, marques: { blocs: p.blocs_proposes || [], sources: p.sources || {}, nomSource: p.nom_source || null } }
+  return { form: suite, contexte: { nomSource: p.nom_source || null, nbProposes: blocs.length } }
 }
+
+// SCRUM-309 (RG2) : une autre version d'un bloc : ses champs sont remplacés et il reste « à relire » ; null si l'IA
+// n'a rien proposé pour ce bloc
+export function remplacerBloc(form, bloc, p) {
+  if (!(p.blocs_proposes || []).includes(bloc)) return null
+  const cles = TILES.find((t) => t.id === bloc).q.map((q) => q.k)
+  const values = { ...form.values }, iaSources = { ...form.iaSources }
+  cles.filter((k) => k !== 'nature_action').forEach((k) => { delete values[k]; delete iaSources[k] })
+  Object.assign(values, p.valeurs)
+  if (bloc === 'objectifs') values.objectifs = p.objectifs
+  return { ...form, values, iaSources: { ...iaSources, ...p.sources }, iaARelire: [...new Set([...(form.iaARelire || []), bloc])] }
+}
+
+// SCRUM-309 (RG6) : blocs à relire + blocs incomplets (programme et indicateurs de résultats compris), sans compter deux
+// fois un bloc : même calcul que le serveur
+export function elementsARelire(form, manquants) {
+  const aRelire = form.iaARelire || []
+  return aRelire.length + manquants.filter((t) => !aRelire.includes(t.id)).length
+}
+export const messageARelire = (n) => `Encore ${n} élément${n > 1 ? 's' : ''} à relire ou compléter`
+
+// SCRUM-309 (RG4, RG-IA7) : action de relecture, journalisée par le serveur à l'enregistrement
+export const evenementRelecture = (action, blocs) => ({ action, blocs, date: new Date().toISOString() })

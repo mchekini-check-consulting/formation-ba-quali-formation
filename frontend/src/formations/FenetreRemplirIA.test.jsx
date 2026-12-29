@@ -215,8 +215,8 @@ describe('proposition de l’IA dans la nouvelle formation (SCRUM-308)', () => {
     expect(await screen.findByText('L’IA n’est pas disponible pour le moment, réessayez plus tard.')).toBeTruthy()
     expect(sourceIa('PDF', null).texte).toBe('✨ Repris de votre description')
     expect(sourceIa('PDF', 'cours.pptx').texte).toBe('✨ Repris du document')
-    const { form, marques } = appliquerProposition({ title: 'Garder', duree: '', modalite: 'Présentiel', values: { objectifs: ['A'] } },
+    const { form, contexte } = appliquerProposition({ title: 'Garder', duree: '', modalite: 'Présentiel', values: { objectifs: ['A'] } },
       { ...PROPOSITION, intitule: null, duree_heures: 3.5, modalite: 'MIXTE', objectifs: [], nom_source: null })
-    expect([form.title, form.duree, form.modalite, form.values.objectifs, marques.nomSource]).toEqual(['Garder', '3,5', 'Mixte', ['A'], null])
+    expect([form.title, form.duree, form.modalite, form.values.objectifs, contexte.nomSource]).toEqual(['Garder', '3,5', 'Mixte', ['A'], null])
   })
 })

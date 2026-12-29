@@ -53,3 +53,11 @@
 .ia-tourne{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid var(--ia-bord);border-top-color:var(--ia);animation:ia-tourne .8s linear infinite}
 @keyframes ia-tourne{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){.ia-tourne{animation:none}}
+
+/* SCRUM-309 : bloc validé (vert, « ✓ Validé » écrit), lien « Proposer une autre version » */
+.tile.ia-valide{border-color:color-mix(in srgb,var(--ok) 45%,var(--surface));background:color-mix(in srgb,var(--ok-soft) 45%,var(--surface))}
+.tile .tn small.ia-valide{color:var(--ok);font-weight:600}
+.ia-lien{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:4px 6px;color:var(--ia);font-weight:600;font-size:calc(14 * var(--px-texte))}
+.ia-lien:hover{text-decoration:underline;text-underline-offset:3px}
+.ia-lien:disabled{opacity:.7;cursor:progress;text-decoration:none}
+.ia-source.modifie{color:var(--ink-3)}

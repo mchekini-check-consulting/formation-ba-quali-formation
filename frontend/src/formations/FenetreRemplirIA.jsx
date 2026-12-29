@@ -94,7 +94,7 @@ export default function FenetreRemplirIA({ modeInitial = 'document', form, modal
       const proposition = await proposerFormation({ fichier: parDocument ? fichier : null, texte, form, modaliteChoisie })
       clearInterval(minuterie.current)
       setEtape(etapesAttente(mode).length)
-      onProposition(proposition)
+      onProposition(proposition, { fichier: parDocument ? fichier : null, texte: parDocument ? '' : texte })
     } catch (e) {
       clearInterval(minuterie.current)
       setEtape(null)

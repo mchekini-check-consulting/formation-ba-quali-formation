@@ -16,11 +16,12 @@ import re
 import zipfile
 from pathlib import Path
 
-from quali_formation.blocs import NATURE_PAR_DEFAUT, rempli
+from quali_formation.blocs import BLOCS, NATURE_PAR_DEFAUT, rempli
 from quali_formation.ia.service import REMPLACEMENT, service_ia
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.models import Formation
 from quali_formation.parametres_emails import centre_du_gestionnaire
+from quali_formation.relecture_ia import AUTRE_VERSION
 from quali_formation.services import DonneesInvalides, _erreur_champ
 
 FORMATS = ('.pdf', '.docx', '.pptx')
@@ -296,11 +297,39 @@ def _valeurs_bloc(bloc, reponse, organisme):
 FORCEES = {'ref_handicap': PARAMETRES, 'reconnaissance': IA, 'nature_action': IA}
 
 
-def appliquer_regles(reponse, saisie, organisme, connues, nom_source):
-    """Réponse de l'IA -> proposition affichée : seuls les blocs autorisés et non remplis par le gestionnaire."""
+def lire_bloc(donnees):
+    """SCRUM-309 (RG2) : bloc d'une « autre version » (id de blocs.py que l'IA peut remplir), ou None."""
+    bloc = str(donnees.get('bloc') or '').strip()
+    if bloc and bloc not in ORDRE_BLOCS:
+        raise DonneesInvalides([_erreur_champ('bloc', 'BLOC_INVALIDE', 'Ce bloc ne peut pas être proposé par l’IA')])
+    return bloc or None
+
+
+def _reference(utilisateur, donnees):
+    """Référence de la formation déjà enregistrée (brouillon rouvert), pour le journal ; None sinon."""
+    identifiant = str(donnees.get('formation') or '')
+    if not identifiant.isdigit():
+        return None
+    return Formation.objects.filter(pk=int(identifiant), proprietaire=utilisateur).values_list('reference', flat=True).first()
+
+
+def _consignes(bloc):
+    if not bloc:
+        return CONSIGNES + _description_champs()
+    titre = next(b.titre for b in BLOCS if b.id == bloc)
+    return (CONSIGNES + _description_champs() + f"\nNouvelle proposition demandée pour le bloc « {titre} » seulement : "
+            "propose une autre version, différente de la précédente, pour les champs de ce bloc.")
+
+
+def appliquer_regles(reponse, saisie, organisme, connues, nom_source, bloc=None):
+    """Réponse de l'IA -> proposition affichée : seuls les blocs autorisés et non remplis par le gestionnaire.
+    SCRUM-309 (RG2) : avec `bloc`, seulement les champs de ce bloc (même s'il est déjà rempli : c'est une autre version)."""
     sources_ia = reponse.get('sources')
     proposition = {'intitule': None, 'duree_heures': None, 'modalite': None, 'objectifs': [], 'valeurs': {},
                    'sources': {}, 'blocs_proposes': [], 'nom_source': nom_source}
+    if bloc:
+        _remplir_blocs(proposition, (bloc,), reponse, organisme, connues)
+        return proposition
     intitule = _texte_propre(reponse.get('intitule'))[:255]
     if intitule and not saisie['intitule']:
         proposition['intitule'] = intitule
@@ -334,19 +363,23 @@ def _remplir_blocs(proposition, blocs, reponse, organisme, connues):
 
 class FormationIaService:
     @log_metier("service", champs=["utilisateur.id", "utilisateur.organisme_id", "resultat.type", "resultat.extension",
-                                   "resultat.taille_ko", "resultat.nb_blocs", "erreur.champs"],
-                message="Formation proposée par l'IA : {resultat.nb_blocs} blocs")
+                                   "resultat.taille_ko", "resultat.nb_blocs", "resultat.action", "resultat.bloc",
+                                   "resultat.reference", "erreur.champs"],
+                message="Formation proposée par l'IA ({resultat.action}) : {resultat.nb_blocs} blocs")
     def proposer(self, utilisateur, fichier, texte, donnees):
         """POST /formations/ia/proposition/ -> {proposition, type, extension, taille_ko, nb_blocs} ; 403 si le compte
         n'est pas gestionnaire, 400 (liste « erreurs »), 503 IA_INDISPONIBLE. Rien n'est enregistré (RG9)."""
         organisme = centre_du_gestionnaire(utilisateur)
+        bloc = lire_bloc(donnees)
         type_demande, extension, taille_ko, contenu, nom = lire_demande(fichier, texte)
         connues = habitudes(utilisateur)
-        reponse = service_ia.generer(organisme, utilisateur, FONCTION, CONSIGNES + _description_champs(),
+        reponse = service_ia.generer(organisme, utilisateur, FONCTION, _consignes(bloc),
                                      _contenu(contenu, type_demande, connues), SCHEMA)
-        proposition = appliquer_regles(reponse, lire_saisie(donnees), organisme, connues, nom)
+        proposition = appliquer_regles(reponse, lire_saisie(donnees), organisme, connues, nom, bloc)
+        # Journal (SCRUM-309, RG-IA7) : « autre version » d'un bloc, avec la référence d'un brouillon déjà enregistré
         return {'proposition': proposition, 'type': type_demande, 'extension': extension, 'taille_ko': taille_ko,
-                'nb_blocs': len(proposition['blocs_proposes'])}
+                'nb_blocs': len(proposition['blocs_proposes']), 'action': AUTRE_VERSION if bloc else 'PROPOSITION',
+                'bloc': bloc, 'reference': _reference(utilisateur, donnees) if bloc else None}
 
 
 formation_ia_service = FormationIaService()
