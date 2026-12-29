@@ -143,12 +143,12 @@ describe('fenêtre « Remplir la formation avec l’IA » (SCRUM-308)', () => {
 })
 
 describe('proposition de l’IA dans la nouvelle formation (SCRUM-308)', () => {
-  it('blocs « Proposé · à relire », Formateurs et Tarif « À compléter », Indicateurs « Calculé après les sessions », sources', async () => {
+  it('blocs « Proposé · à relire », Formateurs, Tarif et Indicateurs « À compléter », sources', async () => {
     const fetchMock = simuler()
     await ouvrir()
     const appels = await importer(fetchMock)
     expect(appels[0][1].body.get('fichier').name).toBe('programme-excel.pdf')
-    expect(screen.getByText(/9 blocs à relire \(marqués ✨\)\. Il reste 2 blocs à compléter par vous : Formateurs et Tarif\. Rien n’est enregistré tant que vous n’avez pas cliqué sur Valider\./)).toBeTruthy()
+    expect(screen.getByText(/9 blocs à relire \(marqués ✨\)\. Il reste 3 blocs à compléter par vous : Formateurs, Tarif et Indicateurs de résultats\. Rien n’est enregistré tant que vous n’avez pas cliqué sur Valider\./)).toBeTruthy()
     expect(screen.getByLabelText('Intitulé de la formation', { exact: false }).value).toBe('Excel – niveau intermédiaire')
     expect(screen.getByLabelText('Durée (en heures)', { exact: false }).value).toBe('14')
     expect(screen.getByLabelText('Intitulé de la formation', { exact: false }).className).toContain('ia-propose')
@@ -160,7 +160,7 @@ describe('proposition de l’IA dans la nouvelle formation (SCRUM-308)', () => {
     }
     expect(tuile('Formateurs').textContent).toBe('FormateursÀ compléter')
     expect(tuile('Tarif et financement').textContent).toBe('Tarif et financementÀ compléter')
-    expect(tuile('Indicateurs de résultats').textContent).toBe('Indicateurs de résultatsCalculé après les sessions')
+    expect(tuile('Indicateurs de résultats').textContent).toBe('Indicateurs de résultatsÀ compléter')
     // Dans les blocs : la source de chaque champ, et les messages des blocs que l'IA ne remplit pas
     fireEvent.click(tuile('Accessibilité handicap'))
     const bloc = screen.getByRole('dialog', { name: 'Informations de la formation' })
@@ -169,6 +169,9 @@ describe('proposition de l’IA dans la nouvelle formation (SCRUM-308)', () => {
     expect(within(bloc).getByLabelText(/Référent handicap/).value).toBe('Sophie Martin')
     fireEvent.click(within(bloc).getByRole('button', { name: '← Précédent' }))
     expect(within(bloc).getByText('L’IA ne fixe jamais vos prix : à compléter par vous.')).toBeTruthy()
+    fireEvent.click(tuile('Indicateurs de résultats'))
+    expect(screen.getByText('L’IA n’invente pas de résultats : indiquez vos résultats déjà mesurés, ou comment ils seront collectés.')).toBeTruthy()
+    fireEvent.click(tuile('Tarif et financement'))
     fireEvent.click(within(bloc).getByRole('button', { name: '← Précédent' }))
     expect(within(bloc).getByText('Repris de vos formations')).toBeTruthy()
     fireEvent.click(within(bloc).getByRole('button', { name: '← Précédent' }))

@@ -9,7 +9,7 @@ import { compteConnecte } from '../compte/serviceCompte'
 import AssistantBloc from '../formations/AssistantBloc'
 import * as service from '../formations/donnees'
 import FenetreRemplirIA from '../formations/FenetreRemplirIA'
-import { A_COMPLETER, appliquerProposition, CALCULE } from '../formations/serviceIA'
+import { A_COMPLETER, appliquerProposition } from '../formations/serviceIA'
 import SourceIa from '../formations/SourceIa'
 import '../formations/formationIa.css'
 import { useIaActive } from '../parametres/useIaActive'
@@ -143,7 +143,7 @@ function BandeauIa({ marques, onOuvrir }) {
       <output className="ia-bandeau">
         <span className="ia-ico" aria-hidden="true"><Icone nom="etincelles" taille={20} /></span>
         <span className="ia-t"><b>L’IA a préparé {n} {pluriel(n, 'bloc')} à partir {marques.nomSource ? `de « ${marques.nomSource} »` : 'de votre description'}</b>
-          <span>{n} {pluriel(n, 'bloc')} à relire (marqués ✨). Il reste 2 blocs à compléter par vous : Formateurs et Tarif. Rien n’est enregistré tant que vous n’avez pas cliqué sur Valider.</span></span>
+          <span>{n} {pluriel(n, 'bloc')} à relire (marqués ✨). Il reste 3 blocs à compléter par vous : Formateurs, Tarif et Indicateurs de résultats. Rien n’est enregistré tant que vous n’avez pas cliqué sur Valider.</span></span>
       </output>
     )
   }
@@ -164,7 +164,6 @@ function BandeauIa({ marques, onOuvrir }) {
 function sousTitreTuile(t, marques, done, sous) {
   if (marques?.blocs.includes(t.id)) return { texte: '✨ Proposé · à relire' }
   if (marques && !done && A_COMPLETER[t.id]) return { texte: 'À compléter', classe: 'ia-a-completer' }
-  if (marques && !done && t.id === CALCULE) return { texte: 'Calculé après les sessions', classe: 'ia-calcule' }
   return sous ? { texte: sous } : null
 }
 
@@ -357,7 +356,7 @@ function FormationForm() {
                 {ts.map((t) => {
                   const done = tileDone(t, vals, form), pv = done ? apercu(t, vals, form) : ''
                   // SCRUM-296 (RG6) : « À compléter » ou le type de reconnaissance choisi
-                  // SCRUM-308 : « ✨ Proposé · à relire », « À compléter » (Formateurs, Tarif), « Calculé après les sessions »
+                  // SCRUM-308 : « ✨ Proposé · à relire », « À compléter » (Formateurs, Tarif, Indicateurs de résultats)
                   const sous = sousTitreTuile(t, marquesIa, done, t.id === 'suivi' ? sousTitreReconnaissance(vals, form) : '')
                   const propose = !!marquesIa?.blocs.includes(t.id)
                   let etat = done ? 'complété' : 'à remplir'

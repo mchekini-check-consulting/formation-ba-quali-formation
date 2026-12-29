@@ -15,9 +15,13 @@ const MODALITE_API = Object.fromEntries(Object.entries(MODALITE).map(([k, v]) =>
 export const etapesAttente = (mode) => [mode === 'document' ? 'Lecture du document' : 'Lecture de votre description',
   'Reprise de vos Paramètres et de vos formations', 'Remplissage des blocs', 'Contrôle Qualiopi']
 
-// RG4 : blocs que l'IA ne remplit jamais
-export const A_COMPLETER = { intervenants: 'L’IA ne choisit pas vos formateurs : sélectionnez-les.', tarif: 'L’IA ne fixe jamais vos prix : à compléter par vous.' }
-export const CALCULE = 'resultats'
+// RG4 : blocs que l'IA ne remplit jamais (« À compléter »), avec le message en haut de leur fenêtre ; les indicateurs
+// de résultats sont obligatoires (résultats déjà mesurés, ou comment ils seront collectés : décision BA du 29/12/2026)
+export const A_COMPLETER = {
+  intervenants: 'L’IA ne choisit pas vos formateurs : sélectionnez-les.',
+  tarif: 'L’IA ne fixe jamais vos prix : à compléter par vous.',
+  resultats: 'L’IA n’invente pas de résultats : indiquez vos résultats déjà mesurés, ou comment ils seront collectés.',
+}
 
 // RG-IA4 : libellé et couleur (violet : l'IA ; vert : repris de chez vous) de la source d'un champ
 export function sourceIa(code, nomSource) {

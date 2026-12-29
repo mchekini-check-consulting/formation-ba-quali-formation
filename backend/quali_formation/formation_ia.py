@@ -311,7 +311,13 @@ def appliquer_regles(reponse, saisie, organisme, connues, nom_source):
         proposition['sources']['duree_heures'] = _source(sources_ia, 'duree_heures', connues)
     if reponse.get('modalite') in MODALITES and not saisie['modalite']:  # RG8
         proposition['modalite'] = reponse['modalite']
-    for bloc in (b for b in ORDRE_BLOCS if not _bloc_saisi(b, saisie)):
+    _remplir_blocs(proposition, [b for b in ORDRE_BLOCS if not _bloc_saisi(b, saisie)], reponse, organisme, connues)
+    return proposition
+
+
+def _remplir_blocs(proposition, blocs, reponse, organisme, connues):
+    sources_ia = reponse.get('sources')
+    for bloc in blocs:
         if bloc == 'objectifs':
             proposition['objectifs'] = _objectifs(reponse)
             trouve = bool(proposition['objectifs'])
@@ -324,7 +330,6 @@ def appliquer_regles(reponse, saisie, organisme, connues, nom_source):
             trouve = bool(valeurs)
         if trouve:
             proposition['blocs_proposes'].append(bloc)
-    return proposition
 
 
 class FormationIaService:
