@@ -34,6 +34,38 @@ function Attente({ mode, etape }) {
   )
 }
 
+// Zone de dépôt du document : un bouton (clavier), ou glisser-déposer ; le nom du fichier une fois choisi
+function ZoneDocument({ fichier, erreur, onFichier }) {
+  const choix = useRef(null)
+  const [survol, setSurvol] = useState(false)
+  const deposer = (e) => { e.preventDefault(); setSurvol(false); onFichier(e.dataTransfer.files?.[0]) }
+  return (
+    <div>
+      <input ref={choix} type="file" accept={FORMATS_IA} hidden aria-hidden="true" tabIndex={-1} data-testid="ia-fichier"
+             onChange={(e) => onFichier(e.target.files?.[0])} />
+      <button type="button" className={`ia-depot ${erreur ? 'err' : ''} ${survol ? 'survol' : ''}`}
+              aria-describedby={erreur ? 'ia-err-fichier' : undefined} onClick={() => choix.current?.click()}
+              onDragOver={(e) => { e.preventDefault(); setSurvol(true) }} onDragLeave={() => setSurvol(false)} onDrop={deposer}>
+        {fichier ? <>📎 <span>{fichier.name}</span></> : <>⬆️ <span>Glissez votre fichier ici ou <u>choisissez un fichier</u></span></>}
+      </button>
+      {erreur && <p className="ia-err" id="ia-err-fichier" role="alert">{erreur}</p>}
+    </div>
+  )
+}
+
+// Zone « Décrivez votre formation » (mode « quelques phrases »)
+function ZoneDescription({ texte, erreur, onTexte }) {
+  return (
+    <div className="field">
+      <label className="lbl" htmlFor="ia-texte">Décrivez votre formation</label>
+      <textarea className={`inp ${erreur ? 'err' : ''}`} id="ia-texte" rows={4} value={texte} onChange={(e) => onTexte(e.target.value)}
+                placeholder="Ex. : Excel niveau intermédiaire, 14 h en présentiel, pour des salariés qui utilisent Excel tous les jours."
+                aria-describedby={erreur ? 'ia-err-texte' : undefined} aria-invalid={erreur ? true : undefined} />
+      {erreur && <p className="ia-err" id="ia-err-texte" role="alert">{erreur}</p>}
+    </div>
+  )
+}
+
 // SCRUM-308 : « ✨ Remplir la formation avec l'IA » : un document (PDF, Word, PowerPoint) ou quelques phrases ; la
 // proposition est rendue à l'écran (onProposition), rien n'est enregistré. IA indisponible : onIndisponible(message).
 export default function FenetreRemplirIA({ modeInitial = 'document', form, modaliteChoisie, onProposition, onIndisponible, onFermer }) {
@@ -41,14 +73,11 @@ export default function FenetreRemplirIA({ modeInitial = 'document', form, modal
   const [fichier, setFichier] = useState(null)
   const [texte, setTexte] = useState('')
   const [erreurs, setErreurs] = useState({})
-  const [survol, setSurvol] = useState(false)
   const [etape, setEtape] = useState(null) // null : saisie ; sinon l'étape d'attente en cours
-  const choix = useRef(null)
   const minuterie = useRef(null)
   useEffect(() => () => clearInterval(minuterie.current), [])
 
   const choisirFichier = (f) => { if (f) { setFichier(f); setErreurs({}) } }
-  const deposer = (e) => { e.preventDefault(); setSurvol(false); choisirFichier(e.dataTransfer.files?.[0]) }
 
   async function remplir() {
     const parDocument = mode === 'document'
@@ -75,7 +104,6 @@ export default function FenetreRemplirIA({ modeInitial = 'document', form, modal
   }
 
   if (etape !== null) return <Modal onFermer={() => {}}><Attente mode={mode} etape={etape} /></Modal>
-  const erreurDocument = erreurs.fichier, erreurTexte = erreurs.texte
   return (
     <Modal onFermer={onFermer}>
       <dialog open className="dialog ia-fenetre" aria-modal="true" aria-labelledby="ia-fenetre-titre">
@@ -88,26 +116,9 @@ export default function FenetreRemplirIA({ modeInitial = 'document', form, modal
             </button>
           ))}
         </div>
-        {mode === 'document' ? (
-          <div>
-            <input ref={choix} type="file" accept={FORMATS_IA} hidden aria-hidden="true" tabIndex={-1} data-testid="ia-fichier"
-                   onChange={(e) => choisirFichier(e.target.files?.[0])} />
-            <button type="button" className={`ia-depot ${erreurDocument ? 'err' : ''} ${survol ? 'survol' : ''}`}
-                    aria-describedby={erreurDocument ? 'ia-err-fichier' : undefined} onClick={() => choix.current?.click()}
-                    onDragOver={(e) => { e.preventDefault(); setSurvol(true) }} onDragLeave={() => setSurvol(false)} onDrop={deposer}>
-              {fichier ? <>📎 <span>{fichier.name}</span></> : <>⬆️ <span>Glissez votre fichier ici ou <u>choisissez un fichier</u></span></>}
-            </button>
-            {erreurDocument && <p className="ia-err" id="ia-err-fichier" role="alert">{erreurDocument}</p>}
-          </div>
-        ) : (
-          <div className="field">
-            <label className="lbl" htmlFor="ia-texte">Décrivez votre formation</label>
-            <textarea className={`inp ${erreurTexte ? 'err' : ''}`} id="ia-texte" rows={4} value={texte} onChange={(e) => setTexte(e.target.value)}
-                      placeholder="Ex. : Excel niveau intermédiaire, 14 h en présentiel, pour des salariés qui utilisent Excel tous les jours."
-                      aria-describedby={erreurTexte ? 'ia-err-texte' : undefined} aria-invalid={erreurTexte ? true : undefined} />
-            {erreurTexte && <p className="ia-err" id="ia-err-texte" role="alert">{erreurTexte}</p>}
-          </div>
-        )}
+        {mode === 'document'
+          ? <ZoneDocument fichier={fichier} erreur={erreurs.fichier} onFichier={choisirFichier} />
+          : <ZoneDescription texte={texte} erreur={erreurs.texte} onTexte={setTexte} />}
         <p className="ia-aide">L’IA reprend aussi vos Paramètres (référent handicap…) et s’inspire de vos formations existantes. 🔒 Vos données ne servent pas à entraîner l’IA.</p>
         <div className="foot">
           <button type="button" className="btn btn-line" onClick={onFermer}>Annuler</button>

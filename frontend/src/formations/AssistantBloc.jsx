@@ -96,6 +96,55 @@ function Question({ q, id, valeur, onChange, source }) {
   return <div className={`q ${source ? 'ia-propose' : ''}`}><label htmlFor={id}>{q.label}{source}</label>{q.help && <span className="help">{q.help}</span>}{ctl}</div>
 }
 
+// SCRUM-308, SCRUM-309 : source d'un champ d'un bloc proposé (« Modifié par vous » une fois changé)
+function sourceChamp(marques, k) {
+  const code = marques?.modifies?.includes(k) ? MODIFIE : marques?.sources[k]
+  return code ? <SourceIa code={code} nomSource={marques.nomSource} /> : null
+}
+
+// SCRUM-308 : messages de l'IA en haut du bloc : « Proposition de l'IA », ou ce que l'IA ne remplit jamais
+function NotesIa({ t, marques, propose }) {
+  return (
+    <>
+      {propose && <p className="ia-note propose">✨ Proposition de l’IA : relisez et modifiez si besoin.{t.id === 'objectifs' && sourceChamp(marques, 'objectifs')}</p>}
+      {marques && A_COMPLETER[t.id] && <p className="ia-note a-completer">{A_COMPLETER[t.id]}</p>}
+    </>
+  )
+}
+
+// Questions visibles du bloc ; `marques` : bloc proposé par l'IA (source de chaque champ)
+function ChampsBloc({ t, form, liste, setListe, marques, progErr, onValeur, onSequences, onObjectifs }) {
+  const vals = form.values
+  return visibleQs(t, vals, form).map((q) => {
+    const id = `w-${q.k}`
+    if (q.kind === 'chips') return <ChoixMultiples key={q.k} q={q} id={id} valeur={vals[q.k]} onChange={(v) => onValeur(q.k, v)} ouvert={liste === q.k} onOuvrir={() => setListe(q.k)} onFermer={() => setListe(null)} source={sourceChamp(marques, q.k)} />
+    if (q.kind === 'modules') return <ProgrammeSequences key={q.k} q={q} form={form} progErr={progErr} onChange={onSequences} />
+    if (q.kind === 'objectifs') return <ObjectifsPedagogiques key={q.k} form={form} onChange={onObjectifs} />
+    return <Question key={q.k} q={q} id={id} valeur={vals[q.k]} onChange={(v) => onValeur(q.k, v)} source={sourceChamp(marques, q.k)} />
+  })
+}
+
+// SCRUM-309 (RG2) : bloc proposé par l'IA : « ✨ Proposer une autre version » (absent si le document n'est plus en
+// mémoire) et « ✓ Valider ce bloc » (à la place de « Suivant » ou « Terminer »)
+function ActionsIa({ bloc, onAutreVersion, onValider }) {
+  const [enCours, setEnCours] = useState(false)
+  const autreVersion = async () => { setEnCours(true); try { await onAutreVersion(bloc) } finally { setEnCours(false) } }
+  return (
+    <>
+      {onAutreVersion && (
+        <button type="button" className="ia-lien" disabled={enCours} aria-busy={enCours} onClick={() => { void autreVersion() }}>
+          {enCours ? <span className="ia-tourne" aria-hidden="true"></span> : '✨'} Proposer une autre version
+        </button>
+      )}
+      <button type="button" className="btn btn-primary" disabled={enCours} onClick={onValider}><Icone nom="check" taille={16} epaisseur={2.6} />Valider ce bloc</button>
+    </>
+  )
+}
+
+const BoutonSuite = ({ dernier, onSuivant, onTerminer }) => (dernier
+  ? <button type="button" className="btn btn-primary" onClick={onTerminer}>Terminer</button>
+  : <button type="button" className="btn btn-primary" onClick={onSuivant}>Suivant →</button>)
+
 // SCRUM-296 (RG7) : réponses visibles encore vides d'un bloc avec « Enregistrer »
 const nbManques = (t, vals, form) => (t.enregistrer ? visibleQs(t, vals, form).filter((q) => !qFilled(q, vals)).length : 0)
 
@@ -110,12 +159,8 @@ const BLOCS_CONTENU = TILES.map((t, i) => i).filter((i) => TILES[i].id !== 'prog
 function AssistantBloc({ form, index, onValeur, onAller, onFermer, progErr, onSequences, onObjectifs, marques = null, onValiderBloc, onAutreVersion }) {
   const [liste, setListe] = useState(null) // clé de la question à choix multiples ouverte
   const [signale, setSignale] = useState(false) // SCRUM-296 (RG7) : « Enregistrer » cliqué avec des réponses manquantes
-  const [autreEnCours, setAutreEnCours] = useState(false) // SCRUM-309 : « Proposer une autre version » en attente
   const t = TILES[index], vals = form.values, manques = nbManques(t, vals, form)
   const propose = !!marques?.blocs.includes(t.id)
-  const codeSource = (k) => (marques.modifies?.includes(k) ? MODIFIE : marques.sources[k])
-  const source = (k) => (propose && codeSource(k) ? <SourceIa code={codeSource(k)} nomSource={marques.nomSource} /> : null)
-  const autreVersion = async () => { setAutreEnCours(true); try { await onAutreVersion(t.id) } finally { setAutreEnCours(false) } }
   // Le programme a sa propre pop-up : titre « Programme », sans les étapes des 3 parties
   const programme = t.id === 'programme'
   // Pagination : les 12 blocs de « Contenu de la formation » (le programme a son propre bouton)
@@ -145,16 +190,11 @@ function AssistantBloc({ form, index, onValeur, onAller, onFermer, progErr, onSe
           <div className="wcard">
             <h3>{({ programme: 'Créer un programme', objectifs: 'Objectifs pédagogiques' })[t.id] || t.title}</h3>
             <p className="hint">{t.hint}</p>
-            {propose && <p className="ia-note propose">✨ Proposition de l’IA : relisez et modifiez si besoin.{t.id === 'objectifs' && codeSource('objectifs') && <SourceIa code={codeSource('objectifs')} nomSource={marques.nomSource} />}</p>}
-            {marques && A_COMPLETER[t.id] && <p className="ia-note a-completer">{A_COMPLETER[t.id]}</p>}
-            {t.id === 'suivi' && <BlocReconnaissance form={form} onValeur={onValeur} signale={signale} />}
-            {t.id !== 'suivi' && visibleQs(t, vals, form).map((q) => {
-              const id = `w-${q.k}`
-              if (q.kind === 'chips') return <ChoixMultiples key={q.k} q={q} id={id} valeur={vals[q.k]} onChange={(v) => onValeur(q.k, v)} ouvert={liste === q.k} onOuvrir={() => setListe(q.k)} onFermer={() => setListe(null)} source={source(q.k)} />
-              if (q.kind === 'modules') return <ProgrammeSequences key={q.k} q={q} form={form} progErr={progErr} onChange={onSequences} />
-              if (q.kind === 'objectifs') return <ObjectifsPedagogiques key={q.k} form={form} onChange={onObjectifs} />
-              return <Question key={q.k} q={q} id={id} valeur={vals[q.k]} onChange={(v) => onValeur(q.k, v)} source={source(q.k)} />
-            })}
+            <NotesIa t={t} marques={marques} propose={propose} />
+            {t.id === 'suivi'
+              ? <BlocReconnaissance form={form} onValeur={onValeur} signale={signale} />
+              : <ChampsBloc t={t} form={form} liste={liste} setListe={setListe} marques={propose ? marques : null} progErr={progErr}
+                            onValeur={onValeur} onSequences={onSequences} onObjectifs={onObjectifs} />}
           </div>
         </div>
         <div className="wiz-foot">
@@ -164,17 +204,10 @@ function AssistantBloc({ form, index, onValeur, onAller, onFermer, progErr, onSe
           <div className="r">
             {!programme && <span className="note">Champ {pos + 1} sur {n}</span>}
             {!programme && pos > 0 && <button type="button" className="btn btn-line" onClick={() => aller(BLOCS_CONTENU[pos - 1])}>← Précédent</button>}
-            {/* SCRUM-309 (RG2) : bloc proposé par l'IA : une autre version de ce bloc, ou « Valider ce bloc » */}
-            {propose && onAutreVersion && (
-              <button type="button" className="ia-lien" disabled={autreEnCours} aria-busy={autreEnCours} onClick={() => { void autreVersion() }}>
-                {autreEnCours ? <span className="ia-tourne" aria-hidden="true"></span> : '✨'} Proposer une autre version
-              </button>
-            )}
             {t.enregistrer && <button type="button" className="btn btn-outline" onClick={enregistrer}>Enregistrer</button>}
-            {propose && <button type="button" className="btn btn-primary" disabled={autreEnCours} onClick={() => { onValiderBloc(t.id); onFermer() }}><Icone nom="check" taille={16} epaisseur={2.6} />Valider ce bloc</button>}
-            {!propose && (!programme && pos < n - 1
-              ? <button type="button" className="btn btn-primary" onClick={() => aller(BLOCS_CONTENU[pos + 1])}>Suivant →</button>
-              : <button type="button" className="btn btn-primary" onClick={onFermer}>Terminer</button>)}
+            {propose
+              ? <ActionsIa bloc={t.id} onAutreVersion={onAutreVersion} onValider={() => { onValiderBloc(t.id); onFermer() }} />
+              : <BoutonSuite dernier={programme || pos >= n - 1} onSuivant={() => aller(BLOCS_CONTENU[pos + 1])} onTerminer={onFermer} />}
           </div>
         </div>
       </dialog>
