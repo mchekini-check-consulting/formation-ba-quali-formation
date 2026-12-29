@@ -13,7 +13,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: 0ef7cf8
-      qualif: 3cef62b
+      qualif: 0ef7cf8
       preprod: ""
       prod: ""
     containerPort: 8000
@@ -119,7 +119,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: 0ef7cf8
-      qualif: 3cef62b
+      qualif: 0ef7cf8
       preprod: ""
       prod: ""
     containerPort: 8080
