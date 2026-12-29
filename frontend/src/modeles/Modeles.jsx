@@ -24,8 +24,7 @@ import { PageFormulaire } from './formulaires/PageFormulaire'
 import { BandeauImport, FenetreImporterQuiz, PanneauImport } from './formulaires/ImportFormulaire'
 import { BandeauQuizIa, CarteQuizIa, FenetreQuizIa } from './formulaires/QuizIa'
 import { useQuizIa } from './formulaires/useQuizIa'
-import { MESSAGE_A_RELIRE, MESSAGE_QUIZ_ENREGISTRE } from './formulaires/serviceQuizIa'
-import { useIaActive } from '../parametres/useIaActive'
+import { MESSAGE_A_RELIRE } from './formulaires/serviceQuizIa'
 import { appliquerImport } from './formulaires/reglesImport'
 import { useImportFormulaire } from './formulaires/useImportFormulaire'
 import {
@@ -471,6 +470,7 @@ function PanneauFormulaire({ quiz, catalogue, parametres, importe, onAjouter, on
 
 // SCRUM-311 : fenêtre « Générer un quiz avec l'IA » et « Remplacer les questions actuelles ? » du Nouveau quiz
 function IaDuQuiz({ quizIa }) {
+  if (!quizIa.actif) return null
   return (
     <>
       {quizIa.fenetre && <FenetreQuizIa formationInitiale={quizIa.initiale} onQuiz={quizIa.recevoir} onFermer={quizIa.fermer} />}
@@ -548,10 +548,7 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
   // RG61 : « Rétablir le questionnaire de la Bibliothèque » seulement pour une copie enregistrée et différente
   const copieDifferente = copie && !nouvelleCopie && (modifie || formulaire.different)
   // SCRUM-311 : générer un nouveau quiz avec l'IA (« ✨ Préparer le quiz » : formation choisie d'avance)
-  const location = useLocation()
-  const iaActive = useIaActive()
-  const quizIaPossible = quiz && nouveau && !copie
-  const quizIa = useQuizIa({ contenu, initiale: quizIaPossible ? location.state?.quizIa?.formation ?? null : null, appliquer: (q) => {
+  const quizIa = useQuizIa({ contenu, actif: quiz && nouveau && !copie, appliquer: (q) => {
     changer({ introduction: q.introduction, sections: q.sections }); setNom(q.nom); position.current = null
   } })
 
@@ -647,7 +644,7 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
       if (nouveau) {
         // RG47 : un nouveau formulaire enregistré ramène à la liste, où sa carte porte « Créé par vous »
         const cree = await creerFormulaire(formulaire.type, { nom, contenu, parametres, nomFichierImporte: importAEnregistrer })
-        toast(quizIa.origine ? MESSAGE_QUIZ_ENREGISTRE : `${quiz ? 'Quiz' : 'Questionnaire'} « ${cree.nom} » créé.`)
+        toast(quizIa.messageCree(`${quiz ? 'Quiz' : 'Questionnaire'} « ${cree.nom} » créé.`))
         autoriser()
         navigate(rubrique.lien)
         return
@@ -710,7 +707,7 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
         {erreur && <p className="mod-erreur" role="alert">{erreur}</p>}
       </div>
       {bandeau && <BandeauImport fichier={bandeau.fichier} nombre={bandeau.nombre} onFermer={() => setBandeau(null)} />}
-      {quizIa.origine && <BandeauQuizIa contenu={contenu} origine={quizIa.origine} onToutGarder={() => changer(quizIa.toutGarder())} />}
+      <BandeauQuizIa contenu={contenu} origine={quizIa.origine} onToutGarder={() => changer(quizIa.toutGarder())} />
       <div className="frm-edition">
         <div className="frm-colonne">
           <div className="frm-outils" role="toolbar" aria-label={`Outils du ${quiz ? 'quiz' : 'questionnaire'}`}>
@@ -739,10 +736,10 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
           <PanneauFormulaire quiz={quiz} catalogue={catalogue} parametres={parametres} onAjouter={ajouterQuestionDuType}
             importe={{ fichierImporte, envoi: importFichier.envoi, erreur: importFichier.erreur, onFichier: importFichier.importer }}
             onInserer={insererUneVariable} onParametre={(cle, valeur) => { setParametres((p) => ({ ...p, [cle]: valeur })); setModifie(true) }}
-            carteIa={quizIaPossible && iaActive ? <CarteQuizIa onOuvrir={quizIa.ouvrir} /> : null} />
+            carteIa={<CarteQuizIa quizIa={quizIa} />} />
         )}
       </div>
-      {quizIaPossible && <IaDuQuiz quizIa={quizIa} />}
+      <IaDuQuiz quizIa={quizIa} />
       {fenetreOrigine && (
         <OrigineFormulaire formulaire={formulaire} onFermer={() => setFenetreOrigine(false)}
           onRetabli={(resultat) => retablie(resultat, MESSAGE_ORIGINE_RETABLIE)} />

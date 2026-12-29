@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Icone from '../../components/Icone'
 import { Modal } from '../../components/Modal'
 import '../../formations/formationIa.css'
+import { useIaActive } from '../../parametres/useIaActive'
 import { genererQuiz, listerFormationsQuiz, NOMBRES_QUESTIONS, questionsARelire, TYPES_QUESTIONS_IA } from './serviceQuizIa'
 
 // SCRUM-311 « Générer un quiz avec l'IA dans la Bibliothèque » : carte du panneau, fenêtre « Générer un quiz avec
@@ -13,13 +14,15 @@ const TYPES_QUIZ_IA = [
   ['FIN_MODULE', '📘', 'Quiz de fin de module', 'Pour vérifier une partie de la formation.'],
 ]
 
-// RG1 : carte « ✦ Générer avec l'IA » en haut de la colonne de droite
-export function CarteQuizIa({ onOuvrir }) {
+// RG1 : carte « ✦ Générer avec l'IA » en haut de la colonne de droite (Nouveau quiz, IA activée)
+export function CarteQuizIa({ quizIa }) {
+  const iaActive = useIaActive()
+  if (!quizIa.actif || !iaActive) return null
   return (
     <section className="pv quiz-ia-carte" aria-labelledby="quiz-ia-titre">
       <h2 id="quiz-ia-titre"><span className="ia-ico petit" aria-hidden="true"><Icone nom="etincelles" taille={14} /></span>Générer avec l’IA</h2>
       <p>À partir des objectifs d’une de vos formations.</p>
-      <button type="button" className="btn btn-ia" onClick={onOuvrir}>✨ Générer le quiz</button>
+      <button type="button" className="btn btn-ia" onClick={quizIa.ouvrir}>✨ Générer le quiz</button>
     </section>
   )
 }
@@ -27,7 +30,7 @@ export function CarteQuizIa({ onOuvrir }) {
 // RG6 : bandeau des questions proposées, « Tout garder » ; il disparaît quand tout est gardé
 export function BandeauQuizIa({ contenu, origine, onToutGarder }) {
   const n = questionsARelire(contenu)
-  if (!n) return null
+  if (!origine || !n) return null
   return (
     <output className="ia-bandeau quiz-ia-bandeau">
       <span className="ia-ico" aria-hidden="true"><Icone nom="etincelles" taille={20} /></span>
