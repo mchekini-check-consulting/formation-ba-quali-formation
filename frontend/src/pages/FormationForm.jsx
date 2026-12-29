@@ -97,7 +97,7 @@ function FormationCreeeDialog({ f, onFermer }) {
         {QUIZ_IA_DISPONIBLE && <p>Voulez-vous que l’IA prépare aussi le <b>quiz d’évaluation des acquis</b> à partir des {n} {pluriel(n, 'objectif')} ?</p>}
         <div className="foot">
           <button type="button" className="btn btn-line" onClick={onFermer}>{QUIZ_IA_DISPONIBLE ? 'Plus tard' : 'Fermer'}</button>
-          {QUIZ_IA_DISPONIBLE && <button type="button" className="btn btn-ia" onClick={() => void navigate(`/bibliotheque/quiz/nouveau?ia=1&formation=${f.id}`)}>✨ Préparer le quiz</button>}
+          {QUIZ_IA_DISPONIBLE && <button type="button" className="btn btn-ia" onClick={() => void navigate('/bibliotheque/quiz/nouveau', { state: { quizIa: { formation: f.id } } })}>✨ Préparer le quiz</button>}
         </div>
       </dialog>
     </Modal>

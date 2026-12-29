@@ -138,6 +138,7 @@ urlpatterns = [
     # SCRUM-242 : import d'un questionnaire ou d'un quiz (Word ou Excel, rien n'est enregistré) et modèle Excel
     path('formulaires/import', views.importer_formulaire),
     path('formulaires/modele-import', views.modele_import_formulaire),
+    path('formulaires/ia/quiz/', views.quiz_ia),
     # Page d'un questionnaire ou d'un quiz et sa version fournie (SCRUM-236) : <id> = « origine-CODE » ou identifiant
     path('formulaires/<str:identifiant>/', views.formulaire),
     path('formulaires/<str:identifiant>/origine', views.formulaire_origine),

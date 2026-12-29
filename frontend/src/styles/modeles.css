@@ -507,3 +507,18 @@
 :root[data-theme="dark"] .bib-titre-ic{background:rgba(15,118,110,.18);border-color:rgba(20,184,166,.3);color:#5EEAD4}
 :root[data-theme="dark"] .bib-pile{opacity:.35}
 :root[data-theme="dark"] .bib-tuile .bib-ouvrir{color:#5EEAD4}
+/* SCRUM-311 : questions proposées par l'IA (barre violette, objectif, « Garder · Modifier · Supprimer »), carte du panneau */
+.pm-question.pm-ia{border-left:4px solid var(--ia,#7C3AED);background:var(--ia-fond,#FBFAFF)}
+.pm-objectif-ia{flex:none;align-self:flex-start;margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--ia-fond-2,#F5F3FF);color:var(--ia,#7C3AED);font-size:calc(12.5 * var(--px-texte));font-weight:600;white-space:nowrap}
+.quiz-ia-actions{display:flex;gap:14px;margin:6px 0 0}
+.quiz-ia-actions .quiz-ia-supprimer{color:var(--danger)}
+.quiz-ia-carte{border-color:var(--ia-bord,#C4B5FD);background:var(--ia-bandeau,#FAF5FF);display:flex;flex-direction:column;gap:8px}
+.quiz-ia-carte h2{display:flex;align-items:center;gap:8px;margin:0;color:var(--ia-texte,#5B21B6)}
+.quiz-ia-carte p{margin:0;color:var(--ia-texte,#5B21B6);font-size:calc(14 * var(--px-texte))}
+.quiz-ia-bandeau{margin:0 0 12px}
+.quiz-ia-fenetre{max-width:600px}
+.quiz-ia-sequences{display:flex;flex-direction:column;gap:6px;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.quiz-ia-sequence{display:flex;align-items:center;gap:8px}
+.quiz-ia-sequence small{color:var(--ink-3)}
+.quiz-ia-reglages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:560px){.quiz-ia-reglages{grid-template-columns:1fr}}

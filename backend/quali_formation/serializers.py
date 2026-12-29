@@ -70,8 +70,10 @@ class SequenceSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Sequence
-        fields = ('titre', 'duree_heures', 'objectif_vise', 'objectifs', 'modalite', 'contenu', 'methodes_activites',
+        # SCRUM-311 : `id` (lecture seule) pour choisir les séquences d'un quiz de fin de module
+        fields = ('id', 'titre', 'duree_heures', 'objectif_vise', 'objectifs', 'modalite', 'contenu', 'methodes_activites',
                   'supports', 'evaluation')
+        read_only_fields = ('id',)
         extra_kwargs: ClassVar = {'supports': {'required': False}, 'evaluation': {'required': False}}
 
 

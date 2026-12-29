@@ -22,8 +22,8 @@ export const A_COMPLETER = {
   tarif: 'L’IA ne fixe jamais vos prix : à compléter par vous.',
   resultats: 'L’IA n’invente pas de résultats : indiquez vos résultats déjà mesurés, ou comment ils seront collectés.',
 }
-// SCRUM-309 (RG8) : « ✨ Préparer le quiz » après la création ; à activer par SCRUM-311 (quiz proposé par l'IA)
-export const QUIZ_IA_DISPONIBLE = false
+// SCRUM-309 (RG8) : « ✨ Préparer le quiz » après la création ; activé par SCRUM-311 (quiz proposé par l'IA)
+export const QUIZ_IA_DISPONIBLE = true
 export const MODIFIE = 'MODIFIE'
 
 // RG-IA4 : libellé et couleur (violet : l'IA ; vert : repris de chez vous) de la source d'un champ
