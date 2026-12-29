@@ -208,3 +208,7 @@ ADRESSE_FRONTEND = os.environ.get('ADRESSE_FRONTEND', '').rstrip('/')
 # SCRUM-264, SCRUM-265 : clé qui signe les liens du formateur et les QR codes de l'émargement (backend/.env en local,
 # secret de la plateforme sinon ; jamais dans le code ni dans Git). Absente : les liens et les QR codes sont refusés.
 EMARGEMENT_CLE_LIENS = os.environ.get('EMARGEMENT_CLE_LIENS', '').strip()
+
+# SCRUM-307 : service IA, réglé par IA_FOURNISSEUR, IA_MODELE, MISTRAL_API_KEY, MISTRAL_BASE_URL et BEDROCK_* (backend/.env
+# en local, Secret « ia » de la plateforme sinon ; jamais dans le code ni dans Git). Lues à chaque appel par
+# quali_formation/ia/fournisseurs.py (un changement de réglage suffit pour changer de fournisseur), vérifiées au démarrage.

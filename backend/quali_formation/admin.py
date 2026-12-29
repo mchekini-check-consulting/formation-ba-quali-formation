@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from quali_formation.models import Formation, Sequence, Session
+from quali_formation.models import Formation, Organisme, Sequence, Session
 
 
 class SequenceInline(admin.TabularInline):
@@ -19,3 +19,12 @@ class FormationAdmin(admin.ModelAdmin):
     list_filter = ('statut', 'publication', 'modalite')
     search_fields = ('reference', 'intitule')
     inlines = (SequenceInline, SessionInline)
+
+
+# SCRUM-307 (RG9) : le support active ou désactive l'IA d'un organisme (pas d'écran dans l'application)
+@admin.register(Organisme)
+class OrganismeAdmin(admin.ModelAdmin):
+    list_display = ('raison_sociale', 'siret', 'ia_active')
+    list_filter = ('ia_active',)
+    list_editable = ('ia_active',)
+    search_fields = ('raison_sociale', 'siret')

@@ -92,6 +92,12 @@ applications:
       # jamais dans Git ; optional : le pod démarre même si le Secret est absent.
       - secret: emargement
         optional: true
+      # SCRUM-307 : service IA, MISTRAL_API_KEY (une clé par environnement) lue dans le Secret « ia », créé par la
+      # plateforme, jamais dans Git ; optional : sans lui, le pod démarre et les fonctions IA répondent « indisponible ».
+      # Réglages facultatifs du même Secret : IA_FOURNISSEUR (mistral par défaut), IA_MODELE, MISTRAL_BASE_URL
+      # (https://api.eu.mistral.ai/v1 par défaut, seule adresse acceptée), BEDROCK_* (comparaison seulement).
+      - secret: ia
+        optional: true
   - name: gateway
     type: gateway
     # Pas d'image/tag : fourni par la plateforme (petit Traefik autonome),

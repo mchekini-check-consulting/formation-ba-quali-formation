@@ -47,12 +47,16 @@ from quali_formation.etat_presence import etat_presence_service
 from quali_formation.export_comptable import export_comptable_service
 from quali_formation.facturation import creation_facture_service, facturation_service
 from quali_formation.facture_pdf import facture_service
+from quali_formation.ia.service import service_ia
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.logging.middleware import DEJA_ECRIT
 from quali_formation.models import DossierOpco, Utilisateur
 from quali_formation.notifications import notification_service
 from quali_formation.paiements import paiement_service
-from quali_formation.parametres_emails import parametres_emails_service
+from quali_formation.parametres_emails import (
+    centre_du_gestionnaire,
+    parametres_emails_service,
+)
 from quali_formation.parametres_facturation import parametres_facturation_service
 from quali_formation.parametres_organisme import parametres_organisme_service
 from quali_formation.plan_type import plan_type_service
@@ -1725,6 +1729,21 @@ def tester_yousign(request, utilisateur):
     motif, date} (un échec est un résultat affiché, pas une erreur) ; 401 NON_CONNECTE. Log métier écrit par le
     service."""
     return Response(client_yousign.tester(utilisateur))
+
+
+# ---- SCRUM-307 : service IA, vérification de l'installation ----
+
+@api_view(["POST"])
+@_connexion_requise
+def tester_ia(request, utilisateur):
+    """POST /ia/test/ : demande fixe sans donnée personnelle au fournisseur actif, pour vérifier la clé et l'adresse de
+    chaque environnement. 200 {fournisseur, duree_ms, statut: REUSSI | ECHEC, motif} (un échec est un résultat, pas
+    une erreur) ; 403 RESERVE_GESTIONNAIRE ; 401 NON_CONNECTE. Log métier écrit par le service."""
+    try:
+        organisme = centre_du_gestionnaire(utilisateur)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response(service_ia.tester(organisme, utilisateur))
 
 
 
