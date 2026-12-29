@@ -36,6 +36,8 @@ export function depuisApi(a) {
         modalite: MODALITE_SEQ_FRONT[s.modalite], contenu: s.contenu, activites: s.methodes_activites, supports: s.supports || '', evalseq: s.evaluation || '' })),
     },
     others: a.autres_informations,
+    // SCRUM-309 : blocs proposés par l'IA encore à relire, source des champs proposés ; actions de relecture à journaliser
+    iaARelire: a.ia_a_relire || [], iaSources: a.ia_sources || {}, iaJournal: [],
     sess: a.sessions.map((s) => ({ id: s.id, debut: s.date_debut, fin: s.date_fin, lieu: s.lieu, places: s.nombre_places === null ? '' : String(s.nombre_places) })),
   }
 }
@@ -49,6 +51,7 @@ export function versApi(f) {
     intitule: f.title || '', duree_heures: decimal(f.duree), modalite: MODALITE[f.modalite] || 'PRESENTIEL',
     organisme: f.organisme, preparee_par: f.prepare, valeurs: { ...valeurs, objectifs: objs.join('\n') }, objectifs: objs,
     autres_informations: f.others || [],
+    ia_a_relire: f.iaARelire || [], ia_sources: f.iaSources || {}, ia_journal: f.iaJournal || [],
     sequences: modules.map((m) => ({ titre: m.seq, duree_heures: decimal(m.duree), objectifs: objectifsSequence(m, objs).map(lettre),
       modalite: MODALITE_SEQ[m.modalite] || m.modalite, contenu: m.contenu, methodes_activites: m.activites, supports: m.supports || '', evaluation: m.evalseq || '' })),
   }

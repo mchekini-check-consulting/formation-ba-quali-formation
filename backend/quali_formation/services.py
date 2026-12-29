@@ -52,6 +52,11 @@ from quali_formation.models import (
     Utilisateur,
     Variable,
 )
+from quali_formation.relecture_ia import (
+    elements_a_relire,
+    journal_relecture,
+    message_a_relire,
+)
 from quali_formation.serializers import ItemSerializer
 from quali_formation.signature import SignatureRefusee, signable
 from quali_formation.signature import controler as controler_signature
@@ -260,7 +265,7 @@ class FormationService:
     """Règles de gestion du module Formations (couche service, logs métier par @log_metier)."""
 
     @log_metier("service", champs=["action", "forcer", "doublon_accepte", "resultat.statut"])
-    def enregistrer(self, formation, donnees, action, forcer=False, doublon_accepte=False, utilisateur=None):
+    def enregistrer(self, formation, donnees, action, forcer=False, doublon_accepte=False, utilisateur=None, journal=()):
         """Crée (formation=None) ou modifie une formation.
 
         action « brouillon » : seul l'intitulé est obligatoire (RG02) ;
@@ -269,6 +274,8 @@ class FormationService:
         Même intitulé qu'une autre formation du compte : refus sauf `doublon_accepte` (SCRUM-20).
         Une nouvelle formation appartient au compte `utilisateur` qui la crée.
         Une formation archivée ne se modifie pas : il faut d'abord la restaurer (SCRUM-23).
+        SCRUM-309 (RG6) : tant qu'un bloc proposé par l'IA est à relire, seule l'action « brouillon » est acceptée ;
+        `journal` : les actions de relecture faites dans la page, journalisées avec la référence (RG4, RG-IA7).
         """
         if formation is not None and formation.statut == Statut.ARCHIVEE:
             raise ErreurMetier('ARCHIVEE', "Une formation archivée ne se modifie pas : restaurez-la d'abord.", 409)
@@ -281,6 +288,10 @@ class FormationService:
         # SCRUM-296 (RG3, RG5) : réponses du bloc « Reconnaissance » qui ne servent plus retirées, code en majuscules
         donnees['valeurs'] = nettoyer_reconnaissance(donnees['valeurs'], donnees['modalite'])
         alerte = regles_objectifs.alertes(libelles, liens)
+        a_relire = donnees.get('ia_a_relire', formation.ia_a_relire if formation is not None else [])
+        if action == 'valider' and a_relire:
+            nombre = elements_a_relire(a_relire, donnees['valeurs'], donnees['modalite'], len(sequences))
+            raise ErreurMetier('BLOCS_A_RELIRE', message_a_relire(nombre), nombre=nombre)
 
         statut = _statut_demande(donnees, len(sequences), action, forcer,
                                  regles_objectifs.manques_validation(alerte, len(sequences)))
@@ -304,6 +315,7 @@ class FormationService:
                 formation.save()
             regles_objectifs.remplacer(formation, libelles, _remplacer_sequences(formation, sequences), liens)
             _historiser_enregistrement(formation, avant, (libelles, liens), utilisateur)
+        journal_relecture.ecrire_tout(formation, utilisateur, journal)
         return formation
 
 

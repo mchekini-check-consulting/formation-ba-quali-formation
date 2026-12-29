@@ -143,12 +143,12 @@ describe('fenêtre « Remplir la formation avec l’IA » (SCRUM-308)', () => {
 })
 
 describe('proposition de l’IA dans la nouvelle formation (SCRUM-308)', () => {
-  it('blocs « Proposé · à relire », Formateurs et Tarif « À compléter », Indicateurs « Calculé après les sessions », sources', async () => {
+  it('blocs « Proposé · à relire », Formateurs, Tarif et Indicateurs « À compléter », sources', async () => {
     const fetchMock = simuler()
     await ouvrir()
     const appels = await importer(fetchMock)
     expect(appels[0][1].body.get('fichier').name).toBe('programme-excel.pdf')
-    expect(screen.getByText(/9 blocs à relire \(marqués ✨\)\. Il reste 2 blocs à compléter par vous : Formateurs et Tarif\. Rien n’est enregistré tant que vous n’avez pas cliqué sur Valider\./)).toBeTruthy()
+    expect(screen.getByText(/9 blocs à relire \(marqués ✨\)\. Il reste 3 blocs à compléter par vous : Formateurs, Tarif et Indicateurs de résultats\. Rien n’est enregistré tant que vous n’avez pas cliqué sur Valider\./)).toBeTruthy()
     expect(screen.getByLabelText('Intitulé de la formation', { exact: false }).value).toBe('Excel – niveau intermédiaire')
     expect(screen.getByLabelText('Durée (en heures)', { exact: false }).value).toBe('14')
     expect(screen.getByLabelText('Intitulé de la formation', { exact: false }).className).toContain('ia-propose')
@@ -160,7 +160,7 @@ describe('proposition de l’IA dans la nouvelle formation (SCRUM-308)', () => {
     }
     expect(tuile('Formateurs').textContent).toBe('FormateursÀ compléter')
     expect(tuile('Tarif et financement').textContent).toBe('Tarif et financementÀ compléter')
-    expect(tuile('Indicateurs de résultats').textContent).toBe('Indicateurs de résultatsCalculé après les sessions')
+    expect(tuile('Indicateurs de résultats').textContent).toBe('Indicateurs de résultatsÀ compléter')
     // Dans les blocs : la source de chaque champ, et les messages des blocs que l'IA ne remplit pas
     fireEvent.click(tuile('Accessibilité handicap'))
     const bloc = screen.getByRole('dialog', { name: 'Informations de la formation' })
@@ -212,8 +212,8 @@ describe('proposition de l’IA dans la nouvelle formation (SCRUM-308)', () => {
     expect(await screen.findByText('L’IA n’est pas disponible pour le moment, réessayez plus tard.')).toBeTruthy()
     expect(sourceIa('PDF', null).texte).toBe('✨ Repris de votre description')
     expect(sourceIa('PDF', 'cours.pptx').texte).toBe('✨ Repris du document')
-    const { form, marques } = appliquerProposition({ title: 'Garder', duree: '', modalite: 'Présentiel', values: { objectifs: ['A'] } },
+    const { form, contexte } = appliquerProposition({ title: 'Garder', duree: '', modalite: 'Présentiel', values: { objectifs: ['A'] } },
       { ...PROPOSITION, intitule: null, duree_heures: 3.5, modalite: 'MIXTE', objectifs: [], nom_source: null })
-    expect([form.title, form.duree, form.modalite, form.values.objectifs, marques.nomSource]).toEqual(['Garder', '3,5', 'Mixte', ['A'], null])
+    expect([form.title, form.duree, form.modalite, form.values.objectifs, contexte.nomSource]).toEqual(['Garder', '3,5', 'Mixte', ['A'], null])
   })
 })

@@ -16,7 +16,7 @@ test('quelques phrases : l’IA remplit les blocs, rien n’est enregistré avan
   await expect(page.getByLabel('Intitulé de la formation')).toHaveValue('Texte proposé')
   await expect(page.getByRole('button', { name: 'Objectifs : proposé par l’IA, à relire' })).toContainText('✨ Proposé · à relire')
   await expect(page.getByRole('button', { name: /^Formateurs :/ })).toContainText('À compléter')
-  await expect(page.getByRole('button', { name: /^Indicateurs de résultats :/ })).toContainText('Calculé après les sessions')
+  await expect(page.getByRole('button', { name: /^Indicateurs de résultats :/ })).toContainText('À compléter')
   await page.screenshot({ path: process.env.CAPTURE_308 || 'test-results/scrum-308.png', fullPage: true })
 
   await page.getByRole('button', { name: 'Quitter sans sauvegarder' }).click()

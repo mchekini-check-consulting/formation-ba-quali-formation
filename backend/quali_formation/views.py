@@ -203,10 +203,11 @@ def _enregistrer(request, utilisateur, formation):
     entree.is_valid(raise_exception=True)
     donnees = dict(entree.validated_data)
     action, forcer, doublon_accepte = donnees.pop('action'), donnees.pop('forcer'), donnees.pop('doublon_accepte')
+    journal = [dict(e) for e in donnees.pop('ia_journal')]  # SCRUM-309 : actions de relecture des blocs proposés
     donnees['autres_informations'] = [dict(o) for o in donnees['autres_informations']]
     donnees['sequences'] = [dict(s) for s in donnees['sequences']]
     try:
-        formation = formation_service.enregistrer(formation, donnees, action, forcer, doublon_accepte, utilisateur)
+        formation = formation_service.enregistrer(formation, donnees, action, forcer, doublon_accepte, utilisateur, journal)
     except ErreurMetier as e:
         return _erreur(e)
     return Response(FormationSerializer(_formations(utilisateur).get(pk=formation.pk)).data,
