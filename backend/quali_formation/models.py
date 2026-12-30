@@ -1407,3 +1407,70 @@ class StructureFranceTravail(models.Model):
 
     def __str__(self):
         return self.raison_sociale
+
+
+# ---- SCRUM-313 : Agent IA, analyse des questionnaires et des réclamations (amélioration continue, indicateurs 30 à 32) ----
+
+class AnalyseIA(models.Model):
+    """Une analyse des questionnaires prêts (« Analyser les réponses ») : note de satisfaction à chaud (calculée par le
+    code, RG5), son évolution sur 3 mois et les constats de l'IA, contrôlés (RG6, RG7). `constats` : [{couleur:
+    POINT_FORT | A_AMELIORER | DEMANDE_CLIENT | RECLAMATION, texte, source}], sans aucun nom de personne."""
+
+    organisme = models.ForeignKey(Organisme, on_delete=models.CASCADE, related_name='analyses_ia')
+    date = models.DateTimeField(auto_now_add=True)
+    utilisateur = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    note_satisfaction = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
+    note_precedente = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
+    nb_reponses = models.PositiveIntegerField(default=0)
+    nb_reclamations = models.PositiveIntegerField(default=0)
+    constats = models.JSONField(default=list)
+
+    class Meta:
+        db_table = 'analyse_ia'
+        ordering = ('-date', '-id')
+
+
+class QuestionnaireAnalyse(models.Model):
+    """Questionnaire d'une session (élément d'envoi) ou réclamation (sa réponse) déjà analysé, avec le nombre de
+    réponses analysées : il n'est plus proposé, sauf s'il en reçoit de nouvelles (RG8)."""
+
+    analyse = models.ForeignKey(AnalyseIA, on_delete=models.CASCADE, related_name='questionnaires')
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='+')
+    element = models.ForeignKey(EnvoiElement, on_delete=models.CASCADE, related_name='+')
+    reponse = models.ForeignKey(ReponseQuestionnaire, on_delete=models.CASCADE, null=True, blank=True, related_name='+')
+    nb_reponses = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = 'questionnaire_analyse'
+        ordering = ('id',)
+
+
+class ActionAmelioration(models.Model):
+    """Action du plan d'amélioration continue proposée par l'IA (SCRUM-313 : statut PROPOSEE seulement), décidée par le
+    gestionnaire (SCRUM-314 : à faire, en cours, faite, écartée)."""
+
+    class Statut(models.TextChoices):
+        PROPOSEE = 'PROPOSEE', 'Proposée par l’IA'
+        A_FAIRE = 'A_FAIRE', 'À faire'
+        EN_COURS = 'EN_COURS', 'En cours'
+        FAITE = 'FAITE', 'Faite'
+        ECARTEE = 'ECARTEE', 'Écartée'
+
+    organisme = models.ForeignKey(Organisme, on_delete=models.CASCADE, related_name='actions_amelioration')
+    analyse = models.ForeignKey(AnalyseIA, on_delete=models.SET_NULL, null=True, blank=True, related_name='actions')
+    texte = models.CharField(max_length=500)
+    origine = models.CharField(max_length=255, blank=True, default='')  # ex. « Rythme · 5 stagiaires »
+    session = models.ForeignKey(Session, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    formation = models.ForeignKey(Formation, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    statut = models.CharField(max_length=8, choices=Statut.choices, default=Statut.PROPOSEE)
+    responsable = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    echeance = models.DateField(null=True, blank=True)
+    motif = models.CharField(max_length=500, blank=True, default='')
+    date_creation = models.DateTimeField(auto_now_add=True)
+    date_decision = models.DateTimeField(null=True, blank=True)
+    decide_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    date_realisation = models.DateField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'action_amelioration'
+        ordering = ('date_creation', 'id')

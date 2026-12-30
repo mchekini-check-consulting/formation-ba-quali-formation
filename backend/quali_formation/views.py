@@ -10,6 +10,7 @@ from rest_framework.decorators import api_view
 from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.response import Response
 
+from quali_formation.amelioration_ia import amelioration_ia_service
 from quali_formation.annulation_session import annulation_session_service
 from quali_formation.arrivee_apprenant import arrivee_apprenant_service
 from quali_formation.avoirs import avoir_service
@@ -1804,6 +1805,31 @@ def quiz_ia(request, utilisateur):
     except ErreurMetier as e:
         return _erreur(e)
     return Response(resultat['quiz'])
+
+
+# ---- SCRUM-313 : page Agent IA, analyse des questionnaires et des réclamations ----
+
+@api_view(["GET"])
+@_connexion_requise
+def agent_ia(request, utilisateur):
+    """GET /agent-ia/ -> {prets, en_cours, derniere_analyse, actions_proposees, compteur} ; 403 RESERVE_GESTIONNAIRE
+    (RG9), 401 NON_CONNECTE."""
+    try:
+        return Response(amelioration_ia_service.lire(utilisateur))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def analyser_agent_ia(request, utilisateur):
+    """POST /agent-ia/analyser/ : analyse les questionnaires prêts -> la page (même format que GET) ; 400
+    AUCUN_QUESTIONNAIRE, 403 RESERVE_GESTIONNAIRE, 503 IA_INDISPONIBLE (rien n'est enregistré), 401 NON_CONNECTE. Log
+    métier écrit par le service."""
+    try:
+        return Response(amelioration_ia_service.analyser(utilisateur)['page'])
+    except ErreurMetier as e:
+        return _erreur(e)
 
 
 # ---- SCRUM-307 : service IA, vérification de l'installation ----
