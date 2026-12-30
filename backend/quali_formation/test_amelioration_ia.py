@@ -142,7 +142,7 @@ class AnalyseTests(AgentIaBase):
         p = reponse.json()
         analyse = p['derniere_analyse']
         self.assertEqual((analyse['date'], analyse['note'], analyse['niveau'], analyse['nb_reponses'], analyse['nb_reclamations']),
-                         ('2026-12-29', 4.5, 'Très satisfaits', 15, 1))
+                         (timezone.localtime().date().isoformat(), 4.5, 'Très satisfaits', 15, 1))  # date réelle de l'analyse
         self.assertEqual(analyse['constats'], [
             {'couleur': 'POINT_FORT', 'texte': 'Les formateurs sont très appréciés', 'source': '11 stagiaires · Management d’équipe'},
             {'couleur': 'A_AMELIORER', 'texte': 'Le jour 2 va trop vite', 'source': '5 stagiaires · Management d’équipe'},
