@@ -1,0 +1,48 @@
+/* SCRUM-313 : page Agent IA ; violet du logiciel (formationIa.css : --ia, --ia-degrade) */
+.aia{max-width:1120px}
+.aia-tete{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.aia-ico{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:var(--ia-degrade);color:#FFFFFF}
+.aia-tete-t{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.aia-surtitre{font-size:calc(12.5 * var(--px-texte));font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ia)}
+.aia-tete-t h1{margin:0}
+.aia-tete-t p{margin:0;color:var(--ink-3)}
+.aia-statut{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-size:calc(14 * var(--px-texte));background:var(--surface)}
+.aia-statut i{width:8px;height:8px;border-radius:50%;background:var(--ia)}
+.aia-statut.analyse i{background:var(--ok)}
+.aia-cartes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:20px;align-items:start}
+@media (max-width:900px){.aia-cartes{grid-template-columns:1fr}}
+.aia-carte{display:flex;flex-direction:column;gap:14px;padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+.aia-carte-tete{display:flex;gap:12px;align-items:flex-start}
+.aia-carte-tete h2{margin:0;font-size:calc(17 * var(--px-texte))}
+.aia-carte-tete p{margin:2px 0 0;color:var(--ink-3);font-size:calc(14 * var(--px-texte))}
+.aia-carte-ic{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;border:1px solid var(--line);color:var(--ink-2)}
+.aia-liste,.aia-constats,.aia-actions{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.aia-ligne,.aia-constat,.aia-actions li{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.aia-ligne-ic{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--surface-2);color:var(--ink-3)}
+.aia-ligne-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.aia-ligne-t small{color:var(--ink-3);font-size:calc(13.5 * var(--px-texte))}
+.aia-ligne-n{flex:none;color:var(--ink-2);font-size:calc(14 * var(--px-texte))}
+.aia-ligne.en-cours{color:var(--ink-3)}
+.aia-ligne.en-cours b{font-weight:500}
+.aia-analyser{width:100%;justify-content:center;min-height:44px;background:linear-gradient(90deg,#9333EA,#C026D3);border:0}
+.aia-vide{margin:0;color:var(--ink-3);text-align:center;font-size:calc(14 * var(--px-texte))}
+.aia-attente{display:flex;flex-direction:column;gap:10px}
+.aia-attente span{height:46px;border:1.5px dashed var(--line);border-radius:12px;background:var(--surface-2)}
+.aia-note{display:flex;align-items:center;gap:18px;padding-bottom:6px}
+.aia-jauge{flex:none;width:96px;height:96px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--ia) var(--aia-pct),var(--ia-fond-2) 0)}
+.aia-jauge>span{width:78px;height:78px;border-radius:50%;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.aia-jauge b{font-size:calc(26 * var(--px-texte));line-height:1}
+.aia-jauge small{color:var(--ink-3);font-size:calc(12 * var(--px-texte))}
+.aia-note-t{display:flex;flex-direction:column;gap:2px}
+.aia-note-t b{font-size:calc(17 * var(--px-texte))}
+.aia-note-t small{color:var(--ink-3)}
+.aia-evo{font-weight:600;font-size:calc(14 * var(--px-texte))}
+.aia-evo.hausse{color:var(--ok)}
+.aia-evo.baisse{color:var(--warn)}
+.aia-sans-note{margin:0;padding:14px;border-radius:12px;background:var(--surface-2);color:var(--ink-3);text-align:center}
+.aia-point{flex:none;width:9px;height:9px;border-radius:50%}
+.aia-point.vert{background:#16A34A}.aia-point.orange{background:#F59E0B}.aia-point.bleu{background:#0EA5E9}.aia-point.rouge{background:#DC2626}
+.aia-num{flex:none;width:28px;color:var(--ia);font-weight:700}
+.aia-pied{display:flex;flex-wrap:wrap;justify-content:center;gap:22px;margin:22px 0 0;color:var(--ink-3);font-size:calc(13.5 * var(--px-texte))}
+.aia-pied span{display:inline-flex;align-items:center;gap:6px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
