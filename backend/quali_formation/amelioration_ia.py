@@ -229,21 +229,27 @@ def _texte_reponse(question, valeur):
     return ''
 
 
+def _resume_question(question, valeurs):
+    """Moyenne d'une question notée, ou textes d'une question ouverte."""
+    lignes = []
+    maximum = QUESTIONS_NOTEES.get(question.get('type'))
+    notes = [v for v in valeurs if isinstance(v, int) and not isinstance(v, bool)]
+    if maximum and notes:
+        lignes.append(f"- {question.get('texte', '')} : {sum(notes) / len(notes):.1f} / {maximum} ({len(notes)} réponses)")
+    textes = [t for t in (_texte_reponse(question, v) for v in valeurs) if t]
+    if textes:
+        lignes.append(f"- {question.get('texte', '')} :")
+        lignes += [f'  « {t[:TEXTE_MAX]} »' for t in textes]
+    return lignes
+
+
 def _resume_reponses(reponses):
     """Moyenne de chaque question notée et textes des questions ouvertes (sans destinataire)."""
     contenu = reponses[0].questionnaire if reponses and isinstance(reponses[0].questionnaire, dict) else {}
     lignes = []
     for s, section in enumerate(contenu.get('sections') or []):
         for q, question in enumerate(section.get('questions') or []):
-            valeurs = [(r.reponses or {}).get(f'{s}-{q}') for r in reponses]
-            maximum = QUESTIONS_NOTEES.get(question.get('type'))
-            notes = [v for v in valeurs if isinstance(v, int) and not isinstance(v, bool)]
-            if maximum and notes:
-                lignes.append(f"- {question.get('texte', '')} : {sum(notes) / len(notes):.1f} / {maximum} ({len(notes)} réponses)")
-            textes = [t for t in (_texte_reponse(question, v) for v in valeurs) if t]
-            if textes:
-                lignes.append(f"- {question.get('texte', '')} :")
-                lignes += [f'  « {t[:TEXTE_MAX]} »' for t in textes]
+            lignes += _resume_question(question, [(r.reponses or {}).get(f'{s}-{q}') for r in reponses])
     return lignes
 
 
