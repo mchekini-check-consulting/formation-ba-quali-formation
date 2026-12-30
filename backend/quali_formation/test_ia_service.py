@@ -134,7 +134,10 @@ class AdresseMistralTests(SimpleTestCase):
 
 
 class BedrockTests(SimpleTestCase):
-    BEDROCK: ClassVar = {'BEDROCK_API_KEY': 'cle-bedrock-fictive', 'BEDROCK_REGION': 'eu-west-3', 'BEDROCK_MODELE': ''}
+    """SCRUM-315 : Claude via Amazon Bedrock, fournisseur par défaut ; modèle obligatoire, profil européen « eu. »."""
+    MODELE = 'eu.anthropic.claude-sonnet-modele-de-test-v1:0'
+    BEDROCK: ClassVar = {'IA_FOURNISSEUR': 'bedrock', 'BEDROCK_API_KEY': 'cle-bedrock-fictive', 'BEDROCK_REGION': 'eu-west-3',
+                         'BEDROCK_MODELE': MODELE}
 
     def test_claude_en_region_europe_api_messages(self):
         reseau = FauxReseau({'content': [{'type': 'text', 'text': '```json\n' + json.dumps(REPONSE) + '\n```'}]})
@@ -142,12 +145,38 @@ class BedrockTests(SimpleTestCase):
             self.assertEqual(FournisseurBedrock(reseau).generer('Consignes', 'Texte', SCHEMA, 60), REPONSE)
         requete = reseau.requetes[0][0]
         self.assertEqual(requete.full_url, 'https://bedrock-runtime.eu-west-3.amazonaws.com/model/'
-                                           'eu.anthropic.claude-sonnet-4-5-20250929-v1%3A0/invoke')
+                                           'eu.anthropic.claude-sonnet-modele-de-test-v1%3A0/invoke')
         self.assertEqual(requete.get_header('Authorization'), 'Bearer cle-bedrock-fictive')
         corps = json.loads(requete.data)
         self.assertEqual(corps['anthropic_version'], 'bedrock-2023-05-31')
         self.assertEqual(corps['messages'], [{'role': 'user', 'content': 'Texte'}])
         self.assertTrue(corps['system'].startswith('Consignes'))
+        self.assertEqual(corps['max_tokens'], 4096)
+
+    def test_sans_reglage_le_fournisseur_est_bedrock(self):
+        with mock.patch.dict(os.environ, {'IA_FOURNISSEUR': ''}):
+            self.assertEqual(fournisseurs.nom_actif(), 'bedrock')
+            self.assertIsInstance(fournisseurs.fournisseur_actif(), FournisseurBedrock)
+        with configuration(IA_FOURNISSEUR='mistral'):  # non-régression : Mistral reste disponible
+            self.assertIsInstance(fournisseurs.fournisseur_actif(), FournisseurMistral)
+
+    def test_modele_absent_ou_hors_europe_refuse_sans_appel(self):
+        for modele in ('', 'anthropic.claude-sonnet-v1:0', 'us.anthropic.claude-sonnet-v1:0'):
+            reseau = FauxReseau({})
+            with configuration(**{**self.BEDROCK, 'BEDROCK_MODELE': modele}), self.assertRaises(IaIndisponible) as e:
+                FournisseurBedrock(reseau).generer('C', 'T', SCHEMA, 60)
+            self.assertEqual((e.exception.motif, reseau.requetes), ('CONFIGURATION', []))
+            with configuration(**{**self.BEDROCK, 'BEDROCK_MODELE': modele}):
+                self.assertEqual(fournisseurs.problemes_configuration(), ['BEDROCK_MODELE'])
+
+    def test_reponse_coupee_refusee_et_limite_plus_haute_pour_les_grosses_reponses(self):
+        texte = {'type': 'text', 'text': json.dumps(REPONSE)}
+        with configuration(**self.BEDROCK), self.assertRaises(IaReponseInvalide):
+            FournisseurBedrock(FauxReseau({'content': [texte], 'stop_reason': 'max_tokens'})).generer('C', 'T', SCHEMA, 60)
+        reseau = FauxReseau({'content': [{'type': 'thinking', 'thinking': '…'}, texte], 'stop_reason': 'end_turn'})
+        with configuration(**self.BEDROCK):
+            self.assertEqual(FournisseurBedrock(reseau).generer('C', 'T', SCHEMA, 60, max_tokens=20000), REPONSE)
+        self.assertEqual(json.loads(reseau.requetes[0][0].data)['max_tokens'], 8192)
 
     def test_region_hors_europe_ou_reponse_illisible(self):
         with configuration(**{**self.BEDROCK, 'BEDROCK_REGION': 'us-east-1'}), self.assertRaises(IaIndisponible) as e:
@@ -330,9 +359,13 @@ class DemarrageTests(SimpleTestCase):
             self.assertEqual(fournisseurs.verifier_configuration(), [])
         with configuration(IA_FOURNISSEUR='faux', MISTRAL_API_KEY=''):
             self.assertEqual(fournisseurs.verifier_configuration(), [])
-        with configuration(IA_FOURNISSEUR='bedrock', BEDROCK_API_KEY='', BEDROCK_REGION='us-east-1'), \
-                self.assertLogs('quali_formation.metier', 'ERROR'):
-            self.assertEqual(fournisseurs.verifier_configuration(), ['BEDROCK_API_KEY', 'BEDROCK_REGION'])
+        with configuration(IA_FOURNISSEUR='bedrock', BEDROCK_API_KEY='', BEDROCK_REGION='us-east-1', BEDROCK_MODELE=''), \
+                self.assertLogs('quali_formation.metier', 'ERROR') as logs:
+            self.assertEqual(fournisseurs.verifier_configuration(), ['BEDROCK_API_KEY', 'BEDROCK_REGION', 'BEDROCK_MODELE'])
+        self.assertIn('profil « eu.… »', logs.records[0].getMessage())
+        with configuration(IA_FOURNISSEUR='bedrock', BEDROCK_API_KEY='cle', BEDROCK_REGION='eu-central-1',
+                           BEDROCK_MODELE='eu.anthropic.claude-test'):
+            self.assertEqual(fournisseurs.verifier_configuration(), [])
         with configuration(IA_FOURNISSEUR='openai'), self.assertLogs('quali_formation.metier', 'ERROR'):
             self.assertEqual(fournisseurs.verifier_configuration(), ['IA_FOURNISSEUR'])
 
@@ -341,6 +374,9 @@ class DemarrageTests(SimpleTestCase):
         exemple = (backend / '.env.example').read_text(encoding='utf-8').splitlines()
         for nom in ('IA_FOURNISSEUR', 'IA_MODELE', 'MISTRAL_API_KEY', 'MISTRAL_BASE_URL', 'BEDROCK_API_KEY',
                     'BEDROCK_REGION', 'BEDROCK_MODELE'):
+            self.assertTrue(any(ligne.startswith(f'{nom}=') for ligne in exemple), nom)
+        # Aucune clé ni modèle écrit dans le fichier d'exemple
+        for nom in ('BEDROCK_API_KEY', 'BEDROCK_MODELE', 'MISTRAL_API_KEY'):
             self.assertIn(f'{nom}=', exemple)
         self.assertIn('comparaison/', (backend / '.gitignore').read_text(encoding='utf-8').split())
 

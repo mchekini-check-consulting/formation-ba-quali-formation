@@ -13,6 +13,7 @@ retire le marqueur `ia` des questions.
 Journal : utilisateur, organisme, formation, type, nombre de questions, durée de l'appel ; jamais le contenu."""
 
 from quali_formation.ia.erreurs import IaReponseInvalide
+from quali_formation.ia.fournisseurs import MAX_TOKENS_MAXI
 from quali_formation.ia.service import service_ia
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.models import Formation
@@ -171,7 +172,8 @@ class QuizIaService:
         organisme = centre_du_gestionnaire(utilisateur)
         formation, type_quiz, concernes, objectifs, sequences, nombre, types = lire_demande(utilisateur, donnees)
         reponse = service_ia.generer(organisme, utilisateur, FONCTION, CONSIGNES,
-                                     _contenu(formation, concernes, objectifs, sequences, nombre, types), SCHEMA)
+                                     _contenu(formation, concernes, objectifs, sequences, nombre, types), SCHEMA,
+                                     max_tokens=MAX_TOKENS_MAXI)
         brutes = [q for q in reponse.get('questions') or [] if isinstance(q, dict)]
         questions = choisir([q for q in (_question(b, types, concernes) for b in brutes) if q], concernes, nombre)
         quiz = {'nom': f'{NOMS[type_quiz]} – {formation.intitule}'[:200], 'introduction': INTRODUCTIONS[type_quiz],

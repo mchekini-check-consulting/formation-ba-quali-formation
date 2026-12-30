@@ -115,17 +115,18 @@ def conforme(valeur, schema):
 
 
 class ServiceIA:
-    def generer(self, organisme, utilisateur, fonction, consignes, contenu, schema, personnes=None):
+    def generer(self, organisme, utilisateur, fonction, consignes, contenu, schema, personnes=None, max_tokens=None):
         """Réponse vérifiée du modèle (dict) ; IaIndisponible ou IaReponseInvalide sinon (503 IA_INDISPONIBLE).
-        `personnes` : (prénom, nom) à retirer du contenu ; par défaut, celles de l'organisme."""
-        return self._appeler(organisme, utilisateur, fonction, consignes, contenu, schema, personnes)['donnees']
+        `personnes` : (prénom, nom) à retirer du contenu ; par défaut, celles de l'organisme. `max_tokens` : longueur
+        de réponse pour les plus grosses réponses (SCRUM-315, 8192 au plus)."""
+        return self._appeler(organisme, utilisateur, fonction, consignes, contenu, schema, personnes, max_tokens)['donnees']
 
     @log_metier("service", champs=["organisme.id", "utilisateur.id", "fonction", "resultat.fournisseur",
                                    "resultat.statut", "resultat.duree_ms", "erreur.fournisseur", "erreur.statut",
                                    "erreur.motif", "erreur.duree_ms"],
                 message="Appel IA {fonction} : {resultat.statut}",
                 message_echec="Appel IA {fonction} : {erreur.statut} {erreur.motif}")
-    def _appeler(self, organisme, utilisateur, fonction, consignes, contenu, schema, personnes):
+    def _appeler(self, organisme, utilisateur, fonction, consignes, contenu, schema, personnes, max_tokens=None):
         debut = time.monotonic()
         modele = None
         try:
@@ -133,7 +134,7 @@ class ServiceIA:
                 raise IaIndisponible(DESACTIVEE)
             modele = fournisseurs.fournisseur_actif()
             texte = anonymiser(contenu, personnes_organisme(organisme) if personnes is None else personnes)
-            donnees = modele.generer(consignes, texte, schema, DELAI_SECONDES)
+            donnees = modele.generer(consignes, texte, schema, DELAI_SECONDES, max_tokens)
             if not conforme(donnees, schema):
                 raise IaReponseInvalide()
         except IaIndisponible as e:

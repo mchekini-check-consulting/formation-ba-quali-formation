@@ -19,6 +19,7 @@ from quali_formation.formation_ia import (
     lire_demande,
 )
 from quali_formation.ia.erreurs import IaReponseInvalide
+from quali_formation.ia.fournisseurs import MAX_TOKENS_MAXI
 from quali_formation.ia.service import service_ia
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.models import Formation, Sequence
@@ -104,7 +105,7 @@ def generer(organisme, utilisateur, objectifs, duree, modalite, document=''):
     liste = '\n'.join(f'{i}. {o}' for i, o in enumerate(objectifs, start=1))
     contenu = (f"Objectifs (numérotés) :\n{liste}\n\nDurée de la formation : {heures(duree)} h\nModalité de la formation : {modalite}"
                + (f"\n\nDocument d'origine :\n{document}" if document else ''))
-    reponse = service_ia.generer(organisme, utilisateur, FONCTION, CONSIGNES, contenu, SCHEMA)
+    reponse = service_ia.generer(organisme, utilisateur, FONCTION, CONSIGNES, contenu, SCHEMA, max_tokens=MAX_TOKENS_MAXI)
     return controler(reponse, len(objectifs), duree, modalite)
 
 

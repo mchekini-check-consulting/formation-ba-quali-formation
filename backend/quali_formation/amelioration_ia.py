@@ -24,6 +24,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.db import transaction
 from django.utils import timezone
 
+from quali_formation.ia.fournisseurs import MAX_TOKENS_MAXI
 from quali_formation.ia.service import (
     REMPLACEMENT,
     anonymiser,
@@ -389,7 +390,8 @@ class AmeliorationIaService:
         if not prets:
             raise ErreurMetier('AUCUN_QUESTIONNAIRE', 'Aucun questionnaire à analyser', 400)
         personnes, plan = personnes_et_entreprises(organisme), _plan(organisme)
-        reponse = service_ia.generer(organisme, utilisateur, FONCTION, CONSIGNES, _contenu(prets, plan), SCHEMA, personnes)
+        reponse = service_ia.generer(organisme, utilisateur, FONCTION, CONSIGNES, _contenu(prets, plan), SCHEMA, personnes,
+                                     max_tokens=MAX_TOKENS_MAXI)
         retenus, nouvelles = constats(reponse, prets, personnes), actions(reponse, prets, personnes, plan)
         note, precedente = note_satisfaction(organisme)
         reclamations = sum(1 for q in prets if q.reclamation)
