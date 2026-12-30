@@ -17,6 +17,7 @@ L'IA ne reçoit que des moyennes et des textes de réponses, sans destinataire ;
 entreprises de l'organisme sont retirés avant l'envoi (RG-IA5). Journal : nombres seulement, jamais les réponses."""
 
 import calendar
+import unicodedata
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -56,6 +57,8 @@ TYPES = {
     'AVIS_FINANCEUR': ('Avis du financeur', 'Avis du financeur', 'financeurs', (14,)),
 }
 LIBELLE_RECLAMATION = 'Formulaire de réclamation'
+# SCRUM-314 : motifs pour écarter une action proposée
+MOTIFS_ECART = ('Déjà fait ou en cours', 'Pas prioritaire pour le moment', 'Pas pertinent')
 COULEURS = ('POINT_FORT', 'A_AMELIORER', 'DEMANDE_CLIENT', 'RECLAMATION')
 CONSTATS_MAX, REPONSES_MIN, SOURCE_CHIFFREE = 5, 2, 3
 TEXTE_MAX, ORIGINE_MAX = 500, 255
@@ -308,7 +311,9 @@ def constats(reponse, prets, personnes):
 
 
 def _cle(texte):
-    return ' '.join(texte.casefold().split())
+    """SCRUM-314 (RG1) : texte comparé sans accents, majuscules ni espaces en trop."""
+    sans_accents = ''.join(c for c in unicodedata.normalize('NFD', texte) if not unicodedata.combining(c))
+    return ' '.join(sans_accents.casefold().split())
 
 
 def actions(reponse, prets, personnes, plan):
@@ -356,12 +361,16 @@ def page(organisme):
         'derniere_analyse': _derniere_analyse(organisme),
         'actions_proposees': proposees,
         'compteur': len(prets) + len(proposees),
+        # SCRUM-314 : actions du plan à faire ou en cours (« N actions en cours »)
+        'plan': {'en_cours': ActionAmelioration.objects.filter(
+            organisme=organisme, statut__in=(ActionAmelioration.Statut.A_FAIRE, ActionAmelioration.Statut.EN_COURS)).count()},
     }
 
 
 def _plan(organisme):
-    return list(ActionAmelioration.objects.filter(organisme=organisme).exclude(statut=ActionAmelioration.Statut.ECARTEE)
-                .values_list('texte', flat=True))
+    """Textes déjà connus : proposés, dans le plan, faits et aussi écartés (SCRUM-314, RG1 : une proposition écartée
+    n'est pas reproposée telle quelle)."""
+    return list(ActionAmelioration.objects.filter(organisme=organisme).values_list('texte', flat=True))
 
 
 class AmeliorationIaService:
@@ -398,6 +407,61 @@ class AmeliorationIaService:
                 for a in nouvelles)
         return {'page': page(organisme), 'nb_questionnaires': len(prets), 'nb_reponses': analyse.nb_reponses,
                 'nb_constats': len(retenus), 'nb_actions': len(nouvelles)}
+
+
+    # ---- SCRUM-314 : accepter ou écarter une action proposée (une à la fois : pas de « Tout accepter », RG5) ----
+
+    @staticmethod
+    def _proposee(organisme, pk):
+        action = ActionAmelioration.objects.filter(organisme=organisme, pk=pk).first()
+        if action is None:
+            raise ErreurMetier('ACTION_INTROUVABLE', 'Action introuvable', 404)
+        if action.statut != ActionAmelioration.Statut.PROPOSEE:
+            raise ErreurMetier('DEJA_DECIDEE', 'Cette action a déjà été décidée', 409)
+        return action
+
+    @staticmethod
+    def _decider(action, utilisateur, statut, **champs):
+        for nom, valeur in champs.items():
+            setattr(action, nom, valeur)
+        action.statut, action.date_decision, action.decide_par = statut, timezone.now(), utilisateur
+        action.save(update_fields=[*champs, 'statut', 'date_decision', 'decide_par'])
+
+    def responsables(self, utilisateur):
+        """GET /agent-ia/responsables/ : comptes de l'organisme (liste « Responsable »)."""
+        organisme = centre_du_gestionnaire(utilisateur)
+        return [{'id': u.pk, 'nom': u.nom_complet or u.email} for u in organisme.utilisateurs.all()]
+
+    @log_metier("service", champs=["utilisateur.id", "utilisateur.organisme_id", "pk", "responsable", "echeance"],
+                message="ACCEPTER_ACTION : action n° {pk} ajoutée au plan, responsable n° {responsable}, échéance {echeance}")
+    def accepter(self, utilisateur, pk, responsable, echeance):
+        """Ajoute l'action au plan (A_FAIRE) avec son responsable et sa date ; l'origine ne change pas."""
+        organisme = centre_du_gestionnaire(utilisateur)
+        action = self._proposee(organisme, pk)
+        if not responsable or not echeance:
+            raise ErreurMetier('CHAMPS_MANQUANTS', 'Choisissez le responsable et la date')
+        compte = organisme.utilisateurs.filter(pk=responsable).first() if str(responsable).isdigit() else None
+        if compte is None:
+            raise ErreurMetier('RESPONSABLE_INCONNU', 'Choisissez un responsable de votre organisme')
+        try:
+            jour = date.fromisoformat(str(echeance))
+        except ValueError:
+            raise ErreurMetier('DATE_INVALIDE', 'Choisissez le responsable et la date') from None
+        if jour < timezone.localdate():
+            raise ErreurMetier('DATE_PASSEE', 'La date doit être aujourd’hui ou plus tard')
+        self._decider(action, utilisateur, ActionAmelioration.Statut.A_FAIRE, responsable=compte, echeance=jour)
+        return page(organisme)
+
+    @log_metier("service", champs=["utilisateur.id", "utilisateur.organisme_id", "pk", "motif"],
+                message="ECARTER_ACTION : action n° {pk} écartée ({motif})")
+    def ecarter(self, utilisateur, pk, motif):
+        """Écarte l'action avec son motif ; elle est gardée (visible pour l'audit), jamais supprimée."""
+        organisme = centre_du_gestionnaire(utilisateur)
+        action = self._proposee(organisme, pk)
+        if motif not in MOTIFS_ECART:
+            raise ErreurMetier('MOTIF_MANQUANT', 'Choisissez un motif')
+        self._decider(action, utilisateur, ActionAmelioration.Statut.ECARTEE, motif=motif)
+        return page(organisme)
 
 
 amelioration_ia_service = AmeliorationIaService()

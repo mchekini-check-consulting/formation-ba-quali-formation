@@ -13,12 +13,34 @@ async function appeler(chemin, options = {}) {
   }
   const json = await reponse.json().catch(() => null)
   if (reponse.status === 503) throw new ErreurMetier('IA_INDISPONIBLE', MESSAGE_IA_INDISPONIBLE)
-  if (!reponse.ok) throw new ErreurMetier(json?.code || 'ERREUR', json?.detail || 'L’Agent IA n’a pas pu être chargé. Réessayez.')
+  if (!reponse.ok) {
+    const erreur = new ErreurMetier(json?.code || 'ERREUR', json?.detail || 'L’Agent IA n’a pas pu être chargé. Réessayez.')
+    erreur.statut = reponse.status
+    throw erreur
+  }
   return json
 }
 
 export const lireAgentIa = () => appeler('/agent-ia/')
 export const analyserReponses = () => appeler('/agent-ia/analyser/', { method: 'POST' })
+
+// SCRUM-314 : décisions sur une action proposée (une à la fois, pas de « Tout accepter »)
+const envoyer = (chemin, donnees) => appeler(chemin, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(donnees),
+})
+export const lireResponsables = () => appeler('/agent-ia/responsables/')
+export const accepterAction = (id, { responsable, echeance }) => envoyer(`/agent-ia/actions/${id}/accepter/`, { responsable, echeance })
+export const ecarterAction = (id, motif) => envoyer(`/agent-ia/actions/${id}/ecarter/`, { motif })
+export const MOTIFS_ECART = ['Déjà fait ou en cours', 'Pas prioritaire pour le moment', 'Pas pertinent']
+export const MESSAGE_DECISION_ECHEC = 'La décision n’a pas pu être enregistrée, réessayez.'
+export const MESSAGE_DEJA_DECIDEE = 'Cette action a déjà été décidée'
+
+// Compteur violet du menu mis à jour sans recharger la page (Layout écoute cet événement)
+export const EVENEMENT_COMPTEUR = 'agent-ia:compteur'
+export function annoncerCompteur(compteur) {
+  window.dispatchEvent(new CustomEvent(EVENEMENT_COMPTEUR, { detail: compteur }))
+}
+export const texteEnCoursPlan = (n) => (n ? `${n} action${n > 1 ? 's' : ''} en cours` : '')
 
 export const ETAPES_ANALYSE = ['Lecture des réponses', 'Recherche des points forts et des points faibles', 'Propositions d’actions']
 // RG4 : point de couleur de chaque constat (texte lu par le lecteur d'écran)

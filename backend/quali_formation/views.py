@@ -1832,6 +1832,38 @@ def analyser_agent_ia(request, utilisateur):
         return _erreur(e)
 
 
+@api_view(["GET"])
+@_connexion_requise
+def responsables_agent_ia(request, utilisateur):
+    """GET /agent-ia/responsables/ -> [{id, nom}] (SCRUM-314) ; 403 RESERVE_GESTIONNAIRE."""
+    try:
+        return Response(amelioration_ia_service.responsables(utilisateur))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def accepter_action_ia(request, utilisateur, pk):
+    """POST /agent-ia/actions/<id>/accepter/ {responsable, echeance} -> la page (SCRUM-314) ; 400, 403, 404, 409
+    DEJA_DECIDEE. Log métier écrit par le service."""
+    try:
+        return Response(amelioration_ia_service.accepter(utilisateur, pk, request.data.get('responsable'),
+                                                         request.data.get('echeance')))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def ecarter_action_ia(request, utilisateur, pk):
+    """POST /agent-ia/actions/<id>/ecarter/ {motif} -> la page (SCRUM-314) ; 400 MOTIF_MANQUANT, 403, 404, 409."""
+    try:
+        return Response(amelioration_ia_service.ecarter(utilisateur, pk, request.data.get('motif')))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
 # ---- SCRUM-307 : service IA, vérification de l'installation ----
 
 @api_view(["POST"])

@@ -8,7 +8,7 @@ import { aujourdhuiParis, sessionsOnglet } from '../sessions/listeSessions'
 import { listerSessions } from '../sessions/serviceApi'
 import BarreHaut from './BarreHaut'
 import { EmplacementEnTete } from './emplacementEnTete'
-import { lireAgentIa } from '../agentIa/serviceAgentIa'
+import { EVENEMENT_COMPTEUR, lireAgentIa } from '../agentIa/serviceAgentIa'
 import Icone from './Icone'
 import { ToastProvider } from './Toast'
 import { lienBientot, PAGE_AIDE, SECTIONS_MENU } from '../pages/fonctionnalites'
@@ -102,6 +102,12 @@ function Layout() {
     lireCompteurs(gestionnaire).then((c) => { if (actif) setCompteurs(c) }).catch(() => { /* pas de compteur */ })
     return () => { actif = false }
   }, [connecte, gestionnaire, pathname])
+  // SCRUM-314 : la page Agent IA annonce son compteur après chaque décision (sans recharger la page)
+  useEffect(() => {
+    const maj = (e) => setCompteurs((c) => ({ ...c, agentIa: e.detail }))
+    window.addEventListener(EVENEMENT_COMPTEUR, maj)
+    return () => window.removeEventListener(EVENEMENT_COMPTEUR, maj)
+  }, [])
 
   // Menu dépliable sur téléphone : un clic en dehors le referme
   useEffect(() => {
