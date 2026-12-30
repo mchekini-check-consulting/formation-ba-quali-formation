@@ -13,7 +13,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: "00561e6"
-      qualif: 2416a74
+      qualif: "00561e6"
       preprod: ""
       prod: ""
     containerPort: 8000
@@ -120,7 +120,7 @@ applications:
     # remplace tout jusqu'à la fin de la ligne.
     tag:
       dev: "00561e6"
-      qualif: 2416a74
+      qualif: "00561e6"
       preprod: ""
       prod: ""
     containerPort: 8080
