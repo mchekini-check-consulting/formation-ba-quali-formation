@@ -7,9 +7,11 @@ import { useToast } from '../components/toastContext'
 import { compteConnecte } from '../compte/serviceCompte'
 import '../formations/formationIa.css'
 import './agentIa.css'
+import { FenetreAccepter, FenetreEcarter } from './Decisions'
 import {
-  analyserReponses, COULEURS_CONSTAT, detailQuestionnaire, ETAPES_ANALYSE, evolution, ICONES_TYPE, lireAgentIa,
-  nombreReponses, quand, resumeAnalyse, texteEnCours, virgule,
+  analyserReponses, annoncerCompteur, COULEURS_CONSTAT, detailQuestionnaire, ETAPES_ANALYSE, evolution, ICONES_TYPE,
+  lireAgentIa, MESSAGE_DECISION_ECHEC, MESSAGE_DEJA_DECIDEE, nombreReponses, quand, resumeAnalyse, texteEnCours,
+  texteEnCoursPlan, virgule,
 } from './serviceAgentIa'
 
 // SCRUM-313 « Page Agent IA : analyser les questionnaires et les réclamations » (indicateurs 30 à 32) : questionnaires
@@ -116,12 +118,44 @@ function CarteAvis({ donnees, aujourdhui, enCours, onAnalyser }) {
   )
 }
 
-// Carte droite « Ce que je vous propose » ; « ✓ Accepter » et « ✕ » : SCRUM-314
-function CartePropositions({ donnees }) {
+// SCRUM-314 : l'écran du plan d'amélioration est une prochaine US ; bouton prêt mais masqué
+const PLAN_DISPONIBLE = false
+
+// SCRUM-314 : tout est décidé
+function PlanAJour({ enCours }) {
+  return (
+    <div className="aia-a-jour">
+      <span className="aia-a-jour-rond" aria-hidden="true"><Icone nom="check" taille={22} epaisseur={3} /></span>
+      <b>Votre plan d’amélioration est à jour</b>
+      {texteEnCoursPlan(enCours) && <small>{texteEnCoursPlan(enCours)}</small>}
+      {PLAN_DISPONIBLE && <button type="button" className="btn btn-line btn-sm">Voir le plan →</button>}
+    </div>
+  )
+}
+
+function ActionProposee({ action, numero, onAccepter, onEcarter }) {
+  return (
+    <li>
+      <span className="aia-num">{String(numero).padStart(2, '0')}</span>
+      <span className="aia-ligne-t"><b>{action.texte}</b><small>{[action.origine, action.formation].filter(Boolean).join(' · ')}</small></span>
+      <span className="aia-decider">
+        <button type="button" className="btn btn-line btn-sm" onClick={() => onAccepter(action)}>✓ Accepter</button>
+        <button type="button" className="btn btn-line btn-sm aia-ecarter" aria-label="Écarter cette proposition" onClick={() => onEcarter(action)}>✕</button>
+      </span>
+    </li>
+  )
+}
+
+function sousTitrePropositions(analysee, n) {
+  if (!analysee) return 'Disponible après l’analyse'
+  return n ? `${n} action${n > 1 ? 's' : ''} d’amélioration à valider` : 'Plan d’amélioration à jour'
+}
+
+// Carte droite « Ce que je vous propose » : « ✓ Accepter » et « ✕ » sur chaque action (SCRUM-314)
+function CartePropositions({ donnees, onAccepter, onEcarter }) {
   const actions = donnees.actions_proposees
   const analysee = Boolean(donnees.derniere_analyse)
-  let sousTitre = 'Disponible après l’analyse'
-  if (analysee) sousTitre = actions.length ? `${actions.length} action${actions.length > 1 ? 's' : ''} d’amélioration à valider` : 'Aucune nouvelle action proposée'
+  const sousTitre = sousTitrePropositions(analysee, actions.length)
   return (
     <section className="aia-carte" aria-labelledby="aia-propose-titre">
       <div className="aia-carte-tete">
@@ -136,14 +170,10 @@ function CartePropositions({ donnees }) {
       )}
       {actions.length > 0 && (
         <ol className="aia-actions">
-          {actions.map((a, i) => (
-            <li key={a.id}>
-              <span className="aia-num">{String(i + 1).padStart(2, '0')}</span>
-              <span className="aia-ligne-t"><b>{a.texte}</b><small>{[a.origine, a.formation].filter(Boolean).join(' · ')}</small></span>
-            </li>
-          ))}
+          {actions.map((a, i) => <ActionProposee key={a.id} action={a} numero={i + 1} onAccepter={onAccepter} onEcarter={onEcarter} />)}
         </ol>
       )}
+      {analysee && !actions.length && <PlanAJour enCours={donnees.plan?.en_cours} />}
     </section>
   )
 }
@@ -175,12 +205,13 @@ function AttenteAnalyse() {
 }
 
 function useAgentIa(toast) {
-  const [donnees, setDonnees] = useState(null)
+  const [donnees, setDonneesBrutes] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [enCours, setEnCours] = useState(false)
-  useEffect(() => {
-    lireAgentIa().then(setDonnees).catch(setErreur)
-  }, [])
+  // Le compteur du menu suit la page (SCRUM-314)
+  const setDonnees = useCallback((d) => { setDonneesBrutes(d); annoncerCompteur(d.compteur) }, [])
+  const recharger = useCallback(() => lireAgentIa().then(setDonnees).catch(setErreur), [setDonnees])
+  useEffect(() => { void recharger() }, [recharger])
   const actif = useRef(true)
   useEffect(() => () => { actif.current = false }, [])
   const analyser = useCallback(async () => {
@@ -193,13 +224,36 @@ function useAgentIa(toast) {
     } finally {
       if (actif.current) setEnCours(false)
     }
-  }, [toast])
-  return { donnees, erreur, enCours, analyser }
+  }, [toast, setDonnees])
+  return { donnees, erreur, enCours, analyser, setDonnees, recharger }
+}
+
+// SCRUM-314 : fenêtre de décision ouverte ({ type, action }) et suite d'une décision
+function useDecision({ toast, setDonnees, recharger }) {
+  const [decision, setDecision] = useState(null)
+  const fermer = () => setDecision(null)
+  const fait = (message) => (resultat) => { fermer(); setDonnees(resultat); toast(message) }
+  const echec = (e) => {
+    fermer()
+    if (e.statut === 409) {
+      toast(MESSAGE_DEJA_DECIDEE)
+      void recharger()
+    } else toast(MESSAGE_DECISION_ECHEC)
+  }
+  const fenetre = decision && (decision.type === 'accepter'
+    ? <FenetreAccepter action={decision.action} onFait={fait('Ajoutée au plan d’amélioration')} onErreur={echec} onFermer={fermer} />
+    : <FenetreEcarter action={decision.action} onFait={fait('Proposition écartée')} onErreur={echec} onFermer={fermer} />)
+  return {
+    fenetre,
+    accepter: (action) => setDecision({ type: 'accepter', action }),
+    ecarter: (action) => setDecision({ type: 'ecarter', action }),
+  }
 }
 
 function PageAgentIa() {
   const toast = useToast()
-  const { donnees, erreur, enCours, analyser } = useAgentIa(toast)
+  const { donnees, erreur, enCours, analyser, setDonnees, recharger } = useAgentIa(toast)
+  const decision = useDecision({ toast, setDonnees, recharger })
   if (!donnees) return <PageEnChargement erreur={erreur} texte="Chargement de l’Agent IA…" />
   const aujourdhui = aujourdhuiIso()
   return (
@@ -215,7 +269,7 @@ function PageAgentIa() {
       </header>
       <div className="aia-cartes">
         <CarteAvis donnees={donnees} aujourdhui={aujourdhui} enCours={enCours} onAnalyser={() => { void analyser() }} />
-        <CartePropositions donnees={donnees} />
+        <CartePropositions donnees={donnees} onAccepter={decision.accepter} onEcarter={decision.ecarter} />
       </div>
       <p className="aia-pied">
         <span><Icone nom="cadenas" taille={14} />Données hébergées en Europe</span>
@@ -223,6 +277,7 @@ function PageAgentIa() {
         <span><Icone nom="doc" taille={14} />Plan prêt pour l’audit Qualiopi</span>
       </p>
       {enCours && <AttenteAnalyse />}
+      {decision.fenetre}
     </div>
   )
 }

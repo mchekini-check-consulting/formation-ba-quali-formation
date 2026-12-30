@@ -183,6 +183,9 @@ urlpatterns = [
     path('ia/test/', views.tester_ia),
     path('agent-ia/', views.agent_ia),
     path('agent-ia/analyser/', views.analyser_agent_ia),
+    path('agent-ia/responsables/', views.responsables_agent_ia),
+    path('agent-ia/actions/<int:pk>/accepter/', views.accepter_action_ia),
+    path('agent-ia/actions/<int:pk>/ecarter/', views.ecarter_action_ia),
     # SCRUM-262 : envoyer un document pour signature depuis la Bibliothèque
     # Émargement, lot A (SCRUM-263 à 265) ; écran du formateur et QR code : sans compte
     path('sessions/<int:pk>/emargement/', views.emargement_session),

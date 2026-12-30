@@ -46,3 +46,20 @@
 .aia-pied{display:flex;flex-wrap:wrap;justify-content:center;gap:22px;margin:22px 0 0;color:var(--ink-3);font-size:calc(13.5 * var(--px-texte))}
 .aia-pied span{display:inline-flex;align-items:center;gap:6px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* SCRUM-314 : décisions sur les actions proposées */
+.aia-decider{flex:none;display:flex;align-items:center;gap:6px}
+.aia-decider .btn{border-color:var(--ia);color:var(--ia)}
+.aia-ecarter{width:32px;padding:0;justify-content:center}
+.aia-fenetre .aia-fenetre-action{font-weight:700;color:var(--ink)}
+.aia-fenetre-champs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:520px){.aia-fenetre-champs{grid-template-columns:1fr}}
+.aia-fenetre-champs .field{font-weight:600;font-size:calc(14 * var(--px-texte))}
+.aia-fenetre .aia-fenetre-aide{color:var(--ink-3);font-size:calc(13.5 * var(--px-texte))}
+.aia-fenetre .aia-erreur{color:var(--danger);font-weight:600;font-size:calc(14 * var(--px-texte))}
+.aia-motifs{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:8px}
+.aia-motifs legend{margin-bottom:6px;font-weight:600;font-size:calc(14 * var(--px-texte))}
+.aia-motif{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.aia-motif input{accent-color:var(--ia)}
+.aia-a-jour{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 0;text-align:center}
+.aia-a-jour-rond{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#DCFCE7;color:#16A34A}
+.aia-a-jour small{color:var(--ink-3)}

@@ -91,7 +91,7 @@ describe('page Agent IA (SCRUM-313)', () => {
     expect(screen.getByText('Données hébergées en Europe')).toBeTruthy()
   })
 
-  it('critère 3 : « Analyser les réponses » : jauge 4,4, « Satisfaits », constats, « Analysé aujourd’hui », actions numérotées sans bouton', async () => {
+  it('critère 3 : « Analyser les réponses » : jauge 4,4, « Satisfaits », constats, « Analysé aujourd’hui », actions numérotées', async () => {
     let repondre
     simuler({ analyse: () => new Promise((r) => { repondre = r }) })
     ouvrir()
@@ -113,9 +113,8 @@ describe('page Agent IA (SCRUM-313)', () => {
     const propose = carte('Ce que je vous propose')
     expect(within(propose).getByText('2 actions d’amélioration à valider')).toBeTruthy()
     expect([...propose.querySelectorAll('.aia-actions li')].map((li) => li.textContent)).toEqual([
-      '01Envoyer un bilan de présence à l’entreprise à la fin de chaque sessionCommunication · Management d’équipe',
-      '02Joindre le plan d’accès à chaque convocationRéclamation · Word – les bases'])
-    expect(within(propose).queryByRole('button')).toBeNull()
+      '01Envoyer un bilan de présence à l’entreprise à la fin de chaque sessionCommunication · Management d’équipe✓ Accepter✕',
+      '02Joindre le plan d’accès à chaque convocationRéclamation · Word – les bases✓ Accepter✕'])
   })
 
   it('503 : message, la liste reste affichée', async () => {
@@ -136,7 +135,8 @@ describe('page Agent IA (SCRUM-313)', () => {
     ouvrir()
     expect(await screen.findByText('Analysé le 20/12')).toBeTruthy()
     expect(screen.getByText('Pas encore de note de satisfaction')).toBeTruthy()
-    expect(screen.getByText('Aucune nouvelle action proposée')).toBeTruthy()
+    expect(screen.getByText('Plan d’amélioration à jour')).toBeTruthy()
+    expect(screen.getByText('Votre plan d’amélioration est à jour')).toBeTruthy()
   })
 
   it('textes', () => {
