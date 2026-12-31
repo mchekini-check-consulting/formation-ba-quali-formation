@@ -4,7 +4,7 @@ import { Modal } from '../components/Modal'
 import { initiales } from '../modeles/bibliotheque'
 import { frDate, life, money, pluriel, today } from './catalogue'
 import { libelleTheme, programmeNonCreeASignaler, sessionsAVenir, statut } from './listeFormations'
-import { ART_COL, themeDe } from './themes'
+import { themeDe } from './themes'
 
 const JOUR_MS = 86400000
 const nbJours = (s) => Math.round((new Date(s.fin) - new Date(s.debut)) / JOUR_MS) + 1
@@ -50,7 +50,7 @@ function BoutonSessions({ f }) {
   const mot = pluriel(sess.length, 'session')
   return (
     <>
-      <button type="button" className="fl-sess" disabled={!sess.length} aria-haspopup="dialog" title={`${mot} en cours ou à venir`}
+      <button type="button" className={`fl-sess ${sess.length ? '' : 'fl-sess-zero'}`} disabled={!sess.length} aria-haspopup="dialog" title={`${mot} en cours ou à venir`}
         aria-label={`${sess.length} ${mot} en cours ou à venir pour ${f.title}`} onClick={() => setOuvert(true)}>
         <b>{sess.length}</b><span>{mot}</span>
       </button>
@@ -59,11 +59,20 @@ function BoutonSessions({ f }) {
   )
 }
 
-// Initiales dans un carré au dégradé du thème (comme les tuiles de la Bibliothèque) ; thème inconnu : couleur « Formation ».
+// Dégradés des initiales sur cette page seulement : ceux de la maquette « Formations » (Bureautique, Intelligence
+// artificielle, Test et qualité, Product Owner, Business Analyst) ; les autres thèmes, dans les mêmes tons foncés
+const DEGRADES = {
+  excel: ['#15803D', '#3F8F1F'], ia: ['#7C3AED', '#DB2777'], test: ['#C2410C', '#C76A00'], po: ['#4F46E5', '#B63AA8'], ba: ['#0F766E', '#0E7FA0'],
+  devops: ['#1D4ED8', '#0E7490'], archi: ['#312E81', '#4F46E5'], mgmt: ['#BE185D', '#C2410C'], projet: ['#0E7490', '#15803D'],
+  sst: ['#B91C1C', '#C2410C'], parole: ['#7E22CE', '#2563EB'], langue: ['#0369A1', '#7E22CE'], def: ['#0F766E', '#4F46E5'],
+}
+const degradeInitiales = (f) => DEGRADES[themeDe(f.title)]
+
+// Initiales dans un carré au dégradé du thème, halo de la même couleur ; thème inconnu : couleur « Formation ».
 // Tirets et parenthèses ne sont pas des mots : « Bureautique — initiation » donne « BI »
 function Initiales({ f }) {
-  const [debut, fin] = ART_COL[themeDe(f.title)]
-  return <span className="fl-initiales" style={{ backgroundImage: `linear-gradient(135deg, ${debut}, ${fin})` }} aria-hidden="true">{initiales(f.title.replace(/[^\p{L}\p{N}'’]+/gu, ' '))}</span>
+  const [debut, fin] = degradeInitiales(f)
+  return <span className="fl-initiales" style={{ backgroundImage: `linear-gradient(135deg, ${debut}, ${fin})`, '--fl-halo': `${debut}40` }} aria-hidden="true">{initiales(f.title.replace(/[^\p{L}\p{N}'’]+/gu, ' '))}</span>
 }
 
 function Statut({ f, onAction }) {
@@ -100,7 +109,7 @@ function MenuActions({ f, menuOuvert, onMenu, onAction }) {
   return (
     <div className="menu-wrap">
       <button type="button" className={`dots-btn ${menuOuvert ? 'open' : ''}`} data-menu aria-label={`Plus d’actions pour ${f.title}`} aria-expanded={menuOuvert} title="Plus d’actions" onClick={() => onMenu(f.id)}>
-        <Icone nom="dots" taille={18} epaisseur={2.4} />
+        <Icone nom="dots" taille={22} epaisseur={3} />
       </button>
       {menuOuvert && (
         <div className="menu-pop" role="menu">
@@ -112,7 +121,7 @@ function MenuActions({ f, menuOuvert, onMenu, onAction }) {
   )
 }
 
-// Nom de la formation : ouvre la fiche (un brouillon s'ouvre dans le formulaire) ; coupé avec « … », complet au survol
+// Nom de la formation : ouvre la fiche (un brouillon s'ouvre dans le formulaire) ; jamais coupé, sur 2 lignes s'il est long
 function Nom({ f, onAction }) {
   return <button type="button" className="fl-nom" title={f.title} onClick={() => onAction(life(f) === 'brouillon' ? 'saisir' : 'voir', f)}>{f.title}</button>
 }

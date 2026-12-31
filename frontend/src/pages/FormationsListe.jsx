@@ -18,13 +18,18 @@ function Synthese({ formations, onCompleter }) {
   const s = synthese(formations)
   const n = s.aCompleter.length
   const pastilles = [['formations', s.formations, pluriel(s.formations, 'formation')], ['validees', s.validees, pluriel(s.validees, 'validée')],
-    ['sessions', s.sessions, `${pluriel(s.sessions, 'session')} en cours ou à venir`]]
+    ['sessions', s.sessions, pluriel(s.sessions, 'session')]]
   return (
     <section className="fl-synthese" aria-labelledby="fl-synthese-titre">
       <div>
         <h2 id="fl-synthese-titre">{s.phrase}</h2>
         <ul className="fl-pastilles">
-          {pastilles.map(([cle, nombre, libelle]) => <li key={cle} className={`fl-pastille fl-p-${cle}`}><b>{nombre}</b> {libelle}</li>)}
+          {/* Sessions : texte court ; « en cours ou à venir » au survol et pour les lecteurs d'écran */}
+          {pastilles.map(([cle, nombre, libelle]) => (
+            <li key={cle} className={`fl-pastille fl-p-${cle}`} title={cle === 'sessions' ? `${libelle} en cours ou à venir` : undefined}>
+              <b>{nombre}</b> {libelle}{cle === 'sessions' && <span className="fl-sr"> en cours ou à venir</span>}
+            </li>
+          ))}
         </ul>
       </div>
       {n > 0 && (
@@ -163,8 +168,9 @@ function FormationsListe() {
   const proprietes = (x) => ({ f: x, menuOuvert: menu === x.id, onMenu: (id) => setMenu(menu === id ? null : id), onAction })
 
   let contenu = (
-    <div className="card fl-vide">
-      <p>Aucune formation ici</p>
+    <div className="fl-vide">
+      <h2>Aucune formation ici</h2>
+      <p>Changez de filtre ou affichez toutes les formations.</p>
       <button type="button" className="btn btn-line" onClick={toutAfficher}>Tout afficher</button>
     </div>
   )
@@ -181,7 +187,7 @@ function FormationsListe() {
   }
 
   return (
-    <div className="wrap">
+    <div className="wrap fl-page">
       {entete}
       <Synthese formations={formations} onCompleter={completer} />
       <div className="fl-filtres">

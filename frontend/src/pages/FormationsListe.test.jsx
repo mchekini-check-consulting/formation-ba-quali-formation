@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { routes } from '../App'
 import { life } from '../formations/catalogue'
 import * as service from '../formations/service'
-import { ART_COL, themeDe } from '../formations/themes'
 
 beforeEach(() => service.chargerExemples())
 afterEach(cleanup)
@@ -118,6 +117,10 @@ describe('Cadre de synthèse', () => {
     await afficherListe()
     expect(screen.getByRole('heading', { level: 2, name: '4 formations sont prêtes' })).toBeTruthy()
     expect(within(cadre()).getAllByRole('listitem').map(texte)).toEqual(['8 formations', '4 validées', '2 sessions en cours ou à venir'])
+    // Sessions : texte court à l'écran, « en cours ou à venir » au survol et pour les lecteurs d'écran
+    const sessions = within(cadre()).getAllByRole('listitem')[2]
+    expect(sessions.getAttribute('title')).toBe('sessions en cours ou à venir')
+    expect(sessions.querySelector('.fl-sr').textContent).toBe(' en cours ou à venir')
     expect(texte(cadre().querySelector('.fl-a-completer'))).toBe("2 Formations à compléter Gestion de projet agile, Management d'équipe — niveau 2 Compléter")
   })
 
@@ -159,7 +162,8 @@ describe('Cartes', () => {
     const initiales = c.querySelector('.fl-initiales')
     expect(initiales.textContent).toBe('BI')
     expect(initiales.getAttribute('aria-hidden')).toBe('true')
-    expect(initiales.style.backgroundImage).toBe(degrade(ART_COL[themeDe('Bureautique — initiation')]))
+    // Dégradé de la maquette pour Bureautique, sur cette page seulement
+    expect(initiales.style.backgroundImage).toBe(degrade(['#15803D', '#3F8F1F']))
     expect(carte('Business Analyst — les fondamentaux en contexte agile').querySelector('.fl-initiales').textContent).toBe('BA')
     expect(c.querySelector('.fl-theme').textContent).toBe('Bureautique')
     const etiquettes = within(c).getAllByRole('listitem').map((li) => li.textContent)
@@ -173,23 +177,23 @@ describe('Cartes', () => {
     await afficherListe()
     const c = carte('Cuisine du monde')
     expect(c.querySelector('.fl-theme').textContent).toBe('Formation')
-    expect(c.querySelector('.fl-initiales').style.backgroundImage).toBe(degrade(ART_COL.def))
+    expect(c.querySelector('.fl-initiales').style.backgroundImage).toBe(degrade(['#0F766E', '#4F46E5']))
   })
 
-  it('statut : « Validée », ou « Il manque : … » avec les vrais blocs manquants ; brouillon et archivée en gris', async () => {
+  it('statut : « Validée », ou les vrais éléments manquants (3 ou plus : leur nombre) ; brouillon et archivée en gris', async () => {
     await service.archiver(2)
     await afficherListe()
     expect(carte('Bureautique — initiation').querySelector('.fl-statut').textContent).toBe('Validée')
-    expect(carte("Management d'équipe — niveau 2").querySelector('.fl-statut').textContent).toBe('Il manque : Méthodes et moyens, Accès et inscription et 2 autres')
+    expect(carte("Management d'équipe — niveau 2").querySelector('.fl-statut').textContent).toBe('4 éléments à compléter')
     expect(carte('Anglais professionnel').querySelector('.fl-statut').textContent).toBe('Brouillon')
     fireEvent.click(filtre('Archivées'))
     expect(carte('Excel avancé').querySelector('.fl-statut').textContent).toBe('Archivée')
   })
 
-  it('programme non créé : nommé en premier dans « Il manque : … » ; sur un brouillon, l’étiquette « Programme non créé » ouvre sa création', async () => {
+  it('programme incomplet compté dans les éléments manquants ; sur un brouillon, l’étiquette « Programme non créé » ouvre sa création', async () => {
     const { router } = await afficherListe()
     const aCompleter = carte('Gestion de projet agile')
-    expect(aCompleter.querySelector('.fl-statut').textContent).toBe('Il manque : Programme, Formateurs et 4 autres')
+    expect(aCompleter.querySelector('.fl-statut').textContent).toBe('6 éléments à compléter')
     expect(within(aCompleter).queryByText('Programme non créé')).toBeNull()
     expect(within(carte('Excel avancé')).queryByText('Programme non créé')).toBeNull()
     fireEvent.click(within(carte('Sauveteur secouriste du travail (SST)')).getByRole('button', { name: /Programme non créé/ }))
