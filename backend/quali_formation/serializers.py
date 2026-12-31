@@ -21,7 +21,6 @@ from quali_formation.models import (
     Session,
     reference_est_quiz,
 )
-from quali_formation.relecture_ia import ACTIONS_RELECTURE, IDS_BLOCS, SOURCES
 from quali_formation.verification_email import probleme_domaine
 
 
@@ -122,7 +121,7 @@ class FormationSerializer(serializers.ModelSerializer):
         fields = ('id', 'reference', 'version', 'intitule', 'duree_heures', 'modalite', 'statut', 'publication',
                   'organisme', 'preparee_par', 'valeurs', 'autres_informations', 'date_creation', 'date_mise_a_jour',
                   'sequences', 'sessions', 'blocs_manquants', 'objectifs', 'alertes_objectifs',
-                  'manques_reconnaissance', 'ia_a_relire', 'ia_sources')
+                  'manques_reconnaissance')
 
     def get_organisme(self, formation):
         centre = formation.proprietaire.organisme if formation.proprietaire else None
@@ -151,14 +150,6 @@ class FormationSerializer(serializers.ModelSerializer):
         return manques_reconnaissance(formation.valeurs, formation.modalite)
 
 
-class RelectureIaSerializer(serializers.Serializer):
-    """SCRUM-309 (RG4, RG-IA7) : une action de relecture : bloc validé ou « Tout accepter », blocs concernés, date."""
-
-    action = serializers.ChoiceField(choices=ACTIONS_RELECTURE)
-    blocs = serializers.ListField(child=serializers.ChoiceField(choices=IDS_BLOCS), min_length=1)
-    date = serializers.CharField(max_length=40, required=False, default='')
-
-
 class FormationEcritureSerializer(serializers.Serializer):
     """Écriture : le contenu du formulaire et l'action demandée (brouillon ou valider)."""
 
@@ -175,11 +166,6 @@ class FormationEcritureSerializer(serializers.Serializer):
     # SCRUM-110 : libellés des objectifs dans l'ordre (A, B, C…) ; absent : repris du texte `valeurs['objectifs']`
     objectifs = serializers.ListField(child=serializers.CharField(max_length=500, allow_blank=True, trim_whitespace=True),
                                       required=False)
-    # SCRUM-309 : blocs proposés par l'IA encore à relire, sources des champs proposés et actions de relecture faites
-    # depuis le dernier enregistrement (journal). Absents : les valeurs enregistrées sont gardées.
-    ia_a_relire = serializers.ListField(child=serializers.ChoiceField(choices=IDS_BLOCS), required=False)
-    ia_sources = serializers.DictField(child=serializers.ChoiceField(choices=SOURCES), required=False)
-    ia_journal = RelectureIaSerializer(many=True, required=False, default=list)
 
 
 # ---- Sessions et planning (SCRUM-25) ----

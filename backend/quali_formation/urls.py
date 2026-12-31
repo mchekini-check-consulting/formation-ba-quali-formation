@@ -42,8 +42,6 @@ urlpatterns = [
     path('auth/logout', views.deconnexion),
     path('formations/', views.formations),
     path('formations/<int:pk>/', views.formation),
-    path('formations/ia/proposition/', views.proposition_formation_ia),
-    path('formations/ia/programme/', views.programme_formation_ia),
     path('formations/<int:pk>/publier/', views.publier),
     path('formations/<int:pk>/retirer-publication/', views.retirer_publication),
     path('formations/<int:pk>/archiver/', views.archiver),
@@ -142,7 +140,6 @@ urlpatterns = [
     # SCRUM-242 : import d'un questionnaire ou d'un quiz (Word ou Excel, rien n'est enregistré) et modèle Excel
     path('formulaires/import', views.importer_formulaire),
     path('formulaires/modele-import', views.modele_import_formulaire),
-    path('formulaires/ia/quiz/', views.quiz_ia),
     # Page d'un questionnaire ou d'un quiz et sa version fournie (SCRUM-236) : <id> = « origine-CODE » ou identifiant
     path('formulaires/<str:identifiant>/', views.formulaire),
     path('formulaires/<str:identifiant>/origine', views.formulaire_origine),
@@ -184,12 +181,9 @@ urlpatterns = [
     # SCRUM-248 : Yousign (sandbox) : état de la connexion, « Tester la connexion »
     path('yousign/', views.yousign),
     path('yousign/test', views.tester_yousign),
-    path('ia/test/', views.tester_ia),
-    path('agent-ia/', views.agent_ia),
-    path('agent-ia/analyser/', views.analyser_agent_ia),
-    path('agent-ia/responsables/', views.responsables_agent_ia),
-    path('agent-ia/actions/<int:pk>/accepter/', views.accepter_action_ia),
-    path('agent-ia/actions/<int:pk>/ecarter/', views.ecarter_action_ia),
+    path('agent-ia/responsables/', views.responsables_plan_amelioration),
+    path('agent-ia/actions/<int:pk>/accepter/', views.accepter_action_amelioration),
+    path('agent-ia/actions/<int:pk>/ecarter/', views.ecarter_action_amelioration),
     # SCRUM-262 : envoyer un document pour signature depuis la Bibliothèque
     # Émargement, lot A (SCRUM-263 à 265) ; écran du formateur et QR code : sans compte
     path('sessions/<int:pk>/emargement/', views.emargement_session),

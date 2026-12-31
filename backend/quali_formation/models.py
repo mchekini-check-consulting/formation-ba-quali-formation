@@ -53,10 +53,6 @@ class Formation(models.Model):
     preparee_par = models.CharField(max_length=255, default='Camille Laurent')
     valeurs = models.JSONField(default=dict, blank=True)
     autres_informations = models.JSONField(default=list, blank=True)  # [{titre, contenu}]
-    # SCRUM-309 : blocs proposés par l'IA pas encore validés (ids de blocs.py) et source de chaque champ proposé
-    # ({clé de question: PDF | IA | PARAMETRES | FORMATIONS}) ; un brouillon rouvert garde ses marques « à relire »
-    ia_a_relire = models.JSONField(default=list, blank=True)
-    ia_sources = models.JSONField(default=dict, blank=True)
     # Compte qui a créé la formation : lui seul la voit et la modifie (formations_visibles dans services.py).
     # Vide pour les formations créées avant cette règle : elles ne sont plus visibles par personne.
     proprietaire = models.ForeignKey('Utilisateur', on_delete=models.SET_NULL, null=True, blank=True,
@@ -212,9 +208,6 @@ class Organisme(models.Model):
     affichage_montants = models.CharField(max_length=3, choices=AffichageMontants.choices, default=AffichageMontants.TTC)
     delai_paiement = models.CharField(max_length=10, choices=DelaiPaiement.choices, default=DelaiPaiement.TRENTE_JOURS)
     indemnite_recouvrement = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal(40))
-    # SCRUM-307 (RG9) : option « IA activée », réglée par le support (admin Django) ; désactivée, les boutons IA
-    # n'apparaissent pas et le service IA répond « indisponible »
-    ia_active = models.BooleanField(default=True)
 
     class Meta:
         db_table = 'organisme'
@@ -1425,41 +1418,7 @@ class StructureFranceTravail(models.Model):
         return self.raison_sociale
 
 
-# ---- SCRUM-313 : Agent IA, analyse des questionnaires et des réclamations (amélioration continue, indicateurs 30 à 32) ----
-
-class AnalyseIA(models.Model):
-    """Une analyse des questionnaires prêts (« Analyser les réponses ») : note de satisfaction à chaud (calculée par le
-    code, RG5), son évolution sur 3 mois et les constats de l'IA, contrôlés (RG6, RG7). `constats` : [{couleur:
-    POINT_FORT | A_AMELIORER | DEMANDE_CLIENT | RECLAMATION, texte, source}], sans aucun nom de personne."""
-
-    organisme = models.ForeignKey(Organisme, on_delete=models.CASCADE, related_name='analyses_ia')
-    date = models.DateTimeField(auto_now_add=True)
-    utilisateur = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
-    note_satisfaction = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
-    note_precedente = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
-    nb_reponses = models.PositiveIntegerField(default=0)
-    nb_reclamations = models.PositiveIntegerField(default=0)
-    constats = models.JSONField(default=list)
-
-    class Meta:
-        db_table = 'analyse_ia'
-        ordering = ('-date', '-id')
-
-
-class QuestionnaireAnalyse(models.Model):
-    """Questionnaire d'une session (élément d'envoi) ou réclamation (sa réponse) déjà analysé, avec le nombre de
-    réponses analysées : il n'est plus proposé, sauf s'il en reçoit de nouvelles (RG8)."""
-
-    analyse = models.ForeignKey(AnalyseIA, on_delete=models.CASCADE, related_name='questionnaires')
-    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='+')
-    element = models.ForeignKey(EnvoiElement, on_delete=models.CASCADE, related_name='+')
-    reponse = models.ForeignKey(ReponseQuestionnaire, on_delete=models.CASCADE, null=True, blank=True, related_name='+')
-    nb_reponses = models.PositiveIntegerField(default=0)
-
-    class Meta:
-        db_table = 'questionnaire_analyse'
-        ordering = ('id',)
-
+# ---- Plan d'amélioration (SCRUM-313, SCRUM-314, indicateur Qualiopi 32) ----
 
 class ActionAmelioration(models.Model):
     """Action du plan d'amélioration continue proposée par l'IA (SCRUM-313 : statut PROPOSEE seulement), décidée par le
@@ -1473,7 +1432,6 @@ class ActionAmelioration(models.Model):
         ECARTEE = 'ECARTEE', 'Écartée'
 
     organisme = models.ForeignKey(Organisme, on_delete=models.CASCADE, related_name='actions_amelioration')
-    analyse = models.ForeignKey(AnalyseIA, on_delete=models.SET_NULL, null=True, blank=True, related_name='actions')
     texte = models.CharField(max_length=500)
     origine = models.CharField(max_length=255, blank=True, default='')  # ex. « Rythme · 5 stagiaires »
     session = models.ForeignKey(Session, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')

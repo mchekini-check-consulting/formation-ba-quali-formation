@@ -46,7 +46,7 @@ class ParametresOrganismeTests(TestCase):
         d = self.client.get(URL).json()
         self.assertEqual(d['identite'], {'siret': self.organisme.siret, 'raison_sociale': 'Cap Compétences',
                                          'adresse': '12 rue des Lilas, Paris', 'numero_declaration_activite': '',
-                                         'region_nda': '', 'ville_signature': '', 'ia_active': True})
+                                         'region_nda': '', 'ville_signature': ''})
         self.assertEqual(set(d['contacts']), set(CONTACTS))
         self.assertEqual(list(d['conditions_vente']), ['delai_annulation', 'montant_dedit', 'conditions_abandon',
                                                        'mediateur_consommation', 'ville_tribunal'])

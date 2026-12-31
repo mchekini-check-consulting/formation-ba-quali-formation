@@ -1,7 +1,6 @@
 from functools import wraps
 from pathlib import Path
 
-from django.core.files.uploadhandler import MemoryFileUploadHandler
 from django.http import FileResponse, HttpResponse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
@@ -10,7 +9,6 @@ from rest_framework.decorators import api_view
 from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.response import Response
 
-from quali_formation.amelioration_ia import amelioration_ia_service
 from quali_formation.annulation_session import annulation_session_service
 from quali_formation.arrivee_apprenant import arrivee_apprenant_service
 from quali_formation.avoirs import avoir_service
@@ -50,24 +48,19 @@ from quali_formation.etat_presence import etat_presence_service
 from quali_formation.export_comptable import export_comptable_service
 from quali_formation.facturation import creation_facture_service, facturation_service
 from quali_formation.facture_pdf import facture_service
-from quali_formation.formation_ia import TAILLE_MAX as TAILLE_MAX_IA
-from quali_formation.formation_ia import formation_ia_service, trop_lourd
-from quali_formation.ia.service import service_ia
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.logging.middleware import DEJA_ECRIT
 from quali_formation.models import DossierOpco, Utilisateur
 from quali_formation.notifications import notification_service
 from quali_formation.paiements import paiement_service
 from quali_formation.parametres_emails import (
-    centre_du_gestionnaire,
     parametres_emails_service,
 )
 from quali_formation.parametres_facturation import parametres_facturation_service
 from quali_formation.parametres_organisme import parametres_organisme_service
+from quali_formation.plan_amelioration import plan_amelioration_service
 from quali_formation.plan_type import plan_type_service
-from quali_formation.programme_ia import programme_ia_service
 from quali_formation.questionnaires_session import questionnaires_session_service
-from quali_formation.quiz_ia import quiz_ia_service
 from quali_formation.reponses import reponse_service
 from quali_formation.serializers import (
     AjoutApprenantsSerializer,
@@ -209,11 +202,10 @@ def _enregistrer(request, utilisateur, formation):
     entree.is_valid(raise_exception=True)
     donnees = dict(entree.validated_data)
     action, forcer, doublon_accepte = donnees.pop('action'), donnees.pop('forcer'), donnees.pop('doublon_accepte')
-    journal = [dict(e) for e in donnees.pop('ia_journal')]  # SCRUM-309 : actions de relecture des blocs proposés
     donnees['autres_informations'] = [dict(o) for o in donnees['autres_informations']]
     donnees['sequences'] = [dict(s) for s in donnees['sequences']]
     try:
-        formation = formation_service.enregistrer(formation, donnees, action, forcer, doublon_accepte, utilisateur, journal)
+        formation = formation_service.enregistrer(formation, donnees, action, forcer, doublon_accepte, utilisateur)
     except ErreurMetier as e:
         return _erreur(e)
     return Response(FormationSerializer(_formations(utilisateur).get(pk=formation.pk)).data,
@@ -1797,146 +1789,39 @@ def tester_yousign(request, utilisateur):
     return Response(client_yousign.tester(utilisateur))
 
 
-# ---- SCRUM-308 : remplir une nouvelle formation avec l'IA ----
-
-class _FichierEnMemoire(MemoryFileUploadHandler):
-    """Le document reste en mémoire, même au-delà de 2,5 Mo : jamais écrit sur le disque (la taille totale est
-    contrôlée avant la lecture)."""
-
-    def handle_raw_input(self, input_data, META, content_length, boundary, encoding=None):
-        self.activated = True
-
-
-@api_view(["POST"])
-@_connexion_requise
-def proposition_formation_ia(request, utilisateur):
-    """POST /formations/ia/proposition/ (multipart : fichier PDF/DOCX/PPTX ou texte, et les réponses déjà saisies :
-    intitule, duree_heures, modalite, valeurs, objectifs) -> {intitule, duree_heures, modalite, objectifs, valeurs,
-    sources, blocs_proposes, nom_source} : rien n'est enregistré. 400 (liste « erreurs »), 403 RESERVE_GESTIONNAIRE,
-    503 IA_INDISPONIBLE, 401 NON_CONNECTE. Log métier écrit par le service."""
-    # Au-delà de 10 Mo (et de la marge des autres champs), la demande est refusée sans être lue
-    if int(request.META.get('CONTENT_LENGTH') or 0) > TAILLE_MAX_IA + 1024 * 1024:
-        return _formulaire_invalide(trop_lourd())
-    request._request.upload_handlers = [_FichierEnMemoire(request._request)]
-    try:
-        resultat = formation_ia_service.proposer(utilisateur, request.FILES.get('fichier'), request.data.get('texte'),
-                                                 request.data)
-    except DonneesInvalides as e:
-        return _formulaire_invalide(e)
-    except ErreurMetier as e:
-        return _erreur(e)
-    return Response(resultat['proposition'])
-
-
-@api_view(["POST"])
-@_connexion_requise
-def programme_formation_ia(request, utilisateur):
-    """SCRUM-310 : POST /formations/ia/programme/ (multipart : objectifs en JSON, duree_heures, modalite, et le fichier
-    ou le texte d'origine, facultatif) -> {sequences: [{titre, duree_heures, modalite, contenu, methodes_activites,
-    supports, evaluation, objectifs: [positions]}]} : rien n'est enregistré. 400 (liste « erreurs »), 403
-    RESERVE_GESTIONNAIRE, 503 IA_INDISPONIBLE, 401 NON_CONNECTE. Log métier écrit par le service."""
-    if int(request.META.get('CONTENT_LENGTH') or 0) > TAILLE_MAX_IA + 1024 * 1024:
-        return _formulaire_invalide(trop_lourd())
-    request._request.upload_handlers = [_FichierEnMemoire(request._request)]
-    try:
-        resultat = programme_ia_service.proposer(utilisateur, request.FILES.get('fichier'), request.data.get('texte'),
-                                                 request.data)
-    except DonneesInvalides as e:
-        return _formulaire_invalide(e)
-    except ErreurMetier as e:
-        return _erreur(e)
-    return Response({'sequences': resultat['sequences']})
-
-
-# ---- SCRUM-311 : générer un quiz avec l'IA dans la Bibliothèque ----
-
-@api_view(["POST"])
-@_connexion_requise
-def quiz_ia(request, utilisateur):
-    """POST /formulaires/ia/quiz/ {formation, type: FIN_FORMATION | FIN_MODULE, sequences, nombre: 5 | 10 | 15, types:
-    SIMPLES | TOUS_NOTES} -> {nom, introduction, sections} (questions marquées `ia`) : rien n'est enregistré. 400 (liste
-    « erreurs »), 403 RESERVE_GESTIONNAIRE, 404 FORMATION_INTROUVABLE, 503 IA_INDISPONIBLE, 401 NON_CONNECTE. Log métier
-    écrit par le service."""
-    try:
-        resultat = quiz_ia_service.proposer(utilisateur, request.data)
-    except DonneesInvalides as e:
-        return _formulaire_invalide(e)
-    except ErreurMetier as e:
-        return _erreur(e)
-    return Response(resultat['quiz'])
-
-
-# ---- SCRUM-313 : page Agent IA, analyse des questionnaires et des réclamations ----
+# ---- Plan d'amélioration (SCRUM-313, SCRUM-314), gardé après le retrait de l'Agent IA ----
 
 @api_view(["GET"])
 @_connexion_requise
-def agent_ia(request, utilisateur):
-    """GET /agent-ia/ -> {prets, en_cours, derniere_analyse, actions_proposees, compteur} ; 403 RESERVE_GESTIONNAIRE
-    (RG9), 401 NON_CONNECTE."""
-    try:
-        return Response(amelioration_ia_service.lire(utilisateur))
-    except ErreurMetier as e:
-        return _erreur(e)
-
-
-@api_view(["POST"])
-@_connexion_requise
-def analyser_agent_ia(request, utilisateur):
-    """POST /agent-ia/analyser/ : analyse les questionnaires prêts -> la page (même format que GET) ; 400
-    AUCUN_QUESTIONNAIRE, 403 RESERVE_GESTIONNAIRE, 503 IA_INDISPONIBLE (rien n'est enregistré), 401 NON_CONNECTE. Log
-    métier écrit par le service."""
-    try:
-        return Response(amelioration_ia_service.analyser(utilisateur)['page'])
-    except ErreurMetier as e:
-        return _erreur(e)
-
-
-@api_view(["GET"])
-@_connexion_requise
-def responsables_agent_ia(request, utilisateur):
+def responsables_plan_amelioration(request, utilisateur):
     """GET /agent-ia/responsables/ -> [{id, nom}] (SCRUM-314) ; 403 RESERVE_GESTIONNAIRE."""
     try:
-        return Response(amelioration_ia_service.responsables(utilisateur))
+        return Response(plan_amelioration_service.responsables(utilisateur))
     except ErreurMetier as e:
         return _erreur(e)
 
 
 @api_view(["POST"])
 @_connexion_requise
-def accepter_action_ia(request, utilisateur, pk):
-    """POST /agent-ia/actions/<id>/accepter/ {responsable, echeance} -> la page (SCRUM-314) ; 400, 403, 404, 409
-    DEJA_DECIDEE. Log métier écrit par le service."""
+def accepter_action_amelioration(request, utilisateur, pk):
+    """POST /agent-ia/actions/<id>/accepter/ {responsable, echeance} -> {actions_proposees, compteur, plan} (SCRUM-314) ;
+    400, 403, 404, 409 DEJA_DECIDEE. Log métier écrit par le service."""
     try:
-        return Response(amelioration_ia_service.accepter(utilisateur, pk, request.data.get('responsable'),
-                                                         request.data.get('echeance')))
+        return Response(plan_amelioration_service.accepter(utilisateur, pk, request.data.get('responsable'),
+                                                           request.data.get('echeance')))
     except ErreurMetier as e:
         return _erreur(e)
 
 
 @api_view(["POST"])
 @_connexion_requise
-def ecarter_action_ia(request, utilisateur, pk):
-    """POST /agent-ia/actions/<id>/ecarter/ {motif} -> la page (SCRUM-314) ; 400 MOTIF_MANQUANT, 403, 404, 409."""
+def ecarter_action_amelioration(request, utilisateur, pk):
+    """POST /agent-ia/actions/<id>/ecarter/ {motif} -> {actions_proposees, compteur, plan} (SCRUM-314) ; 400
+    MOTIF_MANQUANT, 403, 404, 409."""
     try:
-        return Response(amelioration_ia_service.ecarter(utilisateur, pk, request.data.get('motif')))
+        return Response(plan_amelioration_service.ecarter(utilisateur, pk, request.data.get('motif')))
     except ErreurMetier as e:
         return _erreur(e)
-
-
-# ---- SCRUM-307 : service IA, vérification de l'installation ----
-
-@api_view(["POST"])
-@_connexion_requise
-def tester_ia(request, utilisateur):
-    """POST /ia/test/ : demande fixe sans donnée personnelle au fournisseur actif, pour vérifier la clé et l'adresse de
-    chaque environnement. 200 {fournisseur, duree_ms, statut: REUSSI | ECHEC, motif} (un échec est un résultat, pas
-    une erreur) ; 403 RESERVE_GESTIONNAIRE ; 401 NON_CONNECTE. Log métier écrit par le service."""
-    try:
-        organisme = centre_du_gestionnaire(utilisateur)
-    except ErreurMetier as e:
-        return _erreur(e)
-    return Response(service_ia.tester(organisme, utilisateur))
-
 
 
 # ---- SCRUM-262 : envoyer un document pour signature depuis la Bibliothèque ----

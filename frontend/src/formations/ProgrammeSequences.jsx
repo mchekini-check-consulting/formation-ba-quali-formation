@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import Icone from '../components/Icone'
 import { controlesObjectifs, dureeSequences, ecartDuree, filled, fmt, lettre, modaliteSequence, modDone, num, objectifsSequence, objList, SEQ_EVAL, SEQ_MODES } from './catalogue'
 
@@ -25,36 +24,13 @@ function ControlesProgramme({ form }) {
   )
 }
 
-// SCRUM-310 (RG1, RG2) : « ✨ Proposer les séquences avec l'IA » à côté de « Ajouter une séquence » (programme vide)
-function BoutonProgrammeIa({ objectifs, duree, onProposer }) {
-  const [enCours, setEnCours] = useState(false)
-  let raison = ''
-  if (!objectifs) raison = 'Saisissez d’abord les objectifs'
-  else if (!duree) raison = 'Indiquez d’abord la durée de la formation'
-  const proposer = async () => { setEnCours(true); try { await onProposer() } finally { setEnCours(false) } }
-  return (
-    <>
-      <button type="button" className="btn btn-ia-line" disabled={!!raison || enCours} aria-busy={enCours} title={raison || undefined}
-              aria-describedby={raison ? 'prog-ia-raison' : undefined} onClick={() => { void proposer() }}>
-        {enCours ? <><span className="ia-tourne" aria-hidden="true"></span>L’IA prépare le programme…</> : '✨ Proposer les séquences avec l’IA'}
-      </button>
-      {raison && <span className="help" id="prog-ia-raison">{raison}</span>}
-    </>
-  )
-}
-
-// SCRUM-310 (RG3) : message violet au-dessus des séquences proposées
-function messageProgrammeIa(n, nomSource) {
-  return `L’IA a découpé le programme${nomSource ? ` de « ${nomSource} »` : ''} en ${n} séquence${n > 1 ? 's' : ''} et les a reliées à vos objectifs.`
-}
-
 // Une séquence du programme (RG18) : titre, durée, objectifs reliés (SCRUM-110), modalité, contenu, méthodes, supports et
-// évaluation ; SCRUM-310 : bordure violette tant que le programme proposé par l'IA n'est pas validé
-function CarteSequence({ m, i, objs, propose, err, liste, maj, cocher, supprimer }) {
+// évaluation
+function CarteSequence({ m, i, objs, err, liste, maj, cocher, supprimer }) {
   const fait = modDone(m), lies = objectifsSequence(m, objs)
   const champ = (k, props = {}) => <input className={`inp${err(m, k)}`} data-mf={k} value={m[k] || ''} onChange={(e) => maj(i, k, e.target.value)} {...props} />
   return (
-      <div className={`seq ${fait ? 'ok' : ''} ${propose ? 'ia' : ''}`} id={`seq-${i}`}>
+      <div className={`seq ${fait ? 'ok' : ''}`} id={`seq-${i}`}>
         <div className="seq-head">
           <span className="modn">{fait ? <Icone nom="check" taille={14} epaisseur={3} /> : i + 1}</span><b>Séquence {i + 1}</b>
           {m.seq && <span className="seq-sub">{m.seq}</span>}
@@ -94,8 +70,7 @@ function CarteSequence({ m, i, objs, propose, err, liste, maj, cocher, supprimer
 
 // Séquences du programme dans l'assistant (RG16 à RG22). progErr : les champs obligatoires vides passent en rouge.
 // SCRUM-110 : chaque séquence coche 0, 1 ou plusieurs objectifs de la formation (m.objectifs : libellés).
-// SCRUM-310 : `ia` : { actif (IA activée), propose (programme à relire), nomSource, onProposer() }
-function ProgrammeSequences({ q, form, progErr, onChange, ia = null }) {
+function ProgrammeSequences({ q, form, progErr, onChange }) {
   const mods = form.values.modules || [], objs = objList(form.values)
 
   const maj = (i, champ, valeur) => onChange(mods.map((m, j) => (j === i ? { ...m, [champ]: valeur } : m)))
@@ -126,17 +101,11 @@ function ProgrammeSequences({ q, form, progErr, onChange, ia = null }) {
       <span className="help">{q.help}</span>
       <div className="mods">
         {mods.length === 0 && <p className="seq-empty">Aucune séquence pour l'instant.</p>}
-        {ia?.propose && mods.length > 0 && (
-          <p className="ia-note propose ia-prog"><span className="ia-ico petit" aria-hidden="true"><Icone nom="etincelles" taille={14} /></span>{messageProgrammeIa(mods.length, ia.nomSource)}</p>
-        )}
         {mods.map((m, i) => (
           <CarteSequence key={i /* NOSONAR : séquence modifiable sans identifiant, la position est la seule clé stable pendant la saisie */}
-            m={m} i={i} objs={objs} propose={!!ia?.propose} err={err} liste={liste} maj={maj} cocher={cocher} supprimer={supprimer} />
+            m={m} i={i} objs={objs} err={err} liste={liste} maj={maj} cocher={cocher} supprimer={supprimer} />
         ))}
-        <div className="seq-actions">
-          <button type="button" className="btn btn-outline seq-add" onClick={ajouter}><Icone nom="plus" taille={16} epaisseur={2.4} />Ajouter une séquence</button>
-          {ia?.actif && mods.length === 0 && <BoutonProgrammeIa objectifs={objs.length > 0} duree={num(form.duree) > 0} onProposer={ia.onProposer} />}
-        </div>
+        <button type="button" className="btn btn-outline seq-add" onClick={ajouter}><Icone nom="plus" taille={16} epaisseur={2.4} />Ajouter une séquence</button>
         <ControlesProgramme form={form} />
       </div>
     </div>

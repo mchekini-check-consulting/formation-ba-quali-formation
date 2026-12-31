@@ -22,9 +22,6 @@ import { FenetreBibliothequeFormulaire } from './formulaires/FenetreBibliotheque
 import { FenetreOrigineFormulaire } from './formulaires/FenetreOrigineFormulaire'
 import { PageFormulaire } from './formulaires/PageFormulaire'
 import { BandeauImport, FenetreImporterQuiz, PanneauImport } from './formulaires/ImportFormulaire'
-import { BandeauQuizIa, CarteQuizIa, FenetreQuizIa } from './formulaires/QuizIa'
-import { useQuizIa } from './formulaires/useQuizIa'
-import { MESSAGE_A_RELIRE } from './formulaires/serviceQuizIa'
 import { appliquerImport } from './formulaires/reglesImport'
 import { useImportFormulaire } from './formulaires/useImportFormulaire'
 import {
@@ -444,12 +441,10 @@ function ParametresQuiz({ parametres, onChanger }) {
 
 // SCRUM-237 (maquette SCRUM-237-1, RG46) : panneau de droite, comme pour les documents types : import (SCRUM-242),
 // « Ajouter une question » (un bouton par type), « Variables » (cliquer dans un texte puis sur une variable)
-// SCRUM-311 (RG1) : `carteIa` : « ✦ Générer avec l'IA » au-dessus de « Importer mon quiz » (Nouveau quiz)
-function PanneauFormulaire({ quiz, catalogue, parametres, importe, onAjouter, onInserer, onParametre, carteIa = null }) {
+function PanneauFormulaire({ quiz, catalogue, parametres, importe, onAjouter, onInserer, onParametre }) {
   const mot = quiz ? 'quiz' : 'questionnaire'
   return (
     <aside className="frm-panneau" aria-label={`Outils de modification du ${mot}`}>
-      {carteIa}
       <PanneauImport quiz={quiz} {...importe} />
       <section className="pv" aria-labelledby="frm-ajouter-titre">
         <h2 id="frm-ajouter-titre">Ajouter une question</h2>
@@ -465,20 +460,6 @@ function PanneauFormulaire({ quiz, catalogue, parametres, importe, onAjouter, on
         <PanneauVariables variables={catalogue.filter((v) => CATEGORIES_VARIABLES.includes(v.categorie))} onInserer={onInserer} />
       </div>
     </aside>
-  )
-}
-
-// SCRUM-311 : fenêtre « Générer un quiz avec l'IA » et « Remplacer les questions actuelles ? » du Nouveau quiz
-function IaDuQuiz({ quizIa }) {
-  if (!quizIa.actif) return null
-  return (
-    <>
-      {quizIa.fenetre && <FenetreQuizIa formationInitiale={quizIa.initiale} onQuiz={quizIa.recevoir} onFermer={quizIa.fermer} />}
-      {quizIa.aRemplacer && (
-        <ConfirmDialog titre="Remplacer les questions actuelles ?" texte="Les questions déjà saisies seront remplacées par celles proposées par l’IA."
-          action="Remplacer" icone="etincelles" onOk={quizIa.remplacer} onAnnuler={quizIa.annulerRemplacement} />
-      )}
-    </>
   )
 }
 
@@ -511,7 +492,7 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
   const [contenu, setContenu] = useState(initial.contenu)
   const [nom, setNom] = useState(initial.nom)
   const [parametres, setParametres] = useState(initial.parametres)
-  const [modifie, setModifie] = useState(Boolean(importInitial) || Boolean(initial.modifie))
+  const [modifie, setModifie] = useState(Boolean(importInitial))
   // SCRUM-242 (RG69, RG72) : fichier importé (panneau : nom et « Remplacer le fichier »), import à enregistrer avec
   // « Enregistrer » (statut « Mon questionnaire / Mon quiz ») et bandeau après l'import
   const [fichierImporte, setFichierImporte] = useState(importInitial?.fichier
@@ -547,10 +528,6 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
   const texteQuitter = texteQuitterFormulaire({ versNouveau: bloqueur.location?.pathname === lienNouveau, nouveau, nouvelleCopie, mot })
   // RG61 : « Rétablir le questionnaire de la Bibliothèque » seulement pour une copie enregistrée et différente
   const copieDifferente = copie && !nouvelleCopie && (modifie || formulaire.different)
-  // SCRUM-311 : générer un nouveau quiz avec l'IA (« ✨ Préparer le quiz » : formation choisie d'avance)
-  const quizIa = useQuizIa({ contenu, actif: quiz && nouveau && !copie, enFormation: copie, appliquer: (q) => {
-    changer({ introduction: q.introduction, sections: q.sections }); setNom(q.nom); position.current = null
-  } })
 
   // RG61 (comme RG19) : après confirmation, la copie reprend le contenu de la Bibliothèque ; on reste sur la page,
   // sans modification en attente. SCRUM-241 (RG45, RG62) : idem pour « Rétablir le modèle d'origine » ; le contenu
@@ -623,8 +600,6 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
 
   async function enregistrer() {
     setErreur(null)
-    // SCRUM-311 (RG7) : les questions proposées par l'IA sont relues avant l'enregistrement
-    if (quizIa.aRelire) { toast(MESSAGE_A_RELIRE); return }
     const refus = controler({ nom, type: formulaire.type, contenu, parametres })
     if (refus) {
       setAfficherErreurs(true)
@@ -636,7 +611,7 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
       if (nouveau && copie) {
         // RG-M33 : créé pour la formation au premier « Enregistrer », puis visible dans son dossier
         const cree = await creerElementFormation(formulaire.formation.id, { type: formulaire.type, depart: 'ZERO', nom, contenu, parametres })
-        toast(quizIa.messageCree(messageElementCree(cree.nom, formulaire.formation.intitule)))
+        toast(messageElementCree(cree.nom, formulaire.formation.intitule))
         autoriser()
         void navigate(rubrique.lien)
         return
@@ -644,7 +619,7 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
       if (nouveau) {
         // RG47 : un nouveau formulaire enregistré ramène à la liste, où sa carte porte « Créé par vous »
         const cree = await creerFormulaire(formulaire.type, { nom, contenu, parametres, nomFichierImporte: importAEnregistrer })
-        toast(quizIa.messageCree(`${quiz ? 'Quiz' : 'Questionnaire'} « ${cree.nom} » créé.`))
+        toast(`${quiz ? 'Quiz' : 'Questionnaire'} « ${cree.nom} » créé.`)
         autoriser()
         navigate(rubrique.lien)
         return
@@ -707,7 +682,6 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
         {erreur && <p className="mod-erreur" role="alert">{erreur}</p>}
       </div>
       {bandeau && <BandeauImport fichier={bandeau.fichier} nombre={bandeau.nombre} onFermer={() => setBandeau(null)} />}
-      <BandeauQuizIa contenu={contenu} origine={quizIa.origine} onToutGarder={() => changer(quizIa.toutGarder())} />
       <div className="frm-edition">
         <div className="frm-colonne">
           <div className="frm-outils" role="toolbar" aria-label={`Outils du ${quiz ? 'quiz' : 'questionnaire'}`}>
@@ -735,11 +709,9 @@ function PageDuFormulaire({ formulaire: initial, catalogue, importInitial = null
         {!apercu && (
           <PanneauFormulaire quiz={quiz} catalogue={catalogue} parametres={parametres} onAjouter={ajouterQuestionDuType}
             importe={{ fichierImporte, envoi: importFichier.envoi, erreur: importFichier.erreur, onFichier: importFichier.importer }}
-            onInserer={insererUneVariable} onParametre={(cle, valeur) => { setParametres((p) => ({ ...p, [cle]: valeur })); setModifie(true) }}
-            carteIa={<CarteQuizIa quizIa={quizIa} />} />
+            onInserer={insererUneVariable} onParametre={(cle, valeur) => { setParametres((p) => ({ ...p, [cle]: valeur })); setModifie(true) }} />
         )}
       </div>
-      <IaDuQuiz quizIa={quizIa} />
       {fenetreOrigine && (
         <OrigineFormulaire formulaire={formulaire} onFermer={() => setFenetreOrigine(false)}
           onRetabli={(resultat) => retablie(resultat, MESSAGE_ORIGINE_RETABLIE)} />
@@ -1405,8 +1377,7 @@ export function NouveauFormulaireFormation({ type }) {
   if (!state?.nom) return <Navigate to={lienDossier(id)} replace />
   if (!donnee) return <PageEnChargement erreur={erreur} texte="Chargement…" />
   const [catalogue, { formation }] = donnee
-  // SCRUM-312 : quiz proposé par l'IA depuis « Créer un document » (à relire avant « Enregistrer »)
-  const formulaire = { ...nouveauFormulaire(type), nom: state.nom, formation, ...(state.quiz ? { contenu: state.quiz, modifie: true } : {}) }
+  const formulaire = { ...nouveauFormulaire(type), nom: state.nom, formation }
   return <PageDuFormulaire key={`cree-${type}-${formation.id}`} formulaire={formulaire} catalogue={catalogue} />
 }
 

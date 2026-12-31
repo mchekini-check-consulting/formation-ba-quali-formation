@@ -11,12 +11,6 @@ class QualiFormationConfig(AppConfig):
         # valeur) ; l'application démarre quand même
         from quali_formation.yousign import verifier_configuration
         verifier_configuration()
-        # SCRUM-307 : de même pour le service IA (clé, fournisseur, adresse européenne de Mistral) ; sans elle, les
-        # fonctions IA répondent « indisponible »
-        from quali_formation.ia.fournisseurs import (
-            verifier_configuration as verifier_ia,
-        )
-        verifier_ia()
         # SCRUM-175 : en local (runserver, processus qui sert les pages), vérification des envois toutes les minutes ;
         # sur la plateforme, démarrée par gunicorn (gunicorn.conf.py)
         if os.environ.get('RUN_MAIN') == 'true':

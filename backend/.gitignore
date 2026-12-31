@@ -18,6 +18,3 @@ db.sqlite3
 coverage.xml
 .ruff_cache/
 .env
-
-# SCRUM-307 : réponses du test de comparaison IA (python manage.py comparer_ia), relues sur le poste
-comparaison/
