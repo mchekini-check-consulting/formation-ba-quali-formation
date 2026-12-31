@@ -28,8 +28,8 @@ DONNEES = Path(__file__).resolve().parent / 'donnees_modeles'
 NOUVEAUX = json.loads((DONNEES / 'modeles-origine-nouveaux.json').read_text(encoding='utf-8'))
 NOUVELLES_VARIABLES = json.loads((DONNEES / 'variables-nouvelles.json').read_text(encoding='utf-8'))
 # RG-M01 : + le contrat de sous-traitance (la feuille d'émargement reste, sans signature)
-NEUF = ['PROGRAMME', 'CGV', 'CONVENTION', 'CONTRAT', 'CONVOCATION', 'CONTRAT_SOUS_TRAITANCE', 'EMARGEMENT', 'ATTESTATION',
-        'CERTIFICAT']
+NEUF = ['PROGRAMME', 'CGV', 'REGLEMENT', 'CONVENTION', 'CONTRAT', 'CONVOCATION', 'CONTRAT_SOUS_TRAITANCE', 'EMARGEMENT',
+        'ATTESTATION', 'CERTIFICAT']  # SCRUM-297 : + le règlement intérieur
 MIGRATION = importlib.import_module('quali_formation.migrations.0022_nouveaux_documents_types_donnees')
 
 
@@ -41,15 +41,16 @@ class NouveauxModelesOrigineTests(TestCase):
         modeles = self.client.get('/modeles/').json()['modeles']
         self.assertEqual([m['type'] for m in modeles], NEUF)
         self.assertEqual([m['nom'] for m in modeles], [
-            'Programme de la formation', 'Conditions générales de vente', 'Convention de formation',
+            'Programme de la formation', 'Conditions générales de vente', 'Règlement intérieur', 'Convention de formation',
             'Contrat de formation', 'Convocation', 'Contrat de sous-traitance', "Feuille d'émargement",
             'Attestation de fin de formation',
             'Certificat de réalisation'])
         self.assertTrue(all(m['statut'] == 'ORIGINE' for m in modeles))
 
     def test_ca2_textes_charges_tels_quels_depuis_le_fichier(self):
-        # SCRUM-267 : la feuille d'émargement a son nouveau modèle d'origine (test_modele_feuille_emargement.py)
-        for modele in [m for m in NOUVEAUX if m['type'] != 'EMARGEMENT']:
+        # SCRUM-267 : la feuille d'émargement a son nouveau modèle d'origine (test_modele_feuille_emargement.py) ;
+        # SCRUM-110 : le programme est en version 2 (test_programme_document.py)
+        for modele in [m for m in NOUVEAUX if m['type'] not in ('EMARGEMENT', 'PROGRAMME')]:
             with self.subTest(modele['type']):
                 origine = ModeleOrigine.objects.get(type=modele['type'])
                 self.assertEqual((origine.contenu, origine.version), (modele['contenu_html'], modele['version']))
@@ -70,7 +71,7 @@ class NouveauxModelesOrigineTests(TestCase):
 
     def test_ca5_chaque_variable_des_8_modeles_existe_dans_le_dictionnaire(self):
         codes = set(Variable.objects.values_list('code', flat=True))
-        self.assertEqual(ModeleOrigine.objects.count(), 9)
+        self.assertEqual(ModeleOrigine.objects.count(), 10)  # SCRUM-297 : + le règlement intérieur
         for origine in ModeleOrigine.objects.all():
             with self.subTest(origine.type):
                 utilisees = set(variables_du_contenu(origine.contenu))
@@ -96,8 +97,10 @@ class NouvellesVariablesTests(TestCase):
 
     def test_ca4_les_6_nouvelles_variables_formation_a_la_fin_de_la_categorie(self):
         formation = [v['code'] for v in self.variables if v['categorie'] == 'Formation']
-        self.assertEqual(formation[-6:], ['formation_public', 'formation_delai_acces', 'formation_tarif',
-                                          'formation_financements', 'formation_indicateurs', 'formation_date_maj'])
+        # Puis les 2 variables du programme détaillé (SCRUM-110, 0061)
+        self.assertEqual(formation[-8:], ['formation_public', 'formation_delai_acces', 'formation_tarif',
+                                          'formation_financements', 'formation_indicateurs', 'formation_date_maj',
+                                          'formation_programme_detaille', 'formation_objectifs_liste'])
         self.assertEqual(formation[0], 'formation_intitule')
 
     def test_tableau_d_emargement_a_la_fin_de_la_categorie_session_rg10(self):
@@ -120,9 +123,10 @@ class NouvellesVariablesTests(TestCase):
 
     def test_migration_rejouee_deux_fois_sans_doublon(self):
         # Base telle qu'à l'époque de cette migration : sans les variables de la demi-journée (SCRUM-267, ajoutées après)
-        # ni les initiales de l'organisme (feuille d'émargement, 0055)
+        # ni les initiales de l'organisme (feuille d'émargement, 0055), ni les variables du programme détaillé (0061)
         Variable.objects.filter(code__startswith='demi_journee_').delete()
         Variable.objects.filter(code='org_initiales').delete()
+        Variable.objects.filter(code__in=['formation_programme_detaille', 'formation_objectifs_liste']).delete()
         avant = (ModeleOrigine.objects.count(), Variable.objects.count(),
                  list(Variable.objects.order_by('code').values_list('code', 'ordre')))
         MIGRATION.charger(apps, None)
@@ -130,7 +134,7 @@ class NouvellesVariablesTests(TestCase):
         apres = (ModeleOrigine.objects.count(), Variable.objects.count(),
                  list(Variable.objects.order_by('code').values_list('code', 'ordre')))
         self.assertEqual(apres, avant)
-        self.assertEqual(avant[:2], (9, 73))
+        self.assertEqual(avant[:2], (10, 73))  # SCRUM-297 : + le règlement intérieur
 
 
 class GenerationNouveauxDocumentsTests(TestCase):

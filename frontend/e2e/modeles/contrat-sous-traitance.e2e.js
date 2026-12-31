@@ -14,7 +14,7 @@ test('contrat de sous-traitance à signer ; feuille d’émargement sans signatu
   await page.goto('/bibliotheque/documents-types')
 
   // CA10 : le contrat de sous-traitance est dans les Documents types, la feuille d'émargement y reste
-  await expect(page.locator('article.mod-modele')).toHaveCount(9)
+  await expect(page.locator('article.mod-modele')).toHaveCount(10) // SCRUM-297 : + le règlement intérieur
   await expect(page.getByRole('article', { name: 'Contrat de sous-traitance' })).toBeVisible()
   await expect(page.getByRole('article', { name: 'Feuille d\'émargement' })).toBeVisible()
 
@@ -53,8 +53,8 @@ test('session : un contrat de sous-traitance pour le formateur externe seulement
   await creerCompteParApi(page.request)
   await creerFormationBrouillon(page, 'Excel intermédiaire')
   const [formation] = await (await page.request.get('/api/formations/')).json()
-  const salariee = await creer(page.request, '/formateurs/', { prenom: 'Claire', nom: 'Martin', email: emailUnique('salariee'), statut: 'SALARIE' })
-  const externe = await creer(page.request, '/formateurs/', { prenom: 'Nadia', nom: 'Benali', email: emailUnique('externe'),
+  const salariee = await creer(page.request, '/formateurs/', { specialites: 'Formateur certifié', prenom: 'Claire', nom: 'Martin', email: emailUnique('salariee'), statut: 'SALARIE' })
+  const externe = await creer(page.request, '/formateurs/', { specialites: 'Formateur certifié', prenom: 'Nadia', nom: 'Benali', email: emailUnique('externe'),
     statut: 'SOUS_TRAITANT', numero_nda: '11755555555' })
   const apprenant = await creer(page.request, '/apprenants/', { prenom: 'Camille', nom: 'Dupont', email: emailUnique('apprenant'), statut: 'INDEPENDANT' })
   const session = await creer(page.request, '/sessions/', {

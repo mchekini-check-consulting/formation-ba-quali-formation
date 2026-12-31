@@ -32,7 +32,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 async function afficher(options) {
   const fetchMock = simulerBackend(options)
-  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/parametres'] })} />)
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/parametres/emails'] })} />)
   const carte = await screen.findByRole('region', { name: 'E-mails' })
   await within(carte).findByLabelText(/Adresse e-mail du centre/)
   return { carte, fetchMock }
@@ -46,9 +46,10 @@ describe('Paramètres : e-mails du centre (SCRUM-206)', () => {
     expect(within(carte).getByLabelText('Objet').value).toBe(STANDARD.objet_email)
     expect(within(carte).getByLabelText('Texte de l’e-mail').value).toBe(STANDARD.texte_email)
     expect(within(carte).getAllByRole('button', { name: /^\[/ }).map((b) => b.textContent)).toEqual(ETIQUETTES)
-    // Au-dessus de la carte Yousign
-    const titres = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(titres.indexOf('E-mails')).toBeLessThan(titres.indexOf('Signature électronique (Yousign)'))
+    // SCRUM-303 : rubrique « E-mails » (fil d'Ariane, titre et phrase)
+    expect(within(carte).getByRole('heading', { level: 2, name: 'E-mails' })).toBeTruthy()
+    expect(within(carte).getByText('L’adresse d’envoi et le message utilisés pour tous vos envois de documents.')).toBeTruthy()
+    expect(screen.getByRole('navigation', { name: 'Fil d’Ariane' }).textContent).toBe('← Paramètres›E-mails')
   })
 
   it('adresse vide ou mal écrite : champ signalé, rien n’est enregistré (critère 2)', async () => {
@@ -111,17 +112,19 @@ describe('Paramètres : e-mails du centre (SCRUM-206)', () => {
 
   it('lecture impossible : message dans le bloc', async () => {
     simulerBackend({ lecture: ok({ code: 'ERREUR' }, 500) })
-    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/parametres'] })} />)
+    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/parametres/emails'] })} />)
     const carte = await screen.findByRole('region', { name: 'E-mails' })
     expect((await within(carte).findByRole('alert')).textContent).toMatch(/n’ont pas pu être lus/)
   })
 
   it('bloc masqué pour un compte qui n’est pas gestionnaire du centre', async () => {
     const fetchMock = simulerBackend({ role: 'UTILISATEUR' })
-    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/parametres'] })} />)
-    expect(await screen.findByRole('region', { name: 'Signature électronique (Yousign)' })).toBeTruthy()
-    await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => u.endsWith('/auth/moi')).length).toBeGreaterThan(1))
+    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/parametres/emails'] })} />)
+    // SCRUM-303 : l'adresse de la rubrique revient à l'accueil des Paramètres, sans tuile « E-mails »
+    expect(await screen.findByRole('searchbox', { name: 'Rechercher un réglage' })).toBeTruthy()
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => u.endsWith('/auth/moi')).length).toBeGreaterThan(0))
     expect(screen.queryByRole('region', { name: 'E-mails' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /^E-mails/ })).toBeNull()
     expect(fetchMock.mock.calls.some(([u]) => u.endsWith('/organisme/emails/'))).toBe(false)
   })
 })

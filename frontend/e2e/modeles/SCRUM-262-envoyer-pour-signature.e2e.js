@@ -24,7 +24,7 @@ test('envoyer la convention : session, entreprises, « Compléter » l’e-mail 
     adresse: '1 rue de Lyon', code_postal: '69001', ville: 'Lyon', interlocuteur_prenom: 'Julie', interlocuteur_nom: 'Roux' })
   const apprenant = await creer(page.request, '/apprenants/', { prenom: 'Lucas', nom: 'Petit', email: emailUnique('lucas'),
     statut: 'SALARIE', entreprise_id: cobalt.id })
-  const formateur = await creer(page.request, '/formateurs/', { prenom: 'Claire', nom: 'Martin', email: emailUnique('claire') })
+  const formateur = await creer(page.request, '/formateurs/', { specialites: 'Formateur certifié', prenom: 'Claire', nom: 'Martin', email: emailUnique('claire') })
   await creer(page.request, '/sessions/', { formation: formation.id, formateurs: [formateur.id], date_debut: '2027-01-12', date_fin: '2027-01-13',
     duree_heures: '14', modalite: 'PRESENTIEL', lieu: 'Lyon', nombre_places: 8, apprenants: [apprenant.id] })
   await creer(page.request, '/modeles/CONVENTION', { contenu: `<h1>CONVENTION</h1><p>{{client_nom}}</p>${ZONES}`,

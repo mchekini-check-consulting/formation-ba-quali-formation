@@ -33,6 +33,7 @@ urlpatterns = [
     path('notifications/<int:pk>/lue', views.notification_lue),
     # SCRUM-281 : taux de remplissage et de présence du tableau de bord, selon la période
     path('tableau-de-bord/indicateurs', views.indicateurs_tableau_de_bord),
+    path('tableau-de-bord/graphique-chiffre-affaires', views.graphique_chiffre_affaires),  # SCRUM-300
     # SCRUM-282 : actions à traiter du tableau de bord (sans période)
     path('tableau-de-bord/actions', views.actions_tableau_de_bord),
     # SCRUM-283 : conformité Qualiopi du tableau de bord (sans période)
@@ -41,6 +42,8 @@ urlpatterns = [
     path('auth/logout', views.deconnexion),
     path('formations/', views.formations),
     path('formations/<int:pk>/', views.formation),
+    path('formations/ia/proposition/', views.proposition_formation_ia),
+    path('formations/ia/programme/', views.programme_formation_ia),
     path('formations/<int:pk>/publier/', views.publier),
     path('formations/<int:pk>/retirer-publication/', views.retirer_publication),
     path('formations/<int:pk>/archiver/', views.archiver),
@@ -96,9 +99,25 @@ urlpatterns = [
     path('sessions/<int:pk>/envois/<int:envoi>/elements/<int:numero>/export.docx', views.element_envoi_word),
     path('sessions/<int:pk>/envois/<int:envoi>/elements/<int:numero>/fichier', views.element_envoi_fichier),
     path('sessions/<int:pk>/documents/', views.documents_session),
+    path('sessions/<int:pk>/facturation/', views.facturation_session),  # SCRUM-287 : onglet Facturation
+    path('sessions/<int:pk>/factures/', views.creer_facture),  # SCRUM-288 : « Nouvelle facture »
+    path('sessions/<int:pk>/factures/preparation/', views.preparation_facture),  # SCRUM-288 : fenêtre pré-remplie
+    path('factures/<int:pk>/', views.facture),  # SCRUM-289 : fenêtre de la facture (aperçu)
+    path('factures/<int:pk>/pdf/', views.pdf_facture),  # SCRUM-289 : PDF à télécharger
+    path('factures/<int:pk>/envoi/', views.envoi_facture),  # SCRUM-290 : fenêtre d'envoi pré-remplie
+    path('factures/<int:pk>/envoyer/', views.envoyer_facture),  # SCRUM-290 : numéro, PDF figé, e-mail
+    path('factures/<int:pk>/depot/', views.depot_facture),  # SCRUM-301 : dépôt sur le portail de l'OPCO
+    path('factures/<int:pk>/depot/certificats/<int:apprenant>/', views.certificat_depot),  # SCRUM-301 : pièce à déposer
+    path('factures/<int:pk>/depot/presences/', views.presences_depot),  # SCRUM-291 : états de présence (Chorus Pro)
+    path('factures/<int:pk>/paiements/', views.paiements_facture),  # SCRUM-292 : enregistrer un paiement
+    path('factures/<int:pk>/relancer/', views.relancer_facture),  # SCRUM-292 : e-mail de rappel
+    path('factures/<int:pk>/avoir/', views.avoir_facture),  # SCRUM-293 : annuler par un avoir
+    path('avoirs/<int:pk>/pdf/', views.pdf_avoir),  # SCRUM-293 : PDF de l'avoir
     path('sessions/<int:pk>/documents/<str:type_modele>/generer', views.generer_documents_session),
     path('sessions/<int:pk>/documents/<int:document>/pdf', views.pdf_document_session),
     path('formateurs/', views.formateurs),
+    # SCRUM-298 : PATCH /formateurs/<id>/ : titre ou qualité du formateur (seul champ modifiable pour l'instant)
+    path('formateurs/<int:pk>/', views.formateur),
     path('formateurs/<int:pk>/documents/', views.formateur_documents),
     path('apprenants/', views.apprenants),
     # Entreprises clientes du centre (SCRUM-112)
@@ -108,6 +127,11 @@ urlpatterns = [
     path('organisme/', views.organisme),
     path('organisme/emails/', views.parametres_emails),  # SCRUM-206 : e-mails d'envoi du centre (Paramètres)
     path('organisme/emails/etat/', views.etat_parametres_emails),  # SCRUM-206 : adresse renseignée ? (onglet Documents)
+    path('organisme/facturation/', views.parametres_facturation),  # SCRUM-299 : paramètres de facturation (Paramètres)
+    path('organisme/facturation/etat/', views.etat_parametres_facturation),  # SCRUM-299 : IBAN, BIC et RCS remplis ?
+    path('organisme/export-comptable/', views.export_comptable),  # SCRUM-302 : factures, avoirs et paiements
+    path('organisme/parametres/', views.parametres_organisme),  # SCRUM-304 : identité, contacts, conditions de vente
+    path('organisme/parametres/etat/', views.etat_parametres_organisme),  # SCRUM-304 : informations à compléter
     path('reponses/<str:lien>/', views.reponse_questionnaire),  # SCRUM-204 : page publique de réponse, sans connexion
     # Recherche d'une entreprise par SIRET (service partagé : SCRUM-221, puis SCRUM-113)
     path('entreprises/<siret:siret>/', views.entreprise),
@@ -118,6 +142,7 @@ urlpatterns = [
     # SCRUM-242 : import d'un questionnaire ou d'un quiz (Word ou Excel, rien n'est enregistré) et modèle Excel
     path('formulaires/import', views.importer_formulaire),
     path('formulaires/modele-import', views.modele_import_formulaire),
+    path('formulaires/ia/quiz/', views.quiz_ia),
     # Page d'un questionnaire ou d'un quiz et sa version fournie (SCRUM-236) : <id> = « origine-CODE » ou identifiant
     path('formulaires/<str:identifiant>/', views.formulaire),
     path('formulaires/<str:identifiant>/origine', views.formulaire_origine),
@@ -159,6 +184,12 @@ urlpatterns = [
     # SCRUM-248 : Yousign (sandbox) : état de la connexion, « Tester la connexion »
     path('yousign/', views.yousign),
     path('yousign/test', views.tester_yousign),
+    path('ia/test/', views.tester_ia),
+    path('agent-ia/', views.agent_ia),
+    path('agent-ia/analyser/', views.analyser_agent_ia),
+    path('agent-ia/responsables/', views.responsables_agent_ia),
+    path('agent-ia/actions/<int:pk>/accepter/', views.accepter_action_ia),
+    path('agent-ia/actions/<int:pk>/ecarter/', views.ecarter_action_ia),
     # SCRUM-262 : envoyer un document pour signature depuis la Bibliothèque
     # Émargement, lot A (SCRUM-263 à 265) ; écran du formateur et QR code : sans compte
     path('sessions/<int:pk>/emargement/', views.emargement_session),

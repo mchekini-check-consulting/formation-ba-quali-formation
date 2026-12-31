@@ -1,6 +1,10 @@
 from datetime import time
+from decimal import Decimal
 
 from django.db import models
+
+# Statut « Annulée » commun aux sessions, aux demandes de signature et aux factures (un seul texte, SonarQube)
+STATUT_ANNULEE = 'ANNULEE', 'Annulée'
 
 
 class Item(models.Model):
@@ -49,6 +53,10 @@ class Formation(models.Model):
     preparee_par = models.CharField(max_length=255, default='Camille Laurent')
     valeurs = models.JSONField(default=dict, blank=True)
     autres_informations = models.JSONField(default=list, blank=True)  # [{titre, contenu}]
+    # SCRUM-309 : blocs proposés par l'IA pas encore validés (ids de blocs.py) et source de chaque champ proposé
+    # ({clé de question: PDF | IA | PARAMETRES | FORMATIONS}) ; un brouillon rouvert garde ses marques « à relire »
+    ia_a_relire = models.JSONField(default=list, blank=True)
+    ia_sources = models.JSONField(default=dict, blank=True)
     # Compte qui a créé la formation : lui seul la voit et la modifie (formations_visibles dans services.py).
     # Vide pour les formations créées avant cette règle : elles ne sont plus visibles par personne.
     proprietaire = models.ForeignKey('Utilisateur', on_delete=models.SET_NULL, null=True, blank=True,
@@ -75,7 +83,8 @@ class Sequence(models.Model):
     ordre = models.PositiveIntegerField(default=0)
     titre = models.CharField(max_length=255)
     duree_heures = models.DecimalField(max_digits=7, decimal_places=2)
-    objectif_vise = models.CharField(max_length=500)
+    # SCRUM-110 : plus saisi (remplacé par les liens vers les objectifs, SequenceObjectif) ; gardé pour les anciennes données
+    objectif_vise = models.CharField(max_length=500, blank=True, default='')
     modalite = models.CharField(max_length=25, choices=Modalite.choices)
     contenu = models.TextField()
     methodes_activites = models.TextField()
@@ -87,6 +96,32 @@ class Sequence(models.Model):
 
     def __str__(self):
         return self.titre
+
+
+class FormationObjectif(models.Model):
+    """Un objectif de la formation (SCRUM-110). La lettre n'est pas stockée : elle vient de l'ordre (RG-110-2)."""
+
+    formation = models.ForeignKey(Formation, on_delete=models.CASCADE, related_name='objectifs')
+    ordre = models.PositiveIntegerField(default=0)
+    libelle = models.CharField(max_length=500)
+
+    class Meta:
+        db_table = 'formation_objectif'
+        ordering = ('ordre', 'id')
+
+    def __str__(self):
+        return self.libelle
+
+
+class SequenceObjectif(models.Model):
+    """Lien entre une séquence et un objectif (SCRUM-110). Facultatif, plusieurs objectifs possibles (RG-110-6)."""
+
+    sequence = models.ForeignKey(Sequence, on_delete=models.CASCADE, related_name='liens_objectifs')
+    objectif = models.ForeignKey(FormationObjectif, on_delete=models.CASCADE, related_name='liens_sequences')
+
+    class Meta:
+        db_table = 'formation_sequence_objectif'
+        constraints = (models.UniqueConstraint(fields=('sequence', 'objectif'), name='sequence_objectif_unique'),)
 
 
 # SCRUM-206 : objet et texte standard des e-mails d'envoi (texte de la SCRUM-175) ; crochets remplacés à l'envoi
@@ -146,6 +181,40 @@ class Organisme(models.Model):
     emargement_matin_fin = models.TimeField(default=time(12, 30))
     emargement_apres_midi_debut = models.TimeField(default=time(13, 30))
     emargement_apres_midi_fin = models.TimeField(default=time(17, 0))
+
+    # SCRUM-299 : paramètres de facturation (Paramètres › Facturation), réservés au gestionnaire. IBAN et BIC enregistrés
+    # sans espaces et en majuscules ; regime_tva (plus haut) est calculé depuis exonere_tva à l'enregistrement
+    class FormeJuridique(models.TextChoices):
+        SARL = 'SARL', 'SARL'
+        SAS = 'SAS', 'SAS'
+        SASU = 'SASU', 'SASU'
+        EURL = 'EURL', 'EURL'
+        EI = 'EI', 'EI'
+        ASSOCIATION = 'ASSOCIATION', 'Association'
+        AUTRE = 'AUTRE', 'Autre'
+
+    class AffichageMontants(models.TextChoices):
+        TTC = 'TTC', 'En TTC'
+        HT = 'HT', 'En HT'
+
+    class DelaiPaiement(models.TextChoices):
+        TRENTE_JOURS = '30', '30 jours'
+        QUARANTE_CINQ_JOURS = '45', '45 jours'
+        RECEPTION = 'RECEPTION', 'À réception'
+
+    forme_juridique = models.CharField(max_length=20, choices=FormeJuridique.choices, blank=True, default='')
+    capital_social = models.CharField(max_length=30, blank=True, default='')
+    rcs = models.CharField(max_length=100, blank=True, default='')
+    tva_intracommunautaire = models.CharField(max_length=20, blank=True, default='')
+    iban = models.CharField(max_length=34, blank=True, default='')
+    bic = models.CharField(max_length=11, blank=True, default='')
+    exonere_tva = models.BooleanField(default=True)
+    affichage_montants = models.CharField(max_length=3, choices=AffichageMontants.choices, default=AffichageMontants.TTC)
+    delai_paiement = models.CharField(max_length=10, choices=DelaiPaiement.choices, default=DelaiPaiement.TRENTE_JOURS)
+    indemnite_recouvrement = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal(40))
+    # SCRUM-307 (RG9) : option « IA activée », réglée par le support (admin Django) ; désactivée, les boutons IA
+    # n'apparaissent pas et le service IA répond « indisponible »
+    ia_active = models.BooleanField(default=True)
 
     class Meta:
         db_table = 'organisme'
@@ -275,6 +344,10 @@ class Apprenant(models.Model):
     entreprise_cliente = models.ForeignKey(Entreprise, on_delete=models.SET_NULL, null=True, blank=True,
                                            db_column='entreprise_id', related_name='apprenants')
     poste = models.CharField(max_length=255, blank=True, default='')
+    # SCRUM-288 : adresse, obligatoire pour facturer un particulier (saisie dans la fenêtre « Nouvelle facture »)
+    adresse = models.CharField(max_length=255, blank=True, default='')
+    code_postal = models.CharField(max_length=10, blank=True, default='')
+    ville = models.CharField(max_length=255, blank=True, default='')
 
     # SCRUM-221 : centre du apprenant ; vide pour ceux créés avant (invisibles depuis)
     organisme = models.ForeignKey(Organisme, on_delete=models.CASCADE, null=True, blank=True, related_name='apprenants')
@@ -304,7 +377,7 @@ class Session(models.Model):
 
     class Statut(models.TextChoices):
         PREVUE = 'PREVUE', 'Prévue'
-        ANNULEE = 'ANNULEE', 'Annulée'  # SCRUM-32 : fiche en lecture seule, plus aucun envoi
+        ANNULEE = STATUT_ANNULEE  # SCRUM-32 : fiche en lecture seule, plus aucun envoi
         BROUILLON = 'BROUILLON', 'Brouillon'  # SCRUM-294 : seule la formation est obligatoire
 
     formation = models.ForeignKey(Formation, on_delete=models.CASCADE, related_name='sessions')
@@ -391,6 +464,7 @@ class FormationHistorique(models.Model):
         ARCHIVAGE = 'ARCHIVAGE', 'Archivage'
         RESTAURATION = 'RESTAURATION', 'Restauration'
         SUPPRESSION = 'SUPPRESSION', 'Suppression'
+        OBJECTIFS = 'OBJECTIFS', 'Objectifs et programme'  # SCRUM-110 (RG-110-10)
 
     formation = models.ForeignKey(Formation, on_delete=models.SET_NULL, null=True, blank=True, related_name='historique')
     reference = models.CharField(max_length=12)
@@ -416,6 +490,7 @@ class TypeModele(models.TextChoices):
 
     PROGRAMME = 'PROGRAMME', 'Programme de la formation'
     CGV = 'CGV', 'Conditions générales de vente'
+    REGLEMENT = 'REGLEMENT', 'Règlement intérieur'  # SCRUM-297 : document d'information, sans signature
     CONVENTION = 'CONVENTION', 'Convention de formation'
     CONTRAT = 'CONTRAT', 'Contrat de formation'
     CONVOCATION = 'CONVOCATION', 'Convocation'
@@ -715,6 +790,7 @@ class EnvoiElement(models.Model):
         DOCUMENT = 'DOCUMENT', 'Document'
         QUESTIONNAIRE = 'QUESTIONNAIRE', 'Questionnaire'
         FICHIER = 'FICHIER', 'Fichier importé'  # SCRUM-205 : `reference` = identifiant du fichier
+        FACTURE = 'FACTURE', 'Facture'  # SCRUM-290 : `reference` = identifiant de la facture envoyée
 
     envoi = models.ForeignKey(Envoi, on_delete=models.CASCADE, related_name='elements')
     type = models.CharField(max_length=13, choices=Type.choices)
@@ -897,7 +973,7 @@ class DemandeSignature(models.Model):
         SIGNEE = 'SIGNEE', 'Signée'
         REFUSEE = 'REFUSEE', 'Refusée'
         EXPIREE = 'EXPIREE', 'Expirée'
-        ANNULEE = 'ANNULEE', 'Annulée'
+        ANNULEE = STATUT_ANNULEE
 
     ACTIFS = (Statut.EN_ATTENTE, Statut.OUVERTE, Statut.A_SIGNER_PAR_VOUS, Statut.SIGNEE)  # RG-S05
 
@@ -1120,3 +1196,297 @@ class LienEmargement(models.Model):
 
     def __str__(self):
         return f'Lien {self.pk}'
+
+
+class Facture(models.Model):
+    """SCRUM-287 : facture d'une session (onglet Facturation). Le client est figé à la création (nom, adresse, SIREN) ;
+    le numéro FAC-AAAA-NNNN est attribué à l'envoi (SCRUM-290). « Payée en partie », « payée » et « en retard » ne sont
+    pas stockés : ils se calculent à partir des paiements et de l'échéance (facturation.py)."""
+
+    class TypeClient(models.TextChoices):
+        ENTREPRISE = 'ENTREPRISE', 'Entreprise'
+        PARTICULIER = 'PARTICULIER', 'Particulier'
+        OPCO = 'OPCO', 'OPCO'
+        FRANCE_TRAVAIL = 'FRANCE_TRAVAIL', 'France Travail'
+        CPF = 'CPF', 'CPF'
+
+    class Statut(models.TextChoices):
+        CREEE = 'CREEE', 'Créée'
+        ENVOYEE = 'ENVOYEE', 'Envoyée'
+        ANNULEE = STATUT_ANNULEE
+
+    organisme = models.ForeignKey(Organisme, on_delete=models.CASCADE, related_name='factures')
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='factures')
+    type_client = models.CharField(max_length=20, choices=TypeClient.choices)
+    entreprise = models.ForeignKey(Entreprise, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    apprenant = models.ForeignKey(Apprenant, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    client_nom = models.CharField(max_length=255)
+    client_adresse = models.CharField(max_length=500, blank=True, default='')
+    client_siren = models.CharField(max_length=9, blank=True, default='')
+    numero = models.CharField(max_length=20, blank=True, default='')  # vide tant que la facture n'est pas envoyée
+    statut = models.CharField(max_length=10, choices=Statut.choices, default=Statut.CREEE)
+    date_creation = models.DateTimeField(auto_now_add=True)
+    date_envoi = models.DateField(null=True, blank=True)
+    date_echeance = models.DateField(null=True, blank=True)
+    date_relance = models.DateField(null=True, blank=True)
+    total_ht = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    total_tva = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    total_ttc = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    # SCRUM-288 : valeurs saisies dans la fenêtre « Nouvelle facture », figées dans la facture
+    numero_convention = models.CharField(max_length=30, blank=True, default='')
+    financeur = models.CharField(max_length=100, blank=True, default='')
+    date_debut_formation = models.DateField(null=True, blank=True)
+    date_fin_formation = models.DateField(null=True, blank=True)
+    duree_prevue_heures = models.DecimalField(max_digits=7, decimal_places=2, default=0)
+    prix_unitaire_ht = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    delai_paiement = models.CharField(max_length=10, choices=Organisme.DelaiPaiement.choices,
+                                      default=Organisme.DelaiPaiement.TRENTE_JOURS)
+    cree_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    # SCRUM-289 : PDF figé à l'envoi (SCRUM-290) ; vide tant que la facture est un brouillon (généré à la demande)
+    fichier_pdf = models.BinaryField(null=True, blank=True)
+
+    # SCRUM-301 : subrogation : l'OPCO paie l'organisme à la place de l'entreprise (facture à l'OPCO « pour le compte de »
+    # l'entreprise) ; s'il ne prend en charge qu'une partie, une 2e facture à l'entreprise (reste à charge), liée
+    class ModeEnvoi(models.TextChoices):
+        EMAIL = 'EMAIL', 'E-mail'
+        DEPOT_PORTAIL = 'DEPOT_PORTAIL', 'Dépôt sur le portail de l’OPCO'
+        CHORUS_PRO = 'CHORUS_PRO', 'Dépôt sur Chorus Pro'  # SCRUM-291 : France Travail
+        EDOF = 'EDOF', 'Déclaration sur EDOF'  # SCRUM-291 : CPF
+
+    subrogation = models.BooleanField(default=False)
+    pour_le_compte_de = models.ForeignKey(Entreprise, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    facture_liee = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    reste_a_charge = models.BooleanField(default=False)
+    mode_envoi = models.CharField(max_length=15, choices=ModeEnvoi.choices, default=ModeEnvoi.EMAIL)
+    numero_depot = models.CharField(max_length=100, blank=True, default='')
+    # SCRUM-291 : particulier financé par France Travail (n° d'engagement) ou par le CPF (n° de dossier)
+    numero_engagement = models.CharField(max_length=50, blank=True, default='')
+    numero_dossier_cpf = models.CharField(max_length=50, blank=True, default='')
+
+    class Meta:
+        db_table = 'facture'
+        ordering = ('-date_creation', '-id')
+        constraints = (models.UniqueConstraint(fields=('organisme', 'numero'), condition=~models.Q(numero=''),
+                                               name='un_numero_de_facture_par_organisme'),)
+
+    def __str__(self):
+        return self.numero or f'Facture {self.pk}'
+
+
+class LigneFacture(models.Model):
+    """SCRUM-287 : un apprenant facturé (heures prévues et réalisées, n° de dossier OPCO, montant HT)."""
+
+    facture = models.ForeignKey(Facture, on_delete=models.CASCADE, related_name='lignes')
+    apprenant = models.ForeignKey(Apprenant, on_delete=models.PROTECT, related_name='lignes_facture')
+    heures_prevues = models.DecimalField(max_digits=7, decimal_places=2, default=0)
+    heures_realisees = models.DecimalField(max_digits=7, decimal_places=2, default=0)
+    numero_dossier_opco = models.CharField(max_length=100, blank=True, default='')
+    montant_ht = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    # SCRUM-288 : valeurs proposées par le logiciel (heures suivies de l'émargement, prix par apprenant)
+    heures_calculees = models.DecimalField(max_digits=7, decimal_places=2, default=0)
+    montant_calcule = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    # SCRUM-301 : montant complet du salarié avant le partage entre l'OPCO et l'entreprise (« sur X € »)
+    montant_total_ht = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+
+    class Meta:
+        db_table = 'ligne_facture'
+        ordering = ('id',)
+
+    def __str__(self):
+        return f'Ligne {self.pk}'
+
+
+class Paiement(models.Model):
+    """SCRUM-287 : un paiement reçu pour une facture (saisi par l'encaissement, SCRUM-292)."""
+
+    class Moyen(models.TextChoices):
+        VIREMENT = 'VIREMENT', 'Virement'
+        CHEQUE = 'CHEQUE', 'Chèque'
+        CARTE = 'CARTE', 'Carte bancaire'
+        CPF = 'CPF', 'CPF (Caisse des Dépôts)'
+        FRANCE_TRAVAIL = 'FRANCE_TRAVAIL', 'France Travail'
+        OPCO = 'OPCO', 'OPCO'
+        ESPECES = 'ESPECES', 'Espèces'
+
+    facture = models.ForeignKey(Facture, on_delete=models.CASCADE, related_name='paiements')
+    montant = models.DecimalField(max_digits=10, decimal_places=2)
+    date = models.DateField()
+    moyen = models.CharField(max_length=20, choices=Moyen.choices)
+    reference = models.CharField(max_length=100, blank=True, default='')
+    # SCRUM-292 : qui a enregistré le paiement
+    enregistre_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    class Meta:
+        db_table = 'paiement'
+        ordering = ('date', 'id')
+
+    def __str__(self):
+        return f'Paiement {self.pk}'
+
+
+class DossierOpco(models.Model):
+    """SCRUM-288 : n° de dossier OPCO d'un salarié pour une session (saisi dans « Nouvelle facture », affiché dans
+    l'onglet Apprenants)."""
+
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='dossiers_opco')
+    apprenant = models.ForeignKey(Apprenant, on_delete=models.CASCADE, related_name='dossiers_opco')
+    numero = models.CharField(max_length=100)
+
+    class Meta:
+        db_table = 'dossier_opco'
+        constraints = (models.UniqueConstraint(fields=('session', 'apprenant'), name='un_dossier_opco_par_apprenant_et_session'),)
+
+    def __str__(self):
+        return self.numero
+
+
+class ModificationFacture(models.Model):
+    """SCRUM-288 : heures ou montant d'une ligne saisis différents du calcul (qui, quand, ancienne et nouvelle valeur)."""
+
+    class Champ(models.TextChoices):
+        HEURES = 'HEURES', 'Heures réalisées'
+        MONTANT = 'MONTANT', 'Montant HT'
+
+    ligne = models.ForeignKey(LigneFacture, on_delete=models.CASCADE, related_name='modifications')
+    champ = models.CharField(max_length=10, choices=Champ.choices)
+    ancienne_valeur = models.DecimalField(max_digits=10, decimal_places=2)
+    nouvelle_valeur = models.DecimalField(max_digits=10, decimal_places=2)
+    utilisateur = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    date = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'modification_facture'
+        ordering = ('date', 'id')
+
+    def __str__(self):
+        return f'Modification {self.pk}'
+
+
+class Avoir(models.Model):
+    """SCRUM-293 : avoir qui annule une facture envoyée (une facture envoyée ne se supprime jamais) : même montant, n°
+    AV-AAAA-NNNN (sans trou, par organisme et par année), PDF figé et envoyé au client."""
+
+    class Motif(models.TextChoices):
+        ERREUR = 'ERREUR', 'Erreur sur la facture'
+        CHANGEMENT_PAYEUR = 'CHANGEMENT_PAYEUR', 'Changement de payeur'
+        FORMATION_ANNULEE = 'FORMATION_ANNULEE', 'Formation annulée'
+
+    organisme = models.ForeignKey(Organisme, on_delete=models.CASCADE, related_name='avoirs')
+    facture = models.OneToOneField(Facture, on_delete=models.CASCADE, related_name='avoir')
+    numero = models.CharField(max_length=20)
+    date = models.DateField()
+    motif = models.CharField(max_length=20, choices=Motif.choices)
+    total_ht = models.DecimalField(max_digits=10, decimal_places=2)
+    total_tva = models.DecimalField(max_digits=10, decimal_places=2)
+    total_ttc = models.DecimalField(max_digits=10, decimal_places=2)
+    fichier_pdf = models.BinaryField(null=True, blank=True)
+    cree_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    class Meta:
+        db_table = 'avoir'
+        ordering = ('-date', '-id')
+        constraints = (models.UniqueConstraint(fields=('organisme', 'numero'), name='un_numero_d_avoir_par_organisme'),)
+
+    def __str__(self):
+        return self.numero
+
+
+class CoordonneesOpco(models.Model):
+    """SCRUM-301 : coordonnées d'un OPCO pour le centre (facture adressée à l'OPCO en subrogation), gardées et
+    pré-remplies la fois suivante."""
+
+    organisme = models.ForeignKey(Organisme, on_delete=models.CASCADE, related_name='coordonnees_opco')
+    opco = models.CharField(max_length=100)
+    raison_sociale = models.CharField(max_length=255)
+    adresse = models.CharField(max_length=500)
+    siret = models.CharField(max_length=14)
+    email = models.EmailField(max_length=254, blank=True, default='')
+
+    class Meta:
+        db_table = 'coordonnees_opco'
+        constraints = (models.UniqueConstraint(fields=('organisme', 'opco'), name='des_coordonnees_par_opco_et_organisme'),)
+
+    def __str__(self):
+        return self.raison_sociale
+
+
+class StructureFranceTravail(models.Model):
+    """SCRUM-291 : structure France Travail à qui le centre facture (dépôt sur Chorus Pro) : les dernières valeurs
+    saisies, gardées et pré-remplies la fois suivante (une seule par centre, mise à jour à chaque saisie)."""
+
+    organisme = models.OneToOneField(Organisme, on_delete=models.CASCADE, related_name='structure_france_travail')
+    raison_sociale = models.CharField(max_length=255)
+    siret = models.CharField(max_length=14)
+
+    class Meta:
+        db_table = 'structure_france_travail'
+
+    def __str__(self):
+        return self.raison_sociale
+
+
+# ---- SCRUM-313 : Agent IA, analyse des questionnaires et des réclamations (amélioration continue, indicateurs 30 à 32) ----
+
+class AnalyseIA(models.Model):
+    """Une analyse des questionnaires prêts (« Analyser les réponses ») : note de satisfaction à chaud (calculée par le
+    code, RG5), son évolution sur 3 mois et les constats de l'IA, contrôlés (RG6, RG7). `constats` : [{couleur:
+    POINT_FORT | A_AMELIORER | DEMANDE_CLIENT | RECLAMATION, texte, source}], sans aucun nom de personne."""
+
+    organisme = models.ForeignKey(Organisme, on_delete=models.CASCADE, related_name='analyses_ia')
+    date = models.DateTimeField(auto_now_add=True)
+    utilisateur = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    note_satisfaction = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
+    note_precedente = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
+    nb_reponses = models.PositiveIntegerField(default=0)
+    nb_reclamations = models.PositiveIntegerField(default=0)
+    constats = models.JSONField(default=list)
+
+    class Meta:
+        db_table = 'analyse_ia'
+        ordering = ('-date', '-id')
+
+
+class QuestionnaireAnalyse(models.Model):
+    """Questionnaire d'une session (élément d'envoi) ou réclamation (sa réponse) déjà analysé, avec le nombre de
+    réponses analysées : il n'est plus proposé, sauf s'il en reçoit de nouvelles (RG8)."""
+
+    analyse = models.ForeignKey(AnalyseIA, on_delete=models.CASCADE, related_name='questionnaires')
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='+')
+    element = models.ForeignKey(EnvoiElement, on_delete=models.CASCADE, related_name='+')
+    reponse = models.ForeignKey(ReponseQuestionnaire, on_delete=models.CASCADE, null=True, blank=True, related_name='+')
+    nb_reponses = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = 'questionnaire_analyse'
+        ordering = ('id',)
+
+
+class ActionAmelioration(models.Model):
+    """Action du plan d'amélioration continue proposée par l'IA (SCRUM-313 : statut PROPOSEE seulement), décidée par le
+    gestionnaire (SCRUM-314 : à faire, en cours, faite, écartée)."""
+
+    class Statut(models.TextChoices):
+        PROPOSEE = 'PROPOSEE', 'Proposée par l’IA'
+        A_FAIRE = 'A_FAIRE', 'À faire'
+        EN_COURS = 'EN_COURS', 'En cours'
+        FAITE = 'FAITE', 'Faite'
+        ECARTEE = 'ECARTEE', 'Écartée'
+
+    organisme = models.ForeignKey(Organisme, on_delete=models.CASCADE, related_name='actions_amelioration')
+    analyse = models.ForeignKey(AnalyseIA, on_delete=models.SET_NULL, null=True, blank=True, related_name='actions')
+    texte = models.CharField(max_length=500)
+    origine = models.CharField(max_length=255, blank=True, default='')  # ex. « Rythme · 5 stagiaires »
+    session = models.ForeignKey(Session, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    formation = models.ForeignKey(Formation, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    statut = models.CharField(max_length=8, choices=Statut.choices, default=Statut.PROPOSEE)
+    responsable = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    echeance = models.DateField(null=True, blank=True)
+    motif = models.CharField(max_length=500, blank=True, default='')
+    date_creation = models.DateTimeField(auto_now_add=True)
+    date_decision = models.DateTimeField(null=True, blank=True)
+    decide_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    date_realisation = models.DateField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'action_amelioration'
+        ordering = ('date_creation', 'id')

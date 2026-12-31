@@ -116,7 +116,7 @@ describe('Signature en bas d’un document type (SCRUM-249)', () => {
     simulerBackend({ yousign: { connecte: false } })
     await ouvrir()
     expect(await within(carte()).findByText(/Yousign n’est pas encore connecté/)).toBeTruthy()
-    expect(within(carte()).getByRole('link', { name: 'Paramètres' }).getAttribute('href')).toBe('/parametres')
+    expect(within(carte()).getByRole('link', { name: 'Paramètres' }).getAttribute('href')).toBe('/parametres/signature-electronique')
   })
 
   it('Yousign illisible : affiché comme non connecté', async () => {

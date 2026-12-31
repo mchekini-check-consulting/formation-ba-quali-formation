@@ -1,0 +1,70 @@
+/* SCRUM-303 : page Paramètres (maquette SCRUM-303) : accueil en tuiles rangées par groupe, puis une page par rubrique */
+.par-recherche{display:block;width:440px;max-width:100%;height:40px;margin:20px 0 4px;padding:0 14px;border:1px solid #CBD5E1;border-radius:10px;font:inherit;font-size:calc(14 * var(--px-texte));background:var(--carte);color:var(--texte)}
+.par-recherche:focus-visible{outline:3px solid var(--vert);outline-offset:1px}
+.par-aucun{margin:16px 0 0}
+.par-groupe{margin-top:20px}
+.par-groupe-titre{margin:0 0 10px;font-size:calc(12 * var(--px-texte));font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--menu-discret)}
+.par-tuiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.par-tuiles li{display:flex}
+/* Toute la tuile est un lien ; au survol : bordure verte et légère ombre */
+.par-tuile{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px;background:var(--carte);border:1px solid var(--bordure);border-radius:var(--rayon);box-shadow:var(--sh-card);color:var(--texte-2);text-decoration:none;transition:border-color .15s,box-shadow .15s}
+.par-tuile:hover{border-color:var(--vert);box-shadow:var(--sh-card-hover)}
+.par-tuile:focus-visible{outline:3px solid var(--vert);outline-offset:2px}
+.par-tuile-ic{display:grid;place-items:center;width:40px;height:40px;margin-bottom:4px;border-radius:12px;background:var(--vert-doux);color:var(--vert)}
+.par-tuile-titre{font-size:calc(15 * var(--px-texte));font-weight:700;color:var(--texte)}
+.par-tuile-desc{font-size:calc(13 * var(--px-texte));color:var(--texte-3)}
+/* État en bas de la tuile : orange à compléter, vert complet ou connecté, violet « Bientôt » (.nav-badge), gris sinon */
+.par-etat{margin-top:auto;padding-top:8px;font-size:calc(13 * var(--px-texte));font-weight:600;color:var(--menu-discret)}
+.par-etat.nav-badge{margin-left:0;padding-top:0}
+.par-etat-alerte{color:#C2410C}
+.par-etat-ok{color:var(--ok)}
+/* Page d'une rubrique : fil d'Ariane, titre, phrase d'explication, puis les cartes */
+.par-ariane{display:flex;align-items:center;gap:8px;margin:20px 0 12px;font-size:calc(14 * var(--px-texte));color:var(--texte-3)}
+.par-ariane a{color:var(--vert);font-weight:600;text-decoration:none}
+.par-ariane a:hover{text-decoration:underline}
+.par-ariane [aria-current="page"]{color:var(--texte-2)}
+.par-rubrique{min-width:0;display:flex;flex-direction:column;gap:16px}
+.par-rubrique-tete{display:flex;flex-direction:column;gap:4px}
+.par-rubrique-tete h2{margin:0;font-size:calc(18 * var(--px-texte));font-weight:700;color:var(--texte)}
+.par-rubrique-tete p{margin:0}
+.par-rubrique .par-carte+.par-carte{margin-top:0}
+.par-bientot h3{font-size:calc(17 * var(--px-texte));font-weight:700;margin:0}
+.par-profil{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--texte-2)}
+.par-profil .nav-badge{margin-left:0}
+@media (max-width:1100px){.par-tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.par-tuiles{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.par-tuile{transition:none}}
+/* SCRUM-299 : rubrique « Facturation » (encadré d'information de la charte, sous-parties .par-sec de la carte Émargement) */
+.fac-form{display:flex;flex-direction:column;gap:18px;max-width:760px}
+.fac-info{margin:0;padding:10px 14px;border:1px solid var(--brand-line);border-radius:12px;background:var(--brand-soft);color:var(--brand-text);font-size:calc(14 * var(--px-texte))}
+.fac-info+.par-sec{border-top:0;padding-top:0}
+.fac-form .par-champ input[type="text"]{height:32px;min-height:0;padding:0 12px}
+.fac-suffixe{display:flex;align-items:center;gap:8px}
+.fac-suffixe input{flex:1;min-width:0}
+.fac-suffixe span{color:var(--ink-3);font-weight:600}
+.fac-case{display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:calc(14 * var(--px-texte));color:var(--ink)}
+.fac-case input{width:16px;height:16px;margin-top:2px;accent-color:var(--brand)}
+.fac-case>span{display:flex;flex-direction:column;gap:2px}
+.fac-affichage{margin:0;border-right:0;border-bottom:0;border-left:0;padding-right:0;padding-bottom:0;padding-left:0;min-width:0}
+.fac-affichage legend{float:left;width:100%;margin:0 0 12px;padding:0;font-size:calc(13 * var(--px-texte));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.fac-affichage .par-hint{margin:0}
+.fac-choix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fac-option{position:relative;display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid #CBD5E1;border-radius:12px;cursor:pointer;font-size:calc(13 * var(--px-texte));color:var(--ink-3)}
+.fac-option input{position:absolute;opacity:0;pointer-events:none}
+.fac-option b{font-size:calc(14 * var(--px-texte));color:var(--ink)}
+.fac-option.on{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand) inset;background:var(--brand-soft)}
+.fac-option:has(input:focus-visible){outline:3px solid var(--brand);outline-offset:2px}
+.fac-mention{margin:0}
+@media (max-width:560px){.fac-choix{grid-template-columns:1fr}}
+/* SCRUM-304 : identité, contacts et conditions de vente : cartes empilées, champ sur toute la largeur, progression, logo */
+.org-form{display:flex;flex-direction:column;gap:16px}
+.org-form .par-carte+.par-carte{margin-top:0}
+.org-large{grid-column:1/-1}
+.org-progression{gap:8px}
+.org-barre{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+.org-barre span{display:block;height:100%;border-radius:999px;background:#16A34A}
+.org-logo{padding:18px;border:1.5px dashed #CBD5E1;border-radius:10px;color:var(--ink-3);text-align:center;font-size:calc(14 * var(--px-texte))}
+.par-carte-tete h3 .nav-badge{margin-left:8px;vertical-align:middle}
+/* SCRUM-302 : carte « Export comptable » en haut de Paramètres › Facturation, bouton à droite */
+.fac-export{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.fac-export+.par-carte{margin-top:16px}

@@ -44,11 +44,11 @@ class ApprenantsSessionTests(TestCase):
         self.assertEqual(reponse.json()['nombre_places'], 4)
         self.assertEqual(reponse.json()['apprenants'], [
             {'id': self.sophie.pk, 'prenom': 'Sophie', 'nom': 'Leroy', 'email': 'sophie@exemple.fr', 'statut': 'SALARIE',
-             'entreprise': 'Atelier Leroy', 'poste': 'Gérante'},
+             'entreprise': 'Atelier Leroy', 'poste': 'Gérante', 'dossier_opco': ''},
             {'id': self.camille.pk, 'prenom': 'Camille', 'nom': 'Martin', 'email': 'camille@exemple.fr', 'statut': '',
-             'entreprise': 'Ancienne SARL', 'poste': ''},
+             'entreprise': 'Ancienne SARL', 'poste': '', 'dossier_opco': ''},
             {'id': self.thomas.pk, 'prenom': 'Thomas', 'nom': 'Petit', 'email': 'thomas@exemple.fr',
-             'statut': 'DEMANDEUR_EMPLOI', 'entreprise': '', 'poste': ''},
+             'statut': 'DEMANDEUR_EMPLOI', 'entreprise': '', 'poste': '', 'dossier_opco': ''},
         ])
 
     def test_ajout_dans_la_limite_des_places(self):

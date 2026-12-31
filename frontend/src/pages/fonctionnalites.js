@@ -1,7 +1,8 @@
 // Menu latéral rangé par sections (SCRUM-209, évolution du menu SCRUM-19) ; nouveau menu flottant
 // (Prototype-menu-lateral) : `couleur` de la section (carré devant le titre, carré de l'icône des entrées).
 // `lien` : page disponible ; `bientot` : entrée grisée « Bientôt », non cliquable (CA2) ; `ia` : présentation « Agent IA » ;
-// `compteur` : nombre affiché à droite (formations, sessions en cours).
+// `compteur` : nombre affiché à droite (formations, sessions en cours ; SCRUM-313 : questionnaires prêts et actions à décider
+// de l'Agent IA) ; `gestionnaire` : réservée au gestionnaire (« Bientôt » pour les autres comptes).
 // Maquettes L3 / M1 / O6 (13/12/2026) : `fond` et `encre` du carré d'icône, `pastille` du compteur (teintes de la maquette).
 export const SECTIONS_MENU = [
   {
@@ -11,7 +12,7 @@ export const SECTIONS_MENU = [
     encre: '#0F766E',
     entrees: [
       { code: 'tableau-de-bord', icone: 'tableau', titre: 'Tableau de bord', lien: '/tableau-de-bord' },
-      { code: 'agent-ia', icone: 'etincelles', titre: 'Agent IA', bientot: true, ia: true },
+      { code: 'agent-ia', icone: 'etincelles', titre: 'Agent IA', lien: '/agent-ia', ia: true, compteur: 'agentIa', gestionnaire: true },
     ],
   },
   {

@@ -8,7 +8,10 @@ test('Paramètres : carte Yousign, « Tester la connexion » avec le résultat e
   await page.goto('/sessions')
   // Nouveau menu latéral : Paramètres est une entrée du menu (plus en bas, à côté du compte)
   await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Paramètres' }).click()
+  // SCRUM-303 : accueil en tuiles ; Yousign est dans la rubrique « Signature électronique »
   await expect(page).toHaveURL(/\/parametres$/)
+  await page.getByRole('link', { name: /^Signature électronique/ }).click()
+  await expect(page).toHaveURL(/\/parametres\/signature-electronique$/)
   const carte = page.getByRole('region', { name: 'Signature électronique (Yousign)' })
   await expect(carte.getByText('Connecté', { exact: true })).toBeVisible()
   await expect(carte.getByText('Sandbox (test)')).toBeVisible()

@@ -31,6 +31,8 @@ describe('chaque onglet n’affiche que son type (SCRUM-284)', () => {
   it('Documents : documents et fichiers importés, envois qui attendent un document ; sans l’e-mail d’annulation (SCRUM-285)', () => {
     expect(resume(envoisDeDocuments(ENVOIS))).toEqual([[1, ['Convocation']], [2, ['Livret.pdf']], [3, []]])
     expect(envoisDeDocuments(null)).toEqual([])
+    // SCRUM-290 : une facture envoyée n'est pas un envoi de documents
+    expect(envoisDeDocuments([{ id: 9, elements: [{ type: 'FACTURE', nom: 'Facture FAC-2026-0001' }], attente: '' }])).toEqual([])
   })
 
   it('Questionnaires : sans les quiz ni les lignes quiz du plan type', () => {

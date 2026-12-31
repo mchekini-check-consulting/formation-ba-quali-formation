@@ -6,6 +6,7 @@ import PremiereConnexion from './pages/PremiereConnexion'
 import TableauDeBord from './pages/TableauDeBord'
 import FormationDetail from './pages/FormationDetail'
 import FormationForm from './pages/FormationForm'
+import AgentIa from './agentIa/AgentIa'
 import FormationsListe from './pages/FormationsListe'
 import Items from './pages/Items'
 import BientotDisponible from './pages/BientotDisponible'
@@ -93,8 +94,11 @@ export const routes = [
       // Anciennes adresses /modeles/... : renvoi vers la même page de la Bibliothèque
       { path: '/modeles/*', element: <AncienneAdresseModeles /> },
       // Fonctionnalités du menu ou du profil pas encore développées (SCRUM-19)
-      { path: '/parametres', element: <Parametres /> }, // SCRUM-248 : connexion à Yousign
+      // Paramètres en rubriques (SCRUM-303) : /parametres ouvre « Identité du centre »
+      { path: '/parametres', element: <Parametres /> },
+      { path: '/parametres/:rubrique', element: <Parametres /> },
       { path: '/bientot-disponible/:code', element: <BientotDisponible /> },
+      { path: '/agent-ia', element: <AgentIa /> }, // SCRUM-313
       // Écran d'exemple de l'équipe (GET / POST /items)
       { path: '/items', element: <Items /> },
       { path: '*', element: <Navigate to="/" replace /> },

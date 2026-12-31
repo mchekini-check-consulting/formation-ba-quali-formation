@@ -36,6 +36,34 @@ describe('service API', () => {
     expect(corps.sequences[0]).toMatchObject({ titre: 'Tableaux croisés', duree_heures: '3.5', modalite: 'DISTANCIEL_SYNCHRONE', methodes_activites: 'Exercices' })
   })
 
+  it('SCRUM-110 : lit les objectifs et les lettres des séquences, renvoie les libellés et les lettres', async () => {
+    const avecObjectifs = { ...FORMATION_API,
+      objectifs: [{ id: 8, lettre: 'A', libelle: 'Analyser', sequences: [1] }, { id: 9, lettre: 'B', libelle: 'Présenter', sequences: [1] }],
+      sequences: [{ ...FORMATION_API.sequences[0], objectif_vise: '', objectifs: ['A', 'B'] }, { ...FORMATION_API.sequences[0], titre: 'Graphiques', objectif_vise: '', objectifs: [] }] }
+    const f = api.depuisApi(avecObjectifs)
+    expect(f.values.objectifs).toEqual(['Analyser', 'Présenter'])
+    expect(f.values.modules.map((m) => m.objectifs)).toEqual([['Analyser', 'Présenter'], []])
+    expect(f.values.modules[0].objectif).toBeUndefined()
+    // L'objectif A est supprimé à l'écran : B devient A
+    f.values = { ...f.values, objectifs: ['Présenter'], modules: f.values.modules.map((m) => ({ ...m, objectifs: m.objectifs.filter((o) => o !== 'Analyser') })) }
+    repondre(200, avecObjectifs)
+    await api.enregistrerFormation(f, 'brouillon')
+    const corps = JSON.parse(fetch.mock.calls[0][1].body)
+    expect(corps.objectifs).toEqual(['Présenter'])
+    expect(corps.valeurs.objectifs).toBe('Présenter')
+    expect(corps.sequences.map((s) => s.objectifs)).toEqual([['A'], []])
+    expect(corps.sequences[0].objectif_vise).toBeUndefined()
+  })
+
+  it('SCRUM-110 : une ancienne formation (texte et « Objectif visé ») est envoyée avec ses objectifs et ses lettres', async () => {
+    repondre(200, FORMATION_API)
+    const f = { ...api.depuisApi(FORMATION_API), values: { objectifs: 'Organiser ; analyser.', modules: api.depuisApi(FORMATION_API).values.modules } }
+    await api.enregistrerFormation(f, 'brouillon')
+    const corps = JSON.parse(fetch.mock.calls[0][1].body)
+    expect(corps.objectifs).toEqual(['Organiser', 'Analyser'])
+    expect(corps.sequences[0].objectifs).toEqual(['B'])
+  })
+
   it('crée une nouvelle formation en brouillon (POST)', async () => {
     repondre(201, FORMATION_API)
     await api.enregistrerFormation({ id: null, title: 'Nouvelle', duree: '', modalite: 'Présentiel', values: {}, others: [] }, 'brouillon')

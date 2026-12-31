@@ -86,7 +86,7 @@ test('créer un document à signer et un questionnaire pour une formation, depui
   // CA6 : « À partir de la Bibliothèque » : seulement les documents types sans version pour la formation
   await page.getByRole('button', { name: /Créer un document/ }).click()
   await fenetre(page).getByRole('radio', { name: /À partir de la Bibliothèque/ }).check()
-  await expect(fenetre(page).getByLabel('Modèle').locator('option')).toHaveCount(9) // RG-M01 : 9 documents types
+  await expect(fenetre(page).getByLabel('Modèle').locator('option')).toHaveCount(10) // RG-M01 : 9 documents types ; SCRUM-297 : + le règlement intérieur
   await fenetre(page).getByLabel('Modèle').selectOption({ label: 'Convocation' })
   await fenetre(page).getByRole('button', { name: 'Créer' }).click()
   await expect(page).toHaveURL(/\/convocation\/nouveau$/)
@@ -96,7 +96,7 @@ test('créer un document à signer et un questionnaire pour une formation, depui
   await expect(page.getByRole('article', { name: 'Convocation' })).toBeVisible()
   await page.getByRole('button', { name: /Créer un document/ }).click()
   await fenetre(page).getByRole('radio', { name: /À partir de la Bibliothèque/ }).check()
-  await expect(fenetre(page).getByLabel('Modèle').locator('option')).toHaveCount(8)
+  await expect(fenetre(page).getByLabel('Modèle').locator('option')).toHaveCount(9) // SCRUM-297 : + le règlement intérieur
   await expect(fenetre(page).getByLabel('Modèle').locator('option', { hasText: 'Convocation' })).toHaveCount(0)
 })
 
@@ -127,7 +127,7 @@ test('CA13 : dans la session, « Choisir dans mes modèles » propose les docume
   await creerFormationBrouillon(page, 'Excel intermédiaire')
   const [formation] = await (await page.request.get('/api/formations/')).json()
   const apprenant = await page.request.post('/api/apprenants/', { data: { prenom: 'Camille', nom: 'Dupont', email: emailUnique('apprenant'), statut: 'INDEPENDANT' } })
-  const formateur = await page.request.post('/api/formateurs/', { data: { prenom: 'Nadia', nom: 'Benali', email: emailUnique('formatrice') } })
+  const formateur = await page.request.post('/api/formateurs/', { data: { specialites: 'Formateur certifié', prenom: 'Nadia', nom: 'Benali', email: emailUnique('formatrice') } })
   const session = await page.request.post('/api/sessions/', { data: {
     formation: formation.id, date_debut: '2030-01-12', date_fin: '2030-01-13', duree_heures: '14', modalite: 'PRESENTIEL',
     lieu: 'Lyon', nombre_places: 8, formateurs: [(await formateur.json()).id], apprenants: [(await apprenant.json()).id] } })

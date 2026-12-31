@@ -1,16 +1,21 @@
 from functools import wraps
 from pathlib import Path
 
+from django.core.files.uploadhandler import MemoryFileUploadHandler
 from django.http import FileResponse, HttpResponse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
 from rest_framework import status
 from rest_framework.decorators import api_view
+from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.response import Response
 
+from quali_formation.amelioration_ia import amelioration_ia_service
 from quali_formation.annulation_session import annulation_session_service
 from quali_formation.arrivee_apprenant import arrivee_apprenant_service
+from quali_formation.avoirs import avoir_service
 from quali_formation.brouillon_session import brouillon_session_service
+from quali_formation.depot_portail import depot_portail_service
 from quali_formation.destinataires_envoi import destinataires_envoi_service
 from quali_formation.documents_formation import document_formation_service
 from quali_formation.documents_session import document_session_service
@@ -38,16 +43,31 @@ from quali_formation.entreprises import (
     SiretInvalide,
     recherche_entreprises,
 )
+from quali_formation.envoi_facture import envoi_facture_service
 from quali_formation.envois import envoi_service
 from quali_formation.envois_automatiques import envoyer_maintenant, renvoyer
 from quali_formation.etat_presence import etat_presence_service
+from quali_formation.export_comptable import export_comptable_service
+from quali_formation.facturation import creation_facture_service, facturation_service
+from quali_formation.facture_pdf import facture_service
+from quali_formation.formation_ia import TAILLE_MAX as TAILLE_MAX_IA
+from quali_formation.formation_ia import formation_ia_service, trop_lourd
+from quali_formation.ia.service import service_ia
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.logging.middleware import DEJA_ECRIT
-from quali_formation.models import Utilisateur
+from quali_formation.models import DossierOpco, Utilisateur
 from quali_formation.notifications import notification_service
-from quali_formation.parametres_emails import parametres_emails_service
+from quali_formation.paiements import paiement_service
+from quali_formation.parametres_emails import (
+    centre_du_gestionnaire,
+    parametres_emails_service,
+)
+from quali_formation.parametres_facturation import parametres_facturation_service
+from quali_formation.parametres_organisme import parametres_organisme_service
 from quali_formation.plan_type import plan_type_service
+from quali_formation.programme_ia import programme_ia_service
 from quali_formation.questionnaires_session import questionnaires_session_service
+from quali_formation.quiz_ia import quiz_ia_service
 from quali_formation.reponses import reponse_service
 from quali_formation.serializers import (
     AjoutApprenantsSerializer,
@@ -81,6 +101,7 @@ from quali_formation.serializers import (
     SessionModificationSerializer,
     SessionPlanningSerializer,
     SessionSerializer,
+    TitreFormateurSerializer,
 )
 from quali_formation.services import (
     GARDER_SIGNATURE,
@@ -144,7 +165,7 @@ def _lire(formation):
 
 def _formations(utilisateur):
     # Seulement les formations du compte connecté
-    return formations_visibles(utilisateur).prefetch_related('sequences', 'sessions')
+    return formations_visibles(utilisateur).prefetch_related('sequences__liens_objectifs', 'sessions', 'objectifs')
 
 
 def _trouver(utilisateur, pk):
@@ -188,10 +209,11 @@ def _enregistrer(request, utilisateur, formation):
     entree.is_valid(raise_exception=True)
     donnees = dict(entree.validated_data)
     action, forcer, doublon_accepte = donnees.pop('action'), donnees.pop('forcer'), donnees.pop('doublon_accepte')
+    journal = [dict(e) for e in donnees.pop('ia_journal')]  # SCRUM-309 : actions de relecture des blocs proposés
     donnees['autres_informations'] = [dict(o) for o in donnees['autres_informations']]
     donnees['sequences'] = [dict(s) for s in donnees['sequences']]
     try:
-        formation = formation_service.enregistrer(formation, donnees, action, forcer, doublon_accepte, utilisateur)
+        formation = formation_service.enregistrer(formation, donnees, action, forcer, doublon_accepte, utilisateur, journal)
     except ErreurMetier as e:
         return _erreur(e)
     return Response(FormationSerializer(_formations(utilisateur).get(pk=formation.pk)).data,
@@ -361,9 +383,12 @@ def fiche_session(request, utilisateur, pk):
 
 
 def _inscrits(session, apprenants):
-    """SCRUM-179 : réponse de l'onglet Apprenants (nombre de places et apprenants inscrits)."""
+    """SCRUM-179 : réponse de l'onglet Apprenants (nombre de places et apprenants inscrits). SCRUM-288 : n° de dossier
+    OPCO de chaque salarié pour cette session ('' s'il n'en a pas)."""
+    dossiers = dict(DossierOpco.objects.filter(session=session).values_list('apprenant_id', 'numero'))
     return {'nombre_places': session.nombre_places,
-            'apprenants': ApprenantInscritSerializer(apprenants, many=True).data}
+            'apprenants': [{**a, 'dossier_opco': dossiers.get(a['id'], '')}
+                           for a in ApprenantInscritSerializer(apprenants, many=True).data]}
 
 
 @api_view(["GET", "POST"])
@@ -627,6 +652,14 @@ def indicateurs_tableau_de_bord(request, utilisateur):
 
 @api_view(["GET"])
 @_connexion_requise
+def graphique_chiffre_affaires(request, utilisateur):
+    """SCRUM-300 : GET /tableau-de-bord/graphique-chiffre-affaires -> [{mois, libelle, realise, prevu}] : chiffre
+    d'affaires HT des 6 derniers mois du centre du compte ; 401."""
+    return Response(tableau_de_bord_service.graphique_chiffre_affaires(utilisateur))
+
+
+@api_view(["GET"])
+@_connexion_requise
 def actions_tableau_de_bord(request, utilisateur):
     """SCRUM-282 : GET /tableau-de-bord/actions -> {total, categories: [{code, nombre, elements: [{session, nom, detail,
     onglet, lien}]}]} : actions à traiter aujourd'hui dans les sessions du centre du compte (sans période) ; 401."""
@@ -824,6 +857,20 @@ def formateurs(request, utilisateur):
     filtres = {'recherche': request.query_params.get('recherche', '')} if request.method == 'GET' else {}
     return _personnes(request, utilisateur, session_service.lister_formateurs, session_service.creer_formateur,
                       FormateurSerializer, FormateurCreationSerializer, **filtres)
+
+
+@api_view(["PATCH"])
+@_connexion_requise
+def formateur(request, utilisateur, pk):
+    """SCRUM-298 (RG4, RG9) : PATCH /formateurs/<id>/ {specialites} -> 200 le formateur ; les autres clés sont
+    ignorées ; 400 titre vide ou trop long, 401, 404 FORMATEUR_INTROUVABLE (absent ou d'un autre centre)."""
+    entree = TitreFormateurSerializer(data=request.data)
+    entree.is_valid(raise_exception=True)
+    try:
+        formateur_modifie = session_service.modifier_titre_formateur(utilisateur, pk, entree.validated_data['specialites'])
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response(FormateurSerializer(formateur_modifie).data)
 
 
 @api_view(["POST"])
@@ -1308,6 +1355,14 @@ def generer_documents_session(request, utilisateur, pk, type_modele):
     return Response(resultat, status=status.HTTP_201_CREATED)
 
 
+def _fichier_prive(contenu, type_mime, nom, telecharger=True):
+    """Fichier avec des données personnelles : téléchargé (ou affiché) sous son nom, jamais mis en cache."""
+    reponse = HttpResponse(contenu, content_type=type_mime)
+    reponse['Content-Disposition'] = content_disposition_header(telecharger, nom)
+    reponse['Cache-Control'] = 'no-store'
+    return reponse
+
+
 @api_view(["GET"])
 @_connexion_requise
 def pdf_document_session(request, utilisateur, pk, document):
@@ -1317,10 +1372,7 @@ def pdf_document_session(request, utilisateur, pk, document):
         fichier, nom = document_session_service.pdf(utilisateur, pk, document)
     except ErreurMetier as e:
         return _erreur(e)
-    reponse = HttpResponse(fichier, content_type=PDF_MIME)
-    reponse['Content-Disposition'] = content_disposition_header(True, nom)
-    reponse['Cache-Control'] = 'no-store'
-    return reponse
+    return _fichier_prive(fichier, PDF_MIME, nom)
 
 
 @api_view(["GET"])
@@ -1457,6 +1509,275 @@ def etat_parametres_emails(request, utilisateur):
     return Response(parametres_emails_service.etat(utilisateur))
 
 
+# ---- Onglet Facturation de la session (SCRUM-287) ----
+
+@api_view(["GET"])
+@_connexion_requise
+def facturation_session(request, utilisateur, pk):
+    """GET /sessions/<id>/facturation/ : affichage HT ou TTC, cartes « À facturer », « En attente de paiement »,
+    « Encaissé » et factures de la session ; 401, 404 SESSION_INTROUVABLE (session d'un autre centre)."""
+    try:
+        return Response(facturation_service.onglet(utilisateur, pk))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def preparation_facture(request, utilisateur, pk):
+    """GET /sessions/<id>/factures/preparation/ : fenêtre « Nouvelle facture » (SCRUM-288) : dates, durée, prix par
+    apprenant, échéance par défaut, OPCO et clients à facturer ; 401, 404 SESSION_INTROUVABLE."""
+    try:
+        return Response(creation_facture_service.preparer(utilisateur, pk, _entier(request.query_params.get('facture'))))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def creer_facture(request, utilisateur, pk):
+    """POST /sessions/<id>/factures/ (SCRUM-288) : 201 la facture « Créée » ; 400 information invalide (liste
+    « erreurs », rien n'est créé) ; 401, 404 SESSION_INTROUVABLE."""
+    try:
+        return Response(creation_facture_service.creer(utilisateur, pk, request.data), status=status.HTTP_201_CREATED)
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+# ---- Fenêtre d'une facture (SCRUM-289) ----
+
+@api_view(["GET", "PUT", "DELETE"])
+@_connexion_requise
+def facture(request, utilisateur, pk):
+    """GET /factures/<id>/ : numéro, état, client, totaux, lignes et aperçu du document ; 401, 404 FACTURE_INTROUVABLE
+    (facture d'un autre centre). SCRUM-293 : PUT (mêmes données que la création) modifie un brouillon, DELETE le
+    supprime (204) ; 400 information invalide ; 409 si la facture a été envoyée."""
+    try:
+        if request.method == "PUT":
+            return Response(creation_facture_service.modifier(utilisateur, pk, request.data))
+        if request.method == "DELETE":
+            creation_facture_service.supprimer(utilisateur, pk)
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        return Response(facture_service.lire(utilisateur, pk))
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def avoir_facture(request, utilisateur, pk):
+    """POST /factures/<id>/avoir/ {motif} (SCRUM-293) : 201 {id, numero, facture} ; 400 motif ou adresse du client,
+    401, 404, 409 (déjà payée, déjà annulée, brouillon), 502 e-mail refusé (rien n'est enregistré)."""
+    try:
+        return Response(avoir_service.creer(utilisateur, pk, request.data), status=status.HTTP_201_CREATED)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def pdf_avoir(request, utilisateur, pk):
+    """GET /avoirs/<id>/pdf/ (SCRUM-293) : le PDF figé de l'avoir, à télécharger ; 401, 404."""
+    try:
+        contenu, nom = avoir_service.pdf(utilisateur, pk)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return _fichier_prive(contenu, PDF_MIME, nom)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def pdf_facture(request, utilisateur, pk):
+    """GET /factures/<id>/pdf/ : le PDF (figé s'il a été envoyé, sinon le brouillon du moment), à télécharger ; 401,
+    404. Données personnelles : jamais de lien public ni de mise en cache."""
+    try:
+        contenu, nom = facture_service.pdf(utilisateur, pk)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return _fichier_prive(contenu, PDF_MIME, nom)
+
+
+# ---- Envoyer une facture par e-mail (SCRUM-290) ----
+
+@api_view(["GET"])
+@_connexion_requise
+def envoi_facture(request, utilisateur, pk):
+    """GET /factures/<id>/envoi/ : fenêtre « Envoyer la facture par e-mail » : blocages, numéro prévu, À, objet,
+    message, pièces jointes ; 401, 404, 409 FACTURE_DEJA_ENVOYEE."""
+    try:
+        return Response(envoi_facture_service.preparer(utilisateur, pk))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def envoyer_facture(request, utilisateur, pk):
+    """POST /factures/<id>/envoyer/ {a, objet, message, certificats, feuilles, numero_prevu} : {numero,
+    date_echeance} ; 400 ENVOI_BLOQUE (blocages) ou adresse invalide, 401, 404, 409, 502 ENVOI_IMPOSSIBLE (rien n'est
+    enregistré)."""
+    try:
+        return Response(envoi_facture_service.envoyer(utilisateur, pk, request.data))
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+# ---- Déposer une facture sur le portail de l'OPCO (SCRUM-301) ----
+
+@api_view(["GET", "POST"])
+@_connexion_requise
+def depot_facture(request, utilisateur, pk):
+    """GET /factures/<id>/depot/ : fenêtre « Déposer sur le portail » (blocages, numéro prévu, pièces à télécharger) ;
+    POST {numero_depot} : {numero, date_echeance, numero_depot}, sans e-mail ; 400 ENVOI_BLOQUE, 401, 404, 409."""
+    try:
+        if request.method == "GET":
+            return Response(depot_portail_service.preparer(utilisateur, pk))
+        return Response(depot_portail_service.deposer(utilisateur, pk, request.data))
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def certificat_depot(request, utilisateur, pk, apprenant):
+    """GET /factures/<id>/depot/certificats/<apprenant>/ : certificat de réalisation d'un salarié de la facture, à
+    télécharger ; 401, 404, 409 si la facture a déjà été envoyée."""
+    try:
+        contenu, nom = depot_portail_service.certificat(utilisateur, pk, apprenant)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return _fichier_prive(contenu, PDF_MIME, nom)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def presences_depot(request, utilisateur, pk):
+    """GET /factures/<id>/depot/presences/ (SCRUM-291) : états de présence signés par l'apprenant, à déposer sur
+    Chorus Pro ; 401, 404, 409."""
+    try:
+        contenu, nom = depot_portail_service.presences(utilisateur, pk)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return _fichier_prive(contenu, PDF_MIME, nom)
+
+
+# ---- Encaisser un paiement et relancer (SCRUM-292) ----
+
+@api_view(["POST"])
+@_connexion_requise
+def paiements_facture(request, utilisateur, pk):
+    """POST /factures/<id>/paiements/ {montant, date, moyen, reference} : {reste_ttc, etat} ; 400 information invalide
+    (liste « erreurs », rien n'est enregistré), 401, 404."""
+    try:
+        return Response(paiement_service.enregistrer(utilisateur, pk, request.data), status=status.HTTP_201_CREATED)
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def relancer_facture(request, utilisateur, pk):
+    """POST /factures/<id>/relancer/ : e-mail de rappel ; {date_relance} ; 400 adresse du client, 401, 404, 409 pas en
+    retard, 502 e-mail refusé (date de relance inchangée)."""
+    try:
+        return Response(paiement_service.relancer(utilisateur, pk))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+# ---- Paramètres : facturation du centre (SCRUM-299) ----
+
+@api_view(["GET", "PUT"])
+@_connexion_requise
+def parametres_facturation(request, utilisateur):
+    """GET /organisme/facturation/ : identité légale, banque, TVA, affichage des montants, valeurs par défaut, complet et
+    siren ; PUT : 200 paramètres enregistrés, 400 information invalide (liste « erreurs », rien n'est enregistré).
+    403 RESERVE_GESTIONNAIRE pour un compte qui n'est pas gestionnaire du centre ; 401 NON_CONNECTE. Pas de log métier :
+    l'IBAN et le BIC n'apparaissent jamais dans les journaux."""
+    try:
+        if request.method == "PUT":
+            return Response(parametres_facturation_service.enregistrer(utilisateur, request.data))
+        return Response(parametres_facturation_service.lire(utilisateur))
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def etat_parametres_facturation(request, utilisateur):
+    """GET /organisme/facturation/etat/ : {complet} (IBAN, BIC et RCS remplis), pour tout compte du centre (tuile des
+    Paramètres ; SCRUM-290 : envoi d'une facture) ; 401 NON_CONNECTE."""
+    return Response(parametres_facturation_service.etat(utilisateur))
+
+
+class _NegociationSansFormat(DefaultContentNegotiation):
+    """SCRUM-302 : ?format=xlsx|csv choisit le fichier de l'export, pas la présentation de la réponse : le premier
+    rendu (JSON pour les erreurs) est toujours pris, sans lire ?format."""
+
+    def select_renderer(self, request, renderers, format_suffix=None):
+        return renderers[0], renderers[0].media_type
+
+
+def _sans_format_url(vue):
+    vue.content_negotiation_class = _NegociationSansFormat
+    return vue
+
+
+@api_view(["GET"])
+@_sans_format_url
+@_connexion_requise
+def export_comptable(request, utilisateur):
+    """SCRUM-302 : GET /organisme/export-comptable/?du=AAAA-MM-JJ&au=AAAA-MM-JJ&format=xlsx|csv[&session=<id>] : factures,
+    avoirs et paiements de la période, en Excel ou en .zip de deux CSV ; 400 dates ou format (liste « erreurs »), 401,
+    403 RESERVE_GESTIONNAIRE, 404 session d'un autre centre."""
+    try:
+        export = export_comptable_service.exporter(utilisateur, request.query_params.dict())
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return _fichier_prive(export['contenu'], XLSX_MIME if export['nom'].endswith('.xlsx') else 'application/zip', export['nom'])
+
+
+@api_view(["GET", "PUT"])
+@_connexion_requise
+def parametres_organisme(request, utilisateur):
+    """SCRUM-304 : GET /organisme/parametres/ : {identite, contacts, conditions_vente, etat} ; PUT {section, valeurs} :
+    200 valeurs enregistrées et nouvel état, 400 information invalide (liste « erreurs », rien n'est enregistré).
+    403 RESERVE_GESTIONNAIRE pour un compte qui n'est pas gestionnaire du centre ; 401 NON_CONNECTE."""
+    try:
+        if request.method == "PUT":
+            return Response(parametres_organisme_service.enregistrer(utilisateur, request.data))
+        return Response(parametres_organisme_service.lire(utilisateur))
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def etat_parametres_organisme(request, utilisateur):
+    """SCRUM-304 : GET /organisme/parametres/etat/ : {pourcentage, manquants: {identite, contacts, conditions_vente}}
+    (tuiles des Paramètres) ; 403 RESERVE_GESTIONNAIRE ; 401 NON_CONNECTE."""
+    try:
+        return Response(parametres_organisme_service.etat(utilisateur))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
 # ---- Signature électronique : connexion à Yousign (SCRUM-248) ----
 
 @api_view(["GET"])
@@ -1474,6 +1795,147 @@ def tester_yousign(request, utilisateur):
     motif, date} (un échec est un résultat affiché, pas une erreur) ; 401 NON_CONNECTE. Log métier écrit par le
     service."""
     return Response(client_yousign.tester(utilisateur))
+
+
+# ---- SCRUM-308 : remplir une nouvelle formation avec l'IA ----
+
+class _FichierEnMemoire(MemoryFileUploadHandler):
+    """Le document reste en mémoire, même au-delà de 2,5 Mo : jamais écrit sur le disque (la taille totale est
+    contrôlée avant la lecture)."""
+
+    def handle_raw_input(self, input_data, META, content_length, boundary, encoding=None):
+        self.activated = True
+
+
+@api_view(["POST"])
+@_connexion_requise
+def proposition_formation_ia(request, utilisateur):
+    """POST /formations/ia/proposition/ (multipart : fichier PDF/DOCX/PPTX ou texte, et les réponses déjà saisies :
+    intitule, duree_heures, modalite, valeurs, objectifs) -> {intitule, duree_heures, modalite, objectifs, valeurs,
+    sources, blocs_proposes, nom_source} : rien n'est enregistré. 400 (liste « erreurs »), 403 RESERVE_GESTIONNAIRE,
+    503 IA_INDISPONIBLE, 401 NON_CONNECTE. Log métier écrit par le service."""
+    # Au-delà de 10 Mo (et de la marge des autres champs), la demande est refusée sans être lue
+    if int(request.META.get('CONTENT_LENGTH') or 0) > TAILLE_MAX_IA + 1024 * 1024:
+        return _formulaire_invalide(trop_lourd())
+    request._request.upload_handlers = [_FichierEnMemoire(request._request)]
+    try:
+        resultat = formation_ia_service.proposer(utilisateur, request.FILES.get('fichier'), request.data.get('texte'),
+                                                 request.data)
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response(resultat['proposition'])
+
+
+@api_view(["POST"])
+@_connexion_requise
+def programme_formation_ia(request, utilisateur):
+    """SCRUM-310 : POST /formations/ia/programme/ (multipart : objectifs en JSON, duree_heures, modalite, et le fichier
+    ou le texte d'origine, facultatif) -> {sequences: [{titre, duree_heures, modalite, contenu, methodes_activites,
+    supports, evaluation, objectifs: [positions]}]} : rien n'est enregistré. 400 (liste « erreurs »), 403
+    RESERVE_GESTIONNAIRE, 503 IA_INDISPONIBLE, 401 NON_CONNECTE. Log métier écrit par le service."""
+    if int(request.META.get('CONTENT_LENGTH') or 0) > TAILLE_MAX_IA + 1024 * 1024:
+        return _formulaire_invalide(trop_lourd())
+    request._request.upload_handlers = [_FichierEnMemoire(request._request)]
+    try:
+        resultat = programme_ia_service.proposer(utilisateur, request.FILES.get('fichier'), request.data.get('texte'),
+                                                 request.data)
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response({'sequences': resultat['sequences']})
+
+
+# ---- SCRUM-311 : générer un quiz avec l'IA dans la Bibliothèque ----
+
+@api_view(["POST"])
+@_connexion_requise
+def quiz_ia(request, utilisateur):
+    """POST /formulaires/ia/quiz/ {formation, type: FIN_FORMATION | FIN_MODULE, sequences, nombre: 5 | 10 | 15, types:
+    SIMPLES | TOUS_NOTES} -> {nom, introduction, sections} (questions marquées `ia`) : rien n'est enregistré. 400 (liste
+    « erreurs »), 403 RESERVE_GESTIONNAIRE, 404 FORMATION_INTROUVABLE, 503 IA_INDISPONIBLE, 401 NON_CONNECTE. Log métier
+    écrit par le service."""
+    try:
+        resultat = quiz_ia_service.proposer(utilisateur, request.data)
+    except DonneesInvalides as e:
+        return _formulaire_invalide(e)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response(resultat['quiz'])
+
+
+# ---- SCRUM-313 : page Agent IA, analyse des questionnaires et des réclamations ----
+
+@api_view(["GET"])
+@_connexion_requise
+def agent_ia(request, utilisateur):
+    """GET /agent-ia/ -> {prets, en_cours, derniere_analyse, actions_proposees, compteur} ; 403 RESERVE_GESTIONNAIRE
+    (RG9), 401 NON_CONNECTE."""
+    try:
+        return Response(amelioration_ia_service.lire(utilisateur))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def analyser_agent_ia(request, utilisateur):
+    """POST /agent-ia/analyser/ : analyse les questionnaires prêts -> la page (même format que GET) ; 400
+    AUCUN_QUESTIONNAIRE, 403 RESERVE_GESTIONNAIRE, 503 IA_INDISPONIBLE (rien n'est enregistré), 401 NON_CONNECTE. Log
+    métier écrit par le service."""
+    try:
+        return Response(amelioration_ia_service.analyser(utilisateur)['page'])
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["GET"])
+@_connexion_requise
+def responsables_agent_ia(request, utilisateur):
+    """GET /agent-ia/responsables/ -> [{id, nom}] (SCRUM-314) ; 403 RESERVE_GESTIONNAIRE."""
+    try:
+        return Response(amelioration_ia_service.responsables(utilisateur))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def accepter_action_ia(request, utilisateur, pk):
+    """POST /agent-ia/actions/<id>/accepter/ {responsable, echeance} -> la page (SCRUM-314) ; 400, 403, 404, 409
+    DEJA_DECIDEE. Log métier écrit par le service."""
+    try:
+        return Response(amelioration_ia_service.accepter(utilisateur, pk, request.data.get('responsable'),
+                                                         request.data.get('echeance')))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+@api_view(["POST"])
+@_connexion_requise
+def ecarter_action_ia(request, utilisateur, pk):
+    """POST /agent-ia/actions/<id>/ecarter/ {motif} -> la page (SCRUM-314) ; 400 MOTIF_MANQUANT, 403, 404, 409."""
+    try:
+        return Response(amelioration_ia_service.ecarter(utilisateur, pk, request.data.get('motif')))
+    except ErreurMetier as e:
+        return _erreur(e)
+
+
+# ---- SCRUM-307 : service IA, vérification de l'installation ----
+
+@api_view(["POST"])
+@_connexion_requise
+def tester_ia(request, utilisateur):
+    """POST /ia/test/ : demande fixe sans donnée personnelle au fournisseur actif, pour vérifier la clé et l'adresse de
+    chaque environnement. 200 {fournisseur, duree_ms, statut: REUSSI | ECHEC, motif} (un échec est un résultat, pas
+    une erreur) ; 403 RESERVE_GESTIONNAIRE ; 401 NON_CONNECTE. Log métier écrit par le service."""
+    try:
+        organisme = centre_du_gestionnaire(utilisateur)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response(service_ia.tester(organisme, utilisateur))
 
 
 
@@ -1746,10 +2208,7 @@ def etat_presence(request, utilisateur, pk, format_fichier):
         contenu, nom = etat_presence_service.fichier(utilisateur, pk, format_fichier)
     except ErreurMetier as e:
         return _erreur(e)
-    reponse = HttpResponse(contenu, content_type=PDF_MIME if format_fichier == 'pdf' else XLSX_MIME)
-    reponse['Content-Disposition'] = content_disposition_header(True, nom)
-    reponse['Cache-Control'] = 'no-store'
-    return reponse
+    return _fichier_prive(contenu, PDF_MIME if format_fichier == 'pdf' else XLSX_MIME, nom)
 
 
 def _fichier_feuille(utilisateur, pk, feuille, quoi):
@@ -1757,10 +2216,7 @@ def _fichier_feuille(utilisateur, pk, feuille, quoi):
         contenu, nom = emargement_service.fichier(utilisateur, pk, feuille, quoi)
     except ErreurMetier as e:
         return _erreur(e)
-    reponse = HttpResponse(contenu, content_type=PDF_MIME)
-    reponse['Content-Disposition'] = content_disposition_header(quoi == 'preuves', nom)
-    reponse['Cache-Control'] = 'no-store'
-    return reponse
+    return _fichier_prive(contenu, PDF_MIME, nom, telecharger=quoi == 'preuves')
 
 
 @api_view(["GET"])

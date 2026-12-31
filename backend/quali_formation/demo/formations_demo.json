@@ -76,6 +76,11 @@
     "Soutenance du dossier BA devant le formateur"
    ],
    "criteres": "Au moins 70 % au QCM final et un dossier BA validé sur la grille de compétences",
+   "reconnaissance": "RNCP",
+   "reconnaissance_code": "RNCP35123",
+   "certificateur": "Ministère du Travail",
+   "nature_action": "Action de formation",
+   "part_distance": "14 h sur 35 h (classes virtuelles)",
    "document": "Certificat de réalisation",
    "satisfaction": [
     "À chaud (fin de formation)",
@@ -203,6 +208,8 @@
     "Mise en situation"
    ],
    "criteres": "",
+   "reconnaissance": "ATTESTATION",
+   "nature_action": "Action de formation",
    "document": "Attestation de réalisation",
    "satisfaction": [
     "À chaud (fin de formation)",
@@ -312,6 +319,9 @@
     "Mise en situation"
    ],
    "criteres": "70 % de bonnes réponses au QCM final",
+   "reconnaissance": "ATTESTATION",
+   "nature_action": "Action de formation",
+   "part_distance": "100 % (formation à distance)",
    "document": "Attestation de réalisation",
    "satisfaction": [
     "À chaud (fin de formation)",
@@ -421,6 +431,8 @@
     "Mise en situation"
    ],
    "criteres": "70 % de bonnes réponses au QCM final",
+   "reconnaissance": "ATTESTATION",
+   "nature_action": "Action de formation",
    "document": "Attestation de réalisation",
    "satisfaction": [
     "À chaud (fin de formation)",
@@ -552,6 +564,8 @@
     "Mise en situation"
    ],
    "criteres": "70 % de bonnes réponses au QCM final",
+   "reconnaissance": "ATTESTATION",
+   "nature_action": "Action de formation",
    "document": "Attestation de réalisation",
    "satisfaction": [
     "À chaud (fin de formation)",
@@ -630,6 +644,9 @@
     "Mise en situation"
    ],
    "criteres": "70 % de bonnes réponses au QCM final",
+   "reconnaissance": "ATTESTATION",
+   "nature_action": "Action de formation",
+   "part_distance": "7 h sur 21 h (classe virtuelle)",
    "document": "Attestation de réalisation",
    "satisfaction": [
     "À chaud (fin de formation)",
@@ -746,6 +763,9 @@
     "Mise en situation"
    ],
    "criteres": "70 % de bonnes réponses au QCM final",
+   "reconnaissance": "ATTESTATION",
+   "nature_action": "Action de formation",
+   "part_distance": "100 % (formation à distance)",
    "document": "Attestation de réalisation",
    "satisfaction": [
     "À chaud (fin de formation)",
@@ -847,6 +867,9 @@
     "Mise en situation"
    ],
    "criteres": "70 % de bonnes réponses au QCM final",
+   "reconnaissance": "ATTESTATION",
+   "nature_action": "Action de formation",
+   "part_distance": "100 % (formation à distance)",
    "document": "Attestation de réalisation",
    "satisfaction": [],
    "resultats_mesures": "",
@@ -961,6 +984,8 @@
     "Mise en situation"
    ],
    "criteres": "70 % de bonnes réponses au QCM final",
+   "reconnaissance": "ATTESTATION",
+   "nature_action": "Action de formation",
    "document": "Attestation de réalisation",
    "satisfaction": [
     "À chaud (fin de formation)",

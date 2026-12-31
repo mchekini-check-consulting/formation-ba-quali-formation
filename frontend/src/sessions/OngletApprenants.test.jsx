@@ -16,7 +16,7 @@ import { resumePlaces } from './regleFiche'
 const inscrit = (id, prenom, nom, autres = {}) => ({
   id, prenom, nom, email: `${prenom.toLowerCase()}@exemple.fr`, statut: '', entreprise: '', poste: '', ...autres,
 })
-const SOPHIE = inscrit(1, 'Sophie', 'Leroy', { statut: 'SALARIE', entreprise: 'Atelier Leroy', poste: 'Gérante' })
+const SOPHIE = inscrit(1, 'Sophie', 'Leroy', { statut: 'SALARIE', entreprise: 'Atelier Leroy', poste: 'Gérante', dossier_opco: 'DOS-2026-14' })
 const CAMILLE = inscrit(2, 'Camille', 'Martin', { statut: 'SALARIE', entreprise: 'Société Durand', poste: 'Cheffe de projet' })
 const THOMAS = inscrit(3, 'Thomas', 'Petit', { statut: 'DEMANDEUR_EMPLOI' })
 const KARIM = { ...inscrit(4, 'Karim', 'Benali', { statut: 'INDEPENDANT' }), nombre_sessions: 0 }
@@ -83,8 +83,9 @@ describe('Onglet Apprenants de la fiche session (SCRUM-179)', () => {
     expect(document.querySelector('.ap-tete .fs-petit-titre').textContent).toBe('Apprenants')
     expect(titre()).toBe('Apprenants · 3 / 8 · 5 places restantes')
     expect(within(screen.getByRole('table')).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Apprenant', 'Actions'])
+    // SCRUM-288 : n° de dossier OPCO en lecture seule, pour un salarié qui en a un
     expect(texteLignes()).toEqual([
-      'SLSophie Leroysophie@exemple.fr',
+      'SLSophie Leroysophie@exemple.frDossier OPCO : DOS-2026-14',
       'CMCamille Martincamille@exemple.fr',
       'TPThomas Petitthomas@exemple.fr',
     ])

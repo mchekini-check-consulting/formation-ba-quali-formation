@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { routes } from '../App'
+import { objList } from '../formations/catalogue'
 import * as service from '../formations/service'
 
 beforeEach(() => service.chargerExemples())
@@ -32,6 +33,29 @@ describe('Fiche détaillée', () => {
     expect(screen.getAllByText('Complet')).toHaveLength(13)
     expect(screen.queryByText('Fiche Qualiopi incomplète')).toBeNull()
     expect(document.querySelector('.dt-total').textContent).toBe('5 séquences · 35 h au total')
+  })
+
+  it('SCRUM-110 : objectifs avec leur lettre et leurs séquences, « À relier » sinon ; séquences avec leurs objectifs', async () => {
+    const f = await service.obtenirFormation(3) // Management niveau 1 : 3 objectifs reliés aux séquences 1, 2 et 3
+    await service.enregistrerFormation({ ...f, values: { ...f.values, objectifs: [...objList(f.values), 'Animer une réunion'] } }, 'validee')
+    await ouvrir(3)
+    const objectifs = blocFiche('Objectifs')
+    expect(Array.from(objectifs.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
+      'AFixer des objectifs SMARTSéquence 1', 'BDéléguer une tâcheSéquence 2', 'CConduire un entretien individuelSéquence 3', 'DAnimer une réunionÀ relier'])
+    const programme = blocFiche('Programme')
+    expect(within(programme).getAllByText(/ · /, { selector: '.obj-tag' }).map((t) => t.textContent)).toEqual([
+      'A · Fixer des objectifs SMART', 'B · Déléguer une tâche', 'C · Conduire un entretien individuel'])
+    expect(within(programme).queryByText('Aucun objectif relié')).toBeNull()
+  })
+
+  it('SCRUM-110 : sans objectif, « À compléter » et « Non renseigné » ; une séquence sans objectif est signalée', async () => {
+    const f = await service.obtenirFormation(3)
+    await service.enregistrerFormation({ ...f, values: { ...f.values, objectifs: [] } }, 'incomplete')
+    await ouvrir(3)
+    const objectifs = blocFiche('Objectifs')
+    expect(within(objectifs).getByText('À compléter')).toBeTruthy()
+    expect(within(objectifs).getByText('Non renseigné')).toBeTruthy()
+    expect(within(blocFiche('Programme')).getAllByText('Aucun objectif relié')).toHaveLength(3)
   })
 
   it('montre le nombre de blocs complétés sur 13 et la liste de ce qui manque (RG40)', async () => {

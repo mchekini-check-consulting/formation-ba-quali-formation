@@ -176,6 +176,8 @@ def _classer(envoi, apprenant, listes):
     immédiat (à venir)."""
     if envoi.a_part:
         return  # créé pour un autre apprenant : le nouveau suit l'envoi d'origine
+    if any(e.type == EnvoiElement.Type.FACTURE for e in envoi.elements.all()):
+        return  # SCRUM-290 : facture envoyée à son client, rien à envoyer au nouvel apprenant
     parti = envoi.statut == Envoi.Statut.ENVOYE
     if not parti and envoi.motif_blocage:
         return  # SCRUM-202 : se débloque tout seul avec ses destinataires

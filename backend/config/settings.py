@@ -208,3 +208,8 @@ ADRESSE_FRONTEND = os.environ.get('ADRESSE_FRONTEND', '').rstrip('/')
 # SCRUM-264, SCRUM-265 : clé qui signe les liens du formateur et les QR codes de l'émargement (backend/.env en local,
 # secret de la plateforme sinon ; jamais dans le code ni dans Git). Absente : les liens et les QR codes sont refusés.
 EMARGEMENT_CLE_LIENS = os.environ.get('EMARGEMENT_CLE_LIENS', '').strip()
+
+# SCRUM-307, SCRUM-315 : service IA, Claude via Amazon Bedrock par défaut, réglé par IA_FOURNISSEUR (bedrock par défaut),
+# BEDROCK_API_KEY, BEDROCK_REGION, BEDROCK_MODELE (obligatoire, profil « eu. ») ; Mistral : IA_MODELE, MISTRAL_* (backend/.env
+# en local, Secret « ia » de la plateforme sinon ; jamais dans le code ni dans Git). Lues à chaque appel par
+# quali_formation/ia/fournisseurs.py (un changement de réglage suffit pour changer de fournisseur), vérifiées au démarrage.

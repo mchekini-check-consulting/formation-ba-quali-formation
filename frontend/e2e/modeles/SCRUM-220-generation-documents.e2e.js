@@ -18,7 +18,7 @@ test.skip('générer les convocations avec le modèle de la formation, télécha
   await creerCompteParApi(page.request)
   await creerFormationBrouillon(page, 'Excel intermédiaire')
   const [formation] = await (await page.request.get('/api/formations/')).json()
-  const formateur = await creer(page.request, '/formateurs/', { prenom: 'Nadia', nom: 'Benali', email: emailUnique('formatrice') })
+  const formateur = await creer(page.request, '/formateurs/', { specialites: 'Formateur certifié', prenom: 'Nadia', nom: 'Benali', email: emailUnique('formatrice') })
   const apprenant = await creer(page.request, '/apprenants/', { prenom: 'Camille', nom: 'Dupont', email: emailUnique('apprenant'), statut: 'INDEPENDANT' })
   await creer(page.request, '/sessions/', {
     formation: formation.id, date_debut: '2027-01-12', date_fin: '2027-01-13', duree_heures: '14', modalite: 'PRESENTIEL',

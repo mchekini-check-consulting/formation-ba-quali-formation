@@ -78,6 +78,7 @@ describe('Vérification de l’adresse e-mail d’une fiche (complément SCRUM-2
     fireEvent.change(screen.getByLabelText(/^Prénom/), { target: { value: 'Marc' } })
     fireEvent.change(screen.getByLabelText(/^Nom/), { target: { value: 'Garnier' } })
     fireEvent.change(screen.getByLabelText(/^E-mail/), { target: { value: 'marc@gmial.co' } })
+    fireEvent.change(screen.getByLabelText(/^Titre ou qualité/), { target: { value: 'Formateur bureautique' } }) // SCRUM-298
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     expect(await screen.findByText(BLOQUE)).toBeTruthy()
     expect(screen.getByLabelText(/^E-mail/).value).toBe('marc@gmial.co')

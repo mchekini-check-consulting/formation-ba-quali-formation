@@ -11,6 +11,7 @@ class TypeModeleTests(SimpleTestCase):
         self.assertEqual([(t.value, t.label) for t in TypeModele], [
             ('PROGRAMME', 'Programme de la formation'),
             ('CGV', 'Conditions générales de vente'),
+            ('REGLEMENT', 'Règlement intérieur'),  # SCRUM-297
             ('CONVENTION', 'Convention de formation'),
             ('CONTRAT', 'Contrat de formation'),
             ('CONVOCATION', 'Convocation'),

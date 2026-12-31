@@ -1,0 +1,75 @@
+/* SCRUM-308 : couleur de l'IA = violet de l'icône Agent IA du menu (même dégradé pour l'icône ✦), fond lavande très
+   clair pour ce qui est proposé ; le vert reste celui des actions (Valider, Enregistrer) */
+:root{--ia:#7C3AED;--ia-fonce:#6D28D9;--ia-texte:#5B21B6;--ia-fond:#FBFAFF;--ia-fond-2:#F5F3FF;--ia-bord:#C4B5FD;
+  --ia-degrade:linear-gradient(135deg,#7C3AED,#EC4899 60%,#F59E0B);--ia-bandeau:linear-gradient(90deg,#FAF5FF,#FDF2F8)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ia:#A78BFA;--ia-fonce:#8B5CF6;--ia-texte:#DDD6FE;
+  --ia-fond:#1E1830;--ia-fond-2:#261E3D;--ia-bord:#5B4A8B;--ia-bandeau:linear-gradient(90deg,#221A35,#2A1A2C)}}
+:root[data-theme="dark"]{--ia:#A78BFA;--ia-fonce:#8B5CF6;--ia-texte:#DDD6FE;--ia-fond:#1E1830;--ia-fond-2:#261E3D;
+  --ia-bord:#5B4A8B;--ia-bandeau:linear-gradient(90deg,#221A35,#2A1A2C)}
+
+.ia-ico{flex:none;width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:var(--ia-degrade);color:#FFFFFF}
+.btn-ia{background:var(--ia);color:#FFFFFF;border-color:var(--ia)}
+.btn-ia:hover{background:var(--ia-fonce);border-color:var(--ia-fonce)}
+.btn-ia-line{background:var(--surface);color:var(--ia-texte);border-color:var(--ia-bord);font-weight:600}
+.btn-ia-line:hover{background:var(--ia-fond-2)}
+
+/* Bandeau « Gagnez du temps avec l'IA » */
+.ia-bandeau{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--ia-bord);border-radius:16px;background:var(--ia-bandeau);color:var(--ia-texte)}
+.ia-bandeau .ia-t{flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ia-bandeau .ia-t b{font-size:calc(15 * var(--px-texte))}
+.ia-bandeau .ia-t span{font-size:calc(14 * var(--px-texte))}
+.ia-bandeau .ia-actions{display:flex;flex-wrap:wrap;gap:10px}
+
+/* Champs et blocs proposés */
+.inp.ia-propose,.ia-propose .inp,.ia-propose .dd-trigger{background:var(--ia-fond-2);border-color:var(--ia-bord)}
+.ia-source{margin-left:8px;font-size:calc(13 * var(--px-texte));font-weight:600;color:var(--ia)}
+.ia-source.repris{color:var(--ok)}
+.tile.ia{border-color:var(--ia-bord);background:var(--ia-fond)}
+.tile.ia .tn small{color:var(--ia)}
+.tile .tn small.ia-a-completer{color:var(--warn)}
+.ia-note{margin:0;padding:10px 12px;border-radius:10px;font-size:calc(14 * var(--px-texte))}
+.ia-note.propose{background:var(--ia-fond-2);color:var(--ia-texte)}
+.ia-note.a-completer{background:var(--warn-soft);border:1px solid var(--warn-line);color:var(--warn)}
+
+/* Fenêtre « Remplir la formation avec l'IA » et attente */
+.ia-fenetre{max-width:560px}
+.ia-fenetre h2{display:flex;align-items:center;gap:8px}
+.ia-choix{display:flex;flex-direction:column;gap:10px}
+.ia-option{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);text-align:left}
+.ia-option.on{border-color:var(--ia);background:var(--ia-fond)}
+.ia-option b{display:block}
+.ia-option small{display:block;color:var(--ink-3);font-size:calc(13.5 * var(--px-texte))}
+.ia-depot{display:flex;align-items:center;gap:10px;width:100%;padding:14px;border:1.5px dashed var(--ia-bord);border-radius:12px;background:var(--ia-fond);color:var(--ia-texte);text-align:left;font-weight:600}
+.ia-depot.survol{background:var(--ia-fond-2)}
+.ia-depot.err{border-color:var(--warn-line);background:var(--warn-soft);color:var(--warn)}
+.ia-depot u{text-underline-offset:3px}
+.ia-err{color:var(--warn);font-size:calc(14 * var(--px-texte));font-weight:600}
+.ia-aide{color:var(--ink-3);font-size:calc(13.5 * var(--px-texte))}
+.ia-etapes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.ia-etapes li{display:flex;align-items:center;gap:10px;color:var(--ink-3)}
+.ia-etapes li.faite{color:var(--ok)}
+.ia-etapes li.en-cours{color:var(--ia-fonce);font-weight:600}
+.ia-rond{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid var(--line-strong)}
+.ia-tourne{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid var(--ia-bord);border-top-color:var(--ia);animation:ia-tourne .8s linear infinite}
+@keyframes ia-tourne{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.ia-tourne{animation:none}}
+
+/* SCRUM-309 : bloc validé (vert, « ✓ Validé » écrit), lien « Proposer une autre version » */
+.tile.ia-valide{border-color:color-mix(in srgb,var(--ok) 45%,var(--surface));background:color-mix(in srgb,var(--ok-soft) 45%,var(--surface))}
+.tile .tn small.ia-valide{color:var(--ok);font-weight:600}
+.ia-lien{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:4px 6px;color:var(--ia);font-weight:600;font-size:calc(14 * var(--px-texte))}
+.ia-lien:hover{text-decoration:underline;text-underline-offset:3px}
+.ia-lien:disabled{opacity:.7;cursor:progress;text-decoration:none}
+.ia-source.modifie{color:var(--ink-3)}
+
+/* SCRUM-310 : séquences proposées par l'IA, bouton « Proposer les séquences avec l'IA », pastille de la carte Programme */
+.seq.ia{border-color:var(--ia-bord);background:var(--ia-fond)}
+.ia-prog{display:flex;align-items:center;gap:10px}
+.ia-ico.petit{width:26px;height:26px;border-radius:8px}
+.seq-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.seq-actions .help{color:var(--ink-3);font-size:calc(13.5 * var(--px-texte))}
+.btn-ia-line:disabled{opacity:.6;cursor:not-allowed}
+.btn-ia-line .ia-tourne{margin-right:6px}
+.pc-pastille{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:1px 9px;border-radius:999px;font-size:calc(12.5 * var(--px-texte));font-weight:600;vertical-align:middle}
+.pc-pastille.ia{background:#FFFFFF;color:var(--ia-fonce)}
+.pc-pastille.ok{background:var(--ok-soft);color:var(--ok)}

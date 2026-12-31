@@ -1,0 +1,54 @@
+{
+  "titre": "12 commentaires de questionnaires de satisfaction",
+  "consignes": "Tu analyses des commentaires de questionnaires de satisfaction d'un organisme de formation (Qualiopi, indicateurs 30 à 32). En français, regroupe-les en 2 à 5 thèmes (nom, nombre de commentaires, ton positif, négatif ou mitigé) et propose 1 à 3 actions d'amélioration concrètes, chacune liée à un thème. N'invente aucun chiffre qui ne vienne pas des commentaires et ne désigne personne.",
+  "contenu": "1. Formation très concrète, les exercices sur nos propres fichiers étaient utiles.\n2. Le jour 2 était trop rapide, je n'ai pas eu le temps de finir les tableaux croisés.\n3. Salle trop petite et il faisait froid le matin.\n4. Formateur à l'écoute, explications claires.\n5. J'aurais aimé recevoir le support avant la formation.\n6. Trop de contenu pour deux jours.\n7. Très bonne ambiance, groupe homogène.\n8. Le vidéoprojecteur ne fonctionnait pas bien.\n9. Exercices bien dosés, je me sens capable de refaire seul.\n10. La partie graphiques était survolée.\n11. Convocation reçue tardivement, deux jours avant.\n12. Je recommande, mais il faudrait une demi-journée de plus.",
+  "schema": {
+    "type": "object",
+    "required": [
+      "themes",
+      "actions"
+    ],
+    "properties": {
+      "themes": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "nom",
+            "nombre",
+            "ton"
+          ],
+          "properties": {
+            "nom": {
+              "type": "string"
+            },
+            "nombre": {
+              "type": "integer"
+            },
+            "ton": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "actions": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "action",
+            "theme"
+          ],
+          "properties": {
+            "action": {
+              "type": "string"
+            },
+            "theme": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

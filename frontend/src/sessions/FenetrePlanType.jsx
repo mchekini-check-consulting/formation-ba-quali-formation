@@ -74,7 +74,7 @@ function LignePlan({ ligne, session, bibliotheque, onChanger, onDate, onErreur }
       </span>
       {ligne.element
         ? <FichierChoisi element={ligne.element} onRetirer={() => onChanger({ element: null })} />
-        : <BoutonFichier session={session} attente={attenteDe(ligne)} nomEnvoi={ligne.nom} bibliotheque={bibliotheque}
+        : <BoutonFichier session={session} attente={attenteDe(ligne)} nomEnvoi={ligne.nom} codePlan={ligne.code} bibliotheque={bibliotheque}
                          onChoisi={(element) => onChanger({ element })} onErreur={onErreur} />}
       <span className={`fe-mode fe-mode-${ligne.mode.toLowerCase()}`}>{libelleMode(ligne.mode)}</span>
     </li>

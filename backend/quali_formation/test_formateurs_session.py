@@ -39,7 +39,7 @@ class FormateursSessionTests(TestCase):
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(reponse.json(), {'formateurs': [
             {'id': self.nadia.pk, 'prenom': 'Nadia', 'nom': 'Haddad', 'email': 'nadia@exemple.fr', 'entreprise': '',
-             'statut': 'SALARIE'},
+             'statut': 'SALARIE', 'specialites': ''},  # SCRUM-298 : avec le titre ou la qualité
         ]})
 
     def test_ajout_sans_limite_et_deja_affecte_ignore(self):

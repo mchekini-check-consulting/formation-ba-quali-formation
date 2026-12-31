@@ -3,6 +3,7 @@ d'acceptation (CA1 à CA10), puis les périodes (RG02, RG05), l'arrondi (RG19), 
 (RG23, RG24) et GET /tableau-de-bord/indicateurs (401, 400). Aujourd'hui : mardi 15/12/2026, 14 h 00 (Paris)."""
 
 from datetime import date, datetime, time
+from decimal import Decimal
 from unittest import mock
 
 from django.test import Client, TestCase
@@ -11,8 +12,11 @@ from django.utils import timezone
 from quali_formation.envois import PARIS
 from quali_formation.models import (
     Apprenant,
+    Avoir,
+    Facture,
     FeuilleEmargement,
     Formation,
+    Paiement,
     Session,
     SignatureApprenant,
 )
@@ -235,3 +239,72 @@ class ApiTests(TableauDeBordBase):
         client = Client()
         connecter(client, email='nouveau@centre.fr', centre=False)
         self.assertEqual(client.get('/tableau-de-bord/indicateurs').status_code, 403)
+
+
+class ChiffreAffairesTests(TableauDeBordBase):
+    """SCRUM-300 : chiffre d'affaires HT (factures envoyées moins avoirs de la période), encaissé, graphique."""
+
+    def setUp(self):
+        super().setUp()
+        self.session_ca = self.session(date(2026, 12, 7), date(2026, 12, 8))
+        self.rang = 0
+
+    def facture(self, montant, envoi=date(2026, 12, 10), statut='ENVOYEE', compte=None):
+        self.rang += 1
+        compte = compte or self.compte
+        session = self.session_ca if compte == self.compte else self.session(
+            date(2026, 12, 7), date(2026, 12, 8), formation=self.creer_formation(compte, f'AUT-{self.rang}'))
+        return Facture.objects.create(
+            organisme_id=compte.organisme_id, session=session, type_client='ENTREPRISE', client_nom='Durand',
+            numero='' if statut == 'CREEE' else f'FAC-2026-{self.rang:04d}', statut=statut,
+            date_envoi=None if statut == 'CREEE' else envoi, total_ht=Decimal(montant), total_ttc=Decimal(montant) * Decimal('1.2'))
+
+    def carte(self, periode='mois'):
+        return self.indicateurs(periode)['chiffre_affaires']
+
+    def test_facture_envoyee_comptee_brouillon_non(self):
+        self.facture('1050.50')
+        self.facture('800', statut='CREEE')
+        self.assertEqual(self.carte(), {'valeur': 1051, 'precedente': None, 'provisoire': True, 'aucune_donnee': False,
+                                        'encaisse': '0.00'})
+
+    def test_avoir_deduit_dans_sa_periode(self):
+        annulee = self.facture('1000', envoi=date(2026, 11, 20), statut='ANNULEE')
+        Avoir.objects.create(organisme_id=self.compte.organisme_id, facture=annulee, numero='AV-2026-0001', date=date(2026, 12, 2),
+                             motif='ERREUR', total_ht=Decimal(1000), total_tva=Decimal(200), total_ttc=Decimal(1200))
+        self.facture('3000')
+        carte = self.carte()
+        self.assertEqual((carte['valeur'], carte['precedente']), (2000, 1000))  # facture annulée comptée en novembre
+
+    def test_facture_du_mois_precedent_dans_precedente(self):
+        self.facture('500', envoi=date(2026, 11, 30))
+        carte = self.carte()
+        self.assertEqual((carte['valeur'], carte['precedente'], carte['aucune_donnee']), (None, 500, True))
+        self.assertEqual(self.carte('dernier')['valeur'], 500)
+
+    def test_encaisse_paiements_de_la_periode(self):
+        facture = self.facture('1000', envoi=date(2026, 11, 2))
+        Paiement.objects.create(facture=facture, montant=Decimal('600.40'), date=date(2026, 12, 3), moyen='VIREMENT')
+        Paiement.objects.create(facture=facture, montant=Decimal(100), date=date(2026, 11, 28), moyen='VIREMENT')
+        self.assertEqual(self.carte()['encaisse'], '600.40')
+
+    def test_aucune_facture_et_autre_organisme_jamais_compte(self):
+        autre = connecter(Client(), email='autre@centre.fr')
+        self.facture('9000', compte=autre)
+        self.assertEqual(self.carte(), {'valeur': None, 'precedente': None, 'provisoire': True, 'aucune_donnee': True,
+                                        'encaisse': '0.00'})
+        self.assertEqual(tableau_de_bord_service.indicateurs(autre, 'mois', maintenant=MAINTENANT)['chiffre_affaires']['valeur'], 9000)
+
+    def test_graphique_six_mois_realise_et_prevu(self):
+        self.facture('1200', envoi=date(2026, 7, 4))
+        self.facture('300', envoi=date(2026, 12, 1))
+        self.facture('700', statut='CREEE')
+        mois = tableau_de_bord_service.graphique_chiffre_affaires(self.compte, date(2026, 12, 15))
+        self.assertEqual([(m['mois'], m['libelle'], m['realise'], m['prevu']) for m in mois], [
+            ('2026-07', 'Juil.', 1200, 0), ('2026-08', 'Août', 0, 0), ('2026-09', 'Sept.', 0, 0), ('2026-10', 'Oct.', 0, 0),
+            ('2026-11', 'Nov.', 0, 0), ('2026-12', 'Déc.', 300, 700)])
+
+    @mock.patch('quali_formation.tableau_de_bord.heure_actuelle', return_value=MAINTENANT)
+    def test_get_graphique(self, _heure):
+        self.assertEqual(len(self.client.get('/tableau-de-bord/graphique-chiffre-affaires').json()), 6)
+        self.assertEqual(Client().get('/tableau-de-bord/graphique-chiffre-affaires').status_code, 401)

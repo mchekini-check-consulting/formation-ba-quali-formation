@@ -97,8 +97,8 @@ export function CarteEmails() {
   })
 
   return (
-    <section className="card par-carte" aria-labelledby="par-emails">
-      <h2 id="par-emails">E-mails</h2>
+    // SCRUM-303 : titre porté par la rubrique « E-mails » de la page Paramètres
+    <section className="card par-carte">
       {erreur && <p className="par-erreur" role="alert">{erreur}</p>}
       {saisie && (
         <form className="par-emails" onSubmit={(e) => { void enregistrer(e) }} noValidate>

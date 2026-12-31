@@ -1,0 +1,173 @@
+/* SCRUM-287 : onglet « Facturation » de la fiche session (prototype : .hkpis, .hk, .hrow) ; tailles du logiciel */
+.fa-onglet{display:flex;flex-direction:column;gap:16px;min-width:0}
+.fa-tete{display:flex;align-items:center;gap:12px}
+.fa-tete h2{margin:0;font-size:calc(18 * var(--px-texte));font-weight:700;color:var(--ink)}
+.fa-tete .btn{margin-left:auto}
+/* Trois cartes côte à côte : un bouton chacune, la carte du filtre est entourée */
+.fa-cartes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.fa-carte{display:flex;align-items:center;gap:14px;padding:16px 18px;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.fa-carte:hover{border-color:#94A3B8}
+.fa-carte.on{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand) inset}
+.fa-carte:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.fa-carte-ic{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:10px}
+.fa-carte-a-facturer .fa-carte-ic{background:#FDF6E7;color:#B7791F}
+.fa-carte-en-attente .fa-carte-ic{background:#EEF6F8;color:#0E4A5C}
+.fa-carte-encaisse .fa-carte-ic{background:#ECFDF3;color:#15803D}
+.fa-carte-texte{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fa-carte-titre{font-size:calc(14 * var(--px-texte));color:var(--ink-3)}
+.fa-unite{margin-left:4px;padding:1px 6px;border-radius:6px;background:#F1F5F9;color:#475569;font-size:calc(12 * var(--px-texte));font-weight:700}
+.fa-carte-montant{font-size:calc(22 * var(--px-texte));font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.fa-carte-retard{font-size:calc(13 * var(--px-texte));font-weight:600;color:#B91C1C}
+.fa-carte-detail{font-size:calc(13 * var(--px-texte));color:var(--ink-3)}
+/* Liste des factures (lignes comme l'onglet Suivi des envois) */
+.fa-liste{padding:0;overflow:visible}  /* SCRUM-290 : le menu ⋯ dépasse du cadre */
+.fa-filtre{margin:0;padding:12px 18px;border-bottom:1px solid #F1F5F9;font-size:calc(14 * var(--px-texte));color:var(--ink-3)}
+.fa-tout{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--brand);cursor:pointer}
+.fa-tout:hover{text-decoration:underline}
+.fa-aucune{margin:0;padding:30px 18px;text-align:center;color:#94A3B8}
+.fa-table{width:100%;border-collapse:collapse;font-size:calc(14 * var(--px-texte))}
+.fa-table th{padding:10px 18px;text-align:left;font-size:calc(12 * var(--px-texte));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#64748B;border-bottom:1px solid #F1F5F9}
+.fa-table td{padding:12px 18px;border-top:1px solid #F1F5F9;vertical-align:middle}
+.fa-ligne:hover td{background:#F8FAFC}
+.fa-client{display:flex;align-items:center;gap:12px}
+.fa-client b{display:block;font-weight:600;color:var(--ink)}
+.fa-client small,.fa-statut small{display:block;margin-top:2px;font-size:calc(13 * var(--px-texte));color:#94A3B8}
+.fa-initiales{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:#F1F5F9;color:#475569;font-size:calc(12 * var(--px-texte));font-weight:700}
+.fa-table .fa-montant{text-align:right;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+.fa-statut b{font-weight:600}
+.fa-statut-creee b{color:#475569}
+.fa-statut-envoyee b{color:#0E4A5C}
+.fa-statut-en_retard b{color:#B91C1C}
+.fa-statut-payee_partie b{color:#1D4ED8}
+.fa-statut-payee b{color:#15803D}
+.fa-table .fa-actions{text-align:right;white-space:nowrap}
+.fa-actions .btn{vertical-align:middle}
+/* Boutons d'action : même largeur, couleur selon l'étape */
+.fa-action{min-width:130px;justify-content:center;border:1px solid transparent;font-weight:600}
+.fa-action-ardoise{background:#F1F5F9;color:#334155;border-color:#E2E8F0}
+.fa-action-petrole{background:#EEF6F8;color:#0E4A5C;border-color:#D6E6EC}
+.fa-action-rouge{background:#FEF2F2;color:#B91C1C;border-color:#FECACA}
+.fa-action-vert{background:#ECFDF3;color:#15803D;border-color:#BBF7D0}
+.fa-plus{margin-left:8px;min-width:36px;padding:0 10px}
+.fa-actions .btn:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+@media (max-width:900px){.fa-cartes{grid-template-columns:1fr}}
+/* SCRUM-288 : fenêtre « Nouvelle facture » (fenêtres et champs du logiciel ; messages orange) */
+.fa-fenetre{max-width:760px}
+.fa-corps{display:flex;flex-direction:column;gap:14px}
+.fa-colonnes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.fa-champ{display:flex;flex-direction:column;gap:6px;min-width:0}
+.fa-champ label,.fa-libelle{font-size:calc(14 * var(--px-texte));font-weight:600;color:var(--ink-2)}
+.fa-libelle small{font-weight:400;color:#94A3B8}
+.fa-champ input[readonly]{background:var(--surface-2);color:var(--ink-3)}
+.fa-aide{font-size:calc(13 * var(--px-texte));color:var(--ink-3)}
+.fa-avert,.fa-fenetre .fa-avert{margin:0;font-size:calc(13 * var(--px-texte));font-weight:600;color:var(--alerte)}
+.inp.fa-err{border:2px solid #F59E0B;background:#FFFBEB}
+.fa-suffixe{display:flex;align-items:center;gap:6px}
+.fa-suffixe .inp{flex:1}
+.fa-suffixe>span{color:var(--ink-3);font-weight:600}
+.fa-adresse{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.8fr) minmax(0,1.2fr);gap:8px}
+.fa-salaries{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:12px}
+.fa-salarie{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-top:1px solid var(--line)}
+.fa-salarie:first-child{border-top:0}
+.fa-salarie.off .fa-salarie-nom b{color:#94A3B8}
+.fa-salarie .fa-avert{margin-left:28px}
+.fa-salarie-ligne{display:grid;grid-template-columns:18px minmax(0,1fr) minmax(0,170px) 120px;align-items:center;gap:10px}
+.fa-salarie-ligne input[type="checkbox"]{width:16px;height:16px;accent-color:var(--brand)}
+.fa-salarie-nom{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fa-heures{display:flex;align-items:center;gap:6px}
+.fa-heures .inp{width:72px}
+.fa-heures small,.fa-dossier small{font-size:calc(13 * var(--px-texte));color:var(--ink-3)}
+.fa-dossier{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fa-dossier span{font-weight:600;overflow-wrap:anywhere}
+.fa-montant-ligne .inp{text-align:right}
+.fa-total{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:10px;background:var(--surface-2)}
+.fa-total small{color:var(--ink-3)}
+.fa-total-nombre{display:block}
+.fa-total b{font-size:calc(17 * var(--px-texte));color:var(--brand-text)}
+.fa-auto,.fa-fenetre .fa-auto{margin:0;padding:10px 14px;border-radius:10px;background:#F0FDF4;color:#166534;font-size:calc(14 * var(--px-texte))}
+.fa-lien{align-self:flex-start;border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--brand);text-decoration:underline;cursor:pointer}
+@media (max-width:640px){.fa-colonnes,.fa-adresse{grid-template-columns:1fr}.fa-salarie-ligne{grid-template-columns:18px minmax(0,1fr)}}
+/* SCRUM-289 : fenêtre d'une facture : en-tête (titre, pastille, ×), aperçu du document sur fond gris, pied */
+.fa-fenetre-facture{max-width:900px}
+.fa-facture-tete{display:flex;align-items:center;gap:12px}
+.fa-facture-tete h2{margin:0}
+.fa-etat-facture{padding:3px 10px;border-radius:999px;font-size:calc(13 * var(--px-texte));font-weight:600}
+.fa-etat-facture-ardoise{background:#F1F5F9;color:#334155}
+.fa-etat-facture-petrole{background:#EEF6F8;color:#0E4A5C}
+.fa-etat-facture-rouge{background:#FEF2F2;color:#B91C1C}
+.fa-etat-facture-vert{background:#ECFDF3;color:#15803D}
+.fa-fermer{margin-left:auto;display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:8px;background:none;color:var(--ink-3);cursor:pointer}
+.fa-fermer:hover{background:var(--surface-2)}
+.fa-fermer:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.fa-document-zone{display:flex;justify-content:center;padding:18px;border-radius:12px;background:#E9EDF1}
+.fa-document{width:100%;max-width:794px;height:min(70vh,1123px);border:0;background:#FFFFFF;box-shadow:0 6px 18px rgba(15,23,42,.12)}
+/* SCRUM-290 : bandeau « émargement pas clôturé », menu ⋯, fenêtre d'envoi */
+.fa-bandeau{display:flex;gap:8px;margin:0;padding:10px 14px;border:1px solid #FED7AA;border-radius:12px;background:#FFF7ED;color:#9A3412;font-size:calc(14 * var(--px-texte))}
+.fa-autres{position:relative;display:inline-block}
+.fa-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:5;min-width:210px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 12px 30px rgba(15,23,42,.15);text-align:left}
+.fa-menu button{display:block;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.fa-menu button:hover,.fa-menu button:focus-visible{background:var(--surface-2)}
+.fa-message{height:auto;min-height:140px;padding:8px 12px;line-height:1.5;resize:vertical}
+.fa-pieces{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0;min-width:0}
+.fa-pieces legend{margin-bottom:6px;padding:0;font-size:calc(14 * var(--px-texte));font-weight:600;color:var(--ink-2)}
+.fa-piece{display:flex;align-items:center;gap:8px;font-size:calc(14 * var(--px-texte));color:var(--ink)}
+.fa-piece input{width:16px;height:16px;accent-color:var(--brand)}
+.fa-piece small{color:var(--ink-3)}
+.fa-blocage{padding:10px 14px;border-radius:10px;background:#FFF7ED}
+/* SCRUM-292 : fenêtre « Enregistrer un paiement », « Paiements reçus », pied de la fenêtre de la facture */
+.fa-fenetre-paiement{max-width:620px}
+.fa-reste{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.fa-reste b{font-size:calc(20 * var(--px-texte))}
+.fa-facultatif{font-weight:400;color:#94A3B8}
+.fa-message-paiement,.fa-fenetre .fa-message-paiement{margin:0;padding:10px 14px;border-radius:10px;font-size:calc(14 * var(--px-texte))}
+.fa-message-ok{background:#F0FDF4;color:#166534}
+.fa-message-info{background:#EFF6FF;color:#1D4ED8}
+.fa-message-alerte{background:#FFF7ED;color:#9A3412}
+.fa-paiements h3{margin:0 0 6px;font-size:calc(14 * var(--px-texte));font-weight:600;color:var(--ink-2)}
+.fa-paiements ul{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.fa-paiements li{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-top:1px solid var(--line);font-size:calc(14 * var(--px-texte))}
+.fa-paiements li:first-child{border-top:0}
+.fa-paiements small{color:#94A3B8}
+.fa-paiements-reste{background:var(--surface-2)}
+.fa-reste-du{color:#B7791F}
+.fa-solde{color:#16A34A}
+.fa-pied{justify-content:flex-start}
+.fa-pied-espace{flex:1}
+/* SCRUM-293 : actions qui annulent ou suppriment (texte rouge, libellé explicite) ; fenêtre de l'avoir */
+.fa-menu button.fa-danger,.fa-pied .fa-danger{color:#B91C1C}
+.fa-fenetre-avoir{max-width:560px}
+.fa-insecable{white-space:nowrap}
+/* SCRUM-301 : « Qui paie ? », montant pris en charge par l'OPCO et partage, fenêtre de dépôt sur le portail */
+.fa-qui{margin:0;padding:0;border:0;min-width:0}
+.fa-qui-choix{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fa-qui-option{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.fa-qui-option.on{border-color:var(--brand);background:#F0FDF4}
+.fa-qui-option input{margin-top:3px;accent-color:var(--brand)}
+.fa-qui-option span{display:flex;flex-direction:column;gap:2px}
+.fa-qui-option small{color:var(--ink-3)}
+.fa-qui-option:has(input:focus-visible){outline:3px solid var(--brand);outline-offset:2px}
+.fa-pec-ligne{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:12px;align-items:center}
+.fa-partage,.fa-fenetre .fa-partage{margin:0;padding:10px 14px;border-radius:10px;background:#F0FDF4;color:#166534;font-size:calc(14 * var(--px-texte))}
+.fa-fenetre .fa-partage p{margin:0 0 6px;color:#166534}
+.fa-fenetre-depot{max-width:640px}
+.fa-info-depot,.fa-fenetre .fa-info-depot{display:flex;gap:8px;margin:0;padding:10px 14px;border-radius:10px;background:#EFF6FF;color:#1D4ED8;font-size:calc(14 * var(--px-texte))}
+.fa-depot-pieces{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:10px}
+.fa-depot-pieces li{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-top:1px solid var(--line);font-size:calc(14 * var(--px-texte))}
+.fa-depot-pieces li:first-child{border-top:0}
+.fa-portail{align-self:flex-start;text-decoration:none}
+@media (max-width:640px){.fa-qui-choix,.fa-pec-ligne{grid-template-columns:1fr}}
+/* SCRUM-291 : trois financements côte à côte ; deux champs empilés (structure France Travail et SIRET) */
+.fa-financements{grid-template-columns:repeat(3,1fr)}
+.fa-champ-pile{display:flex;flex-direction:column;gap:10px;min-width:0}
+@media (max-width:640px){.fa-financements{grid-template-columns:1fr}}
+/* SCRUM-302 : fenêtre « Exporter pour le comptable » : sous-titre, périmètre, raccourcis, contenu de l'export */
+.fa-fenetre-export{max-width:620px}
+.fa-export-sous-titre,.fa-fenetre .fa-export-sous-titre{margin:0;color:var(--ink-3)}
+.fa-perimetre,.fa-fenetre .fa-perimetre{align-self:flex-start;margin:0;padding:4px 12px;border-radius:999px;background:var(--surface-2);font-size:calc(14 * var(--px-texte))}
+.fa-raccourcis{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.fa-raccourcis .btn.on{border-color:var(--brand);background:#F0FDF4;color:var(--brand-text)}
+.fa-contenu-export{padding:10px 14px;border-radius:10px;background:var(--surface-2);font-size:calc(14 * var(--px-texte))}
+.fa-contenu-export p,.fa-fenetre .fa-contenu-export p{margin:0 0 4px;color:var(--ink-2)}
+.fa-contenu-export p:last-child{margin:0}
+.fa-tete .fa-exporter{margin-left:auto}
+.fa-tete .fa-exporter+.btn{margin-left:0}

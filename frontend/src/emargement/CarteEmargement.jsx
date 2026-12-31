@@ -85,11 +85,8 @@ export function CarteEmargement() {
     }
   }
   return (
-    <section className="card par-carte" aria-labelledby="em-parametres-titre">
-      <div className="par-carte-tete">
-        <h2 id="em-parametres-titre">Émargement</h2>
-        <p className="par-hint">Ces réglages valent pour toutes les sessions. La clôture automatique (30 minutes après la fin) et le QR code (5 secondes) ne se règlent pas.</p>
-      </div>
+    // SCRUM-303 : titre et phrase portés par la rubrique « Émargement » de la page Paramètres
+    <section className="card par-carte">
       {valeurs && (
         <>
           <div className="par-sec">

@@ -244,7 +244,7 @@ describe('Paramètres › Émargement (SCRUM-263, RG-E34)', () => {
 
   it('la phrase, puis Présence, Horaires par défaut et Entreprises clientes, chacune avec son petit titre', async () => {
     simulerBackend()
-    afficher('/parametres')
+    afficher('/parametres/emargement')
     const carte = await carteChargee()
     expect(within(carte).getByText(/^Ces réglages valent pour toutes les sessions\. La clôture automatique/)).toBeTruthy()
     expect(within(carte).getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
@@ -269,7 +269,7 @@ describe('Paramètres › Émargement (SCRUM-263, RG-E34)', () => {
 
   it('les changements ne sont plus enregistrés aussitôt : « Enregistrer » envoie tous les réglages et confirme', async () => {
     const fetchMock = simulerBackend()
-    afficher('/parametres')
+    afficher('/parametres/emargement')
     const carte = await carteChargee()
     fireEvent.change(within(carte).getByLabelText('Retard à partir de'), { target: { value: '30' } })
     fireEvent.click(within(carte).getByRole('switch'))
@@ -284,7 +284,7 @@ describe('Paramètres › Émargement (SCRUM-263, RG-E34)', () => {
 
   it('« Rétablir les réglages d’origine » remet les valeurs d’origine dans l’écran, sans rien enregistrer', async () => {
     const fetchMock = simulerBackend()
-    afficher('/parametres')
+    afficher('/parametres/emargement')
     const carte = await carteChargee()
     fireEvent.change(within(carte).getByLabelText('Retard à partir de'), { target: { value: '5' } })
     fireEvent.change(within(carte).getByLabelText('Rappel automatique'), { target: { value: '0' } })
@@ -303,7 +303,7 @@ describe('Paramètres › Émargement (SCRUM-263, RG-E34)', () => {
 
   it('refus du serveur (fin avant le début) : message dans la carte', async () => {
     simulerBackend({ parametres: () => ok({ code: 'HORAIRES_INVALIDES', detail: 'L’heure de fin doit être après l’heure de début.' }, 400) })
-    afficher('/parametres')
+    afficher('/parametres/emargement')
     const carte = await carteChargee()
     fireEvent.change(within(carte).getByLabelText('Matin : fin'), { target: { value: '08:00' } })
     fireEvent.click(within(carte).getByRole('button', { name: 'Enregistrer' }))
@@ -313,7 +313,7 @@ describe('Paramètres › Émargement (SCRUM-263, RG-E34)', () => {
 
   it('l’interrupteur se règle au clavier (case à cocher) ; contours visibles ; listes de 32 px', async () => {
     simulerBackend()
-    afficher('/parametres')
+    afficher('/parametres/emargement')
     const carte = await carteChargee()
     const interrupteur = within(carte).getByRole('switch')
     interrupteur.focus()

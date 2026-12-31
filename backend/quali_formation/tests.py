@@ -21,13 +21,15 @@ ANNEE = timezone.localdate().year
 # Réponses qui rendent les 12 blocs (hors programme) complets
 VALEURS_COMPLETES = {
     'public': ['Managers'], 'besoin': 'Animer une équipe', 'prerequis': 'Aucun',
-    'objectifs': 'Fixer des objectifs ; déléguer',
+    'objectifs': 'Fixer des objectifs',  # SCRUM-110 : relié à la séquence SEQUENCE (sinon Incomplète)
     'methodes': ['Exposés'], 'materiel': ['Salle équipée'], 'supports': ['Support de cours'],
     'formateurs': ['Thomas Martin'], 'assistance_dist': 'support@centre.fr',
     'acces': ['Formulaire'], 'delai': '15 jours', 'lieu': 'Lyon', 'contact': 'Camille',
     'tarif': '1 200', 'unite': 'Par apprenant', 'taxe': 'HT', 'financements': ['OPCO'],
     'ref_handicap': 'Yanis Morel', 'amenagements': ['Rythme aménagé'], 'locaux': 'PMR',
     'positionnement': ['Test de niveau'], 'eval_pendant': ['Quiz'], 'evaluation': ['QCM'], 'criteres': '70 %',
+    # SCRUM-296 : bloc « Reconnaissance et document remis » (part à distance demandée hors Présentiel)
+    'reconnaissance': 'ATTESTATION', 'nature_action': 'Action de formation', 'part_distance': '3 h sur 7 h',
     'document': 'Attestation de réalisation', 'satisfaction': ['À chaud (fin de formation)'],
     'resultats_plan': 'Questionnaire à chaud',
 }

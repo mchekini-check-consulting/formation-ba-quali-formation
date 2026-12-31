@@ -8,6 +8,7 @@ import { aujourdhuiParis, sessionsOnglet } from '../sessions/listeSessions'
 import { listerSessions } from '../sessions/serviceApi'
 import BarreHaut from './BarreHaut'
 import { EmplacementEnTete } from './emplacementEnTete'
+import { EVENEMENT_COMPTEUR, lireAgentIa } from '../agentIa/serviceAgentIa'
 import Icone from './Icone'
 import { ToastProvider } from './Toast'
 import { SECTIONS_MENU } from '../pages/fonctionnalites'
@@ -23,14 +24,17 @@ function garderMenuReduit(reduit) {
 
 // Compteurs du menu : nombre de formations (hors archivées, comme « Toutes ») et de sessions en cours ; une liste qui
 // ne se charge pas : pas de compteur
-async function lireCompteurs() {
-  const [formations, sessions] = await Promise.allSettled([listerFormations(), listerSessions()])
+async function lireCompteurs(gestionnaire) {
+  const [formations, sessions, agentIa] = await Promise.allSettled([listerFormations(), listerSessions(),
+    gestionnaire ? lireAgentIa() : Promise.resolve(null)])
   const liste = (r) => (r.status === 'fulfilled' && Array.isArray(r.value) ? r.value : null)
   const f = liste(formations)
   const s = liste(sessions)
   return {
     formations: f ? f.filter((x) => life(x) !== 'archivee').length : null,
     sessions: s ? sessionsOnglet(s, 'en-cours', aujourdhuiParis()).length : null,
+    // SCRUM-313 : questionnaires prêts à analyser et actions à décider
+    agentIa: agentIa.status === 'fulfilled' ? agentIa.value?.compteur ?? null : null,
   }
 }
 
@@ -39,14 +43,16 @@ function Compteur({ type, compteurs }) {
   const n = compteurs?.[type]
   if (!n) return null
   if (type === 'sessions') return <span className="nav-compteur nav-compteur-encours" aria-hidden="true">{n} en cours</span>
+  if (type === 'agentIa') return <span className="nav-compteur nav-compteur-ia" aria-hidden="true">{n}</span>
   return <span className="nav-compteur" aria-hidden="true">{n}</span>
 }
 
 // Entrée du menu : lien vers sa page, mis en évidence sur la page en cours (CA3) ; « Bientôt » : grisée, non cliquable
 // (CA2). Carré de l'icône teinté de la couleur de la section ; nom en bulle au survol quand le menu est réduit
-function EntreeMenu({ entree, compteurs, onClick }) {
+function EntreeMenu({ entree, compteurs, gestionnaire, onClick }) {
   const icone = <span className="nav-ico" aria-hidden="true"><Icone nom={entree.icone} taille={16} /></span>
-  if (entree.bientot) {
+  // SCRUM-313 (RG9) : l'Agent IA reste « Bientôt » pour un compte qui n'est pas gestionnaire
+  if (entree.bientot || (entree.gestionnaire && !gestionnaire)) {
     return (
       <span className={`nav-a nav-bientot${entree.ia ? ' nav-ia' : ''}`} aria-disabled="true" data-bulle={entree.titre}>
         {icone}<span className="nav-libelle">{entree.titre}</span><span className="nav-badge">Bientôt</span>
@@ -54,7 +60,7 @@ function EntreeMenu({ entree, compteurs, onClick }) {
     )
   }
   return (
-    <NavLink to={entree.lien} end={entree.code === 'tableau-de-bord'} onClick={onClick} data-bulle={entree.titre}>
+    <NavLink to={entree.lien} end={entree.code === 'tableau-de-bord'} onClick={onClick} data-bulle={entree.titre} className={entree.ia ? 'nav-ia' : undefined}>
       {icone}<span className="nav-libelle">{entree.titre}</span>
       {entree.compteur && <Compteur type={entree.compteur} compteurs={compteurs} />}
     </NavLink>
@@ -89,12 +95,19 @@ function Layout() {
 
   // Compteurs du menu, relus à chaque changement de page (une formation ou une session a pu être créée)
   const connecte = Boolean(compte?.organisme)
+  const gestionnaire = compte?.role === 'GESTIONNAIRE'
   useEffect(() => {
     if (!connecte) return undefined
     let actif = true
-    lireCompteurs().then((c) => { if (actif) setCompteurs(c) }).catch(() => { /* pas de compteur */ })
+    lireCompteurs(gestionnaire).then((c) => { if (actif) setCompteurs(c) }).catch(() => { /* pas de compteur */ })
     return () => { actif = false }
-  }, [connecte, pathname])
+  }, [connecte, gestionnaire, pathname])
+  // SCRUM-314 : la page Agent IA annonce son compteur après chaque décision (sans recharger la page)
+  useEffect(() => {
+    const maj = (e) => setCompteurs((c) => ({ ...c, agentIa: e.detail }))
+    window.addEventListener(EVENEMENT_COMPTEUR, maj)
+    return () => window.removeEventListener(EVENEMENT_COMPTEUR, maj)
+  }, [])
 
   // Menu dépliable sur téléphone : un clic en dehors le referme
   useEffect(() => {
@@ -134,7 +147,7 @@ function Layout() {
             {SECTIONS_MENU.map((section) => (
               <div className="nav-section" key={section.entrees[0].code} style={{ '--c': section.couleur, '--c-fond': section.fond, '--c-encre': section.encre, '--c-pastille': section.pastille }}>
                 {section.titre && <p className="nav-titre"><i aria-hidden="true" />{section.titre}</p>}
-                {section.entrees.map((e) => <EntreeMenu entree={e} compteurs={compteurs} onClick={fermerMenu} key={e.code} />)}
+                {section.entrees.map((e) => <EntreeMenu entree={e} compteurs={compteurs} gestionnaire={gestionnaire} onClick={fermerMenu} key={e.code} />)}
               </div>
             ))}
           </nav>

@@ -64,7 +64,7 @@ function Documents({ envoi, incomplet, reponses, session, onOuvrir, onDestinatai
     return (
       <span className="te-noms">
         <span className="te-nom">{envoi.nom_plan}</span>
-        <BoutonFichier session={session} attente={attenteDe(envoi)} nomEnvoi={envoi.nom_plan} onErreur={onMessage} onChoisi={onChoisi}
+        <BoutonFichier session={session} attente={attenteDe(envoi)} nomEnvoi={envoi.nom_plan} codePlan={envoi.code_plan} onErreur={onMessage} onChoisi={onChoisi}
                        classe="te-ajouter" />
       </span>
     )

@@ -5,6 +5,8 @@ import Icone from '../components/Icone'
 import Modal from '../components/Modal'
 import { ConfirmerSuppressionBrouillon } from '../sessions/BrouillonSession'
 import { ETAPES_SESSION, messageBrouillon } from '../sessions/regleBrouillon'
+import { PastilleTitre } from '../formateurs/FenetreTitreFormateur'
+import { sansTitre } from '../formateurs/formateurs'
 import {
   creerSession, dateFr, enregistrerBrouillon, initiales, listerApprenants, listerFormateurs, listerFormations, rouvrirBrouillon,
 } from '../sessions/serviceApi'
@@ -39,9 +41,9 @@ function Champ({ id, label, erreur, children }) {
 const selectionnes = (n) => (n > 1 ? `${n} sélectionnés` : `${n} sélectionné`)
 
 // Liste à cocher des formateurs ou des apprenants : recherche (nom, entreprise, e-mail), personnes cochées en tête.
-// detail(p) : 2e ligne de chaque personne
+// detail(p) : 2e ligne de chaque personne ; marque(p) : repère après le nom (SCRUM-298 : « Titre à compléter »)
 // Reprise par le panneau « Ajouter des apprenants » de la fiche session (SCRUM-179)
-export function ListePersonnes({ titre, placeholder, personnes, choisis, onBasculer, detail }) {
+export function ListePersonnes({ titre, placeholder, personnes, choisis, onBasculer, detail, marque = () => null }) {
   const [recherche, setRecherche] = useState('')
   const affichees = filtrerPersonnes(personnes, recherche, choisis)
   return (
@@ -64,6 +66,7 @@ export function ListePersonnes({ titre, placeholder, personnes, choisis, onBascu
             <label>
               <span className={`ns-avatar ns-av${p.id % 5}`} aria-hidden="true">{initiales(p)}</span>
               <span className="ns-nom"><b>{p.prenom} {p.nom}</b><span>{detail(p)}</span></span>
+              {marque(p)}
               <input type="checkbox" checked={choisis.includes(p.id)} onChange={() => onBasculer(p.id)} />
             </label>
           </li>
@@ -258,7 +261,8 @@ function NouvelleSession() {
           <>
             <h3>Formateur(s) <span className="req">*</span></h3>
             <ListePersonnes titre="Formateurs" placeholder="Rechercher un formateur" personnes={listes.formateurs} choisis={formateurs}
-              onBasculer={basculer(formateurs, setFormateurs)} detail={(p) => p.email} />
+              onBasculer={basculer(formateurs, setFormateurs)} detail={(p) => p.email}
+              marque={(p) => sansTitre(p) && <PastilleTitre />} />
           </>
         )}
 

@@ -16,7 +16,8 @@ vi.mock('./OngletFormateurs', async (importOriginal) => {
 // SCRUM-180 « Gérer les formateurs de la session » : GET /sessions/5/, GET / POST /sessions/5/formateurs/,
 // DELETE /sessions/5/formateurs/<id>/ et GET /formateurs/ simulés, compte connecté
 const formateur = (id, prenom, nom, autres = {}) => ({
-  id, prenom, nom, email: `${prenom.toLowerCase()}@exemple.fr`, entreprise: '', statut: '', nombre_sessions: 0, ...autres,
+  id, prenom, nom, email: `${prenom.toLowerCase()}@exemple.fr`, entreprise: '', statut: '', nombre_sessions: 0,
+  specialites: 'Formatrice bureautique', ...autres, // SCRUM-298 : titre renseigné
 })
 const NADIA = formateur(1, 'Nadia', 'Haddad', { statut: 'SALARIE' })
 const PAUL = formateur(2, 'Paul', 'Durand', { statut: 'SOUS_TRAITANT', numero_nda: '11751234575' })
@@ -200,6 +201,7 @@ describe('Panneau « Ajouter des formateurs » (SCRUM-180, maquettes 02 à 04)',
     saisir('Prénom', 'Zoé')
     saisir('Nom', 'Roux')
     saisir('E-mail', 'zoe@exemple.fr')
+    saisir('Titre ou qualité', 'Consultante RH') // SCRUM-298
     if (fichiers.length) fireEvent.change(within(fenetre).getByLabelText('Importer un CV'), { target: { files: fichiers } })
     fireEvent.click(within(fenetre).getByRole('button', { name: 'Enregistrer et ajouter' }))
     return ouvert.fetchMock

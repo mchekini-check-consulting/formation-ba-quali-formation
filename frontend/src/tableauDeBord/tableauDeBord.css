@@ -139,3 +139,6 @@
 }
 @media (max-width:1180px){.tdb-grille{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){.tdb-cartes{grid-template-columns:minmax(0,1fr)}.tdb-qualiopi-milieu,.tdb-qualiopi-tete{flex-wrap:wrap}.tdb-qualiopi-tete h2,.tdb-action-texte b{white-space:normal}.tdb-etiquette{margin-left:54px}}
+/* SCRUM-300 : « dont X € encaissés » sous le titre de la carte du chiffre d'affaires ; message à la place de la courbe */
+.tdb-encaisse{margin-top:0;font-size:calc(12 * var(--px-texte));font-weight:600;color:#15803D}
+.tdb-graphique-note{height:100%;justify-content:center}

@@ -19,6 +19,7 @@ from django.db import transaction
 from django.utils import timezone
 from xhtml2pdf import pisa
 
+from quali_formation.blocs import CERTIFICATIONS, RECONNAISSANCES
 from quali_formation.logging.log_metier import log_metier
 from quali_formation.models import (
     DocumentGenere,
@@ -29,6 +30,7 @@ from quali_formation.models import (
     Session,
     TypeModele,
 )
+from quali_formation.objectifs import lettre
 from quali_formation.services import (
     ErreurMetier,
     ModeleIntrouvable,
@@ -42,16 +44,18 @@ BLOC_CONDITIONNEL = re.compile(
 BALISES = re.compile(r'<[^>]+>')
 RETOUR_LIGNE = re.compile(r'<br\s*/?>')
 RETOUR_LIGNE_FINAL = re.compile(r'<br\s*/?>\s*$')  # le passage conditionnel commence une nouvelle ligne
-PREFIXES = {TypeModele.PROGRAMME: 'PRG', TypeModele.CGV: 'CGV', TypeModele.CONVENTION: 'CONV',
+PREFIXES = {TypeModele.PROGRAMME: 'PRG', TypeModele.CGV: 'CGV', TypeModele.REGLEMENT: 'RI', TypeModele.CONVENTION: 'CONV',
             TypeModele.CONTRAT: 'CTR', TypeModele.CONVOCATION: 'CVC', TypeModele.CONTRAT_SOUS_TRAITANCE: 'CST',
             TypeModele.EMARGEMENT: 'EMG',
             TypeModele.ATTESTATION: 'ATT', TypeModele.CERTIFICAT: 'CRT'}
 # SCRUM-245 : un seul document pour toute la session ; programme et CGV ne dépendent pas des apprenants (décision BA
 # du 30/11/2026 : générables même sans apprenant)
-PAR_SESSION = {TypeModele.PROGRAMME, TypeModele.CGV, TypeModele.EMARGEMENT}
-SANS_APPRENANT = {TypeModele.PROGRAMME, TypeModele.CGV, TypeModele.CONTRAT_SOUS_TRAITANCE}
-# Variables dont la valeur est déjà du HTML (non échappée) : le tableau d'émargement
-VARIABLES_HTML = {'emargement_tableau'}
+# SCRUM-297 : le règlement intérieur aussi (même contenu pour tous, décision BA du 22/12/2026)
+PAR_SESSION = {TypeModele.PROGRAMME, TypeModele.CGV, TypeModele.REGLEMENT, TypeModele.EMARGEMENT}
+SANS_APPRENANT = {TypeModele.PROGRAMME, TypeModele.CGV, TypeModele.REGLEMENT, TypeModele.CONTRAT_SOUS_TRAITANCE}
+# Variables dont la valeur est déjà du HTML (non échappée) : le tableau d'émargement ; SCRUM-110 : le programme détaillé
+# et la liste des objectifs
+VARIABLES_HTML = {'emargement_tableau', 'formation_programme_detaille', 'formation_objectifs_liste'}
 PARAGRAPHE_VARIABLE = re.compile(r'<p(?:\s[^>]*)?>\s*\{\{\s*([A-Za-z0-9_]+)\s*\}\}\s*</p>')
 JOURS = ('lun.', 'mar.', 'mer.', 'jeu.', 'ven.')
 CHAMP_ORGANISME = 'utilisateur.organisme_id'
@@ -208,6 +212,55 @@ def tableau_emargement(session, apprenants):
             f'<tr>{demi_journees}</tr></thead><tbody>{lignes}</tbody></table>')
 
 
+VIDE = '–'  # RG-110-13 : champ facultatif vide, séquence sans objectif
+# Colonnes du programme détaillé et leur largeur (le PDF les ferait toutes égales : « N° » serrerait « Séquence »)
+ENTETE_PROGRAMME = ''.join(f'<th width="{largeur}%">{titre}</th>' for titre, largeur in (
+    ('N°', 5), ('Séquence', 30), ('Durée', 11), ('Modalité', 14), ('Méthodes et activités', 18), ('Objectifs', 9),
+    ('Évaluation', 13)))
+
+
+def _saisi_html(texte):
+    """Texte saisi dans une séquence, échappé (RG-110-13 : « – » s'il est vide), retours à la ligne gardés."""
+    texte = (texte or '').strip()
+    return html.escape(texte).replace('\n', '<br>') if texte else VIDE
+
+
+def _ligne_programme(numero, sequence, rang):
+    lettres = ', '.join(lettre(p) for p in sorted(rang[lien.objectif_id] for lien in sequence.liens_objectifs.all()))
+    titre = f'<b>{html.escape(sequence.titre)}</b>'
+    if (sequence.contenu or '').strip():
+        titre += f'<br>{_saisi_html(sequence.contenu)}'
+    return (f'<tr><td>{numero}</td><td>{titre}</td><td>{heures_fr(sequence.duree_heures) or VIDE}</td>'
+            f'<td>{html.escape(sequence.get_modalite_display() or "") or VIDE}</td>'
+            f'<td>{_saisi_html(sequence.methodes_activites)}</td><td>{lettres or VIDE}</td>'
+            f'<td>{_saisi_html(sequence.evaluation)}</td></tr>')
+
+
+def tableau_programme(formation):
+    """SCRUM-110 (RG-110-11, RG-110-13) : {{formation_programme_detaille}}, une ligne par séquence dans l'ordre (N°,
+    titre et contenu, durée, modalité, méthodes, lettres des objectifs, évaluation), puis le total ; '' sans séquence.
+    Tout texte saisi est échappé ; l'en-tête se répète sur chaque page du PDF (repeat)."""
+    sequences = list(formation.sequences.all())
+    if not sequences:
+        return ''
+    rang = {o.pk: i for i, o in enumerate(formation.objectifs.all())}
+    lignes = ''.join(_ligne_programme(n, s, rang) for n, s in enumerate(sequences, start=1))
+    total = sum((s.duree_heures or 0 for s in sequences), Decimal(0))
+    return (f'<table class="programme" repeat="1"><thead><tr>{ENTETE_PROGRAMME}</tr></thead>'
+            f'<tbody>{lignes}<tr class="total"><td colspan="7">{len(sequences)} séquence(s) · {nombre_fr(total)} h au '
+            'total</td></tr></tbody></table>')
+
+
+def liste_objectifs(formation):
+    """SCRUM-110 (RG-110-12) : {{formation_objectifs_liste}}, « A. Rédiger une user story », un objectif par ligne ;
+    '' sans objectif."""
+    objectifs = list(formation.objectifs.all())
+    if not objectifs:
+        return ''
+    lignes = ''.join(f'<li><b>{lettre(i)}.</b> {html.escape(o.libelle)}</li>' for i, o in enumerate(objectifs))
+    return f'<ul class="objectifs">{lignes}</ul>'
+
+
 # ---- Valeurs des variables (dictionnaire de données, colonne « Source ») ----
 
 @dataclass
@@ -245,6 +298,20 @@ def _valeurs_organisme(o):
     }
 
 
+def texte_reconnaissance(valeurs):
+    """SCRUM-296 (RG10) : « Certification visée » : le libellé du type ; pour une certification, « {libellé} – {code},
+    certificateur : {certificateur} » ; pour « Autre », le texte saisi ; vide si non renseigné."""
+    type_reconnaissance = (valeurs or {}).get('reconnaissance')
+    if type_reconnaissance == 'AUTRE':
+        return _texte(valeurs.get('reconnaissance_autre'))
+    libelle = RECONNAISSANCES.get(type_reconnaissance, '')
+    if type_reconnaissance not in CERTIFICATIONS:
+        return libelle
+    certificateur = _texte(valeurs.get('certificateur'))
+    return _joindre(_joindre(libelle, _texte(valeurs.get('reconnaissance_code')), separateur=' – '),
+                    certificateur and f'certificateur : {certificateur}', separateur=', ')
+
+
 def _valeurs_formation(f):
     v = f.valeurs or {}
     programme = '; '.join(_joindre(s.titre, heures_fr(s.duree_heures) and f'({heures_fr(s.duree_heures)})', separateur=' ')
@@ -264,6 +331,11 @@ def _valeurs_formation(f):
         'formation_financements': _texte(v.get('financements')),
         'formation_indicateurs': _joindre(_texte(v.get('resultats_mesures')), _texte(v.get('resultats_plan'))),
         'formation_date_maj': date_fr(timezone.localtime(f.date_mise_a_jour)) if f.date_mise_a_jour else '',
+        # SCRUM-110 : programme détaillé et objectifs avec leur lettre (HTML, voir VARIABLES_HTML)
+        'formation_programme_detaille': tableau_programme(f), 'formation_objectifs_liste': liste_objectifs(f),
+        # SCRUM-296 (RG10) : bloc « Reconnaissance et document remis »
+        'formation_certification': texte_reconnaissance(v), 'formation_nature': _texte(v.get('nature_action')),
+        'formation_part_distance': _texte(v.get('part_distance')),
     }
 
 
@@ -390,6 +462,13 @@ table.emargement { width: 100%; border-collapse: collapse; margin: 6pt 0; font-s
 table.emargement th, table.emargement td { border: 1px solid #6B7280; padding: 3pt; text-align: center; }
 table.emargement td { height: 26pt; }
 table.emargement tbody td:first-child { text-align: left; }
+table.programme { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 9pt; }
+table.programme th, table.programme td { border: 1px solid #D1D5DB; padding: 3pt; text-align: left; vertical-align: top; }
+table.programme th { background-color: #F3F4F6; }
+table.programme tr { page-break-inside: avoid; }
+table.programme tr.total td { font-weight: bold; }
+ul.objectifs { margin: 3pt 0; }
+ul.objectifs li { margin: 1pt 0; }
 '''
 
 
@@ -510,29 +589,51 @@ class DocumentSessionService:
     @log_metier("service", champs=[CHAMP_ORGANISME, "session.id", "type_modele", "resultat.nombre"],
                 message="Document de session généré", message_echec="Erreur de génération PDF")
     def _generer(self, utilisateur, session, type_modele, origine, destinataires):
-        contenu, source = self.modele_a_utiliser(utilisateur, session, origine)
+        modele = self.modele_a_utiliser(utilisateur, session, origine)
         maintenant = timezone.now()
         with transaction.atomic():
             DocumentGenere.objects.filter(session=session, type=type_modele).delete()
-            for apprenant, entreprise, concernes, formateur in destinataires:
-                # Document de toute la session (SCRUM-245) : l'intitulé de la formation (décision BA du 30/11/2026)
-                if apprenant is not None or formateur is not None:
-                    personne = apprenant or formateur
-                    destinataire = _personne(personne.prenom, personne.nom)
-                else:
-                    destinataire = entreprise.raison_sociale if entreprise is not None else session.formation.intitule
-                document = DocumentGenere.objects.create(
-                    session=session, type=type_modele, source=source, apprenant=apprenant, entreprise=entreprise,
-                    destinataire=destinataire, contenu='', date_generation=maintenant)
-                document.numero = f'{PREFIXES[type_modele]}-{maintenant.year}-{document.pk:04d}'
-                contexte = Contexte(session=session, organisme=utilisateur.organisme, apprenant=apprenant,
-                                    entreprise=entreprise, apprenants=concernes, formateur=formateur,
-                                    numero=document.numero,
-                                    date_generation=timezone.localdate(maintenant))
-                document.contenu = remplir(contenu, contexte)
-                document.fichier = pdf_depuis_html(document.contenu, f'{origine.nom} {document.numero}')
-                document.save(update_fields=['numero', 'contenu', 'fichier'])
-        return {'type': type_modele, 'source': source, 'nombre': len(destinataires)}
+            for destinataire in destinataires:
+                self._creer_document(utilisateur, session, origine, modele, maintenant, destinataire)
+        return {'type': type_modele, 'source': modele[1], 'nombre': len(destinataires)}
+
+    @staticmethod
+    def _creer_document(utilisateur, session, origine, modele, maintenant, destinataire):
+        """Un document rempli et son PDF, figés (RG22). `modele` : (contenu, source) ; `destinataire` : (apprenant,
+        entreprise, apprenants concernés, formateur)."""
+        contenu, source = modele
+        apprenant, entreprise, concernes, formateur = destinataire
+        # Document de toute la session (SCRUM-245) : l'intitulé de la formation (décision BA du 30/11/2026)
+        if apprenant is not None or formateur is not None:
+            personne = apprenant or formateur
+            nom = _personne(personne.prenom, personne.nom)
+        else:
+            nom = entreprise.raison_sociale if entreprise is not None else session.formation.intitule
+        document = DocumentGenere.objects.create(
+            session=session, type=origine.type, source=source, apprenant=apprenant, entreprise=entreprise,
+            destinataire=nom, contenu='', date_generation=maintenant)
+        document.numero = f'{PREFIXES[origine.type]}-{maintenant.year}-{document.pk:04d}'
+        contexte = Contexte(session=session, organisme=utilisateur.organisme, apprenant=apprenant,
+                            entreprise=entreprise, apprenants=concernes, formateur=formateur,
+                            numero=document.numero,
+                            date_generation=timezone.localdate(maintenant))
+        document.contenu = remplir(contenu, contexte)
+        document.fichier = pdf_depuis_html(document.contenu, f'{origine.nom} {document.numero}')
+        document.save(update_fields=['numero', 'contenu', 'fichier'])
+        return document
+
+    def certificat(self, utilisateur, session, apprenant):
+        """SCRUM-290 : PDF du certificat de réalisation d'un apprenant (pièce jointe d'une facture) : le plus récent,
+        sinon généré pour lui seul (les documents déjà générés ne changent pas)."""
+        document = (DocumentGenere.objects.filter(session=session, type=TypeModele.CERTIFICAT, apprenant=apprenant,
+                                                  fichier__isnull=False).order_by('-date_generation', '-id').first())
+        if document is None:
+            origine = self._type(TypeModele.CERTIFICAT)
+            apprenants = list(session.apprenants.select_related('entreprise_cliente').order_by('nom', 'prenom', 'id'))
+            document = self._creer_document(utilisateur, session, origine,
+                                            self.modele_a_utiliser(utilisateur, session, origine), timezone.now(),
+                                            (apprenant, apprenant.entreprise_cliente, apprenants, None))
+        return bytes(document.fichier)
 
     def pdf(self, utilisateur, session_id, document_id):
         """Le PDF figé d'un document (organisme connecté seulement, 404 sinon) : (octets, nom du fichier)."""

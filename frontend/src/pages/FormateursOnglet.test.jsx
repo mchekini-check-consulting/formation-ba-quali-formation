@@ -42,6 +42,7 @@ function remplirIdentite() {
   saisir('Prénom', 'Marc')
   saisir('Nom', 'Garnier')
   saisir('E-mail', 'marc.garnier@exemple.fr')
+  saisir('Titre ou qualité', 'Formateur bureautique') // SCRUM-298
 }
 
 describe('Liste des formateurs (SCRUM-119)', () => {
@@ -51,7 +52,8 @@ describe('Liste des formateurs (SCRUM-119)', () => {
     expect(screen.getByRole('tab', { name: /^Formateurs/ }).getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Formateurs · 2')
     expect(formateurs.map((l) => l.textContent)).toEqual([
-      'SDSarah Duboissarah.dubois@exemple.fr3 sessions', 'JLJulien Lefèvrejulien.lefevre@exemple.fr1 session'])
+      'SDSarah Duboissarah.dubois@exemple.frManagement, bureautique3 sessions',
+      'JLJulien Lefèvrejulien.lefevre@exemple.frManagement1 session']) // SCRUM-298 : le titre sous l'e-mail
     expect(formateurs[0].querySelector('.bulle').className).toBe('bulle bulle-1')
     expect(screen.getByRole('searchbox').getAttribute('placeholder')).toBe('Rechercher par nom ou e-mail')
   })
@@ -177,6 +179,7 @@ describe('Fenêtre « Nouveau formateur » (SCRUM-119)', () => {
     await waitFor(() => expect(panneau()).toBeNull())
     expect(JSON.parse(posts(fetch, '/formateurs/')[0][1].body)).toEqual({
       prenom: 'Marc', nom: 'Garnier', email: 'marc.garnier@exemple.fr', statut: 'SOUS_TRAITANT', numero_nda: '117 565 432 10',
+      specialites: 'Formateur bureautique', // SCRUM-298
     })
     expect(documentsEnvoyes(fetch)).toEqual([
       ['/formateurs/50/documents/', 'CV', 'CV_Marc_Garnier.pdf'],
@@ -256,7 +259,7 @@ describe('Fenêtre « Nouveau formateur » (SCRUM-119)', () => {
 })
 
 describe('règles des formateurs (SCRUM-119)', () => {
-  const identite = { prenom: 'Marc', nom: 'Garnier', email: 'marc.garnier@exemple.fr' }
+  const identite = { prenom: 'Marc', nom: 'Garnier', email: 'marc.garnier@exemple.fr', specialites: 'Formateur bureautique' }
   it('statut et NDA facultatifs ; NDA de 11 chiffres (espaces acceptés), vérifié pour un sous-traitant seulement', () => {
     expect(verifierFormateur({ ...identite, statut: '', numero_nda: '' })).toEqual({})
     expect(verifierFormateur({ ...identite, statut: 'SOUS_TRAITANT', numero_nda: '' })).toEqual({})

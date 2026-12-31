@@ -58,7 +58,7 @@ class ContratSousTraitanceTests(TestCase):
 
     def test_ca10_dans_les_documents_types_a_signer_texte_du_prototype(self):
         modeles = {m['type']: m for m in self.client.get('/modeles/').json()['modeles']}
-        self.assertEqual(len(modeles), 9)
+        self.assertEqual(len(modeles), 10)  # SCRUM-297 : + le règlement intérieur
         contrat = modeles['CONTRAT_SOUS_TRAITANCE']
         self.assertEqual((contrat['nom'], contrat['statut'], contrat['signable']),
                          ('Contrat de sous-traitance', 'ORIGINE', True))

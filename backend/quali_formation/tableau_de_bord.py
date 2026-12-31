@@ -9,13 +9,24 @@ annulées, rattachées à la période par leur date de fin (RG03) :
   du formateur (RG23) ni une absence, même justifiée (RG24), ne comptent comme présence.
 Arrondi à l'unité (RG19). Sans donnée : valeur vide et « aucune donnée » (RG08) ; période pas terminée : « provisoire »
 (RG09).
+SCRUM-300 : chiffre d'affaires HT de la période (factures envoyées, déposées ou déclarées, moins les avoirs de la
+période), encaissé TTC (paiements de la période), et graphique des 6 derniers mois.
 """
 
 from datetime import date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
+from django.db.models import Sum
 from django.utils import timezone
 
-from quali_formation.models import FeuilleEmargement, Session, SignatureApprenant
+from quali_formation.models import (
+    Avoir,
+    Facture,
+    FeuilleEmargement,
+    Paiement,
+    Session,
+    SignatureApprenant,
+)
 from quali_formation.services import ErreurMetier, formations_visibles
 
 PERIODES = ('mois', 'dernier', 'trois', 'annee')
@@ -96,6 +107,45 @@ def _taux(utilisateur, debut, fin, maintenant):
     return remplissage(sessions, inscrits), presence(sessions, inscrits, maintenant)
 
 
+# ---- SCRUM-300 : chiffre d'affaires ----
+
+MOIS = ('Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.')
+ZERO = Decimal(0)
+
+
+def _somme(lignes, champ):
+    return lignes.aggregate(total=Sum(champ))['total'] or ZERO
+
+
+def _euros(montant):
+    """Arrondi à l'euro (RG19 des cartes) : 1 050,50 → 1 051."""
+    return int(montant.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def chiffre_affaires(utilisateur, debut, fin):
+    """(CA HT, il y a des factures ou des avoirs) : total HT des factures du centre envoyées (ou déposées, déclarées ;
+    annulées ensuite par un avoir comprises) dont la date d'envoi est dans la période, moins les avoirs de la période.
+    Brouillons exclus ; facture OPCO et reste à charge comptées toutes les deux."""
+    factures = Facture.objects.filter(organisme_id=utilisateur.organisme_id, date_envoi__gte=debut, date_envoi__lte=fin,
+                                      statut__in=(Facture.Statut.ENVOYEE, Facture.Statut.ANNULEE), numero__gt='')
+    avoirs = Avoir.objects.filter(organisme_id=utilisateur.organisme_id, date__gte=debut, date__lte=fin)
+    existe = factures.exists() or avoirs.exists()
+    return _somme(factures, 'total_ht') - _somme(avoirs, 'total_ht'), existe
+
+
+def encaisse(utilisateur, debut, fin):
+    """Paiements reçus dans la période (TTC), arrondis au centime."""
+    paiements = Paiement.objects.filter(facture__organisme_id=utilisateur.organisme_id, date__gte=debut, date__lte=fin)
+    return _somme(paiements, 'montant').quantize(Decimal('0.01'))
+
+
+def _carte_chiffre_affaires(utilisateur, periode_actuelle, periode_avant, provisoire):
+    valeur, existe = chiffre_affaires(utilisateur, *periode_actuelle)
+    precedente, existait = chiffre_affaires(utilisateur, *periode_avant)
+    return {'valeur': _euros(valeur) if existe else None, 'precedente': _euros(precedente) if existait else None,
+            'provisoire': provisoire, 'aucune_donnee': not existe, 'encaisse': str(encaisse(utilisateur, *periode_actuelle))}
+
+
 class TableauDeBordService:
     def indicateurs(self, utilisateur, periode=PERIODE_PAR_DEFAUT, maintenant=None):
         """{periode, du, au, provisoire, remplissage: {valeur, precedente, provisoire, aucune_donnee}, presence: {…}} ;
@@ -113,7 +163,21 @@ class TableauDeBordService:
                     'aucune_donnee': actuels[i] is None}
 
         return {'periode': periode, 'du': debut.isoformat(), 'au': fin.isoformat(), 'provisoire': provisoire,
-                'remplissage': taux(0), 'presence': taux(1)}
+                'remplissage': taux(0), 'presence': taux(1),
+                'chiffre_affaires': _carte_chiffre_affaires(utilisateur, (debut, fin), (debut_avant, fin_avant), provisoire)}
+
+    def graphique_chiffre_affaires(self, utilisateur, aujourd_hui=None):
+        """SCRUM-300 : les 6 derniers mois, du plus ancien au mois en cours : [{mois: 'AAAA-MM', libelle, realise (CA
+        HT du mois, arrondi à l'euro), prevu (mois en cours : total HT des factures « Créées », sinon 0)}]."""
+        aujourd_hui = aujourd_hui or heure_actuelle().date()
+        brouillons = Facture.objects.filter(organisme_id=utilisateur.organisme_id, statut=Facture.Statut.CREEE)
+        resultat = []
+        for decalage in range(-5, 1):
+            debut = _debut_mois(aujourd_hui, decalage)
+            realise, _ = chiffre_affaires(utilisateur, debut, _fin_mois(aujourd_hui, decalage))
+            resultat.append({'mois': f'{debut:%Y-%m}', 'libelle': MOIS[debut.month - 1], 'realise': _euros(realise),
+                             'prevu': _euros(_somme(brouillons, 'total_ht')) if decalage == 0 else 0})
+        return resultat
 
 
 tableau_de_bord_service = TableauDeBordService()

@@ -28,6 +28,8 @@ gatewayConfig: |
           accessControlAllowHeaders: [Content-Type, Authorization]
           # Cookie de session (connexion mémorisée, SCRUM-16) : le navigateur l'envoie à la passerelle
           accessControlAllowCredentials: true
+          # SCRUM-302 : l'écran lit le nom du fichier téléchargé (export comptable)
+          accessControlExposeHeaders: [Content-Disposition]
           accessControlMaxAge: 600
           addVaryHeader: true
     services:

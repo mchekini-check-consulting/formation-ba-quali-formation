@@ -338,6 +338,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .ap-textes{display:flex;flex-direction:column;min-width:0}
 .ap-textes b{font-size:calc(14.5 * var(--px-texte));font-weight:700;color:#0F172A;overflow-wrap:anywhere}
 .ap-textes span{font-size:calc(13 * var(--px-texte));color:#64748B;overflow-wrap:anywhere}
+.ap-textes .ap-dossier{color:#0E4A5C;font-weight:600}
 /* Carré d'initiales : couleur stable tirée de l'identifiant, parmi les 6 dégradés de la charte */
 .ap-initiales{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;color:#FFFFFF;font-size:calc(13 * var(--px-texte));font-weight:800;letter-spacing:.02em}
 .ap-deg0{background:linear-gradient(135deg,#059669,#06B6D4);box-shadow:0 6px 14px rgba(5,150,105,.3)}
@@ -1031,6 +1032,7 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .te-compteur .te-pastille.oq-attente{background:var(--c-pastille-orange-fond,#FFF7ED);color:var(--c-pastille-orange,#9A3412)}
 .te-compteur .te-pastille.app-pastille-verte{background:var(--c-pastille-verte-fond,#F0FDFA);color:var(--c-pastille-verte,#115E59)}
 .su-type-email{background:#F1F5F9;color:#334155}
+.su-type-facture{background:#FDF6E7;color:#9A6414}
 /* SCRUM-294 : brouillon de session : carte de l'onglet « Brouillons » (étiquette grise, corbeille au-dessus du lien qui
    couvre la carte) et boutons du formulaire */
 .sp-brouillon{aspect-ratio:auto;min-height:170px;border:1px dashed #CBD5E1}
@@ -1042,3 +1044,5 @@ a.fs-retour:hover{color:var(--brand-text);text-decoration:underline}
 .ns-popup .pa-pied{flex-wrap:wrap;align-items:center}
 .ns-popup .pa-pied .ns-supprimer{margin-right:auto;padding:0;border:0;background:none;color:#B91C1C;font:inherit;font-size:calc(14 * var(--px-texte));font-weight:600;cursor:pointer}
 .ns-popup .pa-pied .ns-supprimer:hover,.ns-popup .pa-pied .ns-supprimer:focus-visible{text-decoration:underline;text-underline-offset:3px}
+/* SCRUM-298 (RG7) : alerte « titre ou qualité vide » au-dessus de la liste des formateurs de la session */
+.of-alerte-titre{margin:12px 0 0}

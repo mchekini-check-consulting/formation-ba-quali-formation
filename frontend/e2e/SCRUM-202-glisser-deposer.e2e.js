@@ -33,7 +33,7 @@ test('glisser-déposer un fichier sur une ligne du plan type l’ajoute à cette
   await creerFormationBrouillon(page, 'Excel avancé')
   const [formation] = await (await page.request.get('/api/formations/')).json()
   const apprenant = await creer(page.request, '/apprenants/', { prenom: 'Paul', nom: 'Garnier', email: emailUnique('paul'), statut: 'PARTICULIER' })
-  const formateur = await creer(page.request, '/formateurs/', { prenom: 'Nadia', nom: 'Benali', email: emailUnique('nadia') })
+  const formateur = await creer(page.request, '/formateurs/', { specialites: 'Formateur certifié', prenom: 'Nadia', nom: 'Benali', email: emailUnique('nadia') })
   const session = await creer(page.request, '/sessions/', { formation: formation.id, date_debut: '2030-03-18', date_fin: '2030-03-20',
     duree_heures: '21', modalite: 'PRESENTIEL', lieu: 'Lyon', nombre_places: 8, formateurs: [formateur.id], apprenants: [apprenant.id] })
 

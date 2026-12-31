@@ -13,6 +13,15 @@ export function evolution(valeur, precedente, mode) {
   return { hausse: ecart >= 0, texte: `${signe}${Math.abs(ecart)} ${mode === 'pourcentage' ? '%' : 'pts'}` }
 }
 
+// SCRUM-300 : haut de l'axe à partir des mois [mois, réalisé, prévu] : le plus grand montant (prévu compris) plus 10 %,
+// arrondi au demi-multiple de sa puissance de 10 supérieur (18 450 → 25 000, 3 300 → 4 000) ; 1 000 sans montant
+export function maximumAxe(mois) {
+  const plusGrand = Math.max(0, ...mois.map((m) => m[1] + m[2])) * 1.1
+  if (!plusGrand) return 1000
+  const pas = 10 ** Math.floor(Math.log10(plusGrand)) / 2
+  return Math.ceil(plusGrand / pas) * pas
+}
+
 // Courbe lissée passant par les points (même tracé que le prototype)
 export function courbeLissee(points) {
   let d = `M${points[0][0]},${points[0][1]}`

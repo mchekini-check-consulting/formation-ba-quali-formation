@@ -20,7 +20,8 @@ from django.db.models.functions import Concat, Lower
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
-from quali_formation.blocs import blocs_manquants
+from quali_formation import objectifs as regles_objectifs
+from quali_formation.blocs import blocs_manquants, nettoyer_reconnaissance
 from quali_formation.comparaison import meme_document
 from quali_formation.formulaire_import import (
     MAX_LIGNES_EXCEL,
@@ -50,6 +51,11 @@ from quali_formation.models import (
     TypeModele,
     Utilisateur,
     Variable,
+)
+from quali_formation.relecture_ia import (
+    elements_a_relire,
+    journal_relecture,
+    message_a_relire,
 )
 from quali_formation.serializers import ItemSerializer
 from quali_formation.signature import SignatureRefusee, signable
@@ -99,24 +105,73 @@ def _prochaine_reference():
 
 
 def _remplacer_sequences(formation, sequences):
+    """Les séquences enregistrées, dans l'ordre (pour y relier les objectifs, SCRUM-110)."""
     formation.sequences.all().delete()
     Sequence.objects.bulk_create(
         Sequence(formation=formation, ordre=i, **s) for i, s in enumerate(sequences)
     )
+    return list(Sequence.objects.filter(formation=formation).order_by('ordre', 'id'))
 
 
-def _statut_demande(donnees, nb_sequences, action, forcer):
-    """Statut visé par l'enregistrement : Brouillon (RG02), ou Validée / Incomplète (RG01, RG13 à RG15)."""
+def _libelles_demandes(demandes):
+    """SCRUM-110 : objectifs envoyés par l'écran ; RG-110-3 : vides ignorés, doublon refusé."""
+    libelles = []
+    for libelle in (x.strip() for x in demandes):
+        if not libelle:
+            continue
+        if any(regles_objectifs.meme_objectif(libelle, o) for o in libelles):
+            raise ErreurMetier('OBJECTIF_EXISTANT', 'Cet objectif existe déjà.', objectif=libelle)
+        libelles.append(libelle)
+    return libelles
+
+
+def _positions_demandees(numero, lettres, libelles):
+    """Les objectifs cochés d'une séquence (lettres) ; lettre inconnue : 400."""
+    positions = set()
+    for lettre in lettres:
+        p = regles_objectifs.position(lettre)
+        if p is None or p >= len(libelles):
+            raise ErreurMetier('OBJECTIF_INCONNU', f'La séquence {numero} est reliée à un objectif qui n’existe pas ({lettre}).')
+        positions.add(p)
+    return sorted(positions)
+
+
+def _objectifs_demandes(donnees, sequences):
+    """SCRUM-110 : (libellés des objectifs dans l'ordre, positions des objectifs de chaque séquence). Sans liste
+    `objectifs` (ancien format), ils sont repris du texte du bloc Objectifs ; une séquence sans `objectifs` est reliée à
+    l'objectif égal à son « Objectif visé ». Retire `objectifs` des données de la formation et des séquences."""
+    demandes = donnees.pop('objectifs', None)
+    if demandes is None:
+        libelles = regles_objectifs.decouper(donnees['valeurs'].get('objectifs'))
+    else:
+        libelles = _libelles_demandes(demandes)
+    liens = []
+    for numero, sequence in enumerate(sequences, start=1):
+        lettres = sequence.pop('objectifs', None)
+        if lettres is None:
+            vise = str(sequence.get('objectif_vise') or '').strip().rstrip('.')
+            liens.append([i for i, o in enumerate(libelles) if vise and regles_objectifs.meme_objectif(o, vise)][:1])
+        else:
+            liens.append(_positions_demandees(numero, lettres, libelles))
+    return libelles, liens
+
+
+def _statut_demande(donnees, nb_sequences, action, forcer, manques_objectifs=()):
+    """Statut visé par l'enregistrement : Brouillon (RG02), ou Validée / Incomplète (RG01, RG13 à RG15). SCRUM-110
+    (RG-110-8) : les contrôles des objectifs et du programme comptent comme des manques."""
     if action != 'valider':
         return Statut.BROUILLON
     duree = donnees.get('duree_heures')
     if duree is None or duree <= 0 or not donnees.get('modalite'):
         raise ErreurMetier('BASE_INCOMPLETE', "Renseignez l'intitulé et une durée supérieure à 0.")
     manque = blocs_manquants(donnees['valeurs'], donnees['modalite'], nb_sequences)
-    if manque and not forcer:
-        raise ErreurMetier('BLOCS_MANQUANTS', f'{len(manque)} bloc(s) ne sont pas remplis.', 409,
-                           blocs=[b.id for b in manque])
-    return Statut.INCOMPLETE if manque else Statut.VALIDEE
+    incomplete = bool(manque or manques_objectifs)
+    if incomplete and not forcer:
+        message = (f'{len(manque)} bloc(s) ne sont pas remplis.' if manque
+                   else 'Des objectifs ou des séquences ne sont pas reliés.')
+        raise ErreurMetier('BLOCS_MANQUANTS', message, 409, blocs=[b.id for b in manque],
+                           objectifs=list(manques_objectifs))
+    return Statut.INCOMPLETE if incomplete else Statut.VALIDEE
 
 
 def formations_visibles(utilisateur):
@@ -152,6 +207,33 @@ def _verifier_intitule_unique(formation, donnees, utilisateur):
         raise ErreurMetier('INTITULE_EXISTANT', 'Une formation portant le même nom existe déjà.', 409)
 
 
+def _etat_objectifs(formation):
+    """SCRUM-110 : objectifs et liens enregistrés, au format de _objectifs_demandes (pour voir s'ils changent) ;
+    None pour une nouvelle formation."""
+    if formation is None:
+        return None
+    objectifs, par_sequence = regles_objectifs.lus(formation)
+    return [o.libelle for o in objectifs], par_sequence
+
+
+def _nouvelle_formation(utilisateur):
+    """Une nouvelle formation appartient au compte qui la crée ; centre et auteur : ceux du compte connecté, jamais des
+    valeurs saisies."""
+    formation = Formation(proprietaire=utilisateur)
+    if utilisateur is not None:
+        formation.organisme = utilisateur.organisme.raison_sociale if utilisateur.organisme else ''
+        formation.preparee_par = utilisateur.nom_complet
+    return formation
+
+
+def _historiser_enregistrement(formation, avant, apres, utilisateur):
+    """Création ou modification ; SCRUM-110 (RG-110-10) : une ligne de plus si les objectifs ou les liens des séquences
+    ont changé (`avant` : None pour une création)."""
+    _historiser(formation, Action.CREATION if avant is None else Action.MODIFICATION, utilisateur)
+    if avant is not None and avant != apres:
+        _historiser(formation, Action.OBJECTIFS, utilisateur)
+
+
 def _historiser(formation, action, utilisateur):
     # formation_historique : une ligne par action, avec l'utilisateur connecté et la date
     FormationHistorique.objects.create(formation=formation, reference=formation.reference, intitule=formation.intitule,
@@ -185,7 +267,7 @@ class FormationService:
     """Règles de gestion du module Formations (couche service, logs métier par @log_metier)."""
 
     @log_metier("service", champs=["action", "forcer", "doublon_accepte", "resultat.statut"])
-    def enregistrer(self, formation, donnees, action, forcer=False, doublon_accepte=False, utilisateur=None):
+    def enregistrer(self, formation, donnees, action, forcer=False, doublon_accepte=False, utilisateur=None, journal=()):
         """Crée (formation=None) ou modifie une formation.
 
         action « brouillon » : seul l'intitulé est obligatoire (RG02) ;
@@ -194,25 +276,37 @@ class FormationService:
         Même intitulé qu'une autre formation du compte : refus sauf `doublon_accepte` (SCRUM-20).
         Une nouvelle formation appartient au compte `utilisateur` qui la crée.
         Une formation archivée ne se modifie pas : il faut d'abord la restaurer (SCRUM-23).
+        SCRUM-309 (RG6) : tant qu'un bloc proposé par l'IA est à relire, seule l'action « brouillon » est acceptée ;
+        `journal` : les actions de relecture faites dans la page, journalisées avec la référence (RG4, RG-IA7).
         """
         if formation is not None and formation.statut == Statut.ARCHIVEE:
             raise ErreurMetier('ARCHIVEE', "Une formation archivée ne se modifie pas : restaurez-la d'abord.", 409)
         if not donnees['intitule'].strip():
             raise ErreurMetier('INTITULE_REQUIS', "L'intitulé est obligatoire.")
         sequences = donnees.pop('sequences')
+        # SCRUM-110 : objectifs un par un ; le texte du bloc Objectifs est recalculé (documents, questionnaires)
+        libelles, liens = _objectifs_demandes(donnees, sequences)
+        donnees['valeurs'] = {**donnees['valeurs'], 'objectifs': regles_objectifs.texte(libelles)}
+        # SCRUM-296 (RG3, RG5) : réponses du bloc « Reconnaissance » qui ne servent plus retirées, code en majuscules
+        donnees['valeurs'] = nettoyer_reconnaissance(donnees['valeurs'], donnees['modalite'])
+        alerte = regles_objectifs.alertes(libelles, liens)
+        a_relire = donnees.get('ia_a_relire', formation.ia_a_relire if formation is not None else [])
+        if action == 'valider' and a_relire:
+            nombre = elements_a_relire(a_relire, donnees['valeurs'], donnees['modalite'], len(sequences))
+            raise ErreurMetier('BLOCS_A_RELIRE', message_a_relire(nombre), nombre=nombre)
 
-        statut = _statut_demande(donnees, len(sequences), action, forcer)
+        statut = _statut_demande(donnees, len(sequences), action, forcer,
+                                 regles_objectifs.manques_validation(alerte, len(sequences),
+                                                                     sum(s['duree_heures'] or 0 for s in sequences),
+                                                                     donnees.get('duree_heures')))
         if not doublon_accepte:
             _verifier_intitule_unique(formation, donnees, utilisateur)
 
         with transaction.atomic():
             nouvelle = formation is None
+            avant = _etat_objectifs(formation)
             if nouvelle:
-                formation = Formation(proprietaire=utilisateur)
-                if utilisateur is not None:
-                    # Centre et auteur de la formation : ceux du compte connecté, jamais des valeurs saisies
-                    formation.organisme = utilisateur.organisme.raison_sociale if utilisateur.organisme else ''
-                    formation.preparee_par = utilisateur.nom_complet
+                formation = _nouvelle_formation(utilisateur)
             else:
                 formation.version += 1  # RG04
             for champ, valeur in donnees.items():
@@ -223,8 +317,9 @@ class FormationService:
                 _enregistrer_avec_reference(formation)
             else:
                 formation.save()
-            _remplacer_sequences(formation, sequences)
-            _historiser(formation, Action.CREATION if nouvelle else Action.MODIFICATION, utilisateur)
+            regles_objectifs.remplacer(formation, libelles, _remplacer_sequences(formation, sequences), liens)
+            _historiser_enregistrement(formation, avant, (libelles, liens), utilisateur)
+        journal_relecture.ecrire_tout(formation, utilisateur, journal)
         return formation
 
 
@@ -664,13 +759,26 @@ class SessionService:
                 message="La société {utilisateur.organisme.raison_sociale} a créé le formateur "
                         "n° {resultat.id} : création réussie",
                 message_echec="La société {utilisateur.organisme.raison_sociale} n'a pas pu créer de formateur")
-    def creer_formateur(self, utilisateur, prenom, nom, email, entreprise='', statut='', numero_nda=''):
+    def creer_formateur(self, utilisateur, prenom, nom, email, entreprise='', statut='', numero_nda='', specialites=''):
         """Enregistre un formateur du centre (SCRUM-26) ; il est ensuite proposé à l'étape 2 de « Nouvelle session ».
-        SCRUM-119 : statut facultatif ; le NDA n'est gardé que pour un sous-traitant."""
+        SCRUM-119 : statut facultatif ; le NDA n'est gardé que pour un sous-traitant. SCRUM-298 : titre ou qualité
+        (`specialites`, obligatoire à la saisie)."""
         if statut != Formateur.Statut.SOUS_TRAITANT:
             numero_nda = ''
         return Formateur.objects.create(organisme=_organisme_requis(utilisateur), prenom=prenom, nom=nom,
-                                        email=email, entreprise=entreprise, statut=statut, numero_nda=numero_nda)
+                                        email=email, entreprise=entreprise, statut=statut, numero_nda=numero_nda,
+                                        specialites=specialites)
+
+    def modifier_titre_formateur(self, utilisateur, formateur_id, specialites):
+        """SCRUM-298 (RG4, RG9) : complète le titre ou la qualité d'un formateur du centre ; 404 FORMATEUR_INTROUVABLE
+        s'il est absent ou d'un autre centre. Les documents déjà générés ne changent pas (RG8)."""
+        formateur = (Formateur.objects.filter(pk=formateur_id, organisme_id=utilisateur.organisme_id).first()
+                     if utilisateur.organisme_id else None)
+        if formateur is None:
+            raise ErreurMetier('FORMATEUR_INTROUVABLE', 'Formateur introuvable', 404)
+        formateur.specialites = specialites
+        formateur.save(update_fields=['specialites'])
+        return formateur
 
     def ajouter_document(self, utilisateur, formateur_id, type_document, fichier):
         """SCRUM-119 : enregistre un document (CV ou diplôme) d'un formateur du centre, appelé pour chaque fichier
@@ -1362,6 +1470,13 @@ def controler_formulaire(type_formulaire, nom, contenu, parametres=None):
         controler_parametres(parametres)
 
 
+def sans_marques_ia(contenu):
+    """SCRUM-311 : le marqueur `ia` des questions proposées par l'IA (« à relire » dans la page) n'est pas enregistré."""
+    sections = [{**section, 'questions': [{cle: valeur for cle, valeur in question.items() if cle != 'ia'}
+                                         for question in section['questions']]} for section in contenu['sections']]
+    return {**contenu, 'sections': sections}
+
+
 class CopieFormationExistante(ErreurMetier):
     """409 : la formation a déjà sa copie de ce questionnaire ou quiz (SCRUM-240, RG16, RG59)."""
 
@@ -1604,6 +1719,7 @@ class FormulaireService:
         quiz = type_formulaire == TypeFormulaire.QUIZ
         parametres = (parametres if parametres is not None else dict(PARAMETRES_QUIZ_DEFAUT)) if quiz else None
         controler_formulaire(type_formulaire, nom, contenu, parametres)
+        contenu = sans_marques_ia(contenu)
         formulaire = Formulaire.objects.create(
             organisme_id=utilisateur.organisme_id, type=type_formulaire, nom=nom,
             statut=Formulaire.Statut.IMPORTE if nom_fichier else Formulaire.Statut.CREE, nom_fichier_importe=nom_fichier,
@@ -1691,7 +1807,7 @@ class FormulaireService:
         type_formulaire = formulaire.type if formulaire is not None else origine.type
         parametres = self._parametres_a_enregistrer(type_formulaire, formulaire, parametres)
         controler_formulaire(type_formulaire, nom, contenu, parametres)
-        contenu = {'introduction': contenu.get('introduction', ''), 'sections': contenu['sections']}
+        contenu = sans_marques_ia({'introduction': contenu.get('introduction', ''), 'sections': contenu['sections']})
         try:
             with transaction.atomic():
                 if formulaire is None:
@@ -1985,9 +2101,10 @@ def _texte(donnees, champ):
 
 
 def _erreurs_organisme(valeurs):
-    """Champs obligatoires et formats : SIRET 14 chiffres, N° de déclaration d'activité 11 chiffres."""
+    """Champs obligatoires et formats : SIRET 14 chiffres, N° de déclaration d'activité 11 chiffres. SCRUM-304 : seuls
+    les champs présents dans `valeurs` sont contrôlés (une section des Paramètres à la fois)."""
     erreurs = [_erreur_champ(champ, 'CHAMP_REQUIS', message)
-               for champ, message in (*CHAMPS_ORGANISME, *CHAMPS_GESTIONNAIRE) if message and not valeurs[champ]]
+               for champ, message in (*CHAMPS_ORGANISME, *CHAMPS_GESTIONNAIRE) if message and champ in valeurs and not valeurs[champ]]
     requis = {e['champ'] for e in erreurs}
     for champ, valeur in valeurs.items():
         modele = Utilisateur if champ in ('prenom', 'nom') else Organisme
@@ -1995,9 +2112,10 @@ def _erreurs_organisme(valeurs):
         if len(valeur) > longueur:
             erreurs.append(_erreur_champ(champ, 'TROP_LONG', f'{longueur} caractères maximum'))
             requis.add(champ)
-    if 'siret' not in requis and not re.fullmatch(r'\d{14}', valeurs['siret']):
+    if 'siret' in valeurs and 'siret' not in requis and not re.fullmatch(r'\d{14}', valeurs['siret']):
         erreurs.append(_erreur_champ('siret', 'SIRET_INVALIDE', 'Le SIRET doit contenir 14 chiffres'))
-    if 'numero_declaration_activite' not in requis and valeurs['numero_declaration_activite'] and not re.fullmatch(r'\d{11}', valeurs['numero_declaration_activite']):
+    nda = valeurs.get('numero_declaration_activite')
+    if 'numero_declaration_activite' not in requis and nda and not re.fullmatch(r'\d{11}', nda):
         erreurs.append(_erreur_champ('numero_declaration_activite', 'NDA_INVALIDE',
                                      'Le N° de déclaration d’activité doit contenir 11 chiffres'))
     return erreurs

@@ -6,18 +6,19 @@ import { compteConnecte } from '../compte/serviceCompte'
 import { BlocActions } from '../tableauDeBord/BlocActions'
 import { BlocQualiopi } from '../tableauDeBord/BlocQualiopi'
 import { CARTES, GRAPHIQUES, PERIODE_PAR_DEFAUT, PERIODES } from '../tableauDeBord/donneesExemple'
-import { courbeLissee, evolution, kiloEuros, nombre, positions } from '../tableauDeBord/graphique'
+import { courbeLissee, evolution, kiloEuros, maximumAxe, nombre, positions } from '../tableauDeBord/graphique'
 import { Pictogramme } from '../tableauDeBord/Pictogramme'
-import { lireIndicateurs } from '../tableauDeBord/serviceTableauDeBord'
+import { lireGraphiqueChiffreAffaires, lireIndicateurs } from '../tableauDeBord/serviceTableauDeBord'
 import '../tableauDeBord/tableauDeBord.css'
 
 // SCRUM-280 : tableau de bord selon Prototype-tableau-de-bord (affichage seulement, données d'exemple de
 // tableauDeBord/donneesExemple.js). À gauche : 3 cartes et le graphique des 6 derniers mois ; à droite : Conformité
 // Qualiopi et Actions à traiter. Le titre « Bonjour <prénom> » et le choix de la période vont dans la barre du haut.
 // SCRUM-281 : taux de remplissage et de présence lus sur le serveur pour la période choisie (RG07 « Nouveau », RG08
-// « Aucune session sur la période », RG09 « provisoire ») ; le chiffre d'affaires reste en exemple.
+// « Aucune session sur la période », RG09 « provisoire »).
 // SCRUM-282 : « Actions à traiter » calculées par le serveur (tableauDeBord/BlocActions.jsx), sans période.
 // SCRUM-283 : « Conformité Qualiopi » calculée par le serveur (tableauDeBord/BlocQualiopi.jsx), sans période.
+// SCRUM-300 : chiffre d'affaires HT de la période (« dont X € encaissés ») et sa courbe calculés à partir des factures.
 
 // « nassiba » → « Nassiba »
 const prenomAffiche = (compte) => {
@@ -27,6 +28,8 @@ const prenomAffiche = (compte) => {
 
 // Messages des cartes de taux (SCRUM-281), selon ce que la carte affiche
 const NOTES = { indisponible: 'Taux indisponible pour le moment', vide: 'Aucune session sur la période' }
+// SCRUM-300 : une carte peut avoir ses propres messages (chiffre d'affaires : « Aucune facture sur la période »)
+const note = (carte, mode) => carte[mode] || NOTES[mode]
 
 // Ce que montre une carte : 'attente' (premier chargement), 'indisponible' (erreur), 'vide' (RG08) ou 'chiffre'
 function affichage(taux, etat) {
@@ -38,11 +41,15 @@ function affichage(taux, etat) {
 // Texte lu par le lecteur d'écran (la carte reçoit le focus au clavier)
 function libelleCarte(carte, taux, mode, ev) {
   if (mode === 'attente') return `${carte.titre} : chargement`
-  if (mode !== 'chiffre') return `${carte.titre} : ${NOTES[mode]}`
+  if (mode !== 'chiffre') return `${carte.titre} : ${note(carte, mode)}`
   const morceaux = [`${carte.titre} : ${nombre(taux.valeur)} ${carte.unite}`, ev ? ev.texte : 'Nouveau']
+  if (taux.encaisse !== undefined) morceaux.push(encaisses(taux.encaisse))
   if (taux.provisoire) morceaux.push('provisoire')
   return morceaux.join(', ')
 }
+
+// SCRUM-300 : « dont 12 400 € encaissés » (paiements de la période, TTC)
+const encaisses = (montant) => `dont ${Number(montant).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} € encaissés`
 
 // Évolution en haut à droite ; RG07 : sans valeur sur la période précédente, « Nouveau » à sa place
 function Pastille({ ev }) {
@@ -63,7 +70,7 @@ function Carte({ carte, taux, etat = 'ok' }) {
   const mode = affichage(taux, etat)
   const chiffre = mode === 'chiffre'
   const ev = chiffre && taux.precedente !== null ? evolution(taux.valeur, taux.precedente, carte.evolution) : null
-  const note = NOTES[mode]
+  const message = note(carte, mode)
   return (
     <article className={`tdb-carte${etat === 'chargement' ? ' en-attente' : ''}`} style={{ '--k': carte.couleur }} tabIndex={0}
       aria-label={libelleCarte(carte, taux, mode, ev)} aria-busy={etat === 'chargement'}>
@@ -73,14 +80,12 @@ function Carte({ carte, taux, etat = 'ok' }) {
       </div>
       <Valeur mode={mode} taux={taux} unite={carte.unite} />
       <div className="tdb-carte-titre">{carte.titre}</div>
+      {chiffre && taux.encaisse !== undefined && <div className="tdb-encaisse">{encaisses(taux.encaisse)}</div>}
       {chiffre && taux.provisoire && <div className="tdb-provisoire"><Pictogramme nom="horloge" taille={12} />provisoire</div>}
-      {note && <div className={`tdb-note${mode === 'indisponible' ? ' erreur' : ''}`}>{note}</div>}
+      {message && <div className={`tdb-note${mode === 'indisponible' ? ' erreur' : ''}`}>{message}</div>}
     </article>
   )
 }
-
-// Chiffre d'affaires d'exemple de la période, au format des taux du serveur
-const tauxExemple = ([valeur, precedente]) => ({ valeur, precedente, provisoire: false, aucune_donnee: false })
 
 // Taille du cadre du graphique (dessin à sa taille réelle : textes lisibles, pas de vide) ; 820 × 450 sans mesure
 function useTailleCadre() {
@@ -166,9 +171,20 @@ function TableauDeBord() {
     return () => { actif = false }
   }, [periode])
 
+  // SCRUM-300 : courbe du chiffre d'affaires lue une fois à l'ouverture (elle ne dépend pas de la période)
+  const [moisCa, setMoisCa] = useState({ etat: 'chargement', mois: null })
+  useEffect(() => {
+    let actif = true
+    lireGraphiqueChiffreAffaires()
+      .then((mois) => { if (actif) setMoisCa({ etat: 'ok', mois }) })
+      .catch(() => { if (actif) setMoisCa({ etat: 'erreur', mois: null }) })
+    return () => { actif = false }
+  }, [])
+
   const etatTaux = indicateurs.periode === periode ? indicateurs.etat : 'chargement'
-  const p = PERIODES.find((x) => x.code === periode)
-  const graphique = GRAPHIQUES[mesure]
+  const ca = mesure === 'ca'
+  const graphique = ca && moisCa.mois ? { ...GRAPHIQUES.ca, mois: moisCa.mois, maximum: maximumAxe(moisCa.mois) } : GRAPHIQUES[mesure]
+  const etatGraphique = ca ? moisCa.etat : 'ok'
   const [cadre, taille] = useTailleCadre()
 
   return (
@@ -185,9 +201,7 @@ function TableauDeBord() {
       <div className="tdb-grille">
         <div className="tdb-gauche">
           <section className="tdb-cartes" aria-label="Chiffres clés">
-            {CARTES.map((c) => (c.cle === 'chiffreAffaires'
-              ? <Carte key={c.cle} carte={c} taux={tauxExemple(p.chiffreAffaires)} />
-              : <Carte key={c.cle} carte={c} taux={indicateurs.donnees?.[c.cle]} etat={etatTaux} />))}
+            {CARTES.map((c) => <Carte key={c.cle} carte={c} taux={indicateurs.donnees?.[c.donnee || c.cle]} etat={etatTaux} />)}
           </section>
 
           <section className="tdb-bloc tdb-graphique" aria-labelledby="tdb-graphique-titre">
@@ -204,7 +218,11 @@ function TableauDeBord() {
                 ))}
               </div>
             </div>
-            <div className="tdb-graphique-dessin" ref={cadre}><Courbe graphique={graphique} largeur={taille.largeur} hauteur={taille.hauteur} /></div>
+            <div className="tdb-graphique-dessin" ref={cadre}>
+              {etatGraphique === 'ok' && <Courbe graphique={graphique} largeur={taille.largeur} hauteur={taille.hauteur} />}
+              {etatGraphique === 'chargement' && <p className="tdb-note tdb-graphique-note" aria-busy="true">Chargement du graphique…</p>}
+              {etatGraphique === 'erreur' && <p className="tdb-note tdb-graphique-note erreur">Graphique indisponible pour le moment</p>}
+            </div>
           </section>
         </div>
 

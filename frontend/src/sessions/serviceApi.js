@@ -13,7 +13,7 @@ export const MESSAGE_ERREUR_SERVEUR = 'Une erreur est survenue. Rechargez la pag
 
 // `methode` : 'DELETE' pour un retrait (sans corps) ; sinon POST si `corps` est donné, GET sinon. `corps` FormData :
 // envoi d'un fichier (SCRUM-205), sans en-tête JSON
-async function appel(chemin, corps, methode) {
+export async function appel(chemin, corps, methode) {
   let options = { credentials: 'include' }
   if (corps instanceof FormData) options = { method: 'POST', credentials: 'include', body: corps }
   else if (corps) options = { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) }
@@ -162,8 +162,13 @@ export function creerFormateur(p) {
   const statut = p.statut || ''
   return appel('/formateurs/', {
     ...identite(p), statut, numero_nda: statut === 'SOUS_TRAITANT' ? (p.numero_nda || '').trim() : '',
+    specialites: (p.specialites || '').trim(), // SCRUM-298 : titre ou qualité
   })
 }
+
+// SCRUM-298 : PATCH /formateurs/<id>/ {specialites} -> le formateur mis à jour (titre ou qualité seulement)
+export const modifierTitreFormateur = (id, specialites) =>
+  appel(`/formateurs/${encodeURIComponent(id)}/`, { specialites: specialites.trim() }, 'PATCH')
 
 // SCRUM-119 : POST /formateurs/<id>/documents/ (multipart : « fichier » et « type » CV ou DIPLOME), un fichier par appel
 export async function ajouterDocumentFormateur(id, type, fichier) {

@@ -5,16 +5,17 @@ import SuggestionEmail from '../components/SuggestionEmail'
 import { useVerificationEmail } from '../components/verificationEmail'
 import { ajouterDocumentFormateur, creerFormateur } from '../sessions/serviceApi'
 import {
-  ACCEPT, CV, DIPLOME, MAXIMUM, SOUS_TRAITANT, STATUTS_FORMATEUR, tailleFr, trierFichiers, verifierFormateur,
+  ACCEPT, CV, DANS_LES_DOCUMENTS, DIPLOME, MAXIMUM, PH_TITRE, SOUS_TRAITANT, STATUTS_FORMATEUR, tailleFr, TITRE_MAX, trierFichiers,
+  verifierFormateur,
 } from './formateurs'
 import '../apprenants/apprenants.css'
 import './formateurs.css'
 
-const VIDE = { prenom: '', nom: '', email: '', statut: '', numero_nda: '' }
+const VIDE = { prenom: '', nom: '', email: '', specialites: '', statut: '', numero_nda: '' }
 const AIDE_FICHIERS = 'Facultatif · PDF, JPG, PNG ou Word · 10 Mo maximum'
 
 // Un champ : libellé (astérisque si obligatoire), saisie, puis le message d'erreur ou, à défaut, l'aide
-function Champ({ id, label, obligatoire, aide, erreur, children }) {
+export function Champ({ id, label, obligatoire, aide, erreur, children }) {
   return (
     <div className="app-champ">
       <label className="app-lbl" htmlFor={id}>{label}{obligatoire && <span aria-hidden="true"> *</span>}</label>
@@ -161,6 +162,11 @@ export default function PanneauFormateur({ onFermer, onCree, titre = 'Nouveau fo
             </div>
             <Champ id="frm-email" label="E-mail" obligatoire erreur={erreurs.email}><input type="email" autoComplete="off" {...saisie('email')} onBlur={() => email.verifier('email', f.email)} />
               <SuggestionEmail suggestion={email.suggestions.email} onChoisir={() => email.choisir('email')} /></Champ>
+            {/* SCRUM-298 (RG2) : titre ou qualité, repris par {{formateur_qualites}} dans les documents */}
+            <Champ id="frm-specialites" label="Titre ou qualité" obligatoire erreur={erreurs.specialites}
+                   aide={`Son métier, son expérience ou ses diplômes. ${DANS_LES_DOCUMENTS}`}>
+              <textarea rows={2} maxLength={TITRE_MAX} placeholder={PH_TITRE} {...saisie('specialites', true)} />
+            </Champ>
           </section>
           <section aria-labelledby="frm-statut-titre">
             <h3 id="frm-statut-titre">Statut</h3>

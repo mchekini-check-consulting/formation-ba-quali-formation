@@ -7,10 +7,32 @@ export const STATUTS_FORMATEUR = [[SALARIE, 'Salarié'], [SOUS_TRAITANT, 'Sous-t
 
 export const MSG_NDA = 'Le NDA doit contenir 11 chiffres'
 
-// Prénom, nom, e-mail (SCRUM-26) ; statut facultatif ; NDA facultatif mais de 11 chiffres (espaces acceptés),
+// SCRUM-298 : titre ou qualité (champ `specialites`), obligatoire, 255 caractères au plus (comme le backend)
+export const MSG_TITRE = 'Indiquez le titre ou la qualité du formateur.'
+export const PH_TITRE = "Ex. : Consultant en management, 15 ans d'expérience ; titulaire d'un Master RH"
+export const DANS_LES_DOCUMENTS = 'Il apparaît dans les documents remis au stagiaire (programme, convocation, contrat).'
+export const TITRE_MAX = 255
+export const sansTitre = (f) => !String(f.specialites || '').trim()
+export const verifierTitre = (titre) => (String(titre || '').trim() ? null : MSG_TITRE)
+
+// RG7 : alerte de l'onglet Formateurs de la session : { gras, suite }, ou null si tous ont un titre
+export function alerteTitres(formateurs) {
+  const manquants = formateurs.filter(sansTitre)
+  if (!manquants.length) return null
+  const fin = 'dans les documents envoyés (programme, convocation, contrat). Complétez-le avant les envois.'
+  if (manquants.length === 1) {
+    const [f] = manquants
+    return { gras: `Le titre ou la qualité de ${f.prenom} ${f.nom} est vide`, suite: ` : il manquera ${fin}` }
+  }
+  return { gras: `${manquants.length} formateurs n'ont pas de titre ou de qualité`, suite: ` : ils manqueront ${fin}` }
+}
+
+// Prénom, nom, e-mail (SCRUM-26) ; titre ou qualité (SCRUM-298) ; statut facultatif ; NDA facultatif mais de 11 chiffres (espaces acceptés),
 // vérifié seulement pour un sous-traitant (le champ est masqué sinon)
 export function verifierFormateur(f) {
   const erreurs = verifierPersonne(f)
+  const titre = verifierTitre(f.specialites)
+  if (titre) erreurs.specialites = titre
   const nda = (f.numero_nda || '').replaceAll(/\s/g, '')
   if (f.statut === SOUS_TRAITANT && nda && !/^\d{11}$/.test(nda)) erreurs.numero_nda = MSG_NDA
   return erreurs
