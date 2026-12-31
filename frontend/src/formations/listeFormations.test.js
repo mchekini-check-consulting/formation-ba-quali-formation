@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { seed } from './demo'
 import { blocsManquants, correspond, dansOnglet, deuxNoms, ONGLETS, programmeNonCreeASignaler, sessionsAVenir, statut, synthese, texteManque, themesPresents, trier } from './listeFormations'
 
 // Formation minimale au format « maquette » ; sans réponses, les 13 blocs Qualiopi manquent
@@ -41,25 +42,37 @@ describe('Onglets et ordre', () => {
   })
 })
 
-describe('« Il manque : … »', () => {
-  it('2 blocs au plus, puis « et N autres » ; au singulier « et 1 autre »', () => {
+describe('Éléments manquants', () => {
+  // Formation d'exemple complète (13 blocs remplis), passée « à compléter » en vidant certains blocs
+  const complete = () => ({ ...seed().find((f) => f.id === 8), statut: 'incomplete' })
+  const sans = (cles) => { const f = complete(); cles.forEach((k) => { f.values[k] = Array.isArray(f.values[k]) ? [] : '' }); return f }
+
+  it('noms : 2 au plus, puis « et N autres » (formations à compléter du cadre de synthèse)', () => {
     expect(deuxNoms(['Programme'])).toBe('Programme')
     expect(deuxNoms(['Programme', 'Tarif et financement'])).toBe('Programme, Tarif et financement')
     expect(deuxNoms(['Programme', 'Objectifs', 'Satisfaction'])).toBe('Programme, Objectifs et 1 autre')
     expect(deuxNoms(['Programme', 'Objectifs', 'Satisfaction', 'Formateurs', 'Accès et inscription'])).toBe('Programme, Objectifs et 3 autres')
   })
 
-  it('programme non créé : toujours nommé en premier, même quand d’autres blocs manquent avant lui', () => {
-    const f = formation({ statut: 'incomplete' })
-    expect(blocsManquants(f)).toHaveLength(13)
-    expect(blocsManquants(f).slice(0, 3)).toEqual(['Programme', 'Public et prérequis', 'Objectifs'])
-    expect(texteManque(f)).toBe('Il manque : Programme, Public et prérequis et 11 autres')
-    expect(statut(f)).toEqual({ cls: 'manque', texte: 'Il manque : Programme, Public et prérequis et 11 autres' })
-    // La formation à compléter le dit déjà : pas d'étiquette « Programme non créé » en plus
-    expect(programmeNonCreeASignaler(f)).toBe(false)
+  it('1 ou 2 éléments : « Il manque : … » avec leurs noms, le programme en premier', () => {
+    expect(blocsManquants(complete())).toEqual([])
+    expect(texteManque(sans(['satisfaction']))).toBe('Il manque : Satisfaction')
+    expect(texteManque(sans(['tarif', 'modules']))).toBe('Il manque : Programme, Tarif et financement')
+    expect(statut(sans(['tarif', 'modules']))).toEqual({ cls: 'manque', texte: 'Il manque : Programme, Tarif et financement' })
+    // Le programme est nommé : pas d'étiquette « Programme non créé » en plus
+    expect(programmeNonCreeASignaler(sans(['tarif', 'modules']))).toBe(false)
   })
 
-  it('programme non créé sur un brouillon, une archivée ou une validée : l’étiquette « Programme non créé » est gardée', () => {
+  it('3 éléments ou plus : « N éléments à compléter », avec le vrai nombre', () => {
+    expect(texteManque(sans(['tarif', 'modules', 'satisfaction']))).toBe('3 éléments à compléter')
+    const f = formation({ statut: 'incomplete' })
+    expect(blocsManquants(f)).toHaveLength(13)
+    expect(texteManque(f)).toBe('13 éléments à compléter')
+    expect(statut(f)).toEqual({ cls: 'manque', texte: '13 éléments à compléter' })
+  })
+
+  it('programme non créé, non nommé dans le statut : l’étiquette « Programme non créé » est gardée', () => {
+    expect(programmeNonCreeASignaler(formation({ statut: 'incomplete' }))).toBe(true)
     for (const st of ['brouillon', 'archivee', 'validee']) expect(programmeNonCreeASignaler(formation({ statut: st }))).toBe(true)
     expect(programmeNonCreeASignaler(formation({ statut: 'brouillon', values: programme }))).toBe(false)
   })
@@ -74,7 +87,7 @@ describe('« Il manque : … »', () => {
     const f = formation({ statut: 'incomplete', values: { objectifs: ['Animer une réunion'], ...programme } })
     expect(blocsManquants(f)).toContain('Programme')
     const vide = { ...formation({ statut: 'incomplete' }), values: null }
-    expect(texteManque(vide)).toMatch(/^Il manque : Programme/)
+    expect(texteManque(vide)).toBe('13 éléments à compléter')
   })
 
   it('statut des autres formations : Validée, Brouillon, Archivée', () => {

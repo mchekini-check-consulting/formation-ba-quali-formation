@@ -1,4 +1,4 @@
-// Page Formations (amélioration de la page) : onglets, ordre, recherche, thèmes, texte « Il manque : … » et cadre de
+// Page Formations (amélioration de la page) : onglets, ordre, recherche, thèmes, éléments manquants et cadre de
 // synthèse. Calculs seulement à partir des formations reçues (format « maquette » de catalogue.js), rien en dur.
 import { hasProg, life, manquesObjectifs, missingTiles, pluriel, today, TILES } from './catalogue'
 import { THEME_LIBELLE, themeDe } from './themes'
@@ -33,17 +33,18 @@ export function deuxNoms(noms) {
 }
 
 // Blocs Qualiopi manquants (mêmes contrôles que la fiche et le formulaire), dans l'ordre des blocs, le programme en
-// premier pour qu'un programme non créé soit toujours nommé ; les objectifs ou séquences non reliés et l'écart de durée
-// (RG-110-8) désignent leur bloc
+// premier ; les objectifs ou séquences non reliés et l'écart de durée (RG-110-8) désignent leur bloc
 export function blocsManquants(f) {
   const ids = new Set(missingTiles(f).map((t) => t.id))
   manquesObjectifs(f.values || {}, f.duree).forEach((m) => ids.add(m.cible))
   const blocs = TILES.filter((t) => ids.has(t.id)).map((t) => t.title)
   return [...blocs.filter((b) => b === 'Programme'), ...blocs.filter((b) => b !== 'Programme')]
 }
+// 1 ou 2 blocs : leurs noms ; 3 ou plus : leur nombre (la liste complète est dans la formation)
 export function texteManque(f) {
   const blocs = blocsManquants(f)
-  return blocs.length ? `Il manque : ${deuxNoms(blocs)}` : 'Il manque des informations Qualiopi'
+  if (blocs.length > 2) return `${blocs.length} éléments à compléter`
+  return blocs.length ? `Il manque : ${blocs.join(', ')}` : 'Il manque des informations Qualiopi'
 }
 
 // Statut affiché sur la carte et dans la liste
@@ -52,8 +53,8 @@ export function statut(f) {
   if (L === 'incomplete') return { cls: 'manque', texte: texteManque(f) }
   return { apublier: { cls: 'validee', texte: 'Validée' }, brouillon: { cls: 'brouillon', texte: 'Brouillon' }, archivee: { cls: 'archivee', texte: 'Archivée' } }[L]
 }
-// « Programme non créé » gardé quand le statut ne le dit pas déjà (brouillon, archivée)
-export const programmeNonCreeASignaler = (f) => !hasProg(f) && life(f) !== 'incomplete'
+// « Programme non créé » gardé quand le statut ne le nomme pas : brouillon, archivée, ou 3 éléments manquants ou plus
+export const programmeNonCreeASignaler = (f) => !hasProg(f) && (life(f) !== 'incomplete' || blocsManquants(f).length > 2)
 
 // Cadre de synthèse : sans les archivées ; les brouillons ne comptent pas dans les formations à compléter
 export function synthese(formations) {
