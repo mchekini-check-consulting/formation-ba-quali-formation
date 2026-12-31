@@ -11,9 +11,9 @@ export function verifierModification(s, inscrits) {
   return erreurs
 }
 
-// Refus du serveur : champs du formulaire à signaler, ou message général
+// Refus du serveur : étape à afficher (SCRUM-294), champs du formulaire à signaler, ou message
 export function refusModification(e) {
-  if (e.code === 'PLACES_INSUFFISANTES') return { champs: { places: e.message } }
+  if (e.code === 'PLACES_INSUFFISANTES') return { etape: 1, champs: { places: e.message } }
   const refus = erreurServeur(e)
-  return refus.champs ? { champs: refus.champs } : { message: refus.message }
+  return refus.champs ? { etape: 1, champs: refus.champs } : { etape: refus.etape, message: refus.message }
 }

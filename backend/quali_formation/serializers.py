@@ -81,7 +81,10 @@ class SessionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Session
         fields = ('id', 'date_debut', 'date_fin', 'lieu', 'nombre_places')
-        extra_kwargs: ClassVar = {'lieu': {'required': False}, 'nombre_places': {'required': False}}
+        extra_kwargs: ClassVar = {'lieu': {'required': False}, 'nombre_places': {'required': False},
+                                  # SCRUM-294 : dates facultatives en base (brouillon) mais obligatoires ici (RG38)
+                                  'date_debut': {'required': True, 'allow_null': False},
+                                  'date_fin': {'required': True, 'allow_null': False}}
 
 
 class AutreInformationSerializer(serializers.Serializer):
@@ -487,11 +490,35 @@ class SessionCreationSerializer(serializers.Serializer):
 
 class SessionModificationSerializer(SessionCreationSerializer):
     """SCRUM-36 : PUT /sessions/<id>/ -> mêmes champs et mêmes règles que l'étape 1 de la création (SCRUM-166).
-    Pas de formateurs ni d'apprenants : ils se gèrent dans leurs onglets (SCRUM-180 et 179) et cet appel n'y touche
-    jamais (envoyés quand même, ils sont ignorés)."""
+    SCRUM-294 : formateurs et apprenants facultatifs (absents : inchangés) ; envoyés, ils remplacent ceux de la session."""
 
-    formateurs = None
-    apprenants = None
+    formateurs = serializers.PrimaryKeyRelatedField(queryset=Formateur.objects.all(), many=True, required=False, default=None)
+    apprenants = serializers.PrimaryKeyRelatedField(queryset=Apprenant.objects.all(), many=True, required=False, default=None)
+
+
+class BrouillonSessionSerializer(serializers.Serializer):
+    """SCRUM-294 : « Enregistrer le brouillon » : seule la formation est obligatoire ; les autres champs de la création
+    peuvent rester vides. `etape_brouillon` : étape où rouvrir le brouillon (1 à 3)."""
+
+    formation = serializers.PrimaryKeyRelatedField(queryset=Formation.objects.all())
+    date_debut = serializers.DateField(required=False, allow_null=True, default=None)
+    date_fin = serializers.DateField(required=False, allow_null=True, default=None)
+    duree_heures = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal('0.01'), required=False,
+                                            allow_null=True, default=None)
+    modalite = serializers.ChoiceField(choices=Session.Modalite.choices, required=False, default=Session.Modalite.PRESENTIEL)
+    lieu = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
+    lien_classe_virtuelle = serializers.CharField(max_length=500, required=False, allow_blank=True, default='')
+    nombre_places = serializers.IntegerField(min_value=1, required=False, allow_null=True, default=None)
+    etape_brouillon = serializers.IntegerField(min_value=1, max_value=3, required=False, default=1)
+    formateurs = serializers.PrimaryKeyRelatedField(queryset=Formateur.objects.all(), many=True, required=False, default=list)
+    apprenants = serializers.PrimaryKeyRelatedField(queryset=Apprenant.objects.all(), many=True, required=False, default=list)
+
+
+class BrouillonLectureSerializer(SessionPlanningSerializer):
+    """SCRUM-294 : un brouillon de la liste (onglet « Brouillons ») et pour le rouvrir : avec son étape."""
+
+    class Meta(SessionPlanningSerializer.Meta):
+        fields = (*SessionPlanningSerializer.Meta.fields, 'etape_brouillon')
 
 
 MSG_PERIODE = 'La date « au » doit être postérieure ou égale à la date « du ».'

@@ -11,7 +11,7 @@ import { EmplacementEnTete } from './emplacementEnTete'
 import { EVENEMENT_COMPTEUR, lireAgentIa } from '../agentIa/serviceAgentIa'
 import Icone from './Icone'
 import { ToastProvider } from './Toast'
-import { lienBientot, PAGE_AIDE, SECTIONS_MENU } from '../pages/fonctionnalites'
+import { SECTIONS_MENU } from '../pages/fonctionnalites'
 
 // Menu réduit en icônes (Prototype-menu-lateral) : choix gardé dans le navigateur ; sans stockage, menu ouvert
 const CLE_MENU_REDUIT = 'quali-formation.menu-reduit'
@@ -152,13 +152,9 @@ function Layout() {
             ))}
           </nav>
 
-          {/* En bas : « Besoin d'aide ? », puis le compte connecté (SCRUM-221, critère 6) : avatar avec les initiales, nom
-              et rôle ; l'e-mail reste dans le profil (SCRUM-19) */}
+          {/* En bas : le compte connecté (SCRUM-221, critère 6) : avatar avec les initiales, nom et rôle ; l'e-mail reste
+              dans le profil (SCRUM-19). SCRUM-294 : plus de bloc « Besoin d'aide ? » */}
           <div className="nav-bas">
-            <Link className="nav-aide" to={lienBientot(PAGE_AIDE.code)} onClick={fermerMenu} data-bulle="Besoin d’aide ?">
-              <span className="nav-aide-ic" aria-hidden="true"><Icone nom={PAGE_AIDE.icone} taille={16} /></span>
-              <span className="nav-aide-textes"><b>Besoin d’aide ?</b><span>Guides et tutoriels</span></span>
-            </Link>
             {compte?.organisme && (
               <div className="nav-compte">
                 <span className="avatar" aria-hidden="true">{initialesCompte(compte)}</span>

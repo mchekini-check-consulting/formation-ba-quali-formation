@@ -52,12 +52,13 @@ export const SECTIONS_MENU = [
     encre: '#475569',
     entrees: [
       { code: 'e-learning', icone: 'elearning', titre: 'E-learning', bientot: true },
-      { code: 'parametres', icone: 'parametres', titre: 'Paramètres', lien: '/parametres' },
+      // SCRUM-294 : « Paramètres » passe dans le menu du profil (PAGES_PROFIL) ; la page ne change pas
     ],
   },
 ]
 
-// Bas du menu : « Besoin d'aide ? / Guides et tutoriels », page « Bientôt disponible »
+// Ancien bas du menu (« Besoin d'aide ? / Guides et tutoriels », retiré par la SCRUM-294) : son adresse « Bientôt
+// disponible » reste reconnue
 export const PAGE_AIDE = { code: 'aide', icone: 'quiz', titre: 'Besoin d’aide ?' }
 
 // Toutes les entrées du menu, sans les sections

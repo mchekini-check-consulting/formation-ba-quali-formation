@@ -60,6 +60,8 @@ export const routes = [
       { path: '/sessions/:id/emargement/:feuille', element: <PageFeuille /> },
       { path: '/sessions/:id/emargement/:feuille/ecran', element: <PageEcranSession /> },
       { path: '/sessions/nouvelle', element: <><SessionsPlanning key="sous-panneau" /><NouvelleSession /></> }, // panneau par-dessus la liste (SCRUM-166) ; key : liste rechargée à la fermeture
+      // SCRUM-294 : brouillon rouvert à son étape, par-dessus la liste (onglet « Brouillons »)
+      { path: '/sessions/brouillons/:id', element: <><SessionsPlanning key="sous-panneau" ongletInitial="brouillons" /><NouvelleSession key="brouillon" /></> },
       { path: '/parties-prenantes', element: <ListePartiesPrenantes /> }, // SCRUM-209
       // Bibliothèque (SCRUM-234, ancien menu « Modèles » de l'épic SCRUM-125) : rubriques et dossiers des formations
       { path: '/bibliotheque', element: <Bibliotheque /> },

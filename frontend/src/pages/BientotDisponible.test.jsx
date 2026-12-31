@@ -45,8 +45,8 @@ describe('Menu latéral (SCRUM-209)', () => {
     expect(textes(menu().querySelectorAll('.nav-titre'))).toEqual(['Formations', 'Contacts', 'Documents', 'Qualité'])
     expect(textes(menu().querySelectorAll('a, .nav-bientot'))).toEqual([
       'Tableau de bord', 'Agent IABientôt', 'Formations', 'Sessions', 'Parties prenantes', 'Bibliothèque', 'QualiopiBientôt',
-      'E-learningBientôt', 'Paramètres',
-    ])
+      'E-learningBientôt',
+    ]) // SCRUM-294 : « Paramètres » passe dans le menu du profil
     expect([...menu().querySelectorAll('.nav-section')].map((e) => e.style.getPropertyValue('--c')))
       .toEqual(['#0F766E', '#0F766E', '#7C3AED', '#2563EB', '#059669', '#64748B']) // Formations : vert de la maquette O6
     const ia = within(menu()).getByText('Agent IA').closest('.nav-bientot')
@@ -61,9 +61,9 @@ describe('Menu latéral (SCRUM-209)', () => {
     expect(within(menu()).queryByRole('searchbox')).toBeNull() // pas de barre de recherche
   })
 
-  it('CA1 : en bas, « Besoin d’aide ? » puis le compte : initiales, nom et « Gestionnaire », sans raison sociale ni e-mail', async () => {
+  it('CA1 : en bas, le compte : initiales, nom et « Gestionnaire », sans raison sociale ni e-mail ; plus de « Besoin d’aide ? » (SCRUM-294)', async () => {
     connecte = true
-    const router = afficher()
+    afficher()
     const bas = document.querySelector('.nav-bas')
     expect(await within(bas).findByText('MA')).toBeTruthy()
     expect(within(bas).getByText('Marie Arnaud')).toBeTruthy()
@@ -71,11 +71,8 @@ describe('Menu latéral (SCRUM-209)', () => {
     expect(bas.textContent).not.toContain('HiTech Formation')
     expect(bas.textContent).not.toContain('marie.arnaud@hitech.fr')
     expect(document.querySelector('.logo').textContent).toBe('Quali-formation') // pas de nom d'organisme sous le logo
-    const aide = within(bas).getByRole('link', { name: /Besoin d’aide \?/ })
-    expect(aide.textContent).toBe('Besoin d’aide ?Guides et tutoriels')
-    fireEvent.click(aide)
-    expect(router.state.location.pathname).toBe('/bientot-disponible/aide')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Besoin d’aide ?' })).toBeTruthy()
+    expect(within(bas).queryByText(/Besoin d’aide/)).toBeNull()
+    expect(within(bas).queryByText('Guides et tutoriels')).toBeNull()
   })
 
   it('CA1 : personne n’est connecté, pas de compte en bas du menu', () => {
@@ -108,9 +105,12 @@ describe('Menu latéral (SCRUM-209)', () => {
     expect(screen.getByRole('link', { name: 'Formations' }).getAttribute('aria-current')).toBe('page')
   })
 
-  it('Paramètres ouvre sa page (SCRUM-248, plus « Bientôt disponible »)', async () => {
+  it('SCRUM-294 (CA5) : plus de « Paramètres » dans le menu ; le menu du profil ouvre la même page', async () => {
+    connecte = true
     const router = afficher()
-    fireEvent.click(within(menu()).getByRole('link', { name: 'Paramètres' }))
+    expect(within(menu()).queryByRole('link', { name: 'Paramètres' })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Profil' }))
+    fireEvent.click(within(screen.getByRole('menu', { name: 'Profil' })).getByRole('menuitem', { name: 'Paramètres' }))
     expect(router.state.location.pathname).toBe('/parametres')
     expect(await screen.findByRole('heading', { level: 1, name: 'Paramètres' })).toBeTruthy()
   })

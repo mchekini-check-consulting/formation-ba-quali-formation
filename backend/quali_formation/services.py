@@ -64,6 +64,8 @@ from quali_formation.word_export import docx_depuis_html
 
 Statut = Formation.Statut
 Publication = Formation.Publication
+# SCRUM-294 : un brouillon de session ne compte pas dans le nombre de sessions d'une personne
+SANS_BROUILLON = ~Q(sessions__statut=Session.Statut.BROUILLON)
 Action = FormationHistorique.Action
 
 
@@ -560,23 +562,75 @@ class SessionService:
                              'apprenants': [{'id': a.pk, 'prenom': a.prenom, 'nom': a.nom} for a in salaries]})
         return resultat
 
-    def modifier_session(self, utilisateur, session_id, **donnees):
+    def modifier_session(self, utilisateur, session_id, formateurs=None, apprenants=None, **donnees):
         """SCRUM-36 : modifie les informations d'une session du centre (404 SESSION_INTROUVABLE sinon), avec les règles
         de la création (formation du compte, date de fin >= date de début) et une en plus : pas moins de places que
-        d'inscrits (400 PLACES_INSUFFISANTES). Formateurs et apprenants inchangés."""
+        d'inscrits (400 PLACES_INSUFFISANTES).
+        SCRUM-294 : `formateurs` et `apprenants` (listes complètes, facultatives : absentes, inchangés) : mêmes contrôles
+        qu'à la création (au moins un formateur, au moins un apprenant, pas plus d'apprenants que de places), le tout en
+        une fois. Formateur ajouté : son lien d'émargement (SCRUM-264) ; apprenant retiré : retiré des envois à venir,
+        apprenant ajouté : « Que doit recevoir … ? » (SCRUM-199). Rend (session, arrivées des apprenants ajoutés)."""
         session = self._session_du_centre(utilisateur, session_id)
         if not formations_visibles(utilisateur).filter(pk=donnees['formation'].pk).exists():
             raise FormationIntrouvable()
         if donnees['date_fin'] < donnees['date_debut']:
             raise ErreurMetier('DATES_INVALIDES', 'La date de fin doit être postérieure ou égale à la date de début.')
-        inscrits = session.apprenants.count()
+        self._controler_personnes(utilisateur, formateurs, apprenants, donnees['nombre_places'])
+        inscrits = session.apprenants.count() if apprenants is None else len(apprenants)
         if donnees['nombre_places'] < inscrits:
             raise ErreurMetier('PLACES_INSUFFISANTES',
                                f"Le nombre de places ne peut pas être inférieur au nombre d'inscrits ({inscrits})")
-        for champ, valeur in donnees.items():
-            setattr(session, champ, valeur)
-        session.save(update_fields=list(donnees))
-        return session
+        with transaction.atomic():
+            for champ, valeur in donnees.items():
+                setattr(session, champ, valeur)
+            session.save(update_fields=list(donnees))
+            nouveaux_formateurs = self._remplacer_formateurs(session, formateurs)
+            arrivees = self._remplacer_apprenants(session, apprenants)
+        if nouveaux_formateurs:
+            from quali_formation.emargement import envoyer_liens
+            envoyer_liens(session, nouveaux_formateurs)
+        return session, arrivees
+
+    @staticmethod
+    def _controler_personnes(utilisateur, formateurs, apprenants, places):
+        """SCRUM-294 : règles de la création (SCRUM-166) pour les listes envoyées."""
+        if formateurs is not None and not formateurs:
+            raise ErreurMetier('FORMATEUR_REQUIS', 'Une session doit avoir au moins un formateur.')
+        if apprenants is not None and not apprenants:
+            raise ErreurMetier('APPRENANT_REQUIS', 'Une session doit avoir au moins un apprenant.')
+        if any(p.organisme_id != utilisateur.organisme_id for p in [*(formateurs or []), *(apprenants or [])]):
+            raise ErreurMetier('PERSONNE_INTROUVABLE', 'Un formateur ou un apprenant choisi n’existe pas dans votre centre.')
+        if apprenants is not None and len(apprenants) > places:
+            raise ErreurMetier('TROP_APPRENANTS', f'Trop d’apprenants : {len(apprenants)} cochés pour {places} places.')
+
+    @staticmethod
+    def _remplacer_formateurs(session, formateurs):
+        """Formateurs de la session = `formateurs` ; rend ceux ajoutés."""
+        if formateurs is None:
+            return []
+        deja = set(session.formateurs.values_list('pk', flat=True))
+        session.formateurs.set(formateurs)
+        return [f for f in formateurs if f.pk not in deja]
+
+    @staticmethod
+    def _remplacer_apprenants(session, apprenants):
+        """Apprenants de la session = `apprenants` : les retirés quittent les envois à venir, les ajoutés débloquent le
+        plan type (SCRUM-202) ; rend les arrivées des ajoutés (SCRUM-199), triées par nom."""
+        if apprenants is None:
+            return []
+        from quali_formation.arrivee_apprenant import arrivee, arrivee_apprenant_service
+        voulus = {a.pk for a in apprenants}
+        for retire in session.apprenants.select_related('entreprise_cliente').exclude(pk__in=voulus):
+            arrivee_apprenant_service.retirer_des_envois(session, retire)
+            session.apprenants.remove(retire)
+        deja = set(session.apprenants.values_list('pk', flat=True))
+        nouveaux = sorted((a for a in apprenants if a.pk not in deja), key=lambda a: (a.nom.lower(), a.prenom.lower(), a.pk))
+        if not nouveaux:
+            return []
+        session.apprenants.add(*nouveaux)
+        from quali_formation.plan_type import plan_type_service
+        plan_type_service.debloquer(session)
+        return [arrivee(session, a) for a in nouveaux]
 
     def fiche_session(self, utilisateur, session_id):
         """SCRUM-168 : en-tête de la fiche d'une session et nombres des onglets Apprenants, Formateurs, Entreprises et
@@ -654,7 +708,7 @@ class SessionService:
         if not utilisateur.organisme_id:
             return Formateur.objects.none()
         formateurs = (Formateur.objects.filter(organisme_id=utilisateur.organisme_id)
-                      .annotate(nombre_sessions=Count('sessions', distinct=True),
+                      .annotate(nombre_sessions=Count('sessions', distinct=True, filter=SANS_BROUILLON),
                                 nom_complet=Concat('prenom', Value(' '), 'nom'))
                       .order_by(Lower('nom'), Lower('prenom'), 'id'))
         recherche = (recherche or '').strip()
@@ -670,7 +724,7 @@ class SessionService:
             return Apprenant.objects.none()
         apprenants = (Apprenant.objects.filter(organisme_id=utilisateur.organisme_id)
                       .select_related('entreprise_cliente')
-                      .annotate(nombre_sessions=Count('sessions', distinct=True),
+                      .annotate(nombre_sessions=Count('sessions', distinct=True, filter=SANS_BROUILLON),
                                 nom_complet=Concat('prenom', Value(' '), 'nom'))
                       .order_by(Lower('nom'), Lower('prenom'), 'id'))
         recherche = (recherche or '').strip()
@@ -787,9 +841,10 @@ class SessionService:
                                         entreprise_cliente=entreprise_cliente, poste=poste)
 
     @log_metier("service", champs=["donnees.modalite", "formateurs.taille", "apprenants.taille"])
-    def creer_session(self, utilisateur, formateurs, apprenants, **donnees):
+    def creer_session(self, utilisateur, formateurs, apprenants, brouillon=None, **donnees):
         """Crée une session « Prévue » avec ses formateurs et ses apprenants, sur une formation du compte,
-        sans dépasser le nombre de places (SCRUM-166)."""
+        sans dépasser le nombre de places (SCRUM-166). SCRUM-294 : `brouillon` (session « Brouillon » du centre) :
+        mêmes contrôles, puis le brouillon devient cette session « Prévue »."""
         if not formations_visibles(utilisateur).filter(pk=donnees['formation'].pk).exists():
             raise FormationIntrouvable()
         if donnees['date_fin'] < donnees['date_debut']:
@@ -805,7 +860,14 @@ class SessionService:
             raise ErreurMetier('TROP_APPRENANTS',
                                f"Trop d’apprenants : {len(apprenants)} cochés pour {donnees['nombre_places']} places.")
         with transaction.atomic():
-            session = Session.objects.create(statut=Session.Statut.PREVUE, **donnees)
+            if brouillon is None:
+                session = Session.objects.create(statut=Session.Statut.PREVUE, **donnees)
+            else:
+                session = brouillon
+                for champ, valeur in donnees.items():
+                    setattr(session, champ, valeur)
+                session.statut, session.etape_brouillon = Session.Statut.PREVUE, None
+                session.save()
             session.formateurs.set(formateurs)
             session.apprenants.set(apprenants)
         # SCRUM-264 (RG-E04) : chaque formateur de la nouvelle session reçoit son lien d'émargement

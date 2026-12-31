@@ -360,6 +360,15 @@ class Apprenant(models.Model):
         return f'{self.prenom} {self.nom}'
 
 
+class SessionsCreees(models.Manager):
+    """SCRUM-294 : sessions créées seulement (« Prévue » ou « Annulée »). Un brouillon n'existe que dans la liste des
+    sessions (onglet « Brouillons ») : ni fiche, ni plan d'envoi, ni envoi, ni émargement, ni compteur, ni planning
+    (décision BA). Gestionnaire par défaut : aussi celui des liens (formation.sessions, formateur.sessions…)."""
+
+    def get_queryset(self):
+        return super().get_queryset().exclude(statut=Session.Statut.BROUILLON)
+
+
 class Session(models.Model):
     """Une session de la formation (RG38, SCRUM-25)."""
 
@@ -369,10 +378,12 @@ class Session(models.Model):
     class Statut(models.TextChoices):
         PREVUE = 'PREVUE', 'Prévue'
         ANNULEE = STATUT_ANNULEE  # SCRUM-32 : fiche en lecture seule, plus aucun envoi
+        BROUILLON = 'BROUILLON', 'Brouillon'  # SCRUM-294 : seule la formation est obligatoire
 
     formation = models.ForeignKey(Formation, on_delete=models.CASCADE, related_name='sessions')
-    date_debut = models.DateField()
-    date_fin = models.DateField()
+    # SCRUM-294 : vides possibles pour un brouillon seulement (une session créée a toujours ses dates)
+    date_debut = models.DateField(null=True, blank=True)
+    date_fin = models.DateField(null=True, blank=True)
     # Champs ajoutés par SCRUM-25, plus demandés depuis SCRUM-166 (conservés pour les sessions déjà enregistrées)
     heure_debut = models.TimeField(null=True, blank=True)
     heure_fin = models.TimeField(null=True, blank=True)
@@ -386,6 +397,8 @@ class Session(models.Model):
     nombre_places = models.PositiveIntegerField(null=True, blank=True)
     statut = models.CharField(max_length=10, choices=Statut.choices, default=Statut.PREVUE)
     date_annulation = models.DateTimeField(null=True, blank=True)  # SCRUM-32
+    # SCRUM-294 : étape où le brouillon a été enregistré (1 Informations, 2 Formateurs, 3 Apprenants) ; vide sinon
+    etape_brouillon = models.PositiveSmallIntegerField(null=True, blank=True)
     formateurs = models.ManyToManyField(Formateur, related_name='sessions', blank=True)
     apprenants = models.ManyToManyField(Apprenant, related_name='sessions', blank=True)
     # SCRUM-267 (RG-E49) : modèle de la feuille d'émargement pour toute la session : par défaut celui des Documents
@@ -395,6 +408,9 @@ class Session(models.Model):
                                           related_name='+')
     emargement_import_nom = models.CharField(max_length=255, blank=True, default='')
     emargement_import_contenu = models.TextField(blank=True, default='')
+
+    objects = SessionsCreees()
+    tous = models.Manager()  # SCRUM-294 : brouillons compris
 
     class Meta:
         ordering = ('date_debut', 'id')

@@ -120,7 +120,7 @@ describe('Page Sessions et planning', () => {
     afficher()
     await screen.findByText('Excel avancé')
     const onglet = (nom) => screen.getByRole('tab', { name: new RegExp(`^${nom}`) })
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Toutes2', 'En cours1', 'À venir1', 'Passées2'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Toutes2', 'En cours1', 'À venir1', 'Passées2', 'Brouillons0'])
     expect(onglet('Toutes').getAttribute('aria-selected')).toBe('true')
     const formations = () => screen.getAllByRole('link', { name: /./ }).filter((l) => l.className === 'sp-formation').map((l) => l.textContent)
     expect(formations()).toEqual(['Accueil téléphonique', 'Excel avancé'])
@@ -157,7 +157,7 @@ describe('Page Sessions et planning', () => {
     installerFauxBackend({ sessions: [] })
     afficher()
     expect(await screen.findByText('Aucune session')).toBeTruthy()
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Toutes0', 'En cours0', 'À venir0', 'Passées0'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Toutes0', 'En cours0', 'À venir0', 'Passées0', 'Brouillons0'])
   })
 
   it('signale un backend injoignable', async () => {

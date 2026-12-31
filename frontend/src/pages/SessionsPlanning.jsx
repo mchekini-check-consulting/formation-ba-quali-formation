@@ -3,9 +3,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { EnTetePage } from '../components/EnTetePage'
 import ErreurChargement from '../components/ErreurChargement'
 import Icone from '../components/Icone'
+import { CarteBrouillon, ConfirmerSuppressionBrouillon } from '../sessions/BrouillonSession'
 import { BarreRechercheSessions, EffacerFiltres } from '../sessions/RechercheSessions'
 import { CRITERES_VIDES, filtreActif, periodeInvalide } from '../sessions/regleRecherche'
-import { rechercherSessions } from '../sessions/serviceApi'
+import { listerBrouillons, rechercherSessions } from '../sessions/serviceApi'
 import {
   aujourdhuiParis, avancement, calendrierCarte, classeAvancement, complete, couleurAvancement, datesCourtes, degradeFormation,
   formateurs, lieu, LEGENDE_AVANCEMENT, nombresOnglets, ONGLETS, remplissage, sessionsOnglet, statutCarte,
@@ -63,14 +64,22 @@ function CarteSession({ session: s, aujourdhui, nouvelle }) {
 // Passées, avec leur nombre), la légende des couleurs (gardée, choix BA du 13/12/2026) et la grille de cartes. Pas de
 // bouton « Parties prenantes » (demande BA du 11/12/2026 : la page reste dans le menu de gauche). Après une création, le formulaire revient ici avec
 // le message de confirmation (state.message) et la session créée mise en évidence (state.sessionId).
-function SessionsPlanning() {
+// SCRUM-294 : onglet « Brouillons » à la suite des autres : brouillons du centre (les derniers en premier), non filtrés par
+// la recherche ; un clic rouvre le brouillon, la corbeille le supprime (avec confirmation)
+const BROUILLONS = { cle: 'brouillons', titre: 'Brouillons' }
+
+function SessionsPlanning({ ongletInitial = null }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [sessions, setSessions] = useState(null)
+  const [brouillons, setBrouillons] = useState([])
+  const [aSupprimer, setASupprimer] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [message, setMessage] = useState(location.state?.message || null)
   const nouvelleId = location.state?.sessionId
-  const [onglet, setOnglet] = useState('toutes')
+  const [onglet, setOnglet] = useState(ongletInitial || location.state?.onglet || 'toutes')
+  const chargerBrouillons = () => listerBrouillons().then((b) => setBrouillons(Array.isArray(b) ? b : [])).catch(() => {})
+  useEffect(() => { void chargerBrouillons() }, [])
   const aujourdhui = aujourdhuiParis()
   // SCRUM-196 : recherche et filtres (cumulés avec l'onglet ; les nombres des onglets en tiennent compte)
   const [criteres, setCriteres] = useState(CRITERES_VIDES)
@@ -88,13 +97,14 @@ function SessionsPlanning() {
   }, [criteres])
   const actif = filtreActif(criteres)
 
-  const nombres = sessions ? nombresOnglets(sessions, aujourdhui) : null
-  const cartes = sessions ? sessionsOnglet(sessions, onglet, aujourdhui) : []
+  const nombres = sessions ? { ...nombresOnglets(sessions, aujourdhui), brouillons: brouillons.length } : null
+  const enBrouillons = onglet === BROUILLONS.cle
+  const cartes = sessions && !enBrouillons ? sessionsOnglet(sessions, onglet, aujourdhui) : []
 
   // Onglets en boutons (SCRUM-167, maquette P2), sous la recherche et « Filtrer » (SCRUM-196)
   const onglets = sessions && (
     <div className="sp-onglets" role="tablist" aria-label="Sessions">
-      {ONGLETS.map(({ cle, titre }) => (
+      {[...ONGLETS, BROUILLONS].map(({ cle, titre }) => (
         <button type="button" role="tab" key={cle} id={`onglet-${cle}`} aria-selected={onglet === cle} aria-controls="sessions-onglet"
                 className={`sp-onglet${onglet === cle ? ' actif' : ''}`} onClick={() => setOnglet(cle)}>
           {titre}<span className="sp-onglet-nombre">{nombres[cle]}</span>
@@ -125,9 +135,23 @@ function SessionsPlanning() {
           )} />
           {onglets}
           {erreur && <ErreurChargement erreur={erreur} />}
-          <ul className="sp-legende" aria-label="Légende de l’avancement">
-            {LEGENDE_AVANCEMENT.map(({ cle, titre }) => <li key={cle} data-av={cle}>{titre}</li>)}
-          </ul>
+          {!enBrouillons && (
+            <ul className="sp-legende" aria-label="Légende de l’avancement">
+              {LEGENDE_AVANCEMENT.map(({ cle, titre }) => <li key={cle} data-av={cle}>{titre}</li>)}
+            </ul>
+          )}
+          {enBrouillons && (
+            <div role="tabpanel" id="sessions-onglet" aria-labelledby="onglet-brouillons">
+              {brouillons.length === 0
+                ? <div className="sp-vide"><p className="sp-aucune">Aucun brouillon</p></div>
+                : <div className="sp-grille">{brouillons.map((b) => <CarteBrouillon key={b.id} brouillon={b} onSupprimer={setASupprimer} />)}</div>}
+            </div>
+          )}
+          {aSupprimer && (
+            <ConfirmerSuppressionBrouillon brouillon={aSupprimer} onAnnuler={() => setASupprimer(null)}
+                                           onSupprime={() => { setASupprimer(null); setMessage('Brouillon supprimé.'); void chargerBrouillons() }} />
+          )}
+          {!enBrouillons && (
           <div role="tabpanel" id="sessions-onglet" aria-labelledby={`onglet-${onglet}`}>
             {cartes.length === 0 && actif && (
               <div className="sp-vide sr-aucune">
@@ -142,6 +166,7 @@ function SessionsPlanning() {
               </div>
             )}
           </div>
+          )}
         </>
       )}
     </div>
