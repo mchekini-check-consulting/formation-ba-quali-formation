@@ -5,28 +5,53 @@ import { EnTetePage } from '../components/EnTetePage'
 import Icone from '../components/Icone'
 import { ConfirmDialog } from '../components/Modal'
 import { useToast } from '../components/toastContext'
-import { life } from '../formations/catalogue'
-import CarteFormation from '../formations/CarteFormation'
+import { pluriel } from '../formations/catalogue'
+import CarteFormation, { LigneFormation } from '../formations/CarteFormation'
 import { SuppressionDialog } from '../formations/Dialogues'
 import * as service from '../formations/donnees'
+import { correspond, dansOnglet, deuxNoms, ONGLETS, synthese, themesPresents, trier } from '../formations/listeFormations'
+import { themeDe } from '../formations/themes'
+import '../styles/formations-liste.css'
 
-// Couleur de la pastille de chaque filtre
-const PC = { all: '#0F766E', brouillon: '#64748B', incomplete: '#E11D48', apublier: '#10B981', archivee: '#A1A1AA' }
-// RG30 : filtres de la liste (SCRUM-21 : sans « Publiées » ; SCRUM-23 : « Archivées »)
-const FILTRES = [['all', 'Toutes'], ['brouillon', 'Brouillons'], ['incomplete', 'Incomplètes'], ['apublier', 'Validées'], ['archivee', 'Archivées']]
-
-// SCRUM-23 : « Toutes » n'affiche pas les formations archivées
-const dansFiltre = (f, filtre) => (filtre === 'all' ? life(f) !== 'archivee' : life(f) === filtre)
+// Cadre de synthèse : formations prêtes, pastilles (sans les archivées) et, s'il y en a, les formations à compléter
+function Synthese({ formations, onCompleter }) {
+  const s = synthese(formations)
+  const n = s.aCompleter.length
+  const pastilles = [['formations', s.formations, pluriel(s.formations, 'formation')], ['validees', s.validees, pluriel(s.validees, 'validée')],
+    ['sessions', s.sessions, `${pluriel(s.sessions, 'session')} en cours ou à venir`]]
+  return (
+    <section className="fl-synthese" aria-labelledby="fl-synthese-titre">
+      <div>
+        <h2 id="fl-synthese-titre">{s.phrase}</h2>
+        <ul className="fl-pastilles">
+          {pastilles.map(([cle, nombre, libelle]) => <li key={cle} className={`fl-pastille fl-p-${cle}`}><b>{nombre}</b> {libelle}</li>)}
+        </ul>
+      </div>
+      {n > 0 && (
+        <div className="fl-a-completer">
+          <b className="fl-a-completer-n">{n}</b>{' '}
+          <div className="fl-a-completer-texte">
+            <span className="fl-a-completer-titre">{pluriel(n, 'Formation')} à compléter</span>{' '}
+            <span className="fl-a-completer-noms" title={s.aCompleter.map((f) => f.title).join(', ')}>{deuxNoms(s.aCompleter.map((f) => f.title))}</span>
+          </div>{' '}
+          <button type="button" className="fl-btn-completer" onClick={() => onCompleter(s.aCompleter)}>Compléter<Icone nom="arrow" taille={16} epaisseur={2.2} /></button>
+        </div>
+      )}
+    </section>
+  )
+}
 
 function FormationsListe() {
   const navigate = useNavigate()
   const toast = useToast()
   const [formations, setFormations] = useState(null)
-  // SCRUM-283 : filtre de départ passé par la navigation (« Compléter » du tableau de bord : formations incomplètes)
+  // SCRUM-283 : onglet de départ passé par la navigation (« Compléter » du tableau de bord : formations à compléter)
   const filtreDemande = useLocation().state?.filtre
-  const [filtre, setFiltre] = useState(FILTRES.some(([k]) => k === filtreDemande) ? filtreDemande : 'all')
+  const [onglet, setOnglet] = useState(ONGLETS.some(([k]) => k === filtreDemande) ? filtreDemande : 'all')
   const [recherche, setRecherche] = useState('')
-  const [menu, setMenu] = useState(null)        // id de la carte dont le menu « ··· » est ouvert
+  const [theme, setTheme] = useState('')
+  const [vue, setVue] = useState('cartes')
+  const [menu, setMenu] = useState(null)        // id de la formation dont le menu « ··· » est ouvert
   const [dialogue, setDialogue] = useState(null) // { type, formation }
 
   const [erreur, setErreur] = useState(null)
@@ -47,6 +72,7 @@ function FormationsListe() {
     const suite = q ? '?' + q : ''
     void navigate(`/formations/${f.id}/modifier${suite}`)
   }
+  const toutAfficher = () => { setOnglet('all'); setRecherche(''); setTheme('') }
 
   // Exécute une action du service, recharge la liste et affiche le message
   const executer = async (promesse, message) => {
@@ -64,7 +90,7 @@ function FormationsListe() {
     setMenu(null)
     switch (nom) {
       case 'voir': return navigate(`/formations/${f.id}`)
-      // Depuis la carte, les blocs manquants sont signalés (sauf pour une formation validée)
+      // Les blocs manquants sont signalés (sauf pour une formation validée)
       case 'saisir': return ouvrirFormulaire(f, f.statut !== 'validee' ? { signaler: 1 } : {})
       case 'modifier': return ouvrirFormulaire(f)
       case 'creerProgramme': return ouvrirFormulaire(f, { bloc: 'programme', signaler: 1 })
@@ -76,19 +102,22 @@ function FormationsListe() {
       default: return undefined
     }
   }
+  // « Compléter » du cadre : une seule formation à compléter s'ouvre ; plusieurs : onglet « À compléter »
+  const completer = (aCompleter) => {
+    if (aCompleter.length === 1) return onAction('saisir', aCompleter[0])
+    setOnglet('incomplete'); setRecherche(''); setTheme('')
+    return undefined
+  }
 
   if (formations === null) {
     return <div className="wrap">{erreur ? <ErreurChargement erreur={erreur} /> : <p className="chargement">Chargement des formations…</p>}</div>
   }
 
-  // Harmonisation sur Sessions : titre et « Créer une formation » dans la barre du haut ; la phrase reste dans la page
+  // Titre et « Créer une formation » sous la barre du haut (la cloche et le profil restent dans la barre)
   const entete = (
-    <>
-      <EnTetePage titre="Formations">
-        {formations.length > 0 && <button type="button" className="btn btn-primary" onClick={() => navigate('/formations/nouvelle')}><Icone nom="plus" taille={18} epaisseur={2.4} />Créer une formation</button>}
-      </EnTetePage>
-      <p className="sub page-sous-titre">{formations.length ? 'Retrouvez toutes vos formations et ce qu’il reste à faire pour chacune.' : 'Votre catalogue de formations.'}</p>
-    </>
+    <EnTetePage titre="Formations" dansLaPage>
+      {formations.length > 0 && <button type="button" className="btn btn-primary" onClick={() => navigate('/formations/nouvelle')}><Icone nom="plus" taille={18} epaisseur={2.4} />Créer une formation</button>}
+    </EnTetePage>
   )
   const lienDemo = service.modeDemo && (
     <p className="demo-note">Démo : <button type="button" className="reset" onClick={() => executer(service.chargerExemples(), 'Formations d’exemple chargées.')}>charger des exemples</button>
@@ -104,7 +133,7 @@ function FormationsListe() {
     {dialogue.type === 'supprimer' && <SuppressionDialog formation={f} onAnnuler={fermerDialogue} onSupprimer={() => executer(service.supprimer(f.id), `« ${f.title} » a été supprimée.`)} />}
     {dialogue.type === 'vider' &&<ConfirmDialog titre="Vider la démo ?" texte="Toutes les formations de la démo sont supprimées. Vous revenez à l'écran de départ, sans aucune formation."
       action="Vider la démo" icone="restore" fondIcone="var(--brand-soft)" couleurIcone="var(--brand-text)" onAnnuler={fermerDialogue}
-      onOk={() => { setFiltre('all'); setRecherche(''); void executer(service.viderDemo(), 'La démo est vide : vous pouvez créer votre première formation.') }} />}
+      onOk={() => { toutAfficher(); void executer(service.viderDemo(), 'La démo est vide : vous pouvez créer votre première formation.') }} />}
   </>
 
   // Aucune formation : écran d'accueil
@@ -129,32 +158,52 @@ function FormationsListe() {
     )
   }
 
-  const compteurs = Object.fromEntries(FILTRES.map(([k]) => [k, formations.filter((x) => dansFiltre(x, k)).length]))
-  const q = recherche.trim().toLowerCase()
-  const affichees = formations.filter((x) => dansFiltre(x, filtre)).filter((x) => !q || x.title.toLowerCase().includes(q))
+  const compteurs = Object.fromEntries(ONGLETS.map(([k]) => [k, formations.filter((x) => dansOnglet(x, k)).length]))
+  const affichees = trier(formations.filter((x) => dansOnglet(x, onglet) && correspond(x, recherche) && (!theme || themeDe(x.title) === theme)))
+  const proprietes = (x) => ({ f: x, menuOuvert: menu === x.id, onMenu: (id) => setMenu(menu === id ? null : id), onAction })
+
+  let contenu = (
+    <div className="card fl-vide">
+      <p>Aucune formation ici</p>
+      <button type="button" className="btn btn-line" onClick={toutAfficher}>Tout afficher</button>
+    </div>
+  )
+  if (affichees.length && vue === 'cartes') contenu = <div className="fl-grille">{affichees.map((x) => <CarteFormation key={x.id} {...proprietes(x)} />)}</div>
+  else if (affichees.length) {
+    contenu = (
+      <div className="fl-liste-zone">
+        <table className="fl-liste">
+          <thead><tr>{['Formation', 'Durée et format', 'Prix', 'Sessions', 'Statut', 'Action'].map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
+          <tbody>{affichees.map((x) => <LigneFormation key={x.id} {...proprietes(x)} />)}</tbody>
+        </table>
+      </div>
+    )
+  }
 
   return (
     <div className="wrap">
       {entete}
-      <div className="fbar2">
-        <div className="fpills" role="toolbar" aria-label="Filtrer par statut">
-          {FILTRES.map(([k, lab]) => (
-            <button type="button" key={k} className={`fpill ${filtre === k ? 'on' : ''}`} aria-pressed={filtre === k} style={{ '--pc': PC[k] }} onClick={() => setFiltre(k)}>
-              {k !== 'all' && <span className="fp-dot"></span>}{lab}<span className="fp-n">{compteurs[k]}</span>
+      <Synthese formations={formations} onCompleter={completer} />
+      <div className="fl-filtres">
+        <div className="fl-onglets" role="toolbar" aria-label="Filtrer par statut">
+          {ONGLETS.map(([k, lab]) => (
+            <button type="button" key={k} className={`fl-onglet ${onglet === k ? 'on' : ''}`} aria-pressed={onglet === k} onClick={() => setOnglet(k)}>
+              {lab}<span className="fl-onglet-n">{compteurs[k]}</span>
             </button>
           ))}
         </div>
-        <label className="search"><Icone nom="search" taille={18} /><input type="search" placeholder="Rechercher une formation…" aria-label="Rechercher une formation" value={recherche} onChange={(e) => setRecherche(e.target.value)} /></label>
-      </div>
-      {affichees.length ? (
-        <div className="fgrid">
-          {affichees.map((x) => (
-            <CarteFormation key={x.id} f={x} menuOuvert={menu === x.id} onMenu={(id) => setMenu(menu === id ? null : id)} onAction={onAction} />
+        <label className="fl-recherche"><Icone nom="search" taille={18} /><input type="search" placeholder="Rechercher une formation" aria-label="Rechercher une formation" value={recherche} onChange={(e) => setRecherche(e.target.value)} /></label>
+        <select className="fl-theme-choix" aria-label="Filtrer par thème" value={theme} onChange={(e) => setTheme(e.target.value)}>
+          <option value="">Tous les thèmes</option>
+          {themesPresents(formations).map((t) => <option key={t.code} value={t.code}>{t.libelle}</option>)}
+        </select>
+        <div className="fl-vues" role="group" aria-label="Affichage">
+          {[['cartes', 'Cartes'], ['liste', 'Liste']].map(([k, lab]) => (
+            <button type="button" key={k} className={vue === k ? 'on' : ''} aria-pressed={vue === k} onClick={() => setVue(k)}>{lab}</button>
           ))}
         </div>
-      ) : (
-        <div className="card empty"><p className="sub">{q ? 'Aucune formation ne correspond à cette recherche.' : 'Aucune formation dans cette catégorie.'}</p></div>
-      )}
+      </div>
+      {contenu}
       {lienDemo}
       {dialogues}
     </div>

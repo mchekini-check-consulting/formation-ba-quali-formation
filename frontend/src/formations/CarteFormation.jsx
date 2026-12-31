@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
-import { frDate, hasProg, LC, life, money, pluriel, today } from './catalogue'
-import Illustration from './Illustration'
-import { artAccent } from './themes'
-
-const ICONE_MODALITE = { Présentiel: 'organisation', Distanciel: 'moyens' }
+import { initiales } from '../modeles/bibliotheque'
+import { frDate, life, money, pluriel, today } from './catalogue'
+import { libelleTheme, programmeNonCreeASignaler, sessionsAVenir, statut } from './listeFormations'
+import { ART_COL, themeDe } from './themes'
 
 const JOUR_MS = 86400000
 const nbJours = (s) => Math.round((new Date(s.fin) - new Date(s.debut)) / JOUR_MS) + 1
@@ -42,80 +41,116 @@ function SessionsDialog({ f, sessions, jour, onFermer }) {
   )
 }
 
-// Nombre de sessions en cours et à venir ; le bouton ouvre leur liste (0 : rien à ouvrir)
-function SessionsCarte({ f }) {
+// Nombre de sessions en cours ou à venir (« en cours ou à venir » au survol et pour les lecteurs d'écran) ; le bouton
+// ouvre leur liste (0 : rien à ouvrir)
+function BoutonSessions({ f }) {
   const [ouvert, setOuvert] = useState(false)
-  // Seulement les sessions en cours et à venir, dans l'ordre des dates (les sessions passées ne sont pas affichées)
   const jour = today()
-  const sess = [...(f.sess || [])].filter((s) => s.fin >= jour).sort((a, b) => a.debut.localeCompare(b.debut))
+  const sess = sessionsAVenir(f, jour)
+  const mot = pluriel(sess.length, 'session')
   return (
-    <div>
-      <dt>Sessions</dt>
-      <dd><button type="button" className="fc-sess-btn" disabled={!sess.length} aria-haspopup="dialog" aria-label={`${sess.length} ${pluriel(sess.length, 'session')} pour ${f.title}`}
-        onClick={() => setOuvert(true)}>{sess.length}{sess.length > 0 && <Icone nom="chev" taille={14} epaisseur={2.4} />}</button></dd>
+    <>
+      <button type="button" className="fl-sess" disabled={!sess.length} aria-haspopup="dialog" title={`${mot} en cours ou à venir`}
+        aria-label={`${sess.length} ${mot} en cours ou à venir pour ${f.title}`} onClick={() => setOuvert(true)}>
+        <b>{sess.length}</b><span>{mot}</span>
+      </button>
       {ouvert && <SessionsDialog f={f} sessions={sess} jour={jour} onFermer={() => setOuvert(false)} />}
+    </>
+  )
+}
+
+// Initiales dans un carré au dégradé du thème (comme les tuiles de la Bibliothèque) ; thème inconnu : couleur « Formation ».
+// Tirets et parenthèses ne sont pas des mots : « Bureautique — initiation » donne « BI »
+function Initiales({ f }) {
+  const [debut, fin] = ART_COL[themeDe(f.title)]
+  return <span className="fl-initiales" style={{ backgroundImage: `linear-gradient(135deg, ${debut}, ${fin})` }} aria-hidden="true">{initiales(f.title.replace(/[^\p{L}\p{N}'’]+/gu, ' '))}</span>
+}
+
+function Statut({ f, onAction }) {
+  const st = statut(f)
+  return (
+    <>
+      <p className={`fl-statut fl-${st.cls}`}><span className="fl-point" aria-hidden="true" />{st.texte}</p>
+      {/* RG32 : « Programme non créé » quand le statut ne le dit pas déjà ; pas de lien si la formation est archivée */}
+      {programmeNonCreeASignaler(f) && (life(f) === 'archivee'
+        ? <span className="fl-noprog"><Icone nom="programme" taille={14} epaisseur={2.4} />Programme non créé</span>
+        : <button type="button" className="fl-noprog" title="Cliquez pour créer le programme" onClick={() => onAction('creerProgramme', f)}><Icone nom="programme" taille={14} epaisseur={2.4} />Programme non créé</button>)}
+    </>
+  )
+}
+
+// « Compléter → » pour une formation à compléter ou un brouillon (SCRUM-22 : il s'ouvre dans le formulaire),
+// « Voir la formation → » sinon
+const aCompleter = (f) => ['incomplete', 'brouillon'].includes(life(f))
+function ActionPrincipale({ f, onAction }) {
+  const completer = aCompleter(f)
+  const libelle = completer ? 'Compléter' : 'Voir la formation'
+  return (
+    <button type="button" className={`fl-lien ${completer ? 'fl-lien-completer' : ''}`} aria-label={`${libelle} : ${f.title}`}
+      onClick={() => onAction(completer ? 'saisir' : 'voir', f)}>
+      {libelle}<Icone nom="arrow" taille={16} epaisseur={2.2} />
+    </button>
+  )
+}
+
+// Menu « ··· » : SCRUM-23 : Modifier, Archiver, Supprimer ; une formation archivée se restaure avant d'être modifiée
+function MenuActions({ f, menuOuvert, onMenu, onAction }) {
+  const archivee = life(f) === 'archivee'
+  const item = (nom, ic, lab, cls = '') => <button type="button" className={`mn-i ${cls}`} role="menuitem" onClick={() => onAction(nom, f)}><Icone nom={ic} taille={16} />{lab}</button>
+  return (
+    <div className="menu-wrap">
+      <button type="button" className={`dots-btn ${menuOuvert ? 'open' : ''}`} data-menu aria-label={`Plus d’actions pour ${f.title}`} aria-expanded={menuOuvert} title="Plus d’actions" onClick={() => onMenu(f.id)}>
+        <Icone nom="dots" taille={18} epaisseur={2.4} />
+      </button>
+      {menuOuvert && (
+        <div className="menu-pop" role="menu">
+          {archivee ? item('restaurer', 'restore', 'Restaurer') : <>{item('modifier', 'pen', 'Modifier')}{item('archiver', 'box', 'Archiver')}</>}
+          {item('supprimer', 'trash', 'Supprimer', 'danger')}
+        </div>
+      )}
     </div>
   )
 }
 
-// Une carte de la liste des formations (RG31 à RG33, SCRUM-21, SCRUM-23)
+// Nom de la formation : ouvre la fiche (un brouillon s'ouvre dans le formulaire) ; coupé avec « … », complet au survol
+function Nom({ f, onAction }) {
+  return <button type="button" className="fl-nom" title={f.title} onClick={() => onAction(life(f) === 'brouillon' ? 'saisir' : 'voir', f)}>{f.title}</button>
+}
+
+const duree = (f) => (f.duree ? `${f.duree} h` : '')
+
+// Une carte de la page Formations : initiales et sessions, nom et thème, durée / format / prix, statut, action et menu
 function CarteFormation({ f, menuOuvert, onMenu, onAction }) {
-  const L = life(f), st = LC[L], archivee = L === 'archivee'
   const prix = money(f)
-  const action = (nom) => () => onAction(nom, f)
-  // SCRUM-22 : un brouillon n'a pas de fiche, il s'ouvre dans le formulaire
-  const ouvrir = action(L === 'brouillon' ? 'saisir' : 'voir')
-
-  // SCRUM-21 : « Compléter la formation » pour un brouillon, « Voir la formation » pour les autres ;
-  // SCRUM-23 : « Restaurer » pour une formation archivée
-  let principal
-  if (archivee) principal = <button type="button" className="btn btn-soft btn-sm" onClick={action('restaurer')}><Icone nom="restore" taille={16} />Restaurer</button>
-  else if (L === 'brouillon') principal = <button type="button" className="btn btn-act btn-sm" onClick={ouvrir}>Compléter la formation<Icone nom="arrow" taille={16} epaisseur={2.2} /></button>
-  else principal = <button type="button" className="btn btn-soft btn-sm" data-view onClick={ouvrir}><Icone nom="doc" taille={16} />Voir la formation</button>
-  const item = (nom, ic, lab, cls = '') => <button type="button" className={`mn-i ${cls}`} role="menuitem" onClick={action(nom)}><Icone nom={ic} taille={16} />{lab}</button>
-
   return (
-    <article className={`fcard ${st.cls}-card ${f.statut === 'incomplete' ? 'is-inc' : ''}`} style={{ '--fc': artAccent(f) }}>
-      <div className="fc-top">
-        <Illustration formation={f} />
-      </div>
-      {/* Formations-nouvelle : nom sur une ligne, coupé avec « … », nom complet au survol */}
-      <h3><button type="button" className="fc-t" title={f.title} onClick={ouvrir}>{f.title}</button></h3>
-      {/* Modalité à droite, en face de la date de mise à jour */}
-      <div className="fc-ligne">
-        <p className="fc-sub">Mise à jour le {frDate(f.maj)}</p>
-        <span className="fc-tag"><Icone nom={ICONE_MODALITE[f.modalite] || 'globe'} taille={14} />{f.modalite}</span>
-      </div>
-      <dl className="fc-info">
-        <div><dt>Durée</dt><dd>{f.duree ? `${f.duree} h` : <span className="na">—</span>}</dd></div>
-        <div><dt>Prix</dt><dd>{prix || <span className="na">—</span>}</dd></div>
-        <SessionsCarte f={f} />
-      </dl>
-
-      <div className="fc-head">
-        <button type="button" className={`lc ${st.cls}`} disabled={archivee} title={st.help} onClick={action('saisir')}><Icone nom={st.ic} taille={14} epaisseur={2.4} />{st.lab}</button>
-        {/* RG32 : « Programme non créé » seulement sans programme ; pas de lien si la formation est archivée */}
-        {!hasProg(f) && (archivee
-          ? <span className="lc lc-noprog"><Icone nom="programme" taille={14} epaisseur={2.4} />Programme non créé</span>
-          : <button type="button" className="lc lc-noprog" title="Cliquez pour créer le programme" onClick={action('creerProgramme')}><Icone nom="programme" taille={14} epaisseur={2.4} />Programme non créé</button>)}
-      </div>
-
-      <div className="fc-foot">
-        {principal}
-        <div className="menu-wrap">
-          <button type="button" className={`dots-btn ${menuOuvert ? 'open' : ''}`} data-menu aria-label={`Plus d’actions pour ${f.title}`} aria-expanded={menuOuvert} title="Plus d’actions" onClick={() => onMenu(f.id)}>
-            <Icone nom="dots" taille={18} epaisseur={2.4} />
-          </button>
-          {menuOuvert && (
-            <div className="menu-pop" role="menu">
-              {/* SCRUM-23 : Modifier, Archiver, Supprimer ; une formation archivée se restaure avant d'être modifiée */}
-              {archivee ? item('restaurer', 'restore', 'Restaurer') : <>{item('modifier', 'pen', 'Modifier')}{item('archiver', 'box', 'Archiver')}</>}
-              {item('supprimer', 'trash', 'Supprimer', 'danger')}
-            </div>
-          )}
-        </div>
-      </div>
+    <article className="fl-carte">
+      <div className="fl-haut"><Initiales f={f} /><BoutonSessions f={f} /></div>
+      <h3><Nom f={f} onAction={onAction} /></h3>
+      <p className="fl-theme">{libelleTheme(f)}</p>
+      <ul className="fl-etiquettes" aria-label="Durée, format et prix">
+        {duree(f) && <li>{duree(f)}</li>}
+        {f.modalite && <li>{f.modalite}</li>}
+        {prix && <li>{prix}</li>}
+      </ul>
+      <Statut f={f} onAction={onAction} />
+      <div className="fl-pied"><ActionPrincipale f={f} onAction={onAction} /><MenuActions f={f} menuOuvert={menuOuvert} onMenu={onMenu} onAction={onAction} /></div>
     </article>
+  )
+}
+
+// Une ligne de la vue Liste : Formation, Durée et format, Prix, Sessions, Statut, Action
+export function LigneFormation({ f, menuOuvert, onMenu, onAction }) {
+  const prix = money(f)
+  const format = [duree(f), f.modalite].filter(Boolean).join(' · ')
+  return (
+    <tr>
+      <th scope="row"><div className="fl-ligne-nom"><Initiales f={f} /><div><Nom f={f} onAction={onAction} /><span className="fl-theme">{libelleTheme(f)}</span></div></div></th>
+      <td data-col="Durée et format">{format || <span className="na">—</span>}</td>
+      <td data-col="Prix">{prix || <span className="na">—</span>}</td>
+      <td data-col="Sessions"><BoutonSessions f={f} /></td>
+      <td data-col="Statut"><Statut f={f} onAction={onAction} /></td>
+      <td data-col="Action"><div className="fl-pied"><ActionPrincipale f={f} onAction={onAction} /><MenuActions f={f} menuOuvert={menuOuvert} onMenu={onMenu} onAction={onAction} /></div></td>
+    </tr>
   )
 }
 
