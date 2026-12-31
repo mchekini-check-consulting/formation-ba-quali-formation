@@ -92,13 +92,6 @@ applications:
       # jamais dans Git ; optional : le pod démarre même si le Secret est absent.
       - secret: emargement
         optional: true
-      # SCRUM-307, SCRUM-315 : service IA, Claude via Amazon Bedrock par défaut ; BEDROCK_API_KEY (une clé par
-      # environnement), BEDROCK_REGION (eu-west-3 ou eu-central-1) et BEDROCK_MODELE (obligatoire, profil « eu. »)
-      # lus dans le Secret « ia », créé par la plateforme, jamais dans Git ; optional : sans lui, le pod démarre et les
-      # fonctions IA répondent « indisponible ». Réglages facultatifs du même Secret : IA_FOURNISSEUR (bedrock par
-      # défaut, mistral possible), IA_MODELE, MISTRAL_API_KEY, MISTRAL_BASE_URL (https://api.eu.mistral.ai/v1 seulement).
-      - secret: ia
-        optional: true
   - name: gateway
     type: gateway
     # Pas d'image/tag : fourni par la plateforme (petit Traefik autonome),

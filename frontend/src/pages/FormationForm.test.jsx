@@ -53,6 +53,22 @@ describe('Formulaire de création / modification', () => {
     expect(f.ref).toBe(`FOR-${today().slice(0, 4)}-${today().startsWith('2026') ? '020' : '001'}`)
   })
 
+  it('création à la main : retour à la liste des formations avec un message de confirmation (comme avant SCRUM-309)', async () => {
+    let router = await ouvrir('/formations/nouvelle')
+    saisir('Intitulé de la formation', 'Excel débutant')
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer en brouillon' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/formations'))
+    expect(await screen.findByText('« Excel débutant » est enregistrée en brouillon.')).toBeTruthy()
+    cleanup()
+    router = await ouvrir('/formations/nouvelle')
+    saisir('Intitulé de la formation', 'Word débutant')
+    saisir('Durée (en heures)', '7')
+    fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Valider quand même' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/formations'))
+    expect(await screen.findByText(/^« Word débutant » est enregistrée comme incomplète/)).toBeTruthy()
+  })
+
   it('refuse de valider sans durée supérieure à 0 (RG01)', async () => {
     await ouvrir('/formations/nouvelle')
     saisir('Intitulé de la formation', 'Excel débutant')

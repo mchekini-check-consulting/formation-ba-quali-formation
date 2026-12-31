@@ -38,7 +38,6 @@ from quali_formation.services import (
     formations_visibles,
     formulaire_service,
     modele_service,
-    sans_marques_ia,
 )
 from quali_formation.signature import SignatureRefusee, controler_reglages
 
@@ -154,8 +153,7 @@ class DocumentFormationService:
     @staticmethod
     def _formulaire_cree(utilisateur, formation, type_formulaire, nom, donnees):
         """Questionnaire ou quiz propre à la formation (statut CREE) : mêmes contrôles qu'à la création dans la
-        Bibliothèque (RG51) ; quiz : paramètres par défaut s'ils ne sont pas envoyés (RG57). SCRUM-312 : le marqueur `ia`
-        des questions proposées par l'IA n'est pas enregistré."""
+        Bibliothèque (RG51) ; quiz : paramètres par défaut s'ils ne sont pas envoyés (RG57)."""
         contenu = donnees.get(CONTENU)
         quiz = type_formulaire == TypeFormulaire.QUIZ
         parametres = (donnees.get('parametres') or dict(PARAMETRES_QUIZ_DEFAUT)) if quiz else None
@@ -164,7 +162,7 @@ class DocumentFormationService:
             formulaire = Formulaire.objects.create(
                 organisme_id=utilisateur.organisme_id, type=type_formulaire, formation=formation, nom=nom,
                 statut=Formulaire.Statut.CREE, parametres=parametres, maj_par=utilisateur,
-                contenu=sans_marques_ia({'introduction': contenu.get('introduction', ''), 'sections': contenu['sections']}))
+                contenu={'introduction': contenu.get('introduction', ''), 'sections': contenu['sections']})
         return formulaire_service.obtenir(utilisateur, formulaire.pk)
 
     # ---- Document créé à partir de zéro : éditeur (GET / PUT) et Word ----

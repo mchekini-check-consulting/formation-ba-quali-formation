@@ -52,11 +52,6 @@ from quali_formation.models import (
     Utilisateur,
     Variable,
 )
-from quali_formation.relecture_ia import (
-    elements_a_relire,
-    journal_relecture,
-    message_a_relire,
-)
 from quali_formation.serializers import ItemSerializer
 from quali_formation.signature import SignatureRefusee, signable
 from quali_formation.signature import controler as controler_signature
@@ -267,7 +262,7 @@ class FormationService:
     """Règles de gestion du module Formations (couche service, logs métier par @log_metier)."""
 
     @log_metier("service", champs=["action", "forcer", "doublon_accepte", "resultat.statut"])
-    def enregistrer(self, formation, donnees, action, forcer=False, doublon_accepte=False, utilisateur=None, journal=()):
+    def enregistrer(self, formation, donnees, action, forcer=False, doublon_accepte=False, utilisateur=None):
         """Crée (formation=None) ou modifie une formation.
 
         action « brouillon » : seul l'intitulé est obligatoire (RG02) ;
@@ -276,8 +271,6 @@ class FormationService:
         Même intitulé qu'une autre formation du compte : refus sauf `doublon_accepte` (SCRUM-20).
         Une nouvelle formation appartient au compte `utilisateur` qui la crée.
         Une formation archivée ne se modifie pas : il faut d'abord la restaurer (SCRUM-23).
-        SCRUM-309 (RG6) : tant qu'un bloc proposé par l'IA est à relire, seule l'action « brouillon » est acceptée ;
-        `journal` : les actions de relecture faites dans la page, journalisées avec la référence (RG4, RG-IA7).
         """
         if formation is not None and formation.statut == Statut.ARCHIVEE:
             raise ErreurMetier('ARCHIVEE', "Une formation archivée ne se modifie pas : restaurez-la d'abord.", 409)
@@ -290,10 +283,6 @@ class FormationService:
         # SCRUM-296 (RG3, RG5) : réponses du bloc « Reconnaissance » qui ne servent plus retirées, code en majuscules
         donnees['valeurs'] = nettoyer_reconnaissance(donnees['valeurs'], donnees['modalite'])
         alerte = regles_objectifs.alertes(libelles, liens)
-        a_relire = donnees.get('ia_a_relire', formation.ia_a_relire if formation is not None else [])
-        if action == 'valider' and a_relire:
-            nombre = elements_a_relire(a_relire, donnees['valeurs'], donnees['modalite'], len(sequences))
-            raise ErreurMetier('BLOCS_A_RELIRE', message_a_relire(nombre), nombre=nombre)
 
         statut = _statut_demande(donnees, len(sequences), action, forcer,
                                  regles_objectifs.manques_validation(alerte, len(sequences),
@@ -319,7 +308,6 @@ class FormationService:
                 formation.save()
             regles_objectifs.remplacer(formation, libelles, _remplacer_sequences(formation, sequences), liens)
             _historiser_enregistrement(formation, avant, (libelles, liens), utilisateur)
-        journal_relecture.ecrire_tout(formation, utilisateur, journal)
         return formation
 
 
@@ -1470,13 +1458,6 @@ def controler_formulaire(type_formulaire, nom, contenu, parametres=None):
         controler_parametres(parametres)
 
 
-def sans_marques_ia(contenu):
-    """SCRUM-311 : le marqueur `ia` des questions proposées par l'IA (« à relire » dans la page) n'est pas enregistré."""
-    sections = [{**section, 'questions': [{cle: valeur for cle, valeur in question.items() if cle != 'ia'}
-                                         for question in section['questions']]} for section in contenu['sections']]
-    return {**contenu, 'sections': sections}
-
-
 class CopieFormationExistante(ErreurMetier):
     """409 : la formation a déjà sa copie de ce questionnaire ou quiz (SCRUM-240, RG16, RG59)."""
 
@@ -1719,7 +1700,6 @@ class FormulaireService:
         quiz = type_formulaire == TypeFormulaire.QUIZ
         parametres = (parametres if parametres is not None else dict(PARAMETRES_QUIZ_DEFAUT)) if quiz else None
         controler_formulaire(type_formulaire, nom, contenu, parametres)
-        contenu = sans_marques_ia(contenu)
         formulaire = Formulaire.objects.create(
             organisme_id=utilisateur.organisme_id, type=type_formulaire, nom=nom,
             statut=Formulaire.Statut.IMPORTE if nom_fichier else Formulaire.Statut.CREE, nom_fichier_importe=nom_fichier,
@@ -1807,7 +1787,7 @@ class FormulaireService:
         type_formulaire = formulaire.type if formulaire is not None else origine.type
         parametres = self._parametres_a_enregistrer(type_formulaire, formulaire, parametres)
         controler_formulaire(type_formulaire, nom, contenu, parametres)
-        contenu = sans_marques_ia({'introduction': contenu.get('introduction', ''), 'sections': contenu['sections']})
+        contenu = {'introduction': contenu.get('introduction', ''), 'sections': contenu['sections']}
         try:
             with transaction.atomic():
                 if formulaire is None:

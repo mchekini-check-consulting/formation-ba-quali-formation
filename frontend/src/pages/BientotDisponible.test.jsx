@@ -39,20 +39,18 @@ const textes = (elements) => [...elements].map((e) => e.textContent)
 
 describe('Menu latéral (SCRUM-209)', () => {
   // Nouveau menu flottant (Prototype-menu-lateral) : sections Formations, Contacts, Documents, Qualité, une couleur
-  // par section ; Agent IA en « Bientôt » ; plus de « Signature électronique »
-  it('CA1 : sections et entrées du nouveau menu, dans l’ordre, avec Agent IA en « Bientôt »', () => {
+  // par section ; plus de « Signature électronique » ; plus d'« Agent IA » (retrait de l'IA)
+  it('CA1 : sections et entrées du nouveau menu, dans l’ordre', () => {
     afficher()
     expect(textes(menu().querySelectorAll('.nav-titre'))).toEqual(['Formations', 'Contacts', 'Documents', 'Qualité'])
     expect(textes(menu().querySelectorAll('a, .nav-bientot'))).toEqual([
-      'Tableau de bord', 'Agent IABientôt', 'Formations', 'Sessions', 'Parties prenantes', 'Bibliothèque', 'QualiopiBientôt',
+      'Tableau de bord', 'Formations', 'Sessions', 'Parties prenantes', 'Bibliothèque', 'QualiopiBientôt',
       'E-learningBientôt',
     ]) // SCRUM-294 : « Paramètres » passe dans le menu du profil
     expect([...menu().querySelectorAll('.nav-section')].map((e) => e.style.getPropertyValue('--c')))
       .toEqual(['#0F766E', '#0F766E', '#7C3AED', '#2563EB', '#059669', '#64748B']) // Formations : vert de la maquette O6
-    const ia = within(menu()).getByText('Agent IA').closest('.nav-bientot')
-    expect(ia.className).toBe('nav-a nav-bientot nav-ia')
-    expect(ia.querySelector('.nav-ico svg')).toBeTruthy()
     // Retirés du menu
+    expect(within(menu()).queryByText('Agent IA')).toBeNull()
     for (const retire of ['Signature électronique', 'Documents', 'Émargement', 'Évaluations et satisfaction', 'Agenda']) {
       expect(within(menu()).queryByRole('link', { name: retire })).toBeNull()
     }
@@ -82,7 +80,7 @@ describe('Menu latéral (SCRUM-209)', () => {
 
   it('CA2 : une entrée « Bientôt » est grisée et un clic n’ouvre aucune page', () => {
     const router = afficher()
-    for (const titre of ['Agent IA', 'E-learning', 'Qualiopi']) {
+    for (const titre of ['E-learning', 'Qualiopi']) {
       const entree = within(menu()).getByText(titre).closest('.nav-bientot')
       expect(entree.closest('a')).toBeNull()
       expect(entree.getAttribute('aria-disabled')).toBe('true')

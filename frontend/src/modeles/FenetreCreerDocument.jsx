@@ -5,8 +5,6 @@ import { Modal } from '../components/Modal'
 import { destinationCreation, EXEMPLES, modelesLibres, motDuType, refusCreation, TYPES_ELEMENT } from './reglesCreerDocument'
 import { listerFormationsActives } from './serviceApi'
 import { FEUILLE_EMARGEMENT } from './bibliotheque'
-import { ChampsQuizIa, OptionIa } from './CreerQuizIa'
-import { DEPART_IA, departEffectif, genererQuizFormation, REGLAGES_IA, useQuizIaFormation } from './reglesQuizIaFormation'
 
 // Bibliothèque « Créer un document » (maquette prototype-bibliotheque, fenêtre crModal ; RG-M30) : depuis l'accueil
 // (champ Formation) ou depuis le dossier d'une formation (formation déjà choisie, son nom dans le titre).
@@ -38,9 +36,8 @@ function ChoixType({ type, onChoisir }) {
   )
 }
 
-// « Point de départ » : à partir de zéro, ou de la Bibliothèque (désactivé si tous les modèles existent déjà, RG-M30) ;
-// SCRUM-312 : pour un quiz, « ✦ Avec l'IA » en premier
-function ChoixDepart({ type, depart, libres, ia, onChoisir }) {
+// « Point de départ » : à partir de zéro, ou de la Bibliothèque (désactivé si tous les modèles existent déjà, RG-M30)
+function ChoixDepart({ type, depart, libres, onChoisir }) {
   const mot = motDuType(type)
   const tousPris = Boolean(libres) && libres.length === 0
   const aide = tousPris
@@ -49,7 +46,6 @@ function ChoixDepart({ type, depart, libres, ia, onChoisir }) {
   return (
     <fieldset className="field crd-departs">
       <legend className="crd-libelle">Point de départ</legend>
-      <OptionIa ia={ia} depart={depart} onChoisir={onChoisir} />
       <label className="crd-depart">
         <input type="radio" name="crd-depart" value="ZERO" checked={depart === 'ZERO'} onChange={() => onChoisir('ZERO')} />
         <b>À partir de zéro</b>
@@ -160,16 +156,6 @@ function useChoixFenetre(formation, type) {
   return { formations, choisie, setChoisie, libres, erreurChargement }
 }
 
-// « Créer », ou « ✨ Générer le quiz » (SCRUM-312) : cercle qui tourne et « L'IA prépare le quiz… » pendant l'appel
-function BoutonCreer({ ia, enCours, disabled, onClick }) {
-  if (!ia) return <button type="button" className="btn btn-primary btn-sm" onClick={onClick} disabled={disabled}>Créer</button>
-  return (
-    <button type="button" className="btn btn-ia btn-sm" onClick={onClick} disabled={disabled || enCours} aria-busy={enCours}>
-      {enCours ? <><span className="ia-tourne" aria-hidden="true"></span>L’IA prépare le quiz…</> : '✨ Générer le quiz'}
-    </button>
-  )
-}
-
 // `formation` : { id, intitule } déjà choisie (dossier de la formation), sinon null (accueil : liste des formations)
 export function FenetreCreerDocument({ formation = null, onFermer }) {
   const navigate = useNavigate()
@@ -180,30 +166,12 @@ export function FenetreCreerDocument({ formation = null, onFermer }) {
   const [signe, setSigne] = useState(false)
   const [erreurs, setErreurs] = useState({})
   const { formations, choisie, setChoisie, libres, erreurChargement } = useChoixFenetre(formation, type)
-  // SCRUM-312 : quiz avec l'IA (choisi par défaut pour un quiz), réglages et génération en cours
-  const ia = useQuizIaFormation(choisie, type)
-  const [reglagesIa, setReglagesIa] = useState(REGLAGES_IA)
-  const [enCours, setEnCours] = useState(false)
   // Plus aucun modèle libre : « À partir de zéro » ; modèle par défaut : le premier proposé
-  const depart = departEffectif(departChoisi, ia, libres)
+  const depart = libres?.length === 0 ? 'ZERO' : departChoisi
   const modele = libres?.some((m) => m.valeur === modeleChoisi) ? modeleChoisi : (libres?.[0]?.valeur ?? '')
   const changer = (modifier) => (valeur) => { modifier(valeur); setErreurs({}) }
 
-  const choisirType = (valeur) => { setType(valeur); if (valeur === 'QUIZ') setDepart(DEPART_IA); setErreurs({}) }
-  async function genererIa() {
-    setEnCours(true)
-    setErreurs({})
-    try {
-      const { lien, etat } = await genererQuizFormation(ia.formation, reglagesIa)
-      void navigate(lien, { state: etat })
-    } catch (e) {
-      setErreurs({ ia: e.message })
-      setEnCours(false)
-    }
-  }
-
   function creer() {
-    if (depart === DEPART_IA) { void genererIa(); return }
     const refus = refusCreation({ depart, nom, modele, type })
     if (refus) { setErreurs(refus); return }
     const intitule = formations.find((f) => String(f.id) === choisie)?.intitule
@@ -212,7 +180,7 @@ export function FenetreCreerDocument({ formation = null, onFermer }) {
   }
 
   return (
-    <Modal onFermer={() => { if (!enCours) onFermer() }}>
+    <Modal onFermer={onFermer}>
       <dialog open className="mod-fenetre crd-fenetre" aria-modal="true" aria-labelledby="crd-titre">
         <div className="mod-dup-corps crd-corps">
           <h2 id="crd-titre">Créer un document{formation && ` · ${formation.intitule}`}</h2>
@@ -221,24 +189,20 @@ export function FenetreCreerDocument({ formation = null, onFermer }) {
           {!formation && <ChampFormation formations={formations} choisie={choisie} onChoisir={changer(setChoisie)} />}
           <div className="field">
             <span className="crd-libelle" id="crd-type-titre">Quel document ?</span>
-            <ChoixType type={type} onChoisir={choisirType} />
+            <ChoixType type={type} onChoisir={changer(setType)} />
           </div>
-          <ChoixDepart type={type} depart={depart} libres={libres} ia={ia} onChoisir={changer(setDepart)} />
+          <ChoixDepart type={type} depart={depart} libres={libres} onChoisir={changer(setDepart)} />
           {depart === 'BIBLIOTHEQUE' && <ChampModele libres={libres} modele={modele} erreur={erreurs.modele} onChoisir={changer(setModele)} />}
           {depart === 'BIBLIOTHEQUE' && modele === FEUILLE_EMARGEMENT && (
             <ChampNomFeuille nom={nom} erreur={erreurs.nom} onNom={changer(setNom)} />
           )}
-          {depart === DEPART_IA && (
-            <ChampsQuizIa formation={ia.formation} reglages={reglagesIa} erreur={erreurs.ia}
-              onReglages={(r) => { setReglagesIa((x) => ({ ...x, ...r })); setErreurs({}) }} />
-          )}
-          {depart === 'ZERO' && (
+          {depart !== 'BIBLIOTHEQUE' && (
             <ChampsZero type={type} nom={nom} signe={signe} erreur={erreurs.nom} onNom={changer(setNom)} onSigne={setSigne} />
           )}
         </div>
         <footer className="mod-fenetre-pied">
-          <button type="button" className="btn btn-line btn-sm" onClick={onFermer} disabled={enCours}>Annuler</button>
-          <BoutonCreer ia={depart === DEPART_IA} enCours={enCours} disabled={!choisie} onClick={creer} />
+          <button type="button" className="btn btn-line btn-sm" onClick={onFermer}>Annuler</button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={creer} disabled={!choisie}>Créer</button>
         </footer>
       </dialog>
     </Modal>
