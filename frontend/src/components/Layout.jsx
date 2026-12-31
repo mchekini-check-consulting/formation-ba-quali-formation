@@ -48,7 +48,7 @@ function EntreeMenu({ entree, compteurs, onClick }) {
   const icone = <span className="nav-ico" aria-hidden="true"><Icone nom={entree.icone} taille={16} /></span>
   if (entree.bientot) {
     return (
-      <span className="nav-a nav-bientot" aria-disabled="true" data-bulle={entree.titre}>
+      <span className={`nav-a nav-bientot${entree.ia ? ' nav-ia' : ''}`} aria-disabled="true" data-bulle={entree.titre}>
         {icone}<span className="nav-libelle">{entree.titre}</span><span className="nav-badge">Bientôt</span>
       </span>
     )

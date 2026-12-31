@@ -201,6 +201,9 @@ svg{flex-shrink:0}
 .nav .nav-bientot .nav-ico{background:#F1F5F9;color:#CBD5E1}
 .nav-libelle{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .nav-badge{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:999px;background:#F5F3FF;color:#7C3AED;font-size:calc(11.5 * var(--px-texte));font-weight:700;line-height:1}
+/* Agent IA : icône « étincelles » blanche sur un dégradé, texte en dégradé violet */
+.nav .nav-ia .nav-ico{background:linear-gradient(135deg,#7C3AED,#EC4899 60%,#F59E0B);color:#FFFFFF}
+.nav .nav-ia .nav-libelle{background:linear-gradient(90deg,#7C3AED,#DB2777);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:600}
 /* Compteurs : nombre de formations (couleur de la section), sessions en cours (orange) */
 .nav-compteur{margin-left:auto;flex-shrink:0;padding:1px 7px;border-radius:999px;font-size:calc(12 * var(--px-texte));font-weight:700;background:var(--c-pastille,color-mix(in srgb,var(--c) 12%,#fff));color:var(--c-encre,color-mix(in srgb,var(--c) 80%,#000))}
 .nav-compteur-encours{background:#FEF3E2;color:#B45309}
