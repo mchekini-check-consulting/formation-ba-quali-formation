@@ -6,7 +6,8 @@ import { creerCompteParApi } from './outils'
 test('Paramètres : tuiles, recherche, rubrique Émargement comme avant et retour à l’accueil', async ({ page }) => {
   await creerCompteParApi(page.request)
   await page.goto('/sessions')
-  await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Paramètres' }).click()
+  await page.getByRole('button', { name: 'Profil' }).click()
+  await page.getByRole('menuitem', { name: 'Paramètres' }).click()
 
   // Accueil : recherche et tuiles ; compte gestionnaire : tuile E-mails ; backend des tests : Yousign connecté
   await expect(page).toHaveURL(/\/parametres$/)
