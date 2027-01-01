@@ -4,7 +4,8 @@ import {
 } from '../apprenants/apprenants'
 import ErreurChargement from '../components/ErreurChargement'
 import { EnTetePage } from '../components/EnTetePage'
-import { BoutonPresences } from '../emargement/PresencesApprenant'
+import SupprimerApprenant from '../apprenants/SupprimerApprenant'
+import { BoutonsLigne } from '../components/BoutonsLigne'
 import OngletEntreprises from '../entreprises/OngletEntreprises'
 import { TitreACompleter } from '../formateurs/FenetreTitreFormateur'
 import { messageFichiersNonEnregistres, sansTitre } from '../formateurs/formateurs'
@@ -56,6 +57,8 @@ function Apprenants({ total, onTotal }) {
   const [recherche, setRecherche] = useState('')
   const [panneau, setPanneau] = useState(false)
   const [nouveau, setNouveau] = useState(null) // identifiant de l'apprenant qui vient d'être ajouté
+  const [modifie, setModifie] = useState(null) // SCRUM-295 : apprenant ouvert en modification
+  const [aSupprimer, setASupprimer] = useState(null) // SCRUM-295 : apprenant dont on demande la suppression
   const derniere = useRef(0) // ignore les réponses d'une recherche déjà remplacée
 
   const charger = (texte) => {
@@ -82,6 +85,17 @@ function Apprenants({ total, onTotal }) {
     if (recherche) setRecherche('')
     else void charger('')
   }
+  // SCRUM-295 : la ligne modifiée est mise à jour sur place (nombre de sessions gardé) ; la ligne supprimée disparaît
+  const enregistre = (maj) => {
+    setModifie(null)
+    setApprenants((liste) => liste.map((a) => (a.id === maj.id ? { ...a, ...maj, nombre_sessions: a.nombre_sessions } : a)))
+  }
+  const supprime = () => {
+    const id = aSupprimer.id
+    setASupprimer(null)
+    setApprenants((liste) => liste.filter((a) => a.id !== id))
+    if (total !== null) onTotal(total - 1)
+  }
   const lignes = apprenants && nouveau !== null
     ? [...apprenants.filter((a) => a.id === nouveau), ...apprenants.filter((a) => a.id !== nouveau)]
     : apprenants
@@ -95,6 +109,8 @@ function Apprenants({ total, onTotal }) {
       <input type="search" className="app-inp app-recherche" aria-label="Rechercher un apprenant"
              placeholder="Rechercher par nom, e-mail ou entreprise" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
       {panneau && <PanneauPartiePrenante type="apprenant" onFermer={() => setPanneau(false)} onCree={cree} />}
+      {modifie && <PanneauPartiePrenante type="apprenant" partie={modifie} onFermer={() => setModifie(null)} onCree={enregistre} />}
+      {aSupprimer && <SupprimerApprenant apprenant={aSupprimer} onAnnuler={() => setASupprimer(null)} onSupprime={supprime} />}
 
       {apprenants === null && (erreur ? <ErreurChargement erreur={erreur} /> : <p className="chargement">Chargement des apprenants…</p>)}
       {apprenants?.length === 0 && (recherche.trim()
@@ -108,7 +124,7 @@ function Apprenants({ total, onTotal }) {
       {lignes?.length > 0 && (
         <ul className="app-liste" aria-label="Apprenants">
           {lignes.map((a) => (
-            <li key={a.id} className={`app-ligne${a.id === nouveau ? ' app-ligne-nouvelle' : ''}`}
+            <li key={a.id} className={`app-ligne app-ligne-actions${a.id === nouveau ? ' app-ligne-nouvelle' : ''}`}
                 aria-current={a.id === nouveau ? 'true' : undefined}>
               <span className={classeBulle(a.id)} aria-hidden="true">{initiales(a)}</span>
               <span className="app-col-nom"><b>{a.prenom} {a.nom}</b><small>{a.email}</small></span>
@@ -118,10 +134,9 @@ function Apprenants({ total, onTotal }) {
                 <b>{a.entreprise || VIDE}</b>
                 {(a.entreprise || a.poste) && <small>{a.poste || VIDE}</small>}
               </span>
-              <span className="app-col app-sessions">
-                {texteSessions(a.nombre_sessions)}
-                {a.nombre_sessions > 0 && <BoutonPresences apprenant={a} />}
-              </span>
+              {/* SCRUM-295 : plus de « Présences » ; « Modifier » et « Supprimer » */}
+              <span className="app-col app-sessions">{texteSessions(a.nombre_sessions)}</span>
+              <BoutonsLigne nom={`${a.prenom} ${a.nom}`} onModifier={() => setModifie(a)} onSupprimer={() => setASupprimer(a)} />
             </li>
           ))}
         </ul>
@@ -141,6 +156,7 @@ function Formateurs() {
   const [panneau, setPanneau] = useState(false)
   const [nouveau, setNouveau] = useState(null) // identifiant du formateur qui vient d'être ajouté
   const [alerte, setAlerte] = useState(null) // fichiers non enregistrés après la création
+  const [modifie, setModifie] = useState(null) // SCRUM-295 : formateur ouvert en modification
   const derniere = useRef(0) // ignore les réponses d'une recherche déjà remplacée
 
   const charger = (texte) => {
@@ -170,6 +186,12 @@ function Formateurs() {
   }
   // SCRUM-298 (RG4) : le titre complété remplace la ligne du formateur
   const remplacer = (maj) => setFormateurs((liste) => liste.map((f) => (f.id === maj.id ? { ...f, ...maj } : f)))
+  // SCRUM-295 : formateur modifié : sa ligne est mise à jour (nombre de sessions gardé)
+  const enregistre = (maj, nonEnregistres = []) => {
+    setModifie(null)
+    setAlerte(nonEnregistres.length ? messageFichiersNonEnregistres(maj, nonEnregistres).replace('a été créé', 'a été modifié') : null)
+    setFormateurs((liste) => liste.map((f) => (f.id === maj.id ? { ...f, ...maj, nombre_sessions: f.nombre_sessions } : f)))
+  }
   const lignes = formateurs && nouveau !== null
     ? [...formateurs.filter((f) => f.id === nouveau), ...formateurs.filter((f) => f.id !== nouveau)]
     : formateurs
@@ -190,6 +212,7 @@ function Formateurs() {
         <input type="search" className="app-inp app-recherche" aria-label="Rechercher un formateur"
                placeholder="Rechercher par nom ou e-mail" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
         {panneau && <PanneauPartiePrenante type="formateur" onFermer={() => setPanneau(false)} onCree={cree} />}
+        {modifie && <PanneauPartiePrenante type="formateur" partie={modifie} onFermer={() => setModifie(null)} onCree={enregistre} />}
 
         {formateurs === null && (erreur ? <ErreurChargement erreur={erreur} /> : <p className="chargement">Chargement des formateurs…</p>)}
         {formateurs?.length === 0 && (recherche.trim()
@@ -211,6 +234,7 @@ function Formateurs() {
                 {/* SCRUM-298 (RG3, RG5) : sans titre, pastille et « Compléter » */}
                 <span className="app-col frm-col-titre">{sansTitre(f) && <TitreACompleter formateur={f} onComplete={remplacer} />}</span>
                 <span className="app-col app-sessions">{texteSessions(f.nombre_sessions)}</span>
+                <BoutonsLigne nom={`${f.prenom} ${f.nom}`} onModifier={() => setModifie(f)} />
               </li>
             ))}
           </ul>

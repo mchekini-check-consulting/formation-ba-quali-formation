@@ -3,7 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../App'
 import {
-  messageFichiersNonEnregistres, MSG_NDA, tailleFr, TAILLE_MAX, trierFichiers, verifierFormateur,
+  messageFichiersNonEnregistres, MSG_NDA, MSG_NDA_OBLIGATOIRE, MSG_TELEPHONE, tailleFr, TAILLE_MAX, trierFichiers, verifierFormateur,
 } from '../formateurs/formateurs'
 import { installerFauxBackend, repondre } from '../sessions/fauxBackend'
 
@@ -100,11 +100,11 @@ describe('Fenêtre « Nouveau formateur » (SCRUM-119)', () => {
   it('CA4 : le NDA n’apparaît que pour « Sous-traitant »', async () => {
     installerFauxBackend()
     await ouvrirFenetre()
-    const nda = () => screen.queryByLabelText('N° de déclaration d’activité (NDA)')
+    const nda = () => screen.queryByLabelText(/^N° de déclaration d’activité \(NDA\)/) // SCRUM-295 : + astérisque
     expect(nda()).toBeNull()
     fireEvent.click(screen.getByRole('radio', { name: 'Sous-traitant' }))
     expect(nda()).toBeTruthy()
-    expect(screen.getByText('Facultatif · 11 chiffres')).toBeTruthy()
+    expect(screen.getByText('11 chiffres')).toBeTruthy() // SCRUM-295 : obligatoire pour un sous-traitant
     fireEvent.click(screen.getByRole('radio', { name: 'Salarié' }))
     expect(nda()).toBeNull()
   })
@@ -180,6 +180,7 @@ describe('Fenêtre « Nouveau formateur » (SCRUM-119)', () => {
     expect(JSON.parse(posts(fetch, '/formateurs/')[0][1].body)).toEqual({
       prenom: 'Marc', nom: 'Garnier', email: 'marc.garnier@exemple.fr', statut: 'SOUS_TRAITANT', numero_nda: '117 565 432 10',
       specialites: 'Formateur bureautique', // SCRUM-298
+      telephone: '', // SCRUM-295
     })
     expect(documentsEnvoyes(fetch)).toEqual([
       ['/formateurs/50/documents/', 'CV', 'CV_Marc_Garnier.pdf'],
@@ -247,6 +248,7 @@ describe('Fenêtre « Nouveau formateur » (SCRUM-119)', () => {
     await ouvrirFenetre()
     remplirIdentite()
     fireEvent.click(screen.getByRole('radio', { name: 'Sous-traitant' }))
+    saisir('N° de déclaration', '117 565 432 10') // SCRUM-295 : obligatoire
     importer('Importer un CV', fichier('CV.pdf'))
     fireEvent.click(bouton('Enregistrer'))
     await waitFor(() => expect(document.getElementById('frm-numero_nda-err').textContent).toBe(MSG_NDA))
@@ -260,12 +262,18 @@ describe('Fenêtre « Nouveau formateur » (SCRUM-119)', () => {
 
 describe('règles des formateurs (SCRUM-119)', () => {
   const identite = { prenom: 'Marc', nom: 'Garnier', email: 'marc.garnier@exemple.fr', specialites: 'Formateur bureautique' }
-  it('statut et NDA facultatifs ; NDA de 11 chiffres (espaces acceptés), vérifié pour un sous-traitant seulement', () => {
+  it('statut facultatif ; NDA de 11 chiffres (espaces acceptés), obligatoire et vérifié pour un sous-traitant seulement (SCRUM-295)', () => {
     expect(verifierFormateur({ ...identite, statut: '', numero_nda: '' })).toEqual({})
-    expect(verifierFormateur({ ...identite, statut: 'SOUS_TRAITANT', numero_nda: '' })).toEqual({})
+    expect(verifierFormateur({ ...identite, statut: 'SOUS_TRAITANT', numero_nda: '' })).toEqual({ numero_nda: MSG_NDA_OBLIGATOIRE })
+    expect(verifierFormateur({ ...identite, statut: 'SOUS_TRAITANT', numero_nda: '   ' })).toEqual({ numero_nda: MSG_NDA_OBLIGATOIRE })
     expect(verifierFormateur({ ...identite, statut: 'SOUS_TRAITANT', numero_nda: '117 565 432 10' })).toEqual({})
     expect(verifierFormateur({ ...identite, statut: 'SOUS_TRAITANT', numero_nda: '1175654321A' })).toEqual({ numero_nda: MSG_NDA })
     expect(verifierFormateur({ ...identite, statut: 'SALARIE', numero_nda: '12' })).toEqual({})
+  })
+
+  it('téléphone facultatif, 10 chiffres (espaces, points et tirets acceptés) (SCRUM-295)', () => {
+    expect(verifierFormateur({ ...identite, telephone: '06.12.34.56.78' })).toEqual({})
+    expect(verifierFormateur({ ...identite, telephone: '06 12' })).toEqual({ telephone: MSG_TELEPHONE })
   })
 
   it('fichiers : formats, taille, nombre', () => {

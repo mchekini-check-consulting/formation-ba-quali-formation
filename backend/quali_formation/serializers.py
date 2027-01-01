@@ -178,7 +178,8 @@ class FormateurSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Formateur
-        fields = ('id', 'prenom', 'nom', 'email', 'specialites', 'entreprise', 'statut', 'numero_nda', 'nombre_sessions')
+        fields = ('id', 'prenom', 'nom', 'email', 'telephone', 'specialites', 'entreprise', 'statut', 'numero_nda',
+                  'nombre_sessions')
 
     def get_nombre_sessions(self, formateur):
         nombre = getattr(formateur, 'nombre_sessions', None)
@@ -191,6 +192,16 @@ class FormateurDocumentSerializer(serializers.ModelSerializer):
     class Meta:
         model = FormateurDocument
         fields = ('id', 'type', 'nom_fichier', 'format', 'taille', 'date_ajout')
+
+
+class FormateurFicheSerializer(FormateurSerializer):
+    """SCRUM-295 : formateur ouvert en modification : ses informations et ses documents déjà enregistrés (sans leur
+    contenu), pour les afficher et respecter les limites (1 CV, 5 diplômes)."""
+
+    documents = FormateurDocumentSerializer(many=True, read_only=True)
+
+    class Meta(FormateurSerializer.Meta):
+        fields = (*FormateurSerializer.Meta.fields, 'documents')
 
 
 class ApprenantSerializer(serializers.ModelSerializer):
@@ -234,6 +245,20 @@ class EntrepriseSerializer(serializers.ModelSerializer):
         return entreprise.apprenants.filter(organisme_id=entreprise.organisme_id).count() if nombre is None else nombre
 
 
+class EntrepriseFicheSerializer(EntrepriseSerializer):
+    """SCRUM-295 : entreprise ouverte en modification : tous les champs du panneau de création, préremplis."""
+
+    adresse_facturation_identique = serializers.SerializerMethodField()
+
+    class Meta(EntrepriseSerializer.Meta):
+        fields = (*EntrepriseSerializer.Meta.fields, 'forme_juridique', 'code_naf', 'adresse', 'code_postal',
+                  'adresse_facturation_identique', 'adresse_facturation', 'email', 'interlocuteur_prenom',
+                  'interlocuteur_nom', 'interlocuteur_role', 'interlocuteur_email', 'interlocuteur_telephone')
+
+    def get_adresse_facturation_identique(self, entreprise):
+        return not entreprise.adresse_facturation.strip()
+
+
 class PersonneCreationSerializer(serializers.Serializer):
     """Écriture d'un formateur (SCRUM-26) ou d'un apprenant (SCRUM-27) :
     prénom, nom et e-mail obligatoires, e-mail au format valide."""
@@ -246,6 +271,9 @@ class PersonneCreationSerializer(serializers.Serializer):
     entreprise = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
 
     def validate_email(self, email):
+        # SCRUM-295 : en modification, seule une adresse changée est vérifiée (context « email_actuel »)
+        if email == self.context.get('email_actuel'):
+            return email
         return domaine_verifie(email)
 
 
@@ -264,13 +292,20 @@ class ApprenantCreationSerializer(PersonneCreationSerializer):
     poste = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
 
     def validate_telephone(self, telephone):
-        chiffres = re.sub(r'[\s.-]', '', telephone)
-        if chiffres and not re.fullmatch(r'\d{10}', chiffres):
-            raise serializers.ValidationError(MSG_TELEPHONE)
-        return chiffres
+        return _telephone_verifie(telephone)
 
 
 MSG_NDA = 'Le NDA doit contenir 11 chiffres'
+# SCRUM-295 : NDA obligatoire pour un sous-traitant, à la création comme à la modification
+MSG_NDA_OBLIGATOIRE = 'Le NDA est obligatoire pour un sous-traitant (11 chiffres)'
+
+
+def _telephone_verifie(telephone):
+    """10 chiffres, espaces, points et tirets ignorés ; vide accepté."""
+    chiffres = re.sub(r'[\s.-]', '', telephone)
+    if chiffres and not re.fullmatch(r'\d{10}', chiffres):
+        raise serializers.ValidationError(MSG_TELEPHONE)
+    return chiffres
 
 
 MSG_TITRE_FORMATEUR = 'Indiquez le titre ou la qualité du formateur.'
@@ -284,18 +319,28 @@ def _titre_formateur():
 
 
 class FormateurCreationSerializer(PersonneCreationSerializer):
-    """Écriture d'un formateur (SCRUM-26, complétée par SCRUM-119) : statut et NDA facultatifs ; le NDA, s'il est
-    renseigné, a 11 chiffres (espaces ignorés). SCRUM-298 : titre ou qualité obligatoire."""
+    """Écriture d'un formateur (SCRUM-26, complétée par SCRUM-119) : statut facultatif ; le NDA a 11 chiffres
+    (espaces ignorés). SCRUM-298 : titre ou qualité obligatoire. SCRUM-295 : NDA obligatoire pour un sous-traitant ;
+    téléphone facultatif (10 chiffres)."""
 
     specialites = _titre_formateur()
     statut = serializers.ChoiceField(choices=Formateur.Statut.choices, required=False, allow_blank=True, default='')
     numero_nda = serializers.CharField(max_length=30, required=False, allow_blank=True, default='')
+    telephone = serializers.CharField(max_length=30, required=False, allow_blank=True, default='')
 
     def validate_numero_nda(self, numero_nda):
         chiffres = re.sub(r'\s', '', numero_nda)
         if chiffres and not re.fullmatch(r'\d{11}', chiffres):
             raise serializers.ValidationError(MSG_NDA)
         return chiffres
+
+    def validate_telephone(self, telephone):
+        return _telephone_verifie(telephone)
+
+    def validate(self, attrs):
+        if attrs.get('statut') == Formateur.Statut.SOUS_TRAITANT and not attrs.get('numero_nda'):
+            raise serializers.ValidationError({'numero_nda': [MSG_NDA_OBLIGATOIRE]})
+        return attrs
 
 
 class TitreFormateurSerializer(serializers.Serializer):
@@ -352,11 +397,13 @@ class EntrepriseCreationSerializer(serializers.Serializer):
     interlocuteur_email = _email_facultatif()
     interlocuteur_telephone = serializers.CharField(max_length=30, required=False, allow_blank=True, default='')
 
+    # SCRUM-295 : en modification, seule une adresse changée est vérifiée (context « emails_actuels »)
     def validate_email(self, email):
-        return domaine_verifie(email)
+        return email if email == self.context.get('emails_actuels', {}).get('email') else domaine_verifie(email)
 
     def validate_interlocuteur_email(self, email):
-        return domaine_verifie(email)
+        actuel = self.context.get('emails_actuels', {}).get('interlocuteur_email')
+        return email if email == actuel else domaine_verifie(email)
 
     def validate_siret(self, siret):
         chiffres = re.sub(r'\s', '', siret)

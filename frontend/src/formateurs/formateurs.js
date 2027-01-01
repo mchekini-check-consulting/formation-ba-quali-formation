@@ -6,6 +6,9 @@ export const SOUS_TRAITANT = 'SOUS_TRAITANT'
 export const STATUTS_FORMATEUR = [[SALARIE, 'Salarié'], [SOUS_TRAITANT, 'Sous-traitant']]
 
 export const MSG_NDA = 'Le NDA doit contenir 11 chiffres'
+// SCRUM-295 : NDA obligatoire pour un sous-traitant, à la création comme à la modification (même message que le backend)
+export const MSG_NDA_OBLIGATOIRE = 'Le NDA est obligatoire pour un sous-traitant (11 chiffres)'
+export const MSG_TELEPHONE = 'Le téléphone doit contenir 10 chiffres'
 
 // SCRUM-298 : titre ou qualité (champ `specialites`), obligatoire, 255 caractères au plus (comme le backend)
 export const MSG_TITRE = 'Indiquez le titre ou la qualité du formateur.'
@@ -27,14 +30,18 @@ export function alerteTitres(formateurs) {
   return { gras: `${manquants.length} formateurs n'ont pas de titre ou de qualité`, suite: ` : ils manqueront ${fin}` }
 }
 
-// Prénom, nom, e-mail (SCRUM-26) ; titre ou qualité (SCRUM-298) ; statut facultatif ; NDA facultatif mais de 11 chiffres (espaces acceptés),
-// vérifié seulement pour un sous-traitant (le champ est masqué sinon)
+// Prénom, nom, e-mail (SCRUM-26) ; titre ou qualité (SCRUM-298) ; statut facultatif ; NDA de 11 chiffres (espaces acceptés),
+// obligatoire pour un sous-traitant (SCRUM-295) et vérifié seulement pour lui (le champ est masqué sinon) ;
+// téléphone facultatif mais de 10 chiffres (SCRUM-295)
 export function verifierFormateur(f) {
   const erreurs = verifierPersonne(f)
   const titre = verifierTitre(f.specialites)
   if (titre) erreurs.specialites = titre
   const nda = (f.numero_nda || '').replaceAll(/\s/g, '')
-  if (f.statut === SOUS_TRAITANT && nda && !/^\d{11}$/.test(nda)) erreurs.numero_nda = MSG_NDA
+  if (f.statut === SOUS_TRAITANT && !nda) erreurs.numero_nda = MSG_NDA_OBLIGATOIRE
+  else if (f.statut === SOUS_TRAITANT && !/^\d{11}$/.test(nda)) erreurs.numero_nda = MSG_NDA
+  const tel = (f.telephone || '').replaceAll(/[\s.-]/g, '')
+  if (tel && !/^\d{10}$/.test(tel)) erreurs.telephone = MSG_TELEPHONE
   return erreurs
 }
 

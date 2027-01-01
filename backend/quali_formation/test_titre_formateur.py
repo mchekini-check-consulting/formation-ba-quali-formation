@@ -83,8 +83,9 @@ class ModifierTitreTests(TestCase):
         reponse = self.patch({'specialites': TITRE})
         self.assertEqual((reponse.status_code, reponse.json()['code']), (401, 'NON_CONNECTE'))
 
-    def test_seul_patch_est_accepte(self):
-        self.assertEqual(self.client.get(f'/formateurs/{self.karim.pk}/').status_code, 405)
+    def test_ni_post_ni_delete(self):  # SCRUM-295 : GET et PUT s'ajoutent au PATCH
+        self.assertEqual(self.client.post(f'/formateurs/{self.karim.pk}/').status_code, 405)
+        self.assertEqual(self.client.delete(f'/formateurs/{self.karim.pk}/').status_code, 405)
 
 
 class SessionEtDocumentsTests(TestCase):

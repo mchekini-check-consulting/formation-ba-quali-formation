@@ -141,3 +141,14 @@ select.app-inp{padding-right:10px;cursor:pointer}
 .app-panneau-simple:has(.frm-statuts) .frm-statut{border-color:transparent;background:none;padding-left:4px}
 .app-panneau-simple .app-tete>div{flex:1;min-width:0}
 .app-panneau-simple:has(.frm-statuts) .frm-statuts{display:flex;gap:24px}
+
+/* SCRUM-295 : « Modifier » et « Supprimer » en bout de ligne (Parties prenantes) : boutons carrés de 32 px, comme la corbeille des brouillons */
+.app-ligne.app-ligne-actions{grid-template-columns:40px minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.4fr) minmax(90px,.7fr) 72px}
+.ligne-actions{display:flex;justify-content:flex-end;gap:4px}
+.ligne-action{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:none;color:var(--c-texte-2);cursor:pointer}
+.ligne-action:hover,.ligne-action:focus-visible{background:var(--c-evidence);color:var(--c-texte)}
+.ligne-action-danger:hover,.ligne-action-danger:focus-visible{background:#FEF2F2;color:#B91C1C}
+@media (max-width:900px){
+  .app-ligne.app-ligne-actions{grid-template-columns:40px 1fr auto}
+  .app-ligne.app-ligne-actions>.ligne-actions,.app-ligne.ent-ligne>.ligne-actions{grid-column:3;grid-row:2}
+}

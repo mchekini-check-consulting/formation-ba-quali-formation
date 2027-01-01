@@ -5,7 +5,7 @@
 :root[data-theme="dark"] :is(.app-page,.app-panneau){--c-pastille-orange-fond:#3B2413; --c-pastille-orange:#FDBA74; --c-orange-bordure:#7C2D12}
 
 /* Colonnes : bulle, Entreprise (raison sociale et SIRET), Ville, OPCO, Interlocuteur, Salariés */
-.app-ligne.ent-ligne,.ent-ligne{display:grid;grid-template-columns:40px minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) minmax(90px,.8fr);
+.app-ligne.ent-ligne,.ent-ligne{display:grid;grid-template-columns:40px minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) minmax(90px,.8fr) 72px;
   align-items:center;gap:16px;padding:14px 16px}
 .ent-entete{padding-top:4px;padding-bottom:10px;font-size:calc(14 * var(--px-texte));font-weight:600;color:var(--c-texte-2)}
 .ent-salaries{text-align:right}

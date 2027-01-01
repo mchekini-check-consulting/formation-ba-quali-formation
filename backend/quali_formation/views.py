@@ -76,12 +76,14 @@ from quali_formation.serializers import (
     DateAPartSerializer,
     DecalerEnvoisSerializer,
     EntrepriseCreationSerializer,
+    EntrepriseFicheSerializer,
     EntrepriseSerializer,
     EnvoisArriveeSerializer,
     EnvoiSerializer,
     FormateurAffecteSerializer,
     FormateurCreationSerializer,
     FormateurDocumentSerializer,
+    FormateurFicheSerializer,
     FormateurSerializer,
     FormationEcritureSerializer,
     FormationSerializer,
@@ -851,14 +853,26 @@ def formateurs(request, utilisateur):
                       FormateurSerializer, FormateurCreationSerializer, **filtres)
 
 
-@api_view(["PATCH"])
+@api_view(["GET", "PUT", "PATCH"])
 @_connexion_requise
 def formateur(request, utilisateur, pk):
-    """SCRUM-298 (RG4, RG9) : PATCH /formateurs/<id>/ {specialites} -> 200 le formateur ; les autres clés sont
-    ignorées ; 400 titre vide ou trop long, 401, 404 FORMATEUR_INTROUVABLE (absent ou d'un autre centre)."""
-    entree = TitreFormateurSerializer(data=request.data)
-    entree.is_valid(raise_exception=True)
+    """Un formateur du centre ; 401, 404 FORMATEUR_INTROUVABLE (absent ou d'un autre centre).
+    GET (SCRUM-295) : le formateur et ses documents, pour la fenêtre « Modifier ».
+    PUT (SCRUM-295) : mêmes champs et règles qu'à la création (NDA obligatoire pour un sous-traitant, e-mail vérifié
+    s'il change) -> 200 le formateur ; 400 sinon.
+    PATCH (SCRUM-298, RG4, RG9) {specialites} -> 200 le formateur ; les autres clés sont ignorées ; 400 titre vide ou
+    trop long."""
     try:
+        if request.method == 'GET':
+            return Response(FormateurFicheSerializer(session_service.formateur_du_centre(utilisateur, pk)).data)
+        if request.method == 'PUT':
+            actuel = session_service.formateur_du_centre(utilisateur, pk)
+            entree = FormateurCreationSerializer(data=request.data, context={'email_actuel': actuel.email})
+            entree.is_valid(raise_exception=True)
+            return Response(FormateurSerializer(
+                session_service.modifier_formateur(utilisateur, pk, **entree.validated_data)).data)
+        entree = TitreFormateurSerializer(data=request.data)
+        entree.is_valid(raise_exception=True)
         formateur_modifie = session_service.modifier_titre_formateur(utilisateur, pk, entree.validated_data['specialites'])
     except ErreurMetier as e:
         return _erreur(e)
@@ -888,6 +902,45 @@ def apprenants(request, utilisateur):
     filtres = {'recherche': request.query_params.get('recherche', '')} if request.method == 'GET' else {}
     return _personnes(request, utilisateur, session_service.lister_apprenants, session_service.creer_apprenant,
                       ApprenantSerializer, ApprenantCreationSerializer, **filtres)
+
+
+@api_view(["PUT", "DELETE"])
+@_connexion_requise
+def apprenant(request, utilisateur, pk):
+    """SCRUM-295 : un apprenant du centre ; 401, 404 APPRENANT_INTROUVABLE (absent ou d'un autre centre).
+    PUT : mêmes champs et règles qu'à la création ; `entreprise_id` le rattache à une entreprise cliente, l'en change
+    ou, null, l'en détache ; e-mail vérifié s'il change -> 200 l'apprenant ; 400 sinon.
+    DELETE : seulement s'il n'est rattaché à aucune session -> 204 ; 409 APPRENANT_RATTACHE sinon."""
+    try:
+        if request.method == 'DELETE':
+            session_service.supprimer_apprenant(utilisateur, pk)
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        actuel = session_service.apprenant_du_centre(utilisateur, pk)
+        entree = ApprenantCreationSerializer(data=request.data, context={'email_actuel': actuel.email})
+        entree.is_valid(raise_exception=True)
+        apprenant_modifie = session_service.modifier_apprenant(utilisateur, pk, **entree.validated_data)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response(ApprenantSerializer(apprenant_modifie).data)
+
+
+@api_view(["GET", "PUT"])
+@_connexion_requise
+def entreprise_cliente(request, utilisateur, pk):
+    """SCRUM-295 : /entreprises/fiche/<id>/ : une entreprise cliente du centre ; 401, 404 ENTREPRISE_INTROUVABLE.
+    GET : tous ses champs, pour la fenêtre « Modifier ». PUT : mêmes champs et règles qu'à la création (SIRET
+    modifiable, e-mails vérifiés s'ils changent) -> 200 ; 400, 409 SIRET_DEJA_ENREGISTRE."""
+    try:
+        actuelle = session_service.entreprise_du_centre(utilisateur, pk)
+        if request.method == 'GET':
+            return Response(EntrepriseFicheSerializer(actuelle).data)
+        entree = EntrepriseCreationSerializer(data=request.data, context={'emails_actuels': {
+            'email': actuelle.email, 'interlocuteur_email': actuelle.interlocuteur_email}})
+        entree.is_valid(raise_exception=True)
+        modifiee = session_service.modifier_entreprise(utilisateur, pk, **entree.validated_data)
+    except ErreurMetier as e:
+        return _erreur(e)
+    return Response(EntrepriseFicheSerializer(modifiee).data)
 
 
 @api_view(["GET", "POST"])

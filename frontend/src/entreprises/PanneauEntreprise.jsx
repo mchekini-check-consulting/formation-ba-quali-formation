@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
 import SuggestionEmail from '../components/SuggestionEmail'
 import { useVerificationEmail } from '../components/verificationEmail'
-import { creerEntreprise, rechercherAnnuaire } from '../sessions/serviceApi'
+import { creerEntreprise, ficheEntreprise, modifierEntreprise, rechercherAnnuaire } from '../sessions/serviceApi'
 import {
   corpsEntreprise, ENTREPRISE_VIDE, LONGUEUR_MIN_RECHERCHE, MSG_RECHERCHE_COURTE, ROLES, siretFr, verifierEntreprise, villeFr,
 } from './entreprises'
@@ -27,16 +27,34 @@ function Champ({ id, label, obligatoire, aide, erreur, children }) {
 // établissement choisi ou la saisie manuelle lancée, Entreprise, Facturation, Contact et Interlocuteur principal.
 // « Enregistrer » reste inactif jusque-là. « Annuler », la croix, Échap ou un clic à côté le ferment sans rien créer.
 // onCree(entreprise) : appelé après l'enregistrement.
-export default function PanneauEntreprise({ onFermer, onCree }) {
+// SCRUM-295 : `entreprise` donnée -> « Modifier l'entreprise cliente » : sa fiche complète est chargée, le formulaire
+// est prérempli (SIRET compris, modifiable), sans la recherche dans l'annuaire.
+export default function PanneauEntreprise({ onFermer, onCree, entreprise: existante }) {
+  const modification = Boolean(existante)
   const [recherche, setRecherche] = useState('')
   const [erreurRecherche, setErreurRecherche] = useState(null)
   const [enRecherche, setEnRecherche] = useState(false)
   const [resultats, setResultats] = useState(null) // null : pas de recherche affichée ; [] : aucun établissement
   const [formulaire, setFormulaire] = useState(false) // sections affichées (établissement choisi ou saisie manuelle)
+  const [erreurFiche, setErreurFiche] = useState(null) // modification : fiche impossible à charger
   const [e, setE] = useState(ENTREPRISE_VIDE)
   const [erreurs, setErreurs] = useState({})
   const [envoi, setEnvoi] = useState(false)
   const [erreurServeur, setErreurServeur] = useState(null)
+
+  // SCRUM-295 : fiche complète de l'entreprise modifiée
+  useEffect(() => {
+    if (!existante) return undefined
+    let actif = true
+    ficheEntreprise(existante.id)
+      .then((fiche) => {
+        if (!actif) return
+        setE(Object.fromEntries(Object.keys(ENTREPRISE_VIDE).map((k) => [k, fiche[k] ?? ENTREPRISE_VIDE[k]])))
+        setFormulaire(true)
+      })
+      .catch((err) => { if (actif) setErreurFiche(err.message) })
+    return () => { actif = false }
+  }, [existante])
 
   const modifier = (k, valeur) => {
     setE({ ...e, [k]: valeur })
@@ -87,7 +105,7 @@ export default function PanneauEntreprise({ onFermer, onCree }) {
     if (Object.keys(verif).length) return
     setEnvoi(true)
     try {
-      onCree(await creerEntreprise(corpsEntreprise(e)))
+      onCree(await (modification ? modifierEntreprise(existante.id, corpsEntreprise(e)) : creerEntreprise(corpsEntreprise(e))))
     } catch (err) {
       setEnvoi(false)
       if (err.code === 'SIRET_DEJA_ENREGISTRE') {
@@ -105,11 +123,15 @@ export default function PanneauEntreprise({ onFermer, onCree }) {
     <Modal onFermer={onFermer} classeFond="pa-fond">
       <dialog open className="pa app-panneau" aria-modal="true" aria-labelledby="ent-titre">
         <div className="app-tete">
-          <h2 id="ent-titre">Nouvelle entreprise cliente</h2>
+          <h2 id="ent-titre">{modification ? 'Modifier l’entreprise cliente' : 'Nouvelle entreprise cliente'}</h2>
           <button type="button" className="app-croix" aria-label="Fermer" onClick={onFermer}><Icone nom="x" taille={18} /></button>
         </div>
         <div className="app-corps">
           {erreurServeur && <p className="app-alerte" role="alert">{erreurServeur}</p>}
+          {modification && !formulaire && (erreurFiche
+            ? <p className="app-alerte" role="alert">{erreurFiche}</p>
+            : <p className="chargement">Chargement de l’entreprise…</p>)}
+          {!modification && (
           <section aria-labelledby="ent-recherche-titre">
             <h3 id="ent-recherche-titre">Recherche</h3>
             <div className="app-champ">
@@ -146,6 +168,7 @@ export default function PanneauEntreprise({ onFermer, onCree }) {
               </div>
             )}
           </section>
+          )}
 
           {formulaire && (
             <>

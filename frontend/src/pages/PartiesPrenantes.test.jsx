@@ -41,7 +41,7 @@ function remplir({ prenom = 'Camille', nom = 'Leroy', email = 'camille.leroy@exe
 const IDENTITE = { prenom: 'Camille', nom: 'Leroy', email: 'camille.leroy@exemple.fr' }
 describe.each([
   { us: 'SCRUM-26', type: 'formateur', titre: 'Nouveau formateur', chemin: '/formateurs/', le: null, id: 'frm',
-    corps: { ...IDENTITE, statut: '', numero_nda: '', specialites: 'Consultante RH' } }, // SCRUM-298 : titre ou qualité
+    corps: { ...IDENTITE, statut: '', numero_nda: '', specialites: 'Consultante RH', telephone: '' } }, // SCRUM-298, SCRUM-295
   { us: 'SCRUM-27', type: 'apprenant', titre: 'Nouvel apprenant', chemin: '/apprenants/', le: null, id: 'app',
     corps: { ...IDENTITE, telephone: '', statut: 'PARTICULIER', entreprise_id: null, poste: '' } },
 ])('$titre ($us)', ({ type, titre, chemin, le, id, corps }) => {

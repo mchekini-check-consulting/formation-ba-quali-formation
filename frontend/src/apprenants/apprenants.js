@@ -28,6 +28,9 @@ export const telephoneFr = (telephone) => (telephone ? telephone.replaceAll(/(\d
 // « 0 session », « 1 session », « 2 sessions »
 export const texteSessions = (n) => `${n} session${n > 1 ? 's' : ''}`
 
+// SCRUM-295 : apprenant rattaché à au moins une session (même message que le backend)
+export const messageSuppressionImpossible = (n) => `Rattaché à ${n} session(s) : suppression impossible.`
+
 // Charte : six couleurs de bulles d'initiales, une par personne (toujours la même pour un apprenant donné)
 export const NOMBRE_COULEURS_BULLES = 6
 export const classeBulle = (id) => `bulle bulle-${id % NOMBRE_COULEURS_BULLES}`

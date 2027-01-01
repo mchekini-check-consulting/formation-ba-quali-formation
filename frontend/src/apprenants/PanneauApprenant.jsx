@@ -3,11 +3,13 @@ import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
 import SuggestionEmail from '../components/SuggestionEmail'
 import { useVerificationEmail } from '../components/verificationEmail'
-import { creerApprenant, listerEntreprises } from '../sessions/serviceApi'
+import { creerApprenant, listerEntreprises, modifierApprenant } from '../sessions/serviceApi'
 import { SALARIE, STATUTS_APPRENANT, verifierApprenant } from './apprenants'
 import './apprenants.css'
 
 const VIDE = { prenom: '', nom: '', email: '', telephone: '', statut: '', entreprise_id: '', poste: '' }
+// SCRUM-295 : apprenant ouvert en modification -> valeurs du formulaire (entreprise : identifiant en texte, vide si aucune)
+const valeursDe = (apprenant) => Object.fromEntries(Object.keys(VIDE).map((k) => [k, apprenant?.[k] == null ? '' : String(apprenant[k])]))
 
 // Un champ : libellé (astérisque si obligatoire), saisie, puis le message d'erreur ou, à défaut, l'aide
 function Champ({ id, label, obligatoire, aide, erreur, children }) {
@@ -28,11 +30,15 @@ function Champ({ id, label, obligatoire, aide, erreur, children }) {
 // Options de présentation (SCRUM-179, « Créer un apprenant » du panneau « Ajouter des apprenants », maquette 06) :
 // titre, sousTitre, `simple` (sans titres de sections, une colonne, note en bas) et pied(enregistrer, envoi) pour
 // d'autres boutons. Champs, règles et messages d'erreur restent les mêmes. Sans ces options : rien ne change.
+// SCRUM-295 : `apprenant` donné -> « Modifier l'apprenant » : même formulaire prérempli ; l'entreprise peut être choisie,
+// changée ou retirée (« Aucune entreprise ») ; onCree(apprenant modifié).
 export default function PanneauApprenant({
-  onFermer, onCree, titre = 'Nouvel apprenant', sousTitre = 'Les champs marqués d’un astérisque sont obligatoires.',
+  onFermer, onCree, apprenant: existant, titre, sousTitre = 'Les champs marqués d’un astérisque sont obligatoires.',
   simple = false, pied,
 }) {
-  const [a, setA] = useState(VIDE)
+  const modification = Boolean(existant)
+  const titreAffiche = titre || (modification ? 'Modifier l’apprenant' : 'Nouvel apprenant')
+  const [a, setA] = useState(() => (modification ? valeursDe(existant) : VIDE))
   const [erreurs, setErreurs] = useState({})
   const [envoi, setEnvoi] = useState(false)
   const [erreurServeur, setErreurServeur] = useState(null)
@@ -65,7 +71,7 @@ export default function PanneauApprenant({
     if (Object.keys(e).length) return
     setEnvoi(true)
     try {
-      onCree(await creerApprenant(a))
+      onCree(await (modification ? modifierApprenant(existant.id, a) : creerApprenant(a)))
     } catch (err) {
       setEnvoi(false)
       const champs = Object.fromEntries(Object.entries(err.champs || {}).filter(([k]) => k in VIDE).map(([k, v]) => [k, [].concat(v)[0]]))
@@ -79,7 +85,7 @@ export default function PanneauApprenant({
       <dialog open className={`pa app-panneau${simple ? ' app-panneau-simple' : ''}`} aria-modal="true" aria-labelledby="app-titre">
         <div className="app-tete">
           <div>
-            <h2 id="app-titre">{titre}</h2>
+            <h2 id="app-titre">{titreAffiche}</h2>
             <p>{sousTitre}</p>
           </div>
           <button type="button" className="app-croix" aria-label="Fermer" onClick={onFermer}><Icone nom="x" taille={18} /></button>
@@ -115,7 +121,7 @@ export default function PanneauApprenant({
               <div className={simple ? 'app-colonne' : 'app-ligne-champs'}>
                 <Champ id="app-entreprise_id" label="Entreprise" aide="Facultatif · parmi vos entreprises clientes" erreur={erreurs.entreprise_id}>
                   <select {...saisie('entreprise_id', true)}>
-                    <option value="">Choisir une entreprise</option>
+                    <option value="">{modification ? 'Aucune entreprise' : 'Choisir une entreprise'}</option>
                     {entreprises.map((e) => <option key={e.id} value={e.id}>{e.raison_sociale}</option>)}
                   </select>
                 </Champ>
