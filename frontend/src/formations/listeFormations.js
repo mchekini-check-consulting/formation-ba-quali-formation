@@ -53,8 +53,9 @@ export function statut(f) {
   if (L === 'incomplete') return { cls: 'manque', texte: texteManque(f) }
   return { apublier: { cls: 'validee', texte: 'Validée' }, brouillon: { cls: 'brouillon', texte: 'Brouillon' }, archivee: { cls: 'archivee', texte: 'Archivée' } }[L]
 }
-// « Programme non créé » gardé quand le statut ne le nomme pas : brouillon, archivée, ou 3 éléments manquants ou plus
-export const programmeNonCreeASignaler = (f) => !hasProg(f) && (life(f) !== 'incomplete' || blocsManquants(f).length > 2)
+// « Programme non créé » seulement sur une formation validée sans programme (version compacte : jamais en plus de
+// « Il manque : … » ou « N éléments à compléter »)
+export const programmeNonCreeASignaler = (f) => !hasProg(f) && life(f) === 'apublier'
 
 // Cadre de synthèse : sans les archivées ; les brouillons ne comptent pas dans les formations à compléter
 export function synthese(formations) {

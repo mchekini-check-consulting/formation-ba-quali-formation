@@ -71,10 +71,10 @@ describe('Éléments manquants', () => {
     expect(statut(f)).toEqual({ cls: 'manque', texte: '13 éléments à compléter' })
   })
 
-  it('programme non créé, non nommé dans le statut : l’étiquette « Programme non créé » est gardée', () => {
-    expect(programmeNonCreeASignaler(formation({ statut: 'incomplete' }))).toBe(true)
-    for (const st of ['brouillon', 'archivee', 'validee']) expect(programmeNonCreeASignaler(formation({ statut: st }))).toBe(true)
-    expect(programmeNonCreeASignaler(formation({ statut: 'brouillon', values: programme }))).toBe(false)
+  it('« Programme non créé » seulement sur une formation validée sans programme', () => {
+    expect(programmeNonCreeASignaler(formation({ statut: 'validee' }))).toBe(true)
+    expect(programmeNonCreeASignaler(formation({ statut: 'validee', values: programme }))).toBe(false)
+    for (const st of ['incomplete', 'brouillon', 'archivee']) expect(programmeNonCreeASignaler(formation({ statut: st }))).toBe(false)
   })
 
   it('le prix suit le bloc « Tarif et financement » existant (il n’est pas rendu obligatoire en plus)', () => {

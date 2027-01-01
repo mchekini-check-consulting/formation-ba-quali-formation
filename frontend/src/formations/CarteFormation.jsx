@@ -80,10 +80,8 @@ function Statut({ f, onAction }) {
   return (
     <>
       <p className={`fl-statut fl-${st.cls}`}><span className="fl-point" aria-hidden="true" />{st.texte}</p>
-      {/* RG32 : « Programme non créé » quand le statut ne le dit pas déjà ; pas de lien si la formation est archivée */}
-      {programmeNonCreeASignaler(f) && (life(f) === 'archivee'
-        ? <span className="fl-noprog"><Icone nom="programme" taille={14} epaisseur={2.4} />Programme non créé</span>
-        : <button type="button" className="fl-noprog" title="Cliquez pour créer le programme" onClick={() => onAction('creerProgramme', f)}><Icone nom="programme" taille={14} epaisseur={2.4} />Programme non créé</button>)}
+      {/* RG32 : « Programme non créé » seulement sur une formation validée sans programme ; il ouvre sa création */}
+      {programmeNonCreeASignaler(f) && <button type="button" className="fl-noprog" title="Cliquez pour créer le programme" onClick={() => onAction('creerProgramme', f)}><Icone nom="programme" taille={14} epaisseur={2.4} />Programme non créé</button>}
     </>
   )
 }
@@ -109,7 +107,7 @@ function MenuActions({ f, menuOuvert, onMenu, onAction }) {
   return (
     <div className="menu-wrap">
       <button type="button" className={`dots-btn ${menuOuvert ? 'open' : ''}`} data-menu aria-label={`Plus d’actions pour ${f.title}`} aria-expanded={menuOuvert} title="Plus d’actions" onClick={() => onMenu(f.id)}>
-        <Icone nom="dots" taille={22} epaisseur={3} />
+        <Icone nom="dots" taille={20} epaisseur={4} />
       </button>
       {menuOuvert && (
         <div className="menu-pop" role="menu">
