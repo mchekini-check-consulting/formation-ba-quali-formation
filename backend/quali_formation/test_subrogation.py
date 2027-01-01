@@ -10,6 +10,7 @@ from unittest import mock
 
 from django.core import mail
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from quali_formation.facture_pdf import html_facture
 from quali_formation.models import (
@@ -35,6 +36,11 @@ OPCO = {'raison_sociale': 'OPCO Santé', 'adresse': '31 rue Anatole France, 9230
 
 def texte(html):
     return re.sub(r'\s+', ' ', unescape(re.sub(r'<[^>]+>', ' ', html))).strip()
+
+
+def annee():
+    """Année des numéros FAC-AAAA-NNNN et AV-AAAA-NNNN : celle du jour, pour que les tests ne dépendent pas de l'année."""
+    return timezone.localdate().year
 
 
 @override_settings(MAILERS=BOITE, ENVOI_EMAILS_ACTIF=True)
@@ -187,10 +193,10 @@ class SubrogationTests(TestCase):
         opco, _ = self.deux_factures()
         d = self.client.get(f'/factures/{opco.pk}/depot/').json()
         self.assertEqual((d['opco'], d['pour_le_compte_de'], d['numero_prevu'], d['blocages']),
-                         ('OPCO Santé', 'Atelier Durand SARL', 'FAC-2026-0001', []))
+                         ('OPCO Santé', 'Atelier Durand SARL', f'FAC-{annee()}-0001', []))
         self.assertEqual(d['salaries'], [{'nom': 'Léa Martin', 'dossier': 'DOS-1'}, {'nom': 'Paul Durand', 'dossier': 'DOS-2'}])
         self.assertEqual(d['pieces'][:2], [
-            {'nom': 'Facture FAC-2026-0001.pdf', 'url': f'/factures/{opco.pk}/pdf/'},
+            {'nom': f'Facture FAC-{annee()}-0001.pdf', 'url': f'/factures/{opco.pk}/pdf/'},
             {'nom': 'Certificat de réalisation · Léa Martin.pdf', 'url': f'/factures/{opco.pk}/depot/certificats/{self.lea.pk}/'}])
         with mock.patch('quali_formation.depot_portail.document_session_service.certificat', return_value=b'%PDF certificat'):
             certificat = self.client.get(f'/factures/{opco.pk}/depot/certificats/{self.lea.pk}/')
@@ -199,7 +205,7 @@ class SubrogationTests(TestCase):
             self.assertEqual(autre.status_code, 404)
         reponse = self.deposer(opco, numero_depot='  OS-DEP-2026-1187 ')
         self.assertEqual(reponse.status_code, 200)
-        self.assertEqual((reponse.json()['numero'], reponse.json()['numero_depot']), ('FAC-2026-0001', 'OS-DEP-2026-1187'))
+        self.assertEqual((reponse.json()['numero'], reponse.json()['numero_depot']), (f'FAC-{annee()}-0001', 'OS-DEP-2026-1187'))
         opco.refresh_from_db()
         self.assertEqual((opco.statut, opco.mode_envoi, opco.numero_depot), ('ENVOYEE', 'DEPOT_PORTAIL', 'OS-DEP-2026-1187'))
         self.assertIsNotNone(opco.fichier_pdf)
@@ -228,7 +234,7 @@ class SubrogationTests(TestCase):
         self.assertIn('Reste à charge après prise en charge de OPCO Santé (facture liée)', texte(html_facture(reste)))
         self.deposer(opco)
         reste.refresh_from_db()
-        self.assertIn('(facture FAC-2026-0001)', texte(html_facture(reste)))
+        self.assertIn(f'(facture FAC-{annee()}-0001)', texte(html_facture(reste)))
 
     # ---- Avoirs ----
 
@@ -255,7 +261,7 @@ class SubrogationTests(TestCase):
         reponse = self.client.post(f'/factures/{opco.pk}/avoir/', {'motif': 'ERREUR', 'annuler_liee': True},
                                    content_type='application/json')
         self.assertEqual(reponse.status_code, 201)
-        self.assertEqual([a['numero'] for a in reponse.json()['avoirs']], ['AV-2026-0001', 'AV-2026-0002'])
+        self.assertEqual([a['numero'] for a in reponse.json()['avoirs']], [f'AV-{annee()}-0001', f'AV-{annee()}-0002'])
         self.assertEqual(set(Facture.objects.values_list('statut', flat=True)), {'ANNULEE'})
         self.assertEqual(sorted(m.to[0] for m in mail.outbox), ['compta@durand.fr', 'factures@opco-sante.fr'])
 
@@ -301,7 +307,7 @@ class SubrogationTests(TestCase):
                         self.client.get(f'/sessions/{self.session.pk}/factures/preparation/?facture={reste.pk}')):
             self.assertEqual(reponse.status_code, 409)
             self.assertEqual(reponse.json()['detail'],
-                             'Cette facture est liée à FAC-2026-0001, déjà envoyée : annulez-la par un avoir.')
+                             f'Cette facture est liée à FAC-{annee()}-0001, déjà envoyée : annulez-la par un avoir.')
         Facture.objects.all().delete()
         opco, reste = self.deux_factures()
         self.assertEqual(self.client.delete(f'/factures/{opco.pk}/').status_code, 204)

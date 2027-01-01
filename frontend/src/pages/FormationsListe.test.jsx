@@ -190,14 +190,17 @@ describe('Cartes', () => {
     expect(carte('Excel avancé').querySelector('.fl-statut').textContent).toBe('Archivée')
   })
 
-  it('programme incomplet compté dans les éléments manquants ; sur un brouillon, l’étiquette « Programme non créé » ouvre sa création', async () => {
+  it('« Programme non créé » seulement sur une formation validée sans programme ; elle ouvre sa création', async () => {
+    const validee = await service.enregistrerFormation({ title: 'Cuisine du monde', duree: '7', modalite: 'Présentiel', values: {}, others: [] }, 'validee')
     const { router } = await afficherListe()
+    // Jamais en plus des éléments manquants (à compléter), ni sur un brouillon sans programme
     const aCompleter = carte('Gestion de projet agile')
     expect(aCompleter.querySelector('.fl-statut').textContent).toBe('6 éléments à compléter')
     expect(within(aCompleter).queryByText('Programme non créé')).toBeNull()
+    expect(within(carte('Sauveteur secouriste du travail (SST)')).queryByText('Programme non créé')).toBeNull()
     expect(within(carte('Excel avancé')).queryByText('Programme non créé')).toBeNull()
-    fireEvent.click(within(carte('Sauveteur secouriste du travail (SST)')).getByRole('button', { name: /Programme non créé/ }))
-    expect(router.state.location.pathname).toBe('/formations/4/modifier')
+    fireEvent.click(within(carte('Cuisine du monde')).getByRole('button', { name: /Programme non créé/ }))
+    expect(router.state.location.pathname).toBe(`/formations/${validee.id}/modifier`)
     expect(router.state.location.search).toContain('bloc=programme')
   })
 

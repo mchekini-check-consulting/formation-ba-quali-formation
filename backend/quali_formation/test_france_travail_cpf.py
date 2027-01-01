@@ -37,6 +37,11 @@ def texte(html):
     return re.sub(r'\s+', ' ', unescape(re.sub(r'<[^>]+>', ' ', html))).strip()
 
 
+def annee():
+    """Année des numéros FAC-AAAA-NNNN et AV-AAAA-NNNN : celle du jour, pour que les tests ne dépendent pas de l'année."""
+    return timezone.localdate().year
+
+
 @override_settings(MAILERS=BOITE, ENVOI_EMAILS_ACTIF=True)
 @mock.patch('quali_formation.facturation.heures_de_la_session', heures_simulees)
 class FranceTravailCpfTests(TestCase):
@@ -139,7 +144,7 @@ class FranceTravailCpfTests(TestCase):
                          ('CHORUS_PRO', 'https://chorus-pro.gouv.fr', '41C12G33456789', []))
         self.assertEqual(d['structure'], {'raison_sociale': STRUCTURE['raison_sociale'], 'siret': '13000548119820'})
         self.assertEqual(d['pieces'], [
-            {'nom': 'Facture FAC-2026-0001.pdf', 'url': f'/factures/{facture.pk}/pdf/'},
+            {'nom': f'Facture FAC-{annee()}-0001.pdf', 'url': f'/factures/{facture.pk}/pdf/'},
             {'nom': 'États de présence signés par l’apprenant.pdf', 'url': f'/factures/{facture.pk}/depot/presences/'},
             {'nom': 'Bilan de fin de formation.pdf', 'url': None}])  # pas encore généré : « non disponible »
         bilan = DocumentGenere.objects.create(session=self.session, type='ATTESTATION', source='GENERIQUE', apprenant=self.nadia,
@@ -167,7 +172,7 @@ class FranceTravailCpfTests(TestCase):
     def test_depot_chorus_pro_et_declaration_edof(self):
         facture = self.france_travail()
         reponse = self.deposer(facture, numero_depot='2026-FT-0045812')
-        self.assertEqual((reponse.status_code, reponse.json()['numero']), (200, 'FAC-2026-0001'))
+        self.assertEqual((reponse.status_code, reponse.json()['numero']), (200, f'FAC-{annee()}-0001'))
         facture.refresh_from_db()
         self.assertEqual((facture.statut, facture.mode_envoi, facture.numero_depot), ('ENVOYEE', 'CHORUS_PRO', '2026-FT-0045812'))
         cpf = Facture.objects.create(organisme=self.organisme, session=self.session, type_client='CPF', apprenant=self.nadia,
@@ -175,7 +180,7 @@ class FranceTravailCpfTests(TestCase):
                                      total_ttc=Decimal(10), delai_paiement='30')
         self.assertEqual(self.deposer(cpf).status_code, 200)
         self.assertEqual(list(EnvoiElement.objects.order_by('id').values_list('nom', flat=True)),
-                         ['Facture FAC-2026-0001 déposée sur Chorus Pro', 'Réalisation déclarée sur EDOF · facture FAC-2026-0002'])
+                         [f'Facture FAC-{annee()}-0001 déposée sur Chorus Pro', f'Réalisation déclarée sur EDOF · facture FAC-{annee()}-0002'])
         self.assertEqual(mail.outbox, [])  # aucun e-mail
         onglet = self.client.get(f'/sessions/{self.session.pk}/facturation/').json()['factures']
         self.assertEqual({(f['mode_envoi'], f['date_envoi']) for f in onglet},
