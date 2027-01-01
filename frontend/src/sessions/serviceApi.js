@@ -154,17 +154,27 @@ export const listerEntreprises = (recherche = '') =>
 export const rechercherAnnuaire = (texte) => appel(`/annuaire-entreprises/?recherche=${encodeURIComponent(texte.trim())}`)
 // SCRUM-113 : POST /entreprises/ ; 409 SIRET_DEJA_ENREGISTRE si le SIRET est déjà enregistré dans le centre
 export const creerEntreprise = (entreprise) => appel('/entreprises/', entreprise)
+// SCRUM-295 : fiche complète d'une entreprise cliente (fenêtre « Modifier »), puis PUT de ses champs (mêmes règles
+// qu'à la création, SIRET modifiable ; 409 SIRET_DEJA_ENREGISTRE)
+export const ficheEntreprise = (id) => appel(`/entreprises/fiche/${encodeURIComponent(id)}/`)
+export const modifierEntreprise = (id, entreprise) => appel(`/entreprises/fiche/${encodeURIComponent(id)}/`, entreprise, 'PUT')
 
 // POST {prenom, nom, email} : formateur (SCRUM-26) ou apprenant (SCRUM-27)
 const identite = (p) => ({ prenom: p.prenom.trim(), nom: p.nom.trim(), email: p.email.trim() })
-// Formateur : + statut et NDA, facultatifs ; le NDA n'est envoyé que pour un sous-traitant (SCRUM-119)
-export function creerFormateur(p) {
+// Formateur : + statut et NDA (obligatoire pour un sous-traitant, SCRUM-295) ; le NDA n'est envoyé que pour un
+// sous-traitant (SCRUM-119) ; téléphone (SCRUM-295)
+function corpsFormateur(p) {
   const statut = p.statut || ''
-  return appel('/formateurs/', {
+  return {
     ...identite(p), statut, numero_nda: statut === 'SOUS_TRAITANT' ? (p.numero_nda || '').trim() : '',
     specialites: (p.specialites || '').trim(), // SCRUM-298 : titre ou qualité
-  })
+    telephone: (p.telephone || '').trim(),
+  }
 }
+export const creerFormateur = (p) => appel('/formateurs/', corpsFormateur(p))
+// SCRUM-295 : fiche d'un formateur (avec ses documents) et modification (PUT, mêmes champs qu'à la création)
+export const ficheFormateur = (id) => appel(`/formateurs/${encodeURIComponent(id)}/`)
+export const modifierFormateur = (id, p) => appel(`/formateurs/${encodeURIComponent(id)}/`, corpsFormateur(p), 'PUT')
 
 // SCRUM-298 : PATCH /formateurs/<id>/ {specialites} -> le formateur mis à jour (titre ou qualité seulement)
 export const modifierTitreFormateur = (id, specialites) =>
@@ -186,13 +196,18 @@ export async function ajouterDocumentFormateur(id, type, fichier) {
   return json
 }
 // Apprenant : + téléphone, statut, entreprise cliente et poste (ces deux derniers pour un salarié seulement, SCRUM-112)
-export function creerApprenant(p) {
+function corpsApprenant(p) {
   const salarie = p.statut === 'SALARIE'
-  return appel('/apprenants/', {
-    ...identite(p), telephone: p.telephone.trim(), statut: p.statut,
-    entreprise_id: salarie && p.entreprise_id ? Number(p.entreprise_id) : null, poste: salarie ? p.poste.trim() : '',
-  })
+  return {
+    ...identite(p), telephone: (p.telephone || '').trim(), statut: p.statut,
+    entreprise_id: salarie && p.entreprise_id ? Number(p.entreprise_id) : null, poste: salarie ? (p.poste || '').trim() : '',
+  }
 }
+export const creerApprenant = (p) => appel('/apprenants/', corpsApprenant(p))
+// SCRUM-295 : modification (PUT ; entreprise vide = détaché) et suppression (seulement sans session :
+// 409 APPRENANT_RATTACHE « Rattaché à N session(s) : suppression impossible. » sinon)
+export const modifierApprenant = (id, p) => appel(`/apprenants/${encodeURIComponent(id)}/`, corpsApprenant(p), 'PUT')
+export const supprimerApprenant = (id) => appel(`/apprenants/${encodeURIComponent(id)}/`, null, 'DELETE')
 
 // Formations proposées dans le formulaire : identifiant, intitulé, durée et modalité (reprises dans la session, SCRUM-166)
 export async function listerFormations() {

@@ -15,7 +15,7 @@ from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Q, Value
+from django.db.models import Count, ProtectedError, Q, Value
 from django.db.models.functions import Concat, Lower
 from django.utils import timezone
 from rest_framework.exceptions import APIException
@@ -747,23 +747,42 @@ class SessionService:
                 message="La société {utilisateur.organisme.raison_sociale} a créé le formateur "
                         "n° {resultat.id} : création réussie",
                 message_echec="La société {utilisateur.organisme.raison_sociale} n'a pas pu créer de formateur")
-    def creer_formateur(self, utilisateur, prenom, nom, email, entreprise='', statut='', numero_nda='', specialites=''):
+    def creer_formateur(self, utilisateur, prenom, nom, email, entreprise='', statut='', numero_nda='', specialites='',
+                        telephone=''):
         """Enregistre un formateur du centre (SCRUM-26) ; il est ensuite proposé à l'étape 2 de « Nouvelle session ».
         SCRUM-119 : statut facultatif ; le NDA n'est gardé que pour un sous-traitant. SCRUM-298 : titre ou qualité
-        (`specialites`, obligatoire à la saisie)."""
+        (`specialites`, obligatoire à la saisie). SCRUM-295 : téléphone."""
         if statut != Formateur.Statut.SOUS_TRAITANT:
             numero_nda = ''
         return Formateur.objects.create(organisme=_organisme_requis(utilisateur), prenom=prenom, nom=nom,
                                         email=email, entreprise=entreprise, statut=statut, numero_nda=numero_nda,
-                                        specialites=specialites)
+                                        specialites=specialites, telephone=telephone)
 
-    def modifier_titre_formateur(self, utilisateur, formateur_id, specialites):
-        """SCRUM-298 (RG4, RG9) : complète le titre ou la qualité d'un formateur du centre ; 404 FORMATEUR_INTROUVABLE
-        s'il est absent ou d'un autre centre. Les documents déjà générés ne changent pas (RG8)."""
+    def formateur_du_centre(self, utilisateur, formateur_id):
+        """SCRUM-295 : un formateur du centre ; 404 FORMATEUR_INTROUVABLE s'il est absent ou d'un autre centre."""
         formateur = (Formateur.objects.filter(pk=formateur_id, organisme_id=utilisateur.organisme_id).first()
                      if utilisateur.organisme_id else None)
         if formateur is None:
             raise ErreurMetier('FORMATEUR_INTROUVABLE', 'Formateur introuvable', 404)
+        return formateur
+
+    def modifier_formateur(self, utilisateur, formateur_id, prenom, nom, email, statut='', numero_nda='',
+                           specialites='', telephone='', **_ignores):
+        """SCRUM-295 : modifie un formateur du centre (mêmes règles qu'à la création ; l'ancien texte « entreprise »
+        n'est pas touché). Les envois déjà partis ne changent pas ; les envois programmés lisent la fiche au départ."""
+        formateur = self.formateur_du_centre(utilisateur, formateur_id)
+        if statut != Formateur.Statut.SOUS_TRAITANT:
+            numero_nda = ''
+        for champ, valeur in (('prenom', prenom), ('nom', nom), ('email', email), ('statut', statut),
+                              ('numero_nda', numero_nda), ('specialites', specialites), ('telephone', telephone)):
+            setattr(formateur, champ, valeur)
+        formateur.save()
+        return formateur
+
+    def modifier_titre_formateur(self, utilisateur, formateur_id, specialites):
+        """SCRUM-298 (RG4, RG9) : complète le titre ou la qualité d'un formateur du centre ; 404 FORMATEUR_INTROUVABLE
+        s'il est absent ou d'un autre centre. Les documents déjà générés ne changent pas (RG8)."""
+        formateur = self.formateur_du_centre(utilisateur, formateur_id)
         formateur.specialites = specialites
         formateur.save(update_fields=['specialites'])
         return formateur
@@ -827,6 +846,76 @@ class SessionService:
         return Apprenant.objects.create(organisme=organisme, prenom=prenom, nom=nom, email=email,
                                         entreprise=entreprise, telephone=telephone, statut=statut,
                                         entreprise_cliente=entreprise_cliente, poste=poste)
+
+    def apprenant_du_centre(self, utilisateur, apprenant_id):
+        """SCRUM-295 : un apprenant du centre ; 404 APPRENANT_INTROUVABLE s'il est absent ou d'un autre centre."""
+        apprenant = (Apprenant.objects.filter(pk=apprenant_id, organisme_id=utilisateur.organisme_id).first()
+                     if utilisateur.organisme_id else None)
+        if apprenant is None:
+            raise ErreurMetier('APPRENANT_INTROUVABLE', 'Apprenant introuvable', 404)
+        return apprenant
+
+    def modifier_apprenant(self, utilisateur, apprenant_id, prenom, nom, email, statut, telephone='',
+                           entreprise_id=None, poste='', **_ignores):
+        """SCRUM-295 : modifie un apprenant du centre, avec les règles de la création ; `entreprise_id` le rattache à
+        une entreprise cliente du centre, l'en change ou, vide, l'en détache (400 ENTREPRISE_INTROUVABLE si elle n'est
+        pas du centre). Rattaché ou détaché d'une entreprise, l'ancien texte « entreprise » est effacé ; sinon il reste.
+        Les envois déjà partis ne changent pas ; les envois programmés lisent la fiche au départ."""
+        apprenant = self.apprenant_du_centre(utilisateur, apprenant_id)
+        entreprise_cliente = None
+        if statut != Apprenant.Statut.SALARIE:
+            poste = ''
+        elif entreprise_id is not None:
+            entreprise_cliente = Entreprise.objects.filter(pk=entreprise_id, organisme_id=utilisateur.organisme_id).first()
+            if entreprise_cliente is None:
+                raise ErreurMetier('ENTREPRISE_INTROUVABLE', 'Cette entreprise n’existe pas parmi vos entreprises clientes.',
+                                   champs={'entreprise_id': ['Cette entreprise n’existe pas parmi vos entreprises clientes.']})
+        if entreprise_cliente is not None or apprenant.entreprise_cliente_id is not None:
+            apprenant.entreprise = ''
+        for champ, valeur in (('prenom', prenom), ('nom', nom), ('email', email), ('statut', statut),
+                              ('telephone', telephone), ('poste', poste), ('entreprise_cliente', entreprise_cliente)):
+            setattr(apprenant, champ, valeur)
+        apprenant.save()
+        return apprenant
+
+    def supprimer_apprenant(self, utilisateur, apprenant_id):
+        """SCRUM-295 : supprime un apprenant rattaché à aucune session (un brouillon ne compte pas : il en est
+        retiré). 409 APPRENANT_RATTACHE sinon, ou s'il figure sur une facture ; 404 APPRENANT_INTROUVABLE."""
+        apprenant = self.apprenant_du_centre(utilisateur, apprenant_id)
+        nombre = apprenant.sessions.count()  # gestionnaire par défaut : sans les brouillons
+        if nombre:
+            raise ErreurMetier('APPRENANT_RATTACHE', f'Rattaché à {nombre} session(s) : suppression impossible.', 409,
+                               nombre_sessions=nombre)
+        try:
+            with transaction.atomic():
+                apprenant.delete()
+        except ProtectedError as e:
+            raise ErreurMetier('APPRENANT_RATTACHE', 'Présent sur une facture : suppression impossible.', 409) from e
+
+    def entreprise_du_centre(self, utilisateur, entreprise_id):
+        """SCRUM-295 : une entreprise cliente du centre ; 404 ENTREPRISE_INTROUVABLE si absente ou d'un autre centre."""
+        entreprise = (Entreprise.objects.filter(pk=entreprise_id, organisme_id=utilisateur.organisme_id).first()
+                      if utilisateur.organisme_id else None)
+        if entreprise is None:
+            raise ErreurMetier('ENTREPRISE_INTROUVABLE', 'Entreprise introuvable', 404)
+        return entreprise
+
+    def modifier_entreprise(self, utilisateur, entreprise_id, **donnees):
+        """SCRUM-295 : modifie une entreprise cliente du centre, SIRET compris (une seule fois par centre :
+        409 SIRET_DEJA_ENREGISTRE sinon). Les envois programmés lisent la fiche au départ."""
+        entreprise = self.entreprise_du_centre(utilisateur, entreprise_id)
+        if Entreprise.objects.filter(organisme_id=entreprise.organisme_id, siret=donnees['siret']).exclude(pk=entreprise.pk).exists():
+            raise ErreurMetier('SIRET_DEJA_ENREGISTRE', MSG_ENTREPRISE_DEJA_ENREGISTREE, 409,
+                               siret=[MSG_ENTREPRISE_DEJA_ENREGISTREE])
+        for champ, valeur in donnees.items():
+            setattr(entreprise, champ, valeur)
+        try:
+            with transaction.atomic():
+                entreprise.save()
+        except IntegrityError as e:  # même SIRET enregistré au même moment
+            raise ErreurMetier('SIRET_DEJA_ENREGISTRE', MSG_ENTREPRISE_DEJA_ENREGISTREE, 409,
+                               siret=[MSG_ENTREPRISE_DEJA_ENREGISTREE]) from e
+        return entreprise
 
     @log_metier("service", champs=["donnees.modalite", "formateurs.taille", "apprenants.taille"])
     def creer_session(self, utilisateur, formateurs, apprenants, brouillon=None, **donnees):

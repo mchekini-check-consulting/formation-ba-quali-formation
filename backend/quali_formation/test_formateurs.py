@@ -52,7 +52,7 @@ class FormateursTests(TestCase):
         formateurs = self.lister()
         self.assertEqual([f['nom'] for f in formateurs], ['Haddad', 'Lefèvre', 'robert'])
         self.assertEqual(formateurs[0], {
-            'id': nadia.id, 'prenom': 'Nadia', 'nom': 'Haddad', 'email': 'nadia.haddad@exemple.fr', 'specialites': '',
+            'id': nadia.id, 'prenom': 'Nadia', 'nom': 'Haddad', 'email': 'nadia.haddad@exemple.fr', 'telephone': '', 'specialites': '',
             'entreprise': '', 'statut': '', 'numero_nda': '', 'nombre_sessions': 3})
         self.assertEqual(formateurs[1]['nombre_sessions'], 0)
 

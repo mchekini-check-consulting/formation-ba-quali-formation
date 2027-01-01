@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Icone from '../components/Icone'
 import { Modal } from '../components/Modal'
 import SuggestionEmail from '../components/SuggestionEmail'
 import { useVerificationEmail } from '../components/verificationEmail'
-import { ajouterDocumentFormateur, creerFormateur } from '../sessions/serviceApi'
+import { ajouterDocumentFormateur, creerFormateur, ficheFormateur, modifierFormateur } from '../sessions/serviceApi'
 import {
   ACCEPT, CV, DANS_LES_DOCUMENTS, DIPLOME, MAXIMUM, PH_TITRE, SOUS_TRAITANT, STATUTS_FORMATEUR, tailleFr, TITRE_MAX, trierFichiers,
   verifierFormateur,
@@ -11,7 +11,9 @@ import {
 import '../apprenants/apprenants.css'
 import './formateurs.css'
 
-const VIDE = { prenom: '', nom: '', email: '', specialites: '', statut: '', numero_nda: '' }
+const VIDE = { prenom: '', nom: '', email: '', telephone: '', specialites: '', statut: '', numero_nda: '' }
+// SCRUM-295 : formateur ouvert en modification -> valeurs du formulaire (les champs absents restent vides)
+const valeursDe = (formateur) => Object.fromEntries(Object.keys(VIDE).map((k) => [k, formateur?.[k] ?? '']))
 const AIDE_FICHIERS = 'Facultatif · PDF, JPG, PNG ou Word · 10 Mo maximum'
 
 // Un champ : libellé (astérisque si obligatoire), saisie, puis le message d'erreur ou, à défaut, l'aide
@@ -29,7 +31,7 @@ export function Champ({ id, label, obligatoire, aide, erreur, children }) {
 
 // Fichiers d'un type (CV ou diplômes) : ceux déjà ajoutés (nom, taille, croix pour les retirer), puis la zone
 // « Glissez un fichier ici ou importez-le » (masquée quand le CV est ajouté), puis les refus ou l'aide.
-function Documents({ type, titre, fichiers, refus, onDeposer, onRetirer }) {
+function Documents({ type, titre, fichiers, refus, onDeposer, onRetirer, deja = [] }) {
   const [survol, setSurvol] = useState(false)
   const id = `frm-${type.toLowerCase()}`
   const deposer = (e) => {
@@ -40,6 +42,18 @@ function Documents({ type, titre, fichiers, refus, onDeposer, onRetirer }) {
   return (
     <div className="app-champ" role="group" aria-labelledby={`${id}-titre`}>
       <span className="app-lbl" id={`${id}-titre`}>{titre}</span>
+      {/* SCRUM-295 : documents déjà enregistrés (modification) : affichés, comptés dans la limite, non retirables ici */}
+      {deja.length > 0 && (
+        <ul className="frm-fichiers" aria-label={`${titre} déjà enregistrés`}>
+          {deja.map((d) => (
+            <li key={d.id} className="frm-fichier">
+              <Icone nom="doc" taille={20} />
+              <b>{d.nom_fichier}</b>
+              <span className="frm-taille">{tailleFr(d.taille)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {fichiers.length > 0 && (
         <ul className="frm-fichiers" aria-label={titre}>
           {fichiers.map((f, i) => (
@@ -54,7 +68,7 @@ function Documents({ type, titre, fichiers, refus, onDeposer, onRetirer }) {
           ))}
         </ul>
       )}
-      {(type === DIPLOME || fichiers.length < MAXIMUM[type]) && (
+      {(type === DIPLOME || deja.length + fichiers.length < MAXIMUM[type]) && (
         <div className={`frm-zone${survol ? ' survol' : ''}`} data-testid={`${id}-zone`}
              onDragOver={(e) => { e.preventDefault(); setSurvol(true) }} onDragLeave={() => setSurvol(false)} onDrop={deposer}>
           <Icone nom="up" taille={20} />
@@ -73,20 +87,34 @@ function Documents({ type, titre, fichiers, refus, onDeposer, onRetirer }) {
 }
 
 // Fenêtre « Nouveau formateur » (SCRUM-26, complétée par SCRUM-119), la même partout où l'on crée un formateur :
-// Identité (prénom, nom, e-mail), Statut (statut ; NDA si « Sous-traitant »), Documents (CV, diplômes).
+// Identité (prénom, nom, e-mail, téléphone), Statut (statut ; NDA obligatoire si « Sous-traitant »), Documents (CV, diplômes).
+// SCRUM-295 : `formateur` donné -> « Modifier le formateur » : même formulaire prérempli ; ses documents déjà enregistrés
+// sont affichés et on peut en ajouter ; onCree(formateur modifié, nonEnregistres).
 // « Annuler », la croix, Échap ou un clic à côté la ferment sans rien enregistrer.
 // onCree(formateur, nonEnregistres) : appelé après l'enregistrement, avec les noms des fichiers qui n'ont pas pu l'être.
 // Options de présentation (SCRUM-180, « Créer un formateur » du panneau « Ajouter des formateurs », maquette 04) :
 // titre, sousTitre et pied (composant recevant enregistrer et envoi) pour d'autres boutons. Champs, règles, documents et messages restent les
 // mêmes. Sans ces options : rien ne change.
-export default function PanneauFormateur({ onFermer, onCree, titre = 'Nouveau formateur', sousTitre, pied: Pied }) {
-  const [f, setF] = useState(VIDE)
+export default function PanneauFormateur({ onFermer, onCree, formateur: existant, titre, sousTitre, pied: Pied }) {
+  const modification = Boolean(existant)
+  const titreAffiche = titre || (modification ? 'Modifier le formateur' : 'Nouveau formateur')
+  const [f, setF] = useState(() => (modification ? valeursDe(existant) : VIDE))
+  const [deja, setDeja] = useState([]) // documents déjà enregistrés (modification)
   const [erreurs, setErreurs] = useState({})
   const [envoi, setEnvoi] = useState(false)
   const [erreurServeur, setErreurServeur] = useState(null)
   const [fichiers, setFichiers] = useState({ [CV]: [], [DIPLOME]: [] })
   const [refus, setRefus] = useState({ [CV]: [], [DIPLOME]: [] })
   const corps = useRef(null)
+
+  // SCRUM-295 : en modification, la fiche apporte les documents déjà enregistrés
+  useEffect(() => {
+    if (!existant) return undefined
+    let actif = true
+    ficheFormateur(existant.id).then((fiche) => { if (actif) setDeja(fiche.documents || []) }).catch(() => {})
+    return () => { actif = false }
+  }, [existant])
+  const dejaDe = (type) => deja.filter((d) => d.type === type)
 
   const modifier = (k, valeur) => {
     setF({ ...f, [k]: valeur })
@@ -105,7 +133,7 @@ export default function PanneauFormateur({ onFermer, onCree, titre = 'Nouveau fo
   })
 
   const deposer = (type) => (nouveaux) => {
-    const { gardes, refus: refuses } = trierFichiers(nouveaux, type, fichiers[type].length)
+    const { gardes, refus: refuses } = trierFichiers(nouveaux, type, dejaDe(type).length + fichiers[type].length)
     setFichiers({ ...fichiers, [type]: [...fichiers[type], ...gardes] })
     setRefus({ ...refus, [type]: refuses })
   }
@@ -122,7 +150,7 @@ export default function PanneauFormateur({ onFermer, onCree, titre = 'Nouveau fo
     setEnvoi(true)
     let formateur
     try {
-      formateur = await creerFormateur(f)
+      formateur = modification ? await modifierFormateur(existant.id, f) : await creerFormateur(f)
     } catch (err) {
       setEnvoi(false)
       const champs = Object.fromEntries(Object.entries(err.champs || {}).filter(([k]) => k in VIDE).map(([k, v]) => [k, [].concat(v)[0]]))
@@ -149,7 +177,7 @@ export default function PanneauFormateur({ onFermer, onCree, titre = 'Nouveau fo
     <Modal onFermer={onFermer} classeFond="pa-fond">
       <dialog open className={`pa app-panneau${Pied ? ' app-panneau-simple' : ''}`} aria-modal="true" aria-labelledby="frm-titre">
         <div className="app-tete">
-          {sousTitre ? <div><h2 id="frm-titre">{titre}</h2><p>{sousTitre}</p></div> : <h2 id="frm-titre">{titre}</h2>}
+          {sousTitre ? <div><h2 id="frm-titre">{titreAffiche}</h2><p>{sousTitre}</p></div> : <h2 id="frm-titre">{titreAffiche}</h2>}
           <button type="button" className="app-croix" aria-label="Fermer" onClick={onFermer}><Icone nom="x" taille={18} /></button>
         </div>
         <div className="app-corps" ref={corps}>
@@ -162,6 +190,10 @@ export default function PanneauFormateur({ onFermer, onCree, titre = 'Nouveau fo
             </div>
             <Champ id="frm-email" label="E-mail" obligatoire erreur={erreurs.email}><input type="email" autoComplete="off" {...saisie('email')} onBlur={() => email.verifier('email', f.email)} />
               <SuggestionEmail suggestion={email.suggestions.email} onChoisir={() => email.choisir('email')} /></Champ>
+            {/* SCRUM-295 : téléphone, facultatif */}
+            <Champ id="frm-telephone" label="Téléphone" aide="Facultatif · 10 chiffres" erreur={erreurs.telephone}>
+              <input type="tel" inputMode="tel" placeholder="Ex. : 06 12 34 56 78" autoComplete="off" {...saisie('telephone', true)} />
+            </Champ>
             {/* SCRUM-298 (RG2) : titre ou qualité, repris par {{formateur_qualites}} dans les documents */}
             <Champ id="frm-specialites" label="Titre ou qualité" obligatoire erreur={erreurs.specialites}
                    aide={`Son métier, son expérience ou ses diplômes. ${DANS_LES_DOCUMENTS}`}>
@@ -183,16 +215,17 @@ export default function PanneauFormateur({ onFermer, onCree, titre = 'Nouveau fo
               <span className="app-aide" id="frm-statut-aide">Facultatif</span>
             </div>
             {f.statut === SOUS_TRAITANT && (
-              <Champ id="frm-numero_nda" label="N° de déclaration d’activité (NDA)" aide="Facultatif · 11 chiffres" erreur={erreurs.numero_nda}>
+              <Champ id="frm-numero_nda" label="N° de déclaration d’activité (NDA)" obligatoire aide="11 chiffres" erreur={erreurs.numero_nda}>
                 <input inputMode="numeric" autoComplete="off" {...saisie('numero_nda', true)} />
               </Champ>
             )}
           </section>
           <section aria-labelledby="frm-documents">
             <h3 id="frm-documents">Documents</h3>
-            <Documents type={CV} titre="CV" fichiers={fichiers[CV]} refus={refus[CV]} onDeposer={deposer(CV)} onRetirer={retirer(CV)} />
+            <Documents type={CV} titre="CV" fichiers={fichiers[CV]} refus={refus[CV]} onDeposer={deposer(CV)} onRetirer={retirer(CV)}
+                       deja={dejaDe(CV)} />
             <Documents type={DIPLOME} titre="Diplômes" fichiers={fichiers[DIPLOME]} refus={refus[DIPLOME]}
-                       onDeposer={deposer(DIPLOME)} onRetirer={retirer(DIPLOME)} />
+                       onDeposer={deposer(DIPLOME)} onRetirer={retirer(DIPLOME)} deja={dejaDe(DIPLOME)} />
           </section>
         </div>
         {Pied ? <Pied enregistrer={enregistrer} envoi={envoi} /> : (

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { classeBulle, VIDE } from '../apprenants/apprenants'
+import { BoutonsLigne } from '../components/BoutonsLigne'
 import ErreurChargement from '../components/ErreurChargement'
 import { listerEntreprises } from '../sessions/serviceApi'
 import { A_CONFIRMER, initialesEntreprise, siretFr, texteSalaries } from './entreprises'
@@ -19,6 +20,7 @@ export default function OngletEntreprises() {
   const [recherche, setRecherche] = useState('')
   const [panneau, setPanneau] = useState(false)
   const [nouvelle, setNouvelle] = useState(null) // identifiant de l'entreprise qui vient d'être ajoutée
+  const [modifiee, setModifiee] = useState(null) // SCRUM-295 : entreprise ouverte en modification
   const derniere = useRef(0) // ignore les réponses d'une recherche déjà remplacée
 
   const charger = (texte) => {
@@ -45,6 +47,11 @@ export default function OngletEntreprises() {
     if (recherche) setRecherche('')
     else void charger('')
   }
+  // SCRUM-295 : entreprise modifiée : sa ligne est mise à jour (nombre de salariés gardé)
+  const enregistree = (maj) => {
+    setModifiee(null)
+    setEntreprises((liste) => liste.map((e) => (e.id === maj.id ? { ...e, ...maj, nombre_salaries: e.nombre_salaries } : e)))
+  }
   const lignes = entreprises && nouvelle !== null
     ? [...entreprises.filter((e) => e.id === nouvelle), ...entreprises.filter((e) => e.id !== nouvelle)]
     : entreprises
@@ -58,6 +65,7 @@ export default function OngletEntreprises() {
       <input type="search" className="app-inp app-recherche" aria-label="Rechercher une entreprise cliente"
              placeholder="Rechercher par raison sociale, SIRET ou ville" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
       {panneau && <PanneauEntreprise onFermer={() => setPanneau(false)} onCree={creee} />}
+      {modifiee && <PanneauEntreprise entreprise={modifiee} onFermer={() => setModifiee(null)} onCree={enregistree} />}
 
       {entreprises === null && (erreur ? <ErreurChargement erreur={erreur} /> : <p className="chargement">Chargement des entreprises clientes…</p>)}
       {entreprises?.length === 0 && (
@@ -75,7 +83,7 @@ export default function OngletEntreprises() {
       {lignes?.length > 0 && (
         <div>
           <div className="ent-ligne ent-entete" aria-hidden="true">
-            <span /><span>Entreprise</span><span>Ville</span><span>OPCO</span><span>Interlocuteur</span><span className="ent-salaries">Salariés</span>
+            <span /><span>Entreprise</span><span>Ville</span><span>OPCO</span><span>Interlocuteur</span><span className="ent-salaries">Salariés</span><span />
           </div>
           <ul className="app-liste" aria-label="Entreprises clientes">
             {lignes.map((e) => (
@@ -91,6 +99,7 @@ export default function OngletEntreprises() {
                 </span>
                 <span className="app-col">{e.interlocuteur || VIDE}</span>
                 <span className="app-col app-sessions ent-salaries">{texteSalaries(e.nombre_salaries)}</span>
+                <BoutonsLigne nom={e.raison_sociale} onModifier={() => setModifiee(e)} />
               </li>
             ))}
           </ul>

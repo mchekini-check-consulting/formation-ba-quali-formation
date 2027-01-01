@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { routes } from '../App'
 import { creerSession, modifierSession } from '../sessions/serviceApi'
 import { OngletEmargement } from './OngletEmargement'
+import { BoutonPresences } from './PresencesApprenant'
 
 // SCRUM-271 (2/2, RG-E23 à RG-E25) : « Feuille PDF » et « Preuves » sur une feuille clôturée de l'onglet Émargement :
 // fenêtre plein écran à deux onglets (Feuille, Preuves) et « Télécharger » ; présences sur la fiche de l'apprenant, case « Cofinancée FSE+ » de la session. API simulée.
@@ -144,11 +144,9 @@ describe('Présences sur la fiche de l’apprenant (SCRUM-271 2/2, CA9)', () => 
         { feuille_id: 1, date: '2026-12-07', periode_libelle: 'Matin', formation: 'Excel', statut: 'PARTI', statut_libelle: 'Présent',
           retard: false, signe_a: '9h04', depart_libelle: 'Parti à 11 h 30' },
       ] })],
-      [/\/apprenants\/$/, () => ok([{ id: 7, prenom: 'Camille', nom: 'Martin', email: 'c@exemple.fr', telephone: '', statut: 'PARTICULIER',
-        entreprise: '', poste: '', nombre_sessions: 1 }])],
-      [/\/formateurs\/$/, () => ok([])],
     ])
-    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/parties-prenantes'] })} />)
+    // SCRUM-295 : le bouton n'est plus dans la liste « Parties prenantes » ; la fenêtre reste disponible
+    render(<BoutonPresences apprenant={{ id: 7, prenom: 'Camille', nom: 'Martin' }} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Présences de Camille Martin' }))
     const fenetre = await screen.findByRole('dialog', { name: 'Présences de Camille Martin' })
     const lignes = await within(fenetre).findAllByRole('row')

@@ -61,7 +61,7 @@ describe('Fenêtre « Nouveau formateur » (RG2)', () => {
     const onCree = vi.fn()
     render(<PanneauFormateur onFermer={() => {}} onCree={onCree} />)
     const champs = [...screen.getByRole('region', { name: 'Identité' }).querySelectorAll('input, textarea')].map((c) => c.id)
-    expect(champs).toEqual(['frm-prenom', 'frm-nom', 'frm-email', 'frm-specialites'])
+    expect(champs).toEqual(['frm-prenom', 'frm-nom', 'frm-email', 'frm-telephone', 'frm-specialites']) // SCRUM-295 : téléphone
     const titre = screen.getByRole('textbox', { name: /^Titre ou qualité/ })
     expect(titre.tagName).toBe('TEXTAREA')
     expect(titre.placeholder).toBe("Ex. : Consultant en management, 15 ans d'expérience ; titulaire d'un Master RH")

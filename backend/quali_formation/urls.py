@@ -114,12 +114,15 @@ urlpatterns = [
     path('sessions/<int:pk>/documents/<str:type_modele>/generer', views.generer_documents_session),
     path('sessions/<int:pk>/documents/<int:document>/pdf', views.pdf_document_session),
     path('formateurs/', views.formateurs),
-    # SCRUM-298 : PATCH /formateurs/<id>/ : titre ou qualité du formateur (seul champ modifiable pour l'instant)
+    # SCRUM-298 : PATCH /formateurs/<id>/ : titre ou qualité ; SCRUM-295 : GET (fiche) et PUT (modification)
     path('formateurs/<int:pk>/', views.formateur),
     path('formateurs/<int:pk>/documents/', views.formateur_documents),
     path('apprenants/', views.apprenants),
+    path('apprenants/<int:pk>/', views.apprenant),  # SCRUM-295 : PUT modifier, DELETE supprimer (sans session)
     # Entreprises clientes du centre (SCRUM-112)
     path('entreprises/', views.entreprises),
+    # SCRUM-295 : GET et PUT d'une entreprise cliente (« fiche/ » : entreprises/<numéro>/ est la recherche par SIRET)
+    path('entreprises/fiche/<int:pk>/', views.entreprise_cliente),
     path('annuaire-entreprises/', views.annuaire_entreprises),
     # Informations du centre à la première connexion (SCRUM-221)
     path('organisme/', views.organisme),
